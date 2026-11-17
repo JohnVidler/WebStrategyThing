@@ -12,7 +12,8 @@
       ],
       "objectives": [
         "Keep your headquarters standing",
-        "Destroy every enemy unit and building"
+        "Destroy every enemy unit and building",
+        "Optional: field five harvesters of your own"
       ],
       "tips": [
         "Rock outcrops block movement and make good choke points.",
@@ -163,7 +164,7 @@
     {
       "slot": 1,
       "name": "You",
-      "colour": 5153279,
+      "colour": 5154815,
       "kind": "player",
       "team": 0,
       "matter": 0,
@@ -175,7 +176,7 @@
     },
     {
       "slot": 2,
-      "name": "Opposition",
+      "name": "Training Drones",
       "colour": 16739163,
       "kind": "bot",
       "team": 0,
@@ -417,7 +418,8 @@
       "x": 47,
       "y": 47,
       "hp": 100,
-      "energy": 100
+      "energy": 100,
+      "name": "Drone_HQ"
     },
     {
       "type": "unit",
@@ -471,7 +473,8 @@
       "x": 38,
       "y": 38,
       "hp": 100,
-      "energy": 100
+      "energy": 100,
+      "name": "Forward_Pad"
     },
     {
       "type": "unit",
@@ -519,17 +522,209 @@
       "energy": 100
     }
   ],
-  "regions": [],
-  "markers": [],
+  "regions": [
+    {
+      "name": "Home_Fields",
+      "x": 11,
+      "y": 9,
+      "w": 8,
+      "h": 8
+    },
+    {
+      "name": "Centre",
+      "x": 23,
+      "y": 23,
+      "w": 10,
+      "h": 10
+    },
+    {
+      "name": "Approach",
+      "x": 32,
+      "y": 32,
+      "w": 10,
+      "h": 10
+    },
+    {
+      "name": "Drone_Base",
+      "x": 41,
+      "y": 41,
+      "w": 13,
+      "h": 13
+    }
+  ],
+  "markers": [
+    {
+      "name": "Drop",
+      "x": 6,
+      "y": 6
+    },
+    {
+      "name": "Centre",
+      "x": 28,
+      "y": 28
+    },
+    {
+      "name": "Raid_Gate",
+      "x": 40,
+      "y": 36
+    }
+  ],
   "paths": [],
-  "classes": [],
+  "classes": [
+    {
+      "name": "Range Raider",
+      "parts": [
+        "chassis.medium",
+        "cpu.basic",
+        "motor.small",
+        "sensor.short",
+        "gun.light",
+        "armor.plate"
+      ],
+      "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"TakeOrders\",\"note\":\"Follows MOVE / ATTACK / STOP / CHARGE orders. Its sensor sweeps every 5 ticks and it shoots the nearest\\nenemy in range without chasing it. ATTACK without a target (the Attack button on open ground) is an\\nattack-move. The \\\"Hold fire\\\" button toggles shooting at things that wander into range.\",\"settings\":{\"types\":[1,5,6],\"urgent\":1}},{\"id\":\"n2\",\"block\":\"RechargeWhenLow\",\"settings\":{\"below\":25}},{\"id\":\"n3\",\"block\":\"ReviveFlatUnits\",\"settings\":{}},{\"id\":\"n4\",\"block\":\"EngageEnemies\",\"settings\":{\"holdFireKey\":\"F\",\"interval\":5,\"watch\":[1]}}],\"handlers\":[],\"vars\":[]}",
+      "owners": [
+        2
+      ],
+      "playerMay": false,
+      "required": false,
+      "lock": "both"
+    },
+    {
+      "name": "Bulwark",
+      "parts": [
+        "chassis.medium",
+        "cpu.basic",
+        "motor.small",
+        "sensor.short",
+        "gun.light",
+        "armor.plate",
+        "armor.plate"
+      ],
+      "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"TakeOrders\",\"note\":\"Follows MOVE / ATTACK / STOP / CHARGE orders. Its sensor sweeps every 5 ticks and it shoots the nearest\\nenemy in range without chasing it. ATTACK without a target (the Attack button on open ground) is an\\nattack-move. The \\\"Hold fire\\\" button toggles shooting at things that wander into range.\",\"settings\":{\"types\":[1,5,6],\"urgent\":1}},{\"id\":\"n2\",\"block\":\"RechargeWhenLow\",\"settings\":{\"below\":25}},{\"id\":\"n3\",\"block\":\"ReviveFlatUnits\",\"settings\":{}},{\"id\":\"n4\",\"block\":\"EngageEnemies\",\"settings\":{\"holdFireKey\":\"F\",\"interval\":5,\"watch\":[1]}}],\"handlers\":[],\"vars\":[]}",
+      "owners": [
+        1
+      ],
+      "playerMay": true,
+      "required": false,
+      "lock": "none"
+    }
+  ],
+  "limits": {
+    "chassis": [
+      "chassis.light",
+      "chassis.medium"
+    ],
+    "modules": [
+      "cpu.basic",
+      "motor.small",
+      "motor.large",
+      "sensor.short",
+      "gun.light",
+      "gun.cannon",
+      "armor.plate",
+      "cargo.bay",
+      "battery.cell",
+      "build.arm",
+      "repair.beam"
+    ]
+  },
   "fog": true,
   "victory": {
-    "type": "eliminate"
+    "type": "script"
   },
   "defeat": {
     "type": "eliminate"
   },
-  "triggers": [],
-  "strings": {}
+  "triggers": {
+    "script": "// Making a Stand: a grace period, two scripted waves on top of the computer's own, an optional economy goal that\n// opens a bonus level, and a win once the drones have nothing left.\nlet expanded = 0;\nlet finished = 0;\n\non(Start, () => {\n  next(L_03_THE_GAUNTLET);\n  aiOff(F_TRAINING_DRONES);\n});\n\non(Landed, { faction: F_YOU }, () => {\n  comms(S_BRIEFING, BOTTOM);\n  objective(O_HQ, SHOWN);\n  objective(O_DESTROY, SHOWN);\n  objective(O_EXPAND, SHOWN);\n  poi(MK_CENTRE);\n  after(1200, 1);\n  after(1800, 2);\n});\n\non(Timer, { ids: [1] }, () => {\n  hint(S_WARNING);\n  highlight(R_APPROACH);\n  arrow(U_FORWARD_PAD);\n  sound(SND_ALARM);\n});\n\non(Timer, { ids: [2] }, () => {\n  clearOverlay(ANY);\n  aiOn(F_TRAINING_DRONES);\n  spawn(C_RANGE_RAIDER, F_TRAINING_DRONES, MK_RAID_GATE, 3);\n  aiAttack(F_TRAINING_DRONES, MK_DROP);\n  comms(S_WAVE, BOTTOM);\n  after(2400, 3);\n});\n\non(Timer, { ids: [3] }, () => {\n  spawn(C_RANGE_RAIDER, F_TRAINING_DRONES, MK_RAID_GATE, 4);\n  aiAttack(F_TRAINING_DRONES, MK_DROP);\n  comms(S_WAVE2, BOTTOM);\n});\n\n// Optional: five harvesters. It also changes where the campaign goes next (the bonus level instead of the Gauntlet).\non(Held, { faction: F_YOU, what: UNITS, class: C_HARVESTER, atLeast: 5 }, () => {\n  expanded = 1;\n  objective(O_EXPAND, DONE);\n  next(L_02A_RELAY_RUN);\n  hint(S_EXPANDED);\n});\n\non(Destroyed, { faction: F_YOU, class: C_HQ }, () => {\n  objective(O_HQ, FAILED);\n  lose();\n});\n\non(Destroyed, { faction: F_TRAINING_DRONES }, () => {\n  if (finished === 0 && count(F_TRAINING_DRONES, ANY, ANY) === 0) {\n    finished = 1;\n    objective(O_DESTROY, DONE);\n    objective(O_HQ, DONE);\n    if (expanded === 1) {\n      comms(S_DONE_BONUS, BOTTOM);\n    }\n    if (expanded === 0) {\n      comms(S_DONE, BOTTOM);\n    }\n    win();\n  }\n});\n",
+    "triggers": [
+      {
+        "name": "start",
+        "enabled": true,
+        "once": true
+      },
+      {
+        "name": "landed",
+        "enabled": true,
+        "once": true
+      },
+      {
+        "name": "warning",
+        "enabled": true,
+        "once": true
+      },
+      {
+        "name": "first_wave",
+        "enabled": true,
+        "once": true
+      },
+      {
+        "name": "second_wave",
+        "enabled": true,
+        "once": true
+      },
+      {
+        "name": "expanded",
+        "enabled": true,
+        "once": true
+      },
+      {
+        "name": "hq_lost",
+        "enabled": true,
+        "once": true
+      },
+      {
+        "name": "drones_down",
+        "enabled": true,
+        "once": false
+      }
+    ],
+    "objectives": [
+      {
+        "key": "hq",
+        "text": "Keep your headquarters standing",
+        "state": "hidden"
+      },
+      {
+        "key": "destroy",
+        "text": "Destroy every enemy unit and building",
+        "state": "hidden"
+      },
+      {
+        "key": "expand",
+        "text": "Optional: field five harvesters of your own",
+        "state": "hidden"
+      }
+    ]
+  },
+  "strings": {
+    "briefing": {
+      "speaker": "Instructor",
+      "text": "Second exercise, Commander. The rocks make good cover, and the centre fields are worth claiming. The range drones attack in waves: have something armoured ready."
+    },
+    "warning": {
+      "speaker": "Instructor",
+      "text": "Scouts see raiders gathering south east of the centre. Armour plates are cheap: use them."
+    },
+    "wave": {
+      "speaker": "Instructor",
+      "text": "Raiders are coming! They are heading straight for your headquarters."
+    },
+    "wave2": {
+      "speaker": "Instructor",
+      "text": "A second wave, and it is bigger. Hold the line."
+    },
+    "expanded": {
+      "speaker": "Instructor",
+      "text": "Five harvesters: that is a proper economy. The range crew has a bonus exercise waiting if you finish the job."
+    },
+    "done": {
+      "speaker": "Instructor",
+      "text": "The range is silent. Good stand, Commander."
+    },
+    "done_bonus": {
+      "speaker": "Instructor",
+      "text": "The range is silent, and with that economy you have earned the bonus exercise. Report to the relay course when you are ready."
+    }
+  }
 }
