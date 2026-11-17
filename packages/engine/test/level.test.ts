@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createLevelMatch, LEVEL_CAPS, LEVEL_FORMAT, LEVEL_VERSION, parseLevel, Rng, serialiseLevel, TILE, type LevelDoc } from '../src';
+import { createLevelMatch, LEVEL_CAPS, LEVEL_FORMAT, LEVEL_VERSION, parseLevel, portraitOf, Rng, serialiseLevel, TILE, type LevelDoc } from '../src';
 
 /** A 40 x 32 level: a lake, a rock band, a player and a scripted enemy, a named turret, a field and a site. */
 export function sampleDoc(): LevelDoc {
@@ -128,17 +128,40 @@ describe('level limits', () => {
     refused({ ...good, factions: 'many' });
   });
 
-  it('keeps an optional portrait id on a string and drops a bad one with a warning', () => {
+  it('keeps a safe portrait reference on a string and drops anything else with a warning', () => {
     const base = JSON.parse(serialiseLevel(sampleDoc()));
-    base.strings = { a: { speaker: 'Ana', text: 'Hi', portrait: 'ana.happy' }, b: { speaker: 'Bo', text: 'Yo' }, c: { speaker: 'Cy', text: 'Hey', portrait: 'no spaces!' } };
+    base.strings = {
+      a: { speaker: 'Ana', text: 'Hi', portrait: 'ana.png' },
+      b: { speaker: 'Bo', text: 'Yo' },
+      c: { speaker: 'Cy', text: 'Hey', portrait: 'https://evil.example/x.png' },
+      d: { speaker: 'Di', text: 'Hey', portrait: '../x.png' },
+      e: { speaker: 'Ed', text: 'Hey', portrait: 'plain-id' },
+      f: { speaker: 'Fy', text: 'Hey', portrait: 'data:image/png;base64,AAAA' },
+    };
     const r = parseLevel(base);
-    expect(r.doc!.strings.a.portrait).toBe('ana.happy');
+    expect(r.doc!.strings.a.portrait).toBe('ana.png');
     expect(r.doc!.strings.b).toEqual({ speaker: 'Bo', text: 'Yo' });
-    expect(r.doc!.strings.c.portrait).toBeUndefined();
-    expect(r.warnings.some((w) => w.includes('portrait'))).toBe(true);
+    for (const k of 'cdef') expect(r.doc!.strings[k].portrait).toBeUndefined();
+    expect(r.warnings.filter((w) => w.includes('portrait'))).toHaveLength(4);
     const again = JSON.parse(serialiseLevel(r.doc!));
-    expect(again.strings.a).toEqual({ speaker: 'Ana', text: 'Hi', portrait: 'ana.happy' });
+    expect(again.strings.a).toEqual({ speaker: 'Ana', text: 'Hi', portrait: 'ana.png' });
     expect('portrait' in again.strings.b).toBe(false);
+    expect('speakers' in again).toBe(false);
+  });
+
+  it('reads the speaker portrait table, caps it, and a line falls back to its speaker', () => {
+    const base = JSON.parse(serialiseLevel(sampleDoc()));
+    base.strings = { a: { speaker: 'Ana', text: 'Hi' }, b: { speaker: 'Ana', text: 'Yo', portrait: 'own.png' } };
+    base.speakers = { Ana: 'ana.png', Bad: 'http://x/y.png', '': 'z.png' };
+    const r = parseLevel(base);
+    expect(r.doc!.speakers).toEqual({ Ana: 'ana.png' });
+    expect(r.warnings.length).toBe(2);
+    expect(portraitOf(r.doc!, r.doc!.strings.a)).toBe('ana.png');
+    expect(portraitOf(r.doc!, r.doc!.strings.b)).toBe('own.png');
+    expect(JSON.parse(serialiseLevel(r.doc!)).speakers).toEqual({ Ana: 'ana.png' });
+    const many = Object.fromEntries(Array.from({ length: 80 }, (_, i) => [`N${i}`, 'p.png']));
+    expect(Object.keys(parseLevel({ ...base, speakers: many }).doc!.speakers!)).toHaveLength(64);
+    expect(parseLevel({ ...base, speakers: 'x' }).warnings.some((w) => w.includes('speakers'))).toBe(true);
   });
 
   it('trims oversized lists and strings', () => {

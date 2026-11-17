@@ -8,7 +8,9 @@
  * one animation frame loop that stops when the text is complete.
  */
 import type { Cue } from '@wst/engine';
+import { CommsView } from './commsView';
 import { CueBanners } from './cueBanners';
+import type { PortraitUrl } from './portraitBox';
 import { cueMs, sceneOf, typedChars, type SceneInfo } from './scene';
 import { reduceMotion } from './settings';
 
@@ -23,6 +25,8 @@ export interface SceneHost {
   tickRate(): number;
   /** The player picked a button of a choice prompt (sends the `choice` message). */
   choose(n: number): void;
+  /** Where a comms portrait comes from (`portraitUrl`). */
+  portraitUrl: PortraitUrl;
 }
 
 export class SceneView {
@@ -33,11 +37,12 @@ export class SceneView {
   private readonly text: HTMLDivElement;
   private readonly skipButton: HTMLButtonElement;
   private readonly banners: CueBanners;
+  private readonly comms: CommsView;
   private scene: SceneInfo | undefined;
   /** The line on show: when it appeared, how long it stays, what it says, how much is typed and the timers that go with it. */
   private line: { text: string; start: number; ms: number; typed: number; frame: number; close: number } | undefined;
   private readonly onKey = (ev: KeyboardEvent): void => {
-    if (ev.key !== 'Escape' || !this.scene) return;
+    if (ev.key !== 'Escape' || !this.scene || this.comms.modalOpen) return;
     ev.preventDefault();
     ev.stopPropagation();
     this.skip();
@@ -79,12 +84,14 @@ export class SceneView {
     this.root.append(this.fade, top, bottom, this.box, this.skipButton);
     host.append(this.root);
     this.banners = new CueBanners(host, api);
+    this.comms = new CommsView(host, api);
   }
 
   /** A new connection: whatever was on show is gone (the server sends the scene and its cues again). */
   reset(): void {
     this.setScene(undefined);
     this.banners.reset();
+    this.comms.reset();
   }
 
   /** The scene part of a `missionState` message. */
@@ -147,6 +154,9 @@ export class SceneView {
         break;
       case 'fade':
         if (this.scene && !this.scene.skipping) this.setFade(cue.to, ms);
+        break;
+      case 'comms':
+        this.comms.cue(cue);
         break;
       case 'hint':
         this.banners.hint(cue.text, cue.ticks);

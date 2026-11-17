@@ -142,9 +142,19 @@ export class DevServerStore implements LevelStore {
     return { ref: { id, name: doc.meta.name }, doc, warnings };
   }
 
+  /** The level's document, read without remembering its file hash (for looking at a level that is not the one being edited). */
+  async peek(id: string): Promise<LevelDoc> {
+    const at = splitRef(id);
+    if (!at) throw new Error(`"${id}" is not a level.`);
+    const { status, json } = await this.call('GET', `/dev/levels/${at.campaign}/${at.level}`);
+    if (status !== 200 || typeof json.text !== 'string') throw this.failure(status, json);
+    return readLevelText(json.text).doc;
+  }
+
   /** Sends the in-memory document to the server for a play-test; resolves to the temporary level id to play (`?mode=campaign&test=<id>`). */
-  async playTest(doc: LevelDoc): Promise<string> {
-    const { status, json } = await this.call('POST', '/dev/test-levels', { text: serialiseLevel(doc) });
+  async playTest(doc: LevelDoc, ref?: string): Promise<string> {
+    const at = ref ? splitRef(ref) : undefined;
+    const { status, json } = await this.call('POST', '/dev/test-levels', { text: serialiseLevel(doc), ...(at && { campaign: at.campaign, level: at.level }) });
     if (status === 201 && typeof json.id === 'string') return json.id;
     throw this.failure(status, json);
   }

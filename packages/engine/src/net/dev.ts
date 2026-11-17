@@ -4,6 +4,8 @@
  * not compiled into a production build.
  */
 
+import { cleanPortrait } from '../game/campaignMedia';
+
 /** How a dev "end the match" button ends it. */
 export type DevOutcome = 'win' | 'win-last-player' | 'win-no-power' | 'loss' | 'loss-no-power' | 'draw';
 
@@ -73,8 +75,17 @@ export type DevCommand =
   | { kind: 'missionCue'; cue: 'effect'; effect: number; x: number; y: number }
   | { kind: 'missionCue'; cue: 'sound'; sound: number }
   | { kind: 'missionCue'; cue: 'music'; track: string }
+  /** Mission: set the level the campaign goes to after a win, as `next(...)` does: another level of the campaign by id, the end of the campaign, or the campaign's own order again. */
+  | { kind: 'missionNext'; mode: 'level'; level: string }
+  | { kind: 'missionNext'; mode: 'end' | 'default' }
   /** Mission: act as if the player had made choice `choice` (1 to 99), raising the script's PlayerChoice event. */
   | { kind: 'missionChoice'; choice: number }
+  /** Mission: raise a hint banner with this text for `ticks` server ticks (0: the length follows the text), as the hint call does. */
+  | { kind: 'missionHint'; text: string; ticks: number }
+  /** Mission: raise an NPC comms message (`bottom` or `modal`), as the comms call does; `portrait` is a safe image reference or empty (the CRT static shows). */
+  | { kind: 'missionComms'; mode: 'bottom' | 'modal'; speaker: string; text: string; portrait: string; ticks: number }
+  /** Mission: raise a choice prompt (2 to 4 options), as the ask calls do; the pick raises PlayerChoice. */
+  | { kind: 'missionAsk'; prompt: string; options: string[] }
   /** Mission: the computer faction in this slot thinks again (`on`), stops thinking (`off`), or sends its idle fighters to tile (x, y) (`attack`). */
   | { kind: 'missionAi'; slot: number; action: 'on' | 'off' }
   | { kind: 'missionAi'; slot: number; action: 'attack'; x: number; y: number };
@@ -165,6 +176,19 @@ export function parseDevCommand(raw: unknown): DevCommand | null {
       if (!inRange(m.slot, 1, 8)) return null;
       if (m.action === 'on' || m.action === 'off') return { kind: 'missionAi', slot: m.slot, action: m.action };
       return m.action === 'attack' && inRange(m.x, 0, 4096) && inRange(m.y, 0, 4096) ? { kind: 'missionAi', slot: m.slot, action: 'attack', x: m.x, y: m.y } : null;
+    case 'missionHint':
+      return typeof m.text === 'string' && m.text.length > 0 && m.text.length <= 400 && inRange(m.ticks, 0, 6000) && Number.isInteger(m.ticks) ? { kind: 'missionHint', text: m.text, ticks: m.ticks } : null;
+    case 'missionComms':
+      return (m.mode === 'bottom' || m.mode === 'modal') && typeof m.speaker === 'string' && m.speaker.length <= 48 && typeof m.text === 'string' && m.text.length > 0 && m.text.length <= 400 && typeof m.portrait === 'string' && (m.portrait === '' || cleanPortrait(m.portrait) !== undefined) && Number.isInteger(m.ticks) && inRange(m.ticks, 0, 6000)
+        ? { kind: 'missionComms', mode: m.mode, speaker: m.speaker, text: m.text, portrait: m.portrait, ticks: m.ticks }
+        : null;
+    case 'missionAsk':
+      return typeof m.prompt === 'string' && m.prompt.length > 0 && m.prompt.length <= 400 && Array.isArray(m.options) && m.options.length >= 2 && m.options.length <= 4 && m.options.every((o: unknown) => typeof o === 'string' && o.length > 0 && o.length <= 60)
+        ? { kind: 'missionAsk', prompt: m.prompt, options: [...m.options] as string[] }
+        : null;
+    case 'missionNext':
+      if (m.mode === 'end' || m.mode === 'default') return { kind: 'missionNext', mode: m.mode };
+      return m.mode === 'level' && typeof m.level === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(m.level) ? { kind: 'missionNext', mode: 'level', level: m.level } : null;
     case 'missionChoice':
       return inRange(m.choice, 1, 99) && Number.isInteger(m.choice) ? { kind: 'missionChoice', choice: m.choice } : null;
     case 'missionImmune':

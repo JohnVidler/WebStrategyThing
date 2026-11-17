@@ -1037,7 +1037,8 @@ button.primary { border-color: var(--accent); background: #1b2a40; }
 /* In a match it sits at the bottom of the side panel, just above the designs bar. */
 .music.docked { position: static; max-width: none; margin-top: auto; opacity: 1; background: none; padding: 3px 0; }
 .music.docked input[type='range'] { width: 56px; flex: none; }
-#panel > .music.docked + header { margin-top: 0; }
+/* Only while the widget is actually shown (it starts hidden, and a hidden one has no layout): otherwise nothing carries the auto margin and the bottom stack floats up. */
+#panel > .music.docked:not([hidden]) + header { margin-top: 0; }
 /* In the designer's top bar. */
 .music.inbar { position: static; max-width: 40vw; opacity: 1; background: none; }
 .designer-music { display: flex; }
@@ -1537,3 +1538,29 @@ html[data-reduce-motion] #scene .scene-bar { transition: none; }
 #choice-prompt .choice-buttons button:hover, #choice-prompt .choice-buttons button:focus-visible { border-color: var(--accent); outline: none; }
 @keyframes hint-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 html[data-reduce-motion] #hint-banner.shown { animation: none; }
+
+/* NPC comms and portraits (commsView.ts, portraitBox.ts, crtStatic.ts; STYLE.md "NPC comms and portraits") */
+.portrait-box { position: relative; flex: none; width: 72px; height: 90px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: #05080a; box-shadow: inset 0 0 14px #000; }
+.portrait-box .crt-static, .portrait-box .portrait-img { display: block; width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
+.portrait-box .portrait-img { image-rendering: auto; }
+.portrait-box .crt-static[hidden], .portrait-box .portrait-img[hidden] { display: none; }
+.comms-box { display: flex; gap: 12px; align-items: flex-start; box-sizing: border-box; padding: 10px 14px 12px; background: rgb(22 27 34 / 0.92); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 10px 30px rgb(0 0 0 / 0.5); cursor: pointer; }
+.comms-box[hidden] { display: none; }
+.comms-body { flex: 1; min-width: 0; }
+.comms-speaker { margin-bottom: 4px; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); }
+.comms-text { min-height: 4em; font-size: 14px; line-height: 1.5; }
+.comms-text p { margin: 0 0 6px; }
+#comms-bottom { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 66; width: min(720px, calc(100vw - 32px)); }
+#comms-bottom.shown { animation: comms-in 220ms ease-out both; }
+#comms-modal { position: fixed; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: center; background: rgb(0 0 0 / 0.6); backdrop-filter: blur(2px); }
+#comms-modal[hidden] { display: none; }
+.comms-dialog { width: min(560px, calc(100vw - 32px)); padding: 16px 18px 18px; cursor: pointer; }
+.comms-dialog:focus { outline: none; }
+@keyframes comms-in { from { opacity: 0; transform: translate(-50%, 10px); } to { opacity: 1; transform: translate(-50%, 0); } }
+html[data-reduce-motion] #comms-bottom.shown { animation: none; }
+html[data-reduce-motion] #comms-modal { backdrop-filter: none; }
+.brief-speaker { display: flex; gap: 12px; align-items: flex-start; margin: 0 0 12px; }
+.brief-speech { flex: 1; min-width: 0; }
+.brief-name { margin-bottom: 4px; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); }
+.brief-speech p { margin: 0 0 8px; }
+@media (max-width: 700px) { .portrait-box { width: 54px; height: 68px; } }

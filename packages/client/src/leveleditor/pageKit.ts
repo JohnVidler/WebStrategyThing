@@ -8,6 +8,8 @@ export interface PageHost {
   /** Makes `next` the document (one undo step); the editor then calls `sync` on the page. */
   commit(next: LevelDoc): void;
   notice(text: string, good?: boolean): void;
+  /** Where a portrait picture comes from (the campaign's images route); left out, previews show the CRT static. */
+  portraitUrl?: (ref: string | undefined) => string | undefined;
 }
 
 export interface PageHandle {

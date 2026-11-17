@@ -148,8 +148,12 @@ export type ServerMessage =
   | { t: 'pause'; reasons: string[]; designing?: boolean; away: { name: string; remainingMs: number }[] }
   /** A resignation has been accepted and the player is being removed immediately. */
   | { t: 'resigned' }
-  /** Sent once when the match has a winner: `winner` is their player id. In team matches `winners` lists every winning side (the humans, or the bots). */
-  | { t: 'matchOver'; winner: number; reason: MatchEndReason; standings: ScoreEntry[]; winners?: number[] }
+  /**
+   * Sent once when the match has a winner: `winner` is their player id. In team matches `winners` lists every winning side (the humans, or the bots).
+   * A campaign level the human won also carries `next`: the id of the level the campaign goes to (chosen by the level's script, else the campaign's
+   * order), or '' when the campaign is finished. The client checks it against the campaign's own level list.
+   */
+  | { t: 'matchOver'; winner: number; reason: MatchEndReason; standings: ScoreEntry[]; winners?: number[]; next?: string }
   /**
    * Answer to a cpuProfile request: the unit's counters since its program started (cumulative, so the client
    * turns two answers into rates), at server tick `tick`. Null when the unit has no running program.

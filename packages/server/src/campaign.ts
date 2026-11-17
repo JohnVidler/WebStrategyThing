@@ -17,6 +17,11 @@ export interface CampaignLevel {
   readonly victory: 'eliminate';
   /** Reserved for the mission runtime (not run yet, never sent to clients). */
   readonly triggers: unknown;
+  /**
+   * The campaign this level is played in, for the mission's `next(...)` call and the successor the server reports on a win:
+   * the usable levels' ids in order, and this level's own id. Absent for a level read on its own.
+   */
+  campaign?: { readonly level: string; readonly levels: readonly string[] };
 }
 
 export interface LoadedCampaigns {
@@ -88,7 +93,7 @@ export function readLevel(campaign: string, id: string, json: Record<string, unk
   const briefing: Briefing = { title, story, objectives, tips };
   const map = mapOf(campaign, id, doc);
   return {
-    info: { id, name: doc.meta.name, description: doc.meta.description ?? '', briefing, width: map.width, height: map.height, layout: map.layout, ...(doc.limits && { limits: doc.limits }) },
+    info: { id, name: doc.meta.name, description: doc.meta.description ?? '', briefing, width: map.width, height: map.height, layout: map.layout, ...(doc.limits && { limits: doc.limits }), ...(doc.speakers && { speakers: doc.speakers }) },
     level: { doc, map, seed: doc.seed, victory: 'eliminate', triggers: doc.triggers },
   };
 }
@@ -115,6 +120,7 @@ export async function loadCampaigns(dir = CAMPAIGNS_DIR): Promise<LoadedCampaign
     const defaults = readLimits(json.limits, limitWarnings);
     for (const w of limitWarnings) warn(`${id}/campaign.json: ${w}`);
     const media = parseCampaignMedia(json);
+    const ids: string[] = [];
     for (const levelId of Array.isArray(json.maps) ? json.maps.map(text) : []) {
       if (!CAMPAIGN_ID.test(levelId) || levels.has(`${id}/${levelId}`)) {
         warn(`${id}: map "${levelId}" is skipped (bad or repeated id).`);
@@ -123,6 +129,8 @@ export async function loadCampaigns(dir = CAMPAIGNS_DIR): Promise<LoadedCampaign
       const file = await readJson(resolve(dir, id, 'maps', `${levelId}.json`));
       const parsed = file && readLevel(id, levelId, file, defaults);
       if (!parsed) continue;
+      parsed.level.campaign = { level: levelId, levels: ids };
+      ids.push(levelId);
       levels.set(`${id}/${levelId}`, parsed.level);
       list.push({ ...parsed.info, ...media.levels[levelId] });
     }
@@ -145,6 +153,12 @@ let cache: LoadedCampaigns = { info: [], levels: new Map() };
 export async function refreshCampaigns(dir = CAMPAIGNS_DIR): Promise<LoadedCampaigns> {
   return (cache = await loadCampaigns(dir));
 }
+
+/** The usable levels' ids of a loaded campaign, in play order (a copy), or undefined for an unknown campaign. */
+export const campaignLevelIds = (campaign: string): string[] | undefined => {
+  const first = cache.levels.get(`${campaign}/${cache.info.find((c) => c.id === campaign)?.levels[0]?.id}`);
+  return first?.campaign ? [...first.campaign.levels] : undefined;
+};
 
 export const campaignLevel = (campaign: string, level: string): CampaignLevel | undefined => cache.levels.get(`${campaign}/${level}`);
 

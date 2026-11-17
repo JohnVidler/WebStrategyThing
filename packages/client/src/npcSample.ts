@@ -1,0 +1,2 @@
+/** Dev-only sample for trying NPC speakers: one with the CRT static (no portrait), one whose picture does not exist (falls back to static), then narration. */
+export const NPC_SAMPLE = '[say Command]Commander, this is Command. [wait 1s]We have a visitor.\n\n[say Mara missing-portrait.png]Mara here. [play ui.confirm]That picture is not in the campaign, so you see static.\n\n[say]Back to plain narration.';

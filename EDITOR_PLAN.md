@@ -18,7 +18,7 @@ Implementation started 2026-11-16. One coordinating session hands each work pack
 | M3 | Placing objects, factions, regions, markers | **done in code 2026-11-17** (`objectTools.ts` mouse model, `inspector.ts` factions and selection panels, `scatter.ts`, palette sections; typecheck clean, client tests pass; never seen in a browser, see TODO.md; faction colours on the map itself and level classes in the palette are left) |
 | M4 | Play-test loop | **done in code 2026-11-17** (Test button, `server/src/devTestLevels.ts`, `?test=<id>`; server tests pass; not seen in a browser; test options and mission log not done) |
 | M5b | Mission runtime: director, triggers, objectives, win and lose | **first slice done 2026-11-16** (engine and server; headless tests; no client UI; cutscenes, cues and the Dev Options Mission tab are left; see its PROGRESS entry) |
-| M6 | Triggers tab, strings tab, client host parameters | **done in code 2026-11-17** (`leveleditor/triggersPage.ts`, `stringsPage.ts`, `missionScript.ts`, `missionCheck.ts`, `rename.ts`, `pick.ts`; client flow code takes a host; mission API pages; logic tested, UI never seen in a browser; see TODO.md. Left: portraits; the script is one editor with the selected trigger as the cursor, not one editor per trigger) |
+| M6 | Triggers tab, strings tab, client host parameters | **done in code 2026-11-17** (`leveleditor/triggersPage.ts`, `stringsPage.ts`, `missionScript.ts`, `missionCheck.ts`, `rename.ts`, `pick.ts`; client flow code takes a host; mission API pages; logic tested, UI never seen in a browser; see TODO.md. Portraits: done in code 2026-11-17 (see Remaining work); the script is one editor with the selected trigger as the cursor, not one editor per trigger) |
 | M3b | Level classes, locks, part limits | **done in code 2026-11-17** (engine, server and client enforcement and tests pass; Level rules tab section, level classes in the palette and the Designer's badges, locks and limits never seen in a browser, see TODO.md; count caps and campaign-wide defaults done 2026-11-17 (UI not seen in a browser); left: weather part of the tab, campaign pane showing defaults; see its PROGRESS entry) |
 | M3e | Level settings: weather, time of day, light range, fog, seed, unit cap, victory and defeat presets | **done in code 2026-11-17** (engine format and game, server, client sync, dev command and the editor group all tested; the editor group and its dual sliders never seen in a browser, see TODO.md; left: the weather preview in the editor) |
 | M3c | Library, deck, campaign designs | **done in code 2026-11-17** (design file v3 with deck flag, library and deck panel, `DesignStore` takes a store, campaign stores with level-class versions, parking, save and move to library, briefing start choice and picker, reset offers clearing designs; engine and client tests pass; nothing seen in a browser, see TODO.md; see its PROGRESS entry) |
@@ -33,10 +33,10 @@ Implementation started 2026-11-16. One coordinating session hands each work pack
 **Remaining work (2026-11-17):**
 
 - Browser verification pass of everything marked "not seen in a browser" (`TODO.md`).
-- M8: rebuild the storyline levels in the editor (First Steps first); end-of-campaign screen, campaign music and briefing images.
+- M8: rebuild the storyline levels in the editor (First Steps first); end-of-campaign screen, campaign music and briefing images. Campaign branching (`next(L_X)`, 2026-11-17) is done in code: see `docs/level-format.md` "Choosing the next level".
 - Faction colours on the map: **done in code 2026-11-17** (`setOwnerColours` seam, `welcome.colours`; not seen in a browser).
 - M7: POI `Seen` event and edge arrow (overlays and effect/sound/music cues done in code 2026-11-17).
-- M6: showing portraits in the dialogue box (the id is stored; per-trigger editor done in code 2026-11-17).
+- M6: NPC comms and portraits **done in code 2026-11-17** (`comms` / `commsWait`, speaker table, `[say Name pic]` briefing speakers, CRT static fallback; not seen in a browser). Showing portraits in the cutscene `say` box is not done (say shows speaker and text only).
 - M3b: count caps per part kind and campaign-wide limits.
 - Right-pane treatment. (Weather preview done in code too.) (Arrow nudge, region and path dragging done in code 2026-11-17, not seen in a browser.)
 

@@ -18,7 +18,7 @@ campaigns/
 | `order` | Sort position in the list (lower first; ties by name). Default 100 |
 | `summary` | One line under the name in the list |
 | `story` | Paragraphs shown on the campaign's own page |
-| `maps` | Map ids **in play order**. Levels are unlocked one after another; a missing map file is skipped with a warning |
+| `maps` | Map ids **in play order**. Winning a level unlocks the next one in this order, unless the level's script chooses another with `next(L_<LEVEL>)` (see Branching below); a missing map file is skipped with a warning |
 | `epilogue` | Optional. Up to 20 paragraphs (2000 characters each) shown on the end-of-campaign screen after the last level is won |
 | `music` | Optional. A music track id (the file name the server lists at `/api/v1/music`); plays on the campaign's screens and levels. An id the server does not list is ignored |
 | `levels` | Optional. `{ "<level id>": { "image": "cover.png", "music": "track.mp3" } }`: a briefing picture and music for one level (the level's music wins over the campaign's) |
@@ -48,4 +48,21 @@ The files were converted from the older map format (a layout and a seed, with th
 
 The levels are also offered as multiplayer maps (behind an alpha option); there only the terrain and weather of a level are used, and the room places its own bases, fields and scenery as for any map.
 
-Progress (the furthest level reached in each campaign) is saved in the player's browser, not on the server.
+## Branching
+
+A level's script can choose which level follows it, so a campaign need not be a straight line. `next(L_<LEVEL>)` names a level of the same campaign (`L_` plus its file name in capitals, runs of other characters as one underscore: `02-rescue` is `L_02_RESCUE`), `next(END)` finishes the campaign after this level, and `next(DEFAULT)` goes back to the order in `maps`. Call it any time before `win()`; the last call wins. For example, set the usual successor in `Start` and change it in a trigger that sees the level go badly:
+
+```
+on(Start, () => {
+  next(L_03_ASSAULT);
+});
+on(Destroyed, { unit: U_PRISONER }, () => {
+  next(L_03_RESCUE);
+});
+```
+
+A level with no `next` call follows the order, and the last level in `maps` ends the campaign. Every level should be reachable: the level editor's campaign pane warns about a `next` target that is not in the campaign and about a level no script or order leads to (a heuristic: a script that calls `next` is taken to decide every ending itself; add `next(DEFAULT)` to keep the order as one of its ways on). Details are in `docs/level-format.md`.
+
+## Progress
+
+Progress is saved in the player's browser, not on the server, by level id: the levels won, the levels that are open (the first, and every level a win led to) and whether the campaign was finished. A level no win has led to shows as "Not reached" in the campaign overview. Progress saved before branching existed (a count of levels won in order) is still read, as "the first N levels are won and the next is open", and written in the new form after the next win.

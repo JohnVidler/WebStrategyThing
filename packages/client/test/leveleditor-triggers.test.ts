@@ -287,13 +287,13 @@ describe('one trigger at a time', () => {
 describe('string portraits', () => {
   it('sets, keeps and clears a portrait id; a bad id is not stored', () => {
     let doc = addString(newLevel(40, 40), 'hello', 'Ana', 'Hi');
-    doc = setString(doc, 'hello', { portrait: 'ana.happy' });
-    expect(doc.strings.hello.portrait).toBe('ana.happy');
-    expect(stringRows(doc)[0].portrait).toBe('ana.happy');
-    expect(setString(doc, 'hello', { text: 'Hello' }).strings.hello.portrait).toBe('ana.happy'); // other edits keep it
-    expect(setString(doc, 'hello', { portrait: 'bad id' }).strings.hello.portrait).toBeUndefined(); // the page refuses it first; the rule never stores one
+    doc = setString(doc, 'hello', { portrait: 'ana.png' });
+    expect(doc.strings.hello.portrait).toBe('ana.png');
+    expect(stringRows(doc)[0].portrait).toBe('ana.png');
+    expect(setString(doc, 'hello', { text: 'Hello' }).strings.hello.portrait).toBe('ana.png'); // other edits keep it
+    expect(setString(doc, 'hello', { portrait: 'https://x.example/a.png' }).strings.hello.portrait).toBeUndefined(); // the page refuses it first; the rule never stores one
     expect(setString(doc, 'hello', { portrait: '' }).strings.hello.portrait).toBeUndefined();
     const back = parseLevel(JSON.parse(serialiseLevel(doc))).doc!;
-    expect(back.strings.hello.portrait).toBe('ana.happy');
+    expect(back.strings.hello.portrait).toBe('ana.png');
   });
 });

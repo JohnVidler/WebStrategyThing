@@ -1,13 +1,13 @@
 import { randomBytes } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { parseLevel, serialiseLevel } from '@wst/engine';
-import { readLevel, type CampaignLevel } from './campaign';
+import { CAMPAIGN_ID, parseLevel, serialiseLevel } from '@wst/engine';
+import { campaignLevelIds, readLevel, type CampaignLevel } from './campaign';
 import { devToolsEnabled } from './devTools';
 
 /**
  * Dev-only play-test endpoint for the level editor's Test button:
  *
- *   POST <root>/dev/test-levels   { text } (the level document as JSON text) -> { id, warnings }
+ *   POST <root>/dev/test-levels   { text, campaign?, level? } (the level document as JSON text; the campaign and level it is being edited as, if any) -> { id, warnings }
  *
  * The document goes through the engine parser and is kept in memory under a random id (a handful at most, each expiring
  * after TEST_TTL_MS without use). A campaign room whose campaign id is TEST_CAMPAIGN and whose level is that id plays it.
@@ -99,7 +99,7 @@ function refuse(req: IncomingMessage, res: ServerResponse, status: number, body:
 }
 
 /** Keeps a parsed document and returns its id; the oldest is dropped when the store is full. */
-export function keepTestLevel(text: string, now: number = Date.now()): { id: string; warnings: string[] } | { status: number; error: string; errors?: string[] } {
+export function keepTestLevel(text: string, now: number = Date.now(), within?: { campaign?: string; level?: string }): { id: string; warnings: string[] } | { status: number; error: string; errors?: string[] } {
   let json: unknown;
   try {
     json = JSON.parse(text);
@@ -111,6 +111,9 @@ export function keepTestLevel(text: string, now: number = Date.now()): { id: str
   const id = randomBytes(6).toString('hex');
   const made = readLevel(TEST_CAMPAIGN, id, JSON.parse(serialiseLevel(parsed.doc)) as Record<string, unknown>);
   if (!made) return { status: 422, error: 'The level cannot be used' };
+  // A level being edited inside a campaign knows its siblings, so `next(L_X)` works in the test room (a bad or unknown campaign just means none).
+  const levels = within?.campaign && CAMPAIGN_ID.test(within.campaign) ? campaignLevelIds(within.campaign) : undefined;
+  if (levels) made.level.campaign = { level: within?.level && CAMPAIGN_ID.test(within.level) ? within.level : id, levels };
   sweep(now);
   while (kept.size >= MAX_TEST_LEVELS) kept.delete(kept.keys().next().value as string);
   kept.set(id, { level: made.level, expires: now + TEST_TTL_MS });
@@ -159,14 +162,17 @@ export function handleDevTestLevels(
   req.on('end', () => {
     if (failed) return;
     let text: unknown;
+    let within: { campaign?: string; level?: string } = {};
     try {
       const body: unknown = JSON.parse(Buffer.concat(chunks).toString('utf8'));
       text = body && typeof body === 'object' ? (body as Record<string, unknown>).text : undefined;
+      const rec = body && typeof body === 'object' ? (body as Record<string, unknown>) : {};
+      within = { campaign: typeof rec.campaign === 'string' ? rec.campaign : undefined, level: typeof rec.level === 'string' ? rec.level : undefined };
     } catch {
       return reply(res, 400, { error: 'Not JSON' });
     }
     if (typeof text !== 'string') return reply(res, 400, { error: 'text must be a string' });
-    const result = keepTestLevel(text, (options.now ?? Date.now)());
+    const result = keepTestLevel(text, (options.now ?? Date.now)(), within);
     if ('id' in result) reply(res, 201, result);
     else reply(res, result.status, { error: result.error, ...(result.errors && { errors: result.errors }) });
   });

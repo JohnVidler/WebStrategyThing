@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseBriefingScript, plainBriefing } from '../src/level/briefingScript';
+import { briefingBlocks, briefingLength, parseBriefingScript, plainBriefing } from '../src/level/briefingScript';
 
 describe('briefing script', () => {
   it('splits text, waits and sounds in order and hides the tags', () => {
@@ -51,5 +51,41 @@ describe('briefing script', () => {
     expect(parseBriefingScript(['A', '[wait 1s]', 'B']).steps.filter((s) => s.kind === 'para')).toHaveLength(1);
     expect(parseBriefingScript(['[wait 1s]A']).steps.map((s) => s.kind)).toEqual(['wait', 'text']);
     expect(parseBriefingScript(['A', '', 'B']).steps.filter((s) => s.kind === 'para')).toHaveLength(1);
+  });
+
+  it('reads a speaker tag with a name, a portrait, no portrait, and the narrator again', () => {
+    const steps = (t: string[], sp?: Record<string, string>) => parseBriefingScript(t, sp);
+    expect(steps(['[say Mara mara.png]Hello']).steps).toEqual([{ kind: 'speaker', name: 'Mara', portrait: 'mara.png' }, { kind: 'text', text: 'Hello' }]);
+    expect(steps(['[say Major Kay kay.webp]Hi']).steps[0]).toEqual({ kind: 'speaker', name: 'Major Kay', portrait: 'kay.webp' });
+    expect(steps(['[say Mara]Hi'], { Mara: 'table.png' }).steps[0]).toEqual({ kind: 'speaker', name: 'Mara', portrait: 'table.png' });
+    expect(steps(['[say Mara]Hi']).steps[0]).toEqual({ kind: 'speaker', name: 'Mara' });
+    expect(steps(['[say]Hi']).steps[0]).toEqual({ kind: 'speaker', name: '' });
+    expect(steps(['[SAY Dr. Smith]x']).problems).toEqual([]);
+  });
+
+  it('rejects an address or path as a portrait with a problem, keeping the speaker', () => {
+    for (const bad of ['https://evil.example/a.png', '../a.png', 'a/b.png', 'x.svg', 'data:image/png;base64,AA']) {
+      const r = parseBriefingScript([`[say Mara ${bad}]Hi`]);
+      expect(r.problems).toHaveLength(1);
+      expect(r.steps[0]).toEqual({ kind: 'speaker', name: 'Mara' });
+    }
+    expect(parseBriefingScript(['[dance]x']).problems[0]).toContain('use wait, play or say');
+  });
+
+  it('builds speaker blocks and stays backwards compatible', () => {
+    const story = ['Intro line.', '[say Mara m.png]Welcome.', 'Second.[wait 1s]Third.', '[say Joe]Hey.', '[say]Back to narration.'];
+    expect(briefingBlocks(story)).toEqual([
+      { speaker: '', paragraphs: ['Intro line.'] },
+      { speaker: 'Mara', portrait: 'm.png', paragraphs: ['Welcome.', 'Second.', 'Third.'] },
+      { speaker: 'Joe', paragraphs: ['Hey.'] },
+      { speaker: '', paragraphs: ['Back to narration.'] },
+    ]);
+    expect(briefingBlocks(['A', 'B[wait 1s]C'])).toEqual([{ speaker: '', paragraphs: ['A', 'B', 'C'] }]);
+    expect(plainBriefing(story)).toEqual(['Intro line.', 'Welcome.', 'Second.', 'Third.', 'Hey.', 'Back to narration.']);
+  });
+
+  it('measures text and waits for comms lengths', () => {
+    expect(briefingLength('Hello [wait 2s]there[play x]')).toEqual({ chars: 11, waitMs: 2000 });
+    expect(briefingLength('[bad tag]plain')).toEqual({ chars: 5, waitMs: 0 });
   });
 });

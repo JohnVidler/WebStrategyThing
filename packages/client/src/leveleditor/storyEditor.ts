@@ -8,12 +8,16 @@ import { readTag } from '@wst/engine';
 export interface StoryEditorOptions {
   /** Sound event tags to suggest and to check `[play x]` against; empty (not loaded yet) means anything is accepted. */
   soundTags: () => readonly string[];
+  /** Speaker names to suggest after `[say ` (the level's speakers and factions). */
+  speakers?: () => readonly string[];
 }
+
+export { NPC_SAMPLE } from '../npcSample';
 
 const esc = (s: string) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]!);
 const MAX_SUGGESTIONS = 8;
 const WAIT_SUGGESTIONS = ['0.5s', '1s', '2s', '3s', '5s'];
-const COMMANDS = ['wait', 'play'];
+const COMMANDS = ['wait', 'play', 'say'];
 
 /** The text as highlighted HTML (same characters in the same places, so it lines up with the textarea). */
 export function highlightStory(text: string, sounds: readonly string[]): string {
@@ -27,9 +31,11 @@ export function highlightStory(text: string, sounds: readonly string[]): string 
     if (m[0] === '[[') cls = 'le-hl-lit';
     else if (m[1] === undefined) cls = 'le-hl-bad';
     else {
-      const step = readTag(m[1]);
+      const warned: string[] = [];
+      const step = readTag(m[1], undefined, warned);
       const cmd = m[1].trim().split(/\s+/)[0]?.toLowerCase();
       if (typeof step === 'string') cls = 'le-hl-bad';
+      else if (step.kind === 'speaker') cls = warned.length ? 'le-hl-warn' : 'le-hl-say';
       else if (step.kind === 'play') cls = sounds.length === 0 || sounds.includes(step.sound) ? 'le-hl-play' : 'le-hl-warn';
       else cls = cmd === 'wait' ? 'le-hl-wait' : 'le-hl-bad';
     }
@@ -47,7 +53,7 @@ interface Completion {
 }
 
 /** What could be completed at the caret, or undefined when the caret is not inside an open tag. */
-export function completionAt(text: string, caret: number, sounds: readonly string[]): Completion | undefined {
+export function completionAt(text: string, caret: number, sounds: readonly string[], speakers: readonly string[] = []): Completion | undefined {
   const before = text.slice(0, caret);
   const open = before.lastIndexOf('[');
   if (open < 0 || before.indexOf(']', open) >= 0 || before[open - 1] === '[') return undefined;
@@ -66,6 +72,12 @@ export function completionAt(text: string, caret: number, sounds: readonly strin
     const inside = sounds.filter((s) => !s.toLowerCase().startsWith(a) && s.toLowerCase().includes(a));
     const items = [...starts, ...inside].filter((s) => s !== arg).slice(0, MAX_SUGGESTIONS);
     return items.length ? { from, items, close: true } : undefined;
+  }
+  if (cmd === 'say') {
+    // Only the name is completed (the portrait is an image file name the author knows).
+    const a = arg.toLowerCase();
+    const items = speakers.filter((s) => s.toLowerCase().startsWith(a) && s !== arg).slice(0, MAX_SUGGESTIONS);
+    return items.length ? { from, items, close: false } : undefined;
   }
   if (cmd === 'wait') {
     const items = WAIT_SUGGESTIONS.filter((s) => s.startsWith(arg.toLowerCase()) && s !== arg);
@@ -129,7 +141,7 @@ export function richStoryEditor(textarea: HTMLTextAreaElement, options: StoryEdi
   };
   const update = (): void => {
     draw();
-    const c = completionAt(textarea.value, textarea.selectionStart, options.soundTags());
+    const c = completionAt(textarea.value, textarea.selectionStart, options.soundTags(), options.speakers?.() ?? []);
     if (c && textarea.selectionStart === textarea.selectionEnd) open(c);
     else close();
   };

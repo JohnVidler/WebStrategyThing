@@ -26,9 +26,13 @@ import { mountTriggers, type TriggersHandle } from './triggersPage';
 import type { PageHandle } from './pageKit';
 import { ClassDesigner } from './classDesigner';
 import { openCampaignPane } from './campaignPane';
+import { parseCampaignText } from './campaignEdit';
+import { setCampaignContext } from './missionCheck';
 import { drawRulesTab, syncClassPalette, type RulesHost } from './rulesTab';
 import { playBriefing, type BriefingPlayback } from '../briefingPlayer';
-import { richStoryEditor } from './storyEditor';
+import { portraitUrl } from '../portraitBox';
+import { NPC_SAMPLE, richStoryEditor } from './storyEditor';
+import { speakerNames } from './strings';
 import { EditorSession, linesOf, paragraphsOf, textOfLines, textOfParagraphs, withBriefing } from './session';
 import { browserFileHost, FileStore } from './store';
 import { TerrainStroke, type TerrainBrush, type TerrainToolId } from './strokes';
@@ -490,6 +494,7 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
     doc: () => session.doc,
     commit: (next: Parameters<EditorSession['commit']>[0]) => commit(next),
     notice,
+    portraitUrl: (ref: string | undefined) => portraitUrl(ref, apiBase, serverId ? splitRef(serverId)?.campaign : undefined),
   };
   const triggers: TriggersHandle = mountTriggers({
     ...pageHost,
@@ -528,7 +533,7 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
       <label class="block">Description (static text on the campaign menu)<input id="le-b-desc" maxlength="300" value="${esc(session.doc.meta.description ?? "")}" /></label>
       <label class="block">Story <small class="muted">typed out before the mission: <code>[wait 2s]</code> <code>[play ui.confirm]</code> <code>[[</code> = literal bracket; blank line = new paragraph; <code>[wait]</code> also starts a new paragraph. Type <code>[</code> for suggestions.</small><textarea id="le-b-story" rows="8">${esc(textOfParagraphs(briefing.story))}</textarea></label>
       <p class="muted" id="le-b-problems"></p>
-      <div class="le-row"><button id="le-b-preview" data-sound="menu.click">Preview briefing</button></div>
+      <div class="le-row"><button id="le-b-preview" data-sound="menu.click">Preview briefing</button><button id="le-b-npc" data-sound="menu.click" title="Dev: adds a sample conversation with and without portraits to the story, to try the NPC briefing">Insert NPC sample</button></div>
       <label class="block">Objectives (one per line)<textarea id="le-b-objectives" rows="4">${esc(textOfLines(briefing.objectives))}</textarea></label>
       <label class="block">Tips (one per line)<textarea id="le-b-tips" rows="4">${esc(textOfLines(briefing.tips))}</textarea></label>
     </div>`;
@@ -543,7 +548,13 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
     // animated (Reduce motion does not apply: the point is to test timings). It sits in a fixed-size modal that
     // scrolls as the text types in; Continue (the in-game "Begin mission" button) just closes it.
     const problems = q('le-b-problems');
-    richStoryEditor(q<HTMLTextAreaElement>('le-b-story'), { soundTags: () => sound.tags() });
+    richStoryEditor(q<HTMLTextAreaElement>('le-b-story'), { soundTags: () => sound.tags(), speakers: () => speakerNames(session.doc) });
+    q('le-b-npc').onclick = () => {
+      const area = q<HTMLTextAreaElement>('le-b-story');
+      area.value = `${area.value.trimEnd()}${area.value.trim() ? '\n\n' : ''}${NPC_SAMPLE}`;
+      area.dispatchEvent(new Event('input', { bubbles: true }));
+      area.dispatchEvent(new Event('change', { bubbles: true }));
+    };
     const check = () => (problems.textContent = parseBriefingScript(paragraphsOf(v('le-b-story'))).problems.join(' '));
     check();
     page.querySelector('#le-b-story')!.addEventListener('input', check);
@@ -578,6 +589,8 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
       preview?.stop();
       preview = playBriefing(text, paragraphsOf(v('le-b-story')), {
         instant: false,
+        speakers: session.doc.speakers,
+        portraitUrl: (ref) => portraitUrl(ref, apiBase, serverId ? splitRef(serverId)?.campaign : undefined),
         onProgress: () => {
           if (atBottom()) scroll.scrollTop = scroll.scrollHeight;
         },
@@ -649,6 +662,25 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
     fileWarnings = warnings;
     changed(true);
     if (!from) clearDraft();
+    void syncCampaign();
+  };
+
+  /** Tells the script checker which campaign the level belongs to (its levels become the L_ constants of `next(...)`); read from campaign.json. */
+  const syncCampaign = async (): Promise<void> => {
+    const asked = serverId;
+    const at = asked ? splitRef(asked) : undefined;
+    let context: { level: string; levels: string[] } | undefined;
+    if (at) {
+      try {
+        const json = parseCampaignText((await server.readCampaign(at.campaign)).text);
+        if (json) context = { level: at.level, levels: json.maps };
+      } catch {
+        // No campaign information: next(L_...) then reports an unknown name, which is true as far as the editor can tell.
+      }
+    }
+    if (asked !== serverId) return;
+    setCampaignContext(context);
+    refresh();
   };
 
   /**
@@ -680,6 +712,7 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
 
   const afterSave = (ref: string, what: string): void => {
     serverId = ref;
+    void syncCampaign();
     fileId = undefined;
     session.markSaved();
     clearDraft();
@@ -842,7 +875,7 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
     flushPages();
     const tab = window.open('', '_blank');
     server
-      .playTest(session.doc)
+      .playTest(session.doc, serverId)
       .then((id) => {
         const params = new URLSearchParams({ mode: 'campaign', test: id });
         if ((q('le-test-fog') as HTMLInputElement).checked) params.set('fog', 'off');

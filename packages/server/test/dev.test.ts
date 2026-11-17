@@ -495,6 +495,72 @@ describe('mission developer commands (campaign levels)', () => {
     expect(parseClientMessage({ t: 'dev', cmd: { kind: 'missionChoice', choice: 7 } })).not.toBeNull();
   });
 
+  it('raise a hint banner and a choice prompt from free text, validated and capped', () => {
+    const { run, last, socket } = mission('script');
+    const cues = () => socket.messages.filter((m) => m.t === 'missionState' || m.t === 'cues' || m.t === 'cue');
+    run({ kind: 'missionHint', text: 'Try this first', ticks: 30 });
+    expect(last('devNote')).toMatchObject({ ok: true });
+    run({ kind: 'missionAsk', prompt: 'Which way?', options: ['Left', 'Right', 'Up'] });
+    expect(last('devNote')).toMatchObject({ ok: true });
+    expect(JSON.stringify(socket.messages)).toContain('Try this first');
+    expect(JSON.stringify(socket.messages)).toContain('Which way?');
+    expect(cues().length).toBeGreaterThan(0);
+    run({ kind: 'missionAsk', prompt: 'One?', options: ['Only'] } as DevCommand);
+    expect(last('devNote')).toMatchObject({ ok: false });
+    const ok = { t: 'dev', cmd: { kind: 'missionAsk', prompt: 'P', options: ['a', 'b', 'c', 'd'] } };
+    expect(parseClientMessage(ok)).not.toBeNull();
+    for (const cmd of [
+      { kind: 'missionHint', text: '', ticks: 10 },
+      { kind: 'missionHint', text: 'x'.repeat(401), ticks: 10 },
+      { kind: 'missionHint', text: 'a', ticks: 6001 },
+      { kind: 'missionHint', text: 'a', ticks: -1 },
+      { kind: 'missionHint', text: 'a', ticks: 1.5 },
+      { kind: 'missionHint', text: 5, ticks: 10 },
+      { kind: 'missionAsk', prompt: 'P', options: ['a'] },
+      { kind: 'missionAsk', prompt: 'P', options: ['a', 'b', 'c', 'd', 'e'] },
+      { kind: 'missionAsk', prompt: 'P', options: ['a', ''] },
+      { kind: 'missionAsk', prompt: 'P', options: ['a', 'x'.repeat(61)] },
+      { kind: 'missionAsk', prompt: 'P', options: ['a', 3] },
+      { kind: 'missionAsk', prompt: '', options: ['a', 'b'] },
+      { kind: 'missionAsk', prompt: 'P', options: 'ab' },
+    ]) expect(parseClientMessage({ t: 'dev', cmd }), JSON.stringify(cmd)).toBeNull();
+  });
+
+  it('raise bottom and modal comms messages with and without a portrait, validated, and refused without dev tools or a mission', () => {
+    const { run, last, socket, match } = mission('script');
+    const comms = () => socket.messages.filter((m) => m.t === 'cue' && (m as { cue: { kind: string } }).cue.kind === 'comms') as unknown as { cue: { mode: string; speaker: string; portrait?: string; text: string } }[];
+    run({ kind: 'missionComms', mode: 'bottom', speaker: 'Mara', text: 'Hello [wait 1s]there', portrait: 'mara.png', ticks: 10 });
+    expect(last('devNote')).toMatchObject({ ok: true });
+    expect(comms().at(-1)!.cue).toMatchObject({ mode: 'bottom', speaker: 'Mara', portrait: 'mara.png', text: 'Hello [wait 1s]there' });
+    ticks(match, 12);
+    run({ kind: 'missionComms', mode: 'modal', speaker: 'Command', text: 'No picture', portrait: '', ticks: 0 });
+    expect(last('devNote')).toMatchObject({ ok: true });
+    expect(comms().at(-1)!.cue.mode).toBe('modal');
+    expect(comms().at(-1)!.cue.portrait).toBeUndefined();
+    const base = { kind: 'missionComms', mode: 'bottom', speaker: 'A', text: 'x', portrait: '', ticks: 10 };
+    expect(parseClientMessage({ t: 'dev', cmd: base })).not.toBeNull();
+    for (const bad of [{ mode: 'side' }, { text: '' }, { text: 'x'.repeat(401) }, { speaker: 'x'.repeat(49) }, { portrait: 'https://evil.example/a.png' }, { portrait: '../a.png' }, { portrait: 'plain' }, { ticks: -1 }, { ticks: 6001 }, { ticks: 1.5 }, { speaker: 5 }])
+      expect(parseClientMessage({ t: 'dev', cmd: { ...base, ...bad } }), JSON.stringify(bad)).toBeNull();
+    const off = mission('script', false);
+    off.run({ kind: 'missionComms', mode: 'bottom', speaker: 'Nope', text: 'Nope', portrait: '', ticks: 10 });
+    expect(JSON.stringify(off.socket.messages)).not.toContain('Nope');
+    const bare = startMatch(true);
+    bare.run({ kind: 'missionComms', mode: 'bottom', speaker: 'A', text: 'Hi', portrait: '', ticks: 10 });
+    expect(bare.last('devNote')).toMatchObject({ ok: false });
+  });
+
+  it('refuse the hint and prompt commands without dev tools and without a mission', () => {
+    const off = mission('script', false);
+    off.run({ kind: 'missionHint', text: 'Nope', ticks: 10 });
+    off.run({ kind: 'missionAsk', prompt: 'Nope?', options: ['a', 'b'] });
+    expect(JSON.stringify(off.socket.messages)).not.toContain('Nope');
+    const { run, last } = startMatch(true);
+    run({ kind: 'missionHint', text: 'Hi', ticks: 10 });
+    expect(last('devNote')).toMatchObject({ ok: false });
+    run({ kind: 'missionAsk', prompt: 'Hi?', options: ['a', 'b'] });
+    expect(last('devNote')).toMatchObject({ ok: false });
+  });
+
   it('control a computer faction\'s AI from the Mission tab, and refuse a faction with none', () => {
     const { run, last } = mission('script');
     run({ kind: 'missionAi', slot: 2, action: 'off' });
@@ -505,6 +571,72 @@ describe('mission developer commands (campaign levels)', () => {
     for (const cmd of [{ kind: 'missionAi', slot: 0, action: 'on' }, { kind: 'missionAi', slot: 2, action: 'wake' }, { kind: 'missionAi', slot: 2, action: 'attack', x: -1, y: 4 }, { kind: 'missionAi', slot: 2, action: 'attack' }]) {
       expect(parseClientMessage({ t: 'dev', cmd }), JSON.stringify(cmd)).toBeNull();
     }
+  });
+
+  it('set the level the campaign goes to (Next level row), refuse others, and report it with the win', () => {
+    const inCampaign = () => {
+      const parsed = readLevel('c', 'one', levelDoc('script'))!;
+      parsed.level.campaign = { level: 'one', levels: ['one', 'two', 'three'] };
+      const match = new Match({ mode: 'campaign', level: parsed.level, devTools: true });
+      const socket = new FakeSocket();
+      match.join(asSocket(socket));
+      ticks(match, 65);
+      const run = (cmd: DevCommand) => {
+        match.receive(asSocket(socket), { t: 'dev', cmd });
+        ticks(match, 1);
+      };
+      const last = (t: string) => socket.messages.filter((m) => m.t === t).at(-1);
+      return { match, run, last };
+    };
+    const a = inCampaign();
+    a.run({ kind: 'missionNext', mode: 'level', level: 'three' });
+    expect(a.last('devNote')).toMatchObject({ ok: true });
+    a.run({ kind: 'missionNext', mode: 'level', level: 'one' });
+    expect(a.last('devNote')).toMatchObject({ ok: false });
+    a.run({ kind: 'missionNext', mode: 'level', level: 'nowhere' });
+    expect(a.last('devNote')).toMatchObject({ ok: false });
+    a.run({ kind: 'missionFire', trigger: 'finish' });
+    ticks(a.match, 6);
+    expect(a.last('matchOver')).toMatchObject({ winner: 1, next: 'three' });
+    const b = inCampaign();
+    b.run({ kind: 'missionNext', mode: 'end' });
+    b.run({ kind: 'missionFire', trigger: 'finish' });
+    ticks(b.match, 6);
+    expect(b.last('matchOver')).toMatchObject({ next: '' });
+    const c = inCampaign();
+    c.run({ kind: 'missionNext', mode: 'end' });
+    c.run({ kind: 'missionNext', mode: 'default' });
+    c.run({ kind: 'missionFire', trigger: 'finish' });
+    ticks(c.match, 6);
+    expect(c.last('matchOver')).toMatchObject({ next: 'two' });
+    // Outside a campaign (an ordinary level run) there is nothing to set and nothing is reported.
+    const d = mission('script');
+    d.run({ kind: 'missionNext', mode: 'end' });
+    expect(d.last('devNote')).toMatchObject({ ok: false });
+    d.run({ kind: 'missionFire', trigger: 'finish' });
+    ticks(d.match, 6);
+    expect(d.last('matchOver')).not.toHaveProperty('next');
+    const off = (() => {
+      const parsed = readLevel('c', 'one', levelDoc('script'))!;
+      parsed.level.campaign = { level: 'one', levels: ['one', 'two'] };
+      const match = new Match({ mode: 'campaign', level: parsed.level, devTools: false });
+      const socket = new FakeSocket();
+      match.join(asSocket(socket));
+      ticks(match, 65);
+      match.receive(asSocket(socket), { t: 'dev', cmd: { kind: 'missionNext', mode: 'end' } });
+      ticks(match, 1);
+      return socket.messages.filter((m) => m.t === 'devNote').at(-1);
+    })();
+    expect(off).toMatchObject({ ok: false });
+    for (const cmd of [
+      { kind: 'missionNext', mode: 'level', level: '' },
+      { kind: 'missionNext', mode: 'level', level: 'a/b' },
+      { kind: 'missionNext', mode: 'level', level: 'x'.repeat(41) },
+      { kind: 'missionNext', mode: 'level' },
+      { kind: 'missionNext', mode: 'sideways' },
+      { kind: 'missionNext', mode: 'level', level: 5 },
+    ]) expect(parseClientMessage({ t: 'dev', cmd }), JSON.stringify(cmd)).toBeNull();
+    expect(parseClientMessage({ t: 'dev', cmd: { kind: 'missionNext', mode: 'level', level: '02-the_bridge' } })).not.toBeNull();
   });
 
   it('are validated before they reach the match', () => {

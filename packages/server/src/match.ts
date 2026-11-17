@@ -2,6 +2,7 @@ import {
   BlueprintError,
   CUE_EFFECTS,
   CUE_SOUNDS,
+  NEXT_END,
   pickBotName,
   CommandError,
   cpuProfile,
@@ -60,7 +61,7 @@ import {
   type ObjectiveState,
 } from '@wst/engine';
 import { WebSocket } from 'ws';
-import { buildLevelRoom, HUMAN_OWNER, levelOutcome, missionResult, setUpHuman, setUpOpponent, type LevelRoom } from './levelMatch';
+import { buildLevelRoom, HUMAN_OWNER, levelOutcome, missionResult, setUpHuman, setUpOpponent, successorOf, type LevelRoom } from './levelMatch';
 import { payloadBytes, traffic } from './traffic';
 
 /** How long a disconnected player's base is kept for them to come back to. */
@@ -130,7 +131,7 @@ export interface MatchOptions {
    * Campaign mode: the level's own map definition and terrain seed (replaces `mapId`). With `doc` (a level document)
    * a campaign room builds its world, starts and opposition from it (see levelMatch.ts); without, only the map is used.
    */
-  readonly level?: { readonly map: MapDefinition; readonly seed: number; readonly doc?: LevelDoc };
+  readonly level?: { readonly map: MapDefinition; readonly seed: number; readonly doc?: LevelDoc; readonly campaign?: { readonly level: string; readonly levels: readonly string[] } };
   /** Accept the developer commands of the client's Dev Options menu (cheats). Default off: the server sets it from WST_DEV_TOOLS=1. */
   readonly devTools?: boolean;
   /** The editor's play-test: run this many game ticks (the world, bots and mission, scenes skipped) before the player sees anything. Dev tools only. */
@@ -223,7 +224,7 @@ export class Match {
     ({ seats: this.seats, foes: this.foes } = mapStarts(this.map, this.scenario));
     this.corners = this.seats.map(() => 0);
     this.started = this.single;
-    this.levelRoom = this.mode === 'campaign' && options.level?.doc ? buildLevelRoom(options.level.doc) : undefined;
+    this.levelRoom = this.mode === 'campaign' && options.level?.doc ? buildLevelRoom(options.level.doc, options.level.campaign) : undefined;
     this.sim = this.levelRoom?.build.sim ?? createMatch(options.level?.seed ?? 0x5eed, this.map, this.scenario);
     this.fog = (options.fog ?? true) && (this.levelRoom?.doc.fog ?? true);
     this.devTools = options.devTools ?? false;
@@ -910,7 +911,9 @@ export class Match {
       if (!result) return;
       this.over = true;
       const standings = sides.map((s) => s.e).sort((a, b) => Number(a.eliminated) - Number(b.eliminated) || b.score - a.score);
-      this.broadcast({ t: 'matchOver', winner: result.winners[0] ?? 0, winners: result.winners, reason: 'eliminated', standings });
+      // A win in a campaign also says where the campaign goes next (the script's choice, else the campaign's order).
+      const next = result.winners.includes(HUMAN_OWNER) ? successorOf(this.levelRoom) : undefined;
+      this.broadcast({ t: 'matchOver', winner: result.winners[0] ?? 0, winners: result.winners, reason: 'eliminated', standings, ...(next !== undefined && { next }) });
       return;
     }
     if (this.botted) {
@@ -1429,10 +1432,41 @@ export class Match {
         note(done ? `AI of faction ${cmd.slot}: ${cmd.action}.` : `Faction ${cmd.slot} has no computer player.`, done);
         return;
       }
+      case 'missionNext': {
+        const director = this.levelRoom?.director;
+        if (!director) {
+          note('This match has no mission script (only campaign levels do).', false);
+          return;
+        }
+        const done = director.setSuccessor(cmd.mode === 'level' ? cmd.level : cmd.mode === 'end' ? NEXT_END : undefined);
+        note(done ? (cmd.mode === 'level' ? `After a win the campaign goes to ${cmd.level}.` : cmd.mode === 'end' ? 'After a win the campaign ends.' : 'After a win the campaign follows its own order.') : 'That is not another level of this campaign (a level played outside a campaign has no next level).', done);
+        return;
+      }
       case 'missionChoice': {
         const director = this.levelRoom?.director;
         const done = director ? director.choose(cmd.choice) : false;
         note(done ? `Choice ${cmd.choice} made.` : director ? 'The script has no PlayerChoice trigger (or too many choices are waiting).' : 'This match has no mission script (only campaign levels do).', done);
+        return;
+      }
+      case 'missionHint':
+      case 'missionAsk': {
+        const director = this.levelRoom?.director;
+        if (!director) {
+          note('This match has no mission script (only campaign levels do).', false);
+          return;
+        }
+        const done = cmd.kind === 'missionHint' ? director.devHint(cmd.text, cmd.ticks) === 1 : director.devAsk(cmd.prompt, cmd.options) === 1;
+        note(done ? (cmd.kind === 'missionHint' ? 'Hint raised.' : 'Prompt raised.') : 'Too many cues this tick; try again.', done);
+        return;
+      }
+      case 'missionComms': {
+        const director = this.levelRoom?.director;
+        if (!director) {
+          note('This match has no mission script (only campaign levels do).', false);
+          return;
+        }
+        const done = director.devComms(cmd.speaker, cmd.text, cmd.portrait || undefined, cmd.mode === 'modal' ? 1 : 0, cmd.ticks) === 1;
+        note(done ? `Comms message raised (${cmd.mode}).` : 'Too many messages waiting; try again.', done);
         return;
       }
       case 'missionPoi': {
@@ -1525,7 +1559,8 @@ export class Match {
       }))
       .sort((a, b) => Number(a.eliminated) - Number(b.eliminated) || b.score - a.score);
     this.over = true;
-    this.broadcast({ t: 'matchOver', winner: winners[0] ?? 0, winners, reason, standings });
+    const next = this.levelRoom && winners.includes(HUMAN_OWNER) ? successorOf(this.levelRoom) : undefined;
+    this.broadcast({ t: 'matchOver', winner: winners[0] ?? 0, winners, reason, standings, ...(next !== undefined && { next }) });
   }
 
   private send(player: Player, msg: ServerMessage): void {

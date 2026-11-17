@@ -84,6 +84,7 @@ function ordered(doc: LevelDoc): unknown {
     defeat: condition(doc.defeat),
     triggers: doc.triggers,
     strings: Object.fromEntries(Object.entries(doc.strings).map(([k, s]) => [k, s.portrait ? { speaker: s.speaker, text: s.text, portrait: s.portrait } : { speaker: s.speaker, text: s.text }])),
+    ...(doc.speakers && Object.keys(doc.speakers).length > 0 && { speakers: doc.speakers }),
   };
 }
 

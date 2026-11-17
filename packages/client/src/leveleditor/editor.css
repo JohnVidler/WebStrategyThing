@@ -92,6 +92,7 @@
 .le-problems li { padding: 4px 6px; border-left: 3px solid #d9a52a; background: rgb(255 255 255 / 0.04); font-size: 12px; }
 .le-problems li.error { border-left-color: var(--bad); }
 .le-problems li.ok { border-left-color: var(--good); }
+.le-problems li.note { border-left-color: var(--accent); opacity: 0.85; }
 .le-problems li[data-x] { cursor: pointer; }
 
 .le-page { position: absolute; inset: 0; z-index: 5; overflow-y: auto; background: var(--bg); padding: 18px 20px; }
@@ -120,6 +121,7 @@
 .le-rich-in::selection { background: rgb(88 166 255 / 0.4); }
 .le-hl-wait { color: #79c0ff; }
 .le-hl-play { color: #7ee787; }
+.le-hl-say { color: #d2a8ff; }
 .le-hl-warn { color: #e3b341; text-decoration: underline dotted; }
 .le-hl-bad { color: #ff7b72; text-decoration: underline wavy; }
 .le-hl-lit { color: var(--muted); }
@@ -225,3 +227,14 @@
 /* The read-only variables above a single trigger in the Triggers editor. */
 .le-trig-editor .cm-line.le-prelude { background: rgba(255, 255, 255, 0.05); opacity: 0.7; font-style: italic; }
 .le-trig-bar [data-scope]:disabled { opacity: 0.5; }
+
+/* Strings tab: portraits (portraitBox.ts, crtStatic.ts) */
+.le-s-pbox .portrait-box { width: 36px; height: 45px; }
+.le-s-pbox { display: inline-flex; vertical-align: middle; }
+.le-s-spk { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
+.le-s-spkname { min-width: 110px; font-size: 13px; }
+.le-s-spkportrait { flex: 1; }
+.le-s-head .le-s-portrait { max-width: 150px; }
+.le-s-show { margin-top: 6px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: rgb(255 255 255 / 0.03); }
+.le-s-show[hidden] { display: none; }
+.le-s-speakers { margin: 8px 0; }

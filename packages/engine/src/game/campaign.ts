@@ -23,6 +23,8 @@ export interface CampaignLevelInfo {
   readonly limits?: { readonly chassis?: readonly string[]; readonly modules?: readonly string[]; readonly starters?: readonly string[]; readonly counts?: Readonly<Record<string, number>>; readonly designs?: number };
   /** Briefing picture: a file name served at `/campaigns/<campaign>/images/<name>` (campaign.json `levels.<id>.image`). */
   readonly image?: string;
+  /** Portrait per speaker name, for the briefing's `[say Name]` tags (the level's `speakers` table). */
+  readonly speakers?: Readonly<Record<string, string>>;
   /** Music track id for this level (campaign.json `levels.<id>.music`). */
   readonly music?: string;
 }

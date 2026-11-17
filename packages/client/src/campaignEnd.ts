@@ -11,9 +11,11 @@ export interface EndScreen {
   readonly stats: readonly string[];
 }
 
-export function endScreen(c: CampaignInfo): EndScreen {
+/** `completed` is how many levels the player won; a campaign with branches may be finished having played fewer than it has (the default is all of them). */
+export function endScreen(c: CampaignInfo, completed: number = c.levels.length): EndScreen {
   const paragraphs = c.epilogue?.length ? c.epilogue : [`You have completed ${c.name}.`];
-  return { paragraphs, stats: [`${c.levels.length} ${c.levels.length === 1 ? 'level' : 'levels'} completed`] };
+  const of = completed < c.levels.length ? ` of ${c.levels.length}` : '';
+  return { paragraphs, stats: [`${completed}${of} ${c.levels.length === 1 ? 'level' : 'levels'} completed`] };
 }
 
 /** The track id for a campaign level (its own, else the campaign's), or undefined for the usual music. `known` are the ids the music player has. */

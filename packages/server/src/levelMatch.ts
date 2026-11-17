@@ -6,6 +6,8 @@ import {
   defineClassOnce,
   DRONE_PRESETS,
   MissionDirector,
+  NEXT_END,
+  type MissionCampaign,
   scheduleDropAt,
   setUpPlayer,
   STARTER_CLASSES,
@@ -58,12 +60,12 @@ export function ownersOf(doc: LevelDoc): Map<number, number> {
 }
 
 /** Builds the world of a level (nothing is stepped) and sorts its factions. */
-export function buildLevelRoom(doc: LevelDoc): LevelRoom {
+export function buildLevelRoom(doc: LevelDoc, campaign?: MissionCampaign): LevelRoom {
   const build = createLevelMatch(doc, { owners: ownersOf(doc) });
   for (const p of build.problems) console.warn(`[campaign] ${doc.meta.name}: ${p}`);
   const human = doc.factions.find((f) => f.kind === 'player')!;
   const opponents = doc.factions.filter((f) => f.kind === 'bot' || f.kind === 'scripted').map((faction) => ({ owner: build.owners.get(faction.slot)!, faction }));
-  const director = new MissionDirector(doc, build);
+  const director = new MissionDirector(doc, build, { campaign });
   for (const p of director.problems) console.warn(`[campaign] ${doc.meta.name}: mission: ${p}`);
   const named = new Map<string, number>();
   for (const c of [doc.victory, doc.defeat]) {
@@ -85,6 +87,19 @@ export function missionResult(room: LevelRoom): { winners: number[] } | undefine
   if (outcome === 'won') return { winners: [HUMAN_OWNER] };
   if (outcome === 'lost') return { winners: room.opponents.map((o) => o.owner) };
   return undefined;
+}
+
+/**
+ * Where the campaign goes after the human wins this level: the level id the script chose with `next(...)` (when it is one of
+ * the campaign's other levels), else the next id in the campaign's order. `NEXT_END` ('') means the campaign is finished
+ * (`next(END)`, or the last level in the order). Undefined outside a campaign.
+ */
+export function successorOf(room: LevelRoom): string | undefined {
+  const c = room.director.campaign;
+  if (!c) return undefined;
+  const chosen = room.director.successor;
+  if (chosen === NEXT_END || (chosen !== undefined && chosen !== c.level && c.levels.includes(chosen))) return chosen;
+  return c.levels[c.levels.indexOf(c.level) + 1] ?? NEXT_END;
 }
 
 /** A level whose victory preset is `script` ends only by the mission's `win()` and `lose()`: the elimination rule does not apply. */

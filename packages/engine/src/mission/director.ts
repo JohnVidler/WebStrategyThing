@@ -15,7 +15,9 @@ import { inSight, viewersOf } from '../game/vision';
 import type { Simulation } from '../game/simulation';
 import type { LevelBuild } from '../level/build';
 import type { LevelDoc } from '../level/types';
-import { CUE_EFFECTS, CUE_LIMITS, CUE_SOUNDS, type Cue, type SceneMode } from './cues';
+import { briefingLength } from '../level/briefingScript';
+import { portraitOf } from '../level/types';
+import { COMMS_MODES, CUE_EFFECTS, CUE_LIMITS, CUE_SOUNDS, type Cue, type SceneMode } from './cues';
 import { MISSION_API, MissionEvent, missionHostFor, MISSION_CONSTANTS, type MissionCalls } from './host';
 import { levelNames, OBJECTIVE_STATES, readMissionScript, type MissionNames, type MissionScript, type ObjectiveState, type TriggerMeta } from './script';
 
@@ -88,6 +90,15 @@ export interface AiControl {
 
 export type MissionOutcome = 'none' | 'won' | 'lost';
 
+/** The successor `next(END)` records: the campaign finishes after this level (a level id is never empty). */
+export const NEXT_END = '';
+
+/** The campaign a level is played in, for `next`: its levels' ids in order (campaign.json `maps`) and this level's own id. */
+export interface MissionCampaign {
+  readonly level: string;
+  readonly levels: readonly string[];
+}
+
 export class MissionDirector implements MissionCalls {
   readonly sim: Simulation;
   readonly doc: LevelDoc;
@@ -102,6 +113,10 @@ export class MissionDirector implements MissionCalls {
   readonly triggers: readonly TriggerMeta[];
   readonly enabled: Uint8Array;
   outcome: MissionOutcome = 'none';
+  /** The campaign this level belongs to, if it is played in one (see `next`). */
+  readonly campaign: MissionCampaign | undefined;
+  /** The level the script chose to go to after a win: a level id, `NEXT_END`, or undefined for the campaign's own order. */
+  successor: string | undefined;
   readonly objectives: ObjectiveInfo[];
   /** Counts changes of the objective list, so a server knows when to resend it. */
   revision = 0;
@@ -177,6 +192,10 @@ export class MissionDirector implements MissionCalls {
   private cuesMade = 0;
   /** What a client that joins mid-scene needs: the line on show, where the camera is, and whether the screen is black. */
   private lastSay: { cue: Extract<Cue, { kind: 'say' }>; end: number } | undefined;
+  /** Comms: the message on show, the messages waiting (each with the tick it starts), and the tick the channel is free again. */
+  private commsShown: { cue: Extract<Cue, { kind: 'comms' }>; end: number } | undefined;
+  private readonly commsPending: { at: number; cue: Extract<Cue, { kind: 'comms' }> }[] = [];
+  private commsFree = 0;
   private lastCamera: Extract<Cue, { kind: 'camera' }> | undefined;
   private fadeBlack = false;
   /** The choice prompt on screen (a joining client gets it again) and the owners whose pod landing was already raised. */
@@ -203,7 +222,8 @@ export class MissionDirector implements MissionCalls {
     },
   };
 
-  constructor(doc: LevelDoc, build: LevelBuild, options: { cyclesPerTick?: number } = {}) {
+  constructor(doc: LevelDoc, build: LevelBuild, options: { cyclesPerTick?: number; campaign?: MissionCampaign } = {}) {
+    this.campaign = options.campaign;
     this.sim = build.sim;
     this.doc = doc;
     this.fog = doc.fog ?? true;
@@ -229,7 +249,7 @@ export class MissionDirector implements MissionCalls {
     const read = readMissionScript(doc.triggers);
     this.mission = read.mission;
     this.problems.push(...read.problems);
-    this.names = levelNames(doc, this.mission, MISSION_CONSTANTS);
+    this.names = levelNames(doc, this.mission, MISSION_CONSTANTS, options.campaign?.levels);
     this.problems.push(...this.names.problems);
     this.host = missionHostFor(this.names.constants);
     this.names.classes.forEach((c, i) => this.classIndex.set(c, i));
@@ -300,6 +320,7 @@ export class MissionDirector implements MissionCalls {
       this.note('the scene ran too long and was ended');
       this.endScene();
     }
+    this.releaseComms();
     const fs = this.fs;
     if (!fs) return;
     const tick = this.sim.tick;
@@ -883,6 +904,41 @@ export class MissionDirector implements MissionCalls {
     return 1;
   }
 
+  /** `next(L_X)`, `next(END)` or `next(DEFAULT)`: the last call before the win decides where the campaign goes. */
+  next(level: number): number {
+    const c = this.campaign;
+    if (level === -1 || level === -2) {
+      this.note(level === -1 ? 'next: the campaign\'s own order' : 'next: the campaign ends after this level');
+      if (c) this.successor = level === -1 ? undefined : NEXT_END;
+      return 1;
+    }
+    const id = c?.levels[level];
+    if (id === undefined && c) {
+      this.note(`next: no level number ${level} in the campaign`);
+      return 0;
+    }
+    if (!c) {
+      this.note(`next: level number ${level} (not in a campaign, so nothing changes)`);
+      return 1;
+    }
+    if (id === c.level) {
+      this.note(`next: ${id} is this level; refused`);
+      return 0;
+    }
+    this.successor = id;
+    this.note(`next: the campaign goes to ${id}`);
+    return 1;
+  }
+
+  /** Dev tools: set the successor by level id (`NEXT_END`, or undefined for the campaign's own order). False when the level is not one of the campaign's other levels, or there is no campaign. */
+  setSuccessor(id: string | undefined): boolean {
+    const c = this.campaign;
+    if (!c || (id !== undefined && id !== NEXT_END && (id === c.level || !c.levels.includes(id)))) return false;
+    this.successor = id;
+    this.note(id === undefined ? 'next: the campaign\'s own order (dev)' : id === NEXT_END ? 'next: the campaign ends after this level (dev)' : `next: the campaign goes to ${id} (dev)`);
+    return true;
+  }
+
   enable(trigger: number): number {
     if (trigger < 0 || trigger >= this.enabled.length) return 0;
     this.enabled[trigger] = 1;
@@ -962,6 +1018,8 @@ export class MissionDirector implements MissionCalls {
     this.skipping = true;
     for (const w of this.waits) if (w.handler === this.sceneOwner) w.due = 0;
     this.lastSay = undefined;
+    this.commsPending.length = 0;
+    this.commsFree = Math.min(this.commsFree, this.commsShown?.end ?? 0);
     this.sceneRevision++;
     this.note('the scene was skipped');
     return true;
@@ -1004,6 +1062,61 @@ export class MissionDirector implements MissionCalls {
     return this.block(length);
   }
 
+  /** Queued comms messages whose turn has come are sent now (one channel: a message starts when the one before it has ended). */
+  private releaseComms(): void {
+    if (this.commsShown && this.commsShown.end <= this.clock) this.commsShown = undefined;
+    while (this.commsPending.length && this.commsPending[0].at <= this.clock) {
+      const { at, cue } = this.commsPending.shift()!;
+      if (this.skipping) continue;
+      const shown = { ...cue, id: ++this.cueSeq };
+      this.cues.push(shown);
+      this.commsShown = { cue: shown, end: at + cue.ticks };
+    }
+  }
+
+  comms(str: number, mode: number, ticks: number, wait: boolean): number {
+    const key = this.names.strings[str];
+    const line = key === undefined ? undefined : this.doc.strings[key];
+    if (!line) {
+      this.note(`comms: no string number ${str}`);
+      return wait ? this.block(0) : 0;
+    }
+    if (!Number.isInteger(mode) || mode < 0 || mode >= COMMS_MODES.length) {
+      this.note('comms: the mode is BOTTOM or MODAL');
+      return wait ? this.block(0) : 0;
+    }
+    return this.raiseComms(line.speaker, line.text, portraitOf(this.doc, line), COMMS_MODES[mode], ticks, wait);
+  }
+
+  /** A comms message for free text (the dev tool); the same cue a script's `comms` makes. */
+  devComms(speaker: string, text: string, portrait: string | undefined, mode: number, ticks: number): number {
+    if (!Number.isInteger(mode) || mode < 0 || mode >= COMMS_MODES.length) return 0;
+    return this.raiseComms(speaker, text, portrait, COMMS_MODES[mode], ticks, false);
+  }
+
+  private raiseComms(speaker: string, raw: string, portrait: string | undefined, mode: (typeof COMMS_MODES)[number], ticks: number, wait: boolean): number {
+    const text = raw.slice(0, CUE_LIMITS.textLength);
+    if (this.skipping) return wait ? this.block(0) : 0;
+    if (this.commsPending.length >= CUE_LIMITS.commsQueue) {
+      this.note('comms: too many messages waiting; this one was dropped');
+      return wait ? this.block(0) : 0;
+    }
+    const { chars, waitMs } = briefingLength(text);
+    // Left out, the length follows the text: a short pause, then about a tenth of a second a character and a bit, plus the waits.
+    const length = Math.max(CUE_LIMITS.commsMinTicks, ticks > 0 ? this.cueTicks(ticks) : Math.min(CUE_LIMITS.ticks, 30 + Math.ceil(chars * 0.7) + Math.ceil(waitMs / 100)));
+    const at = Math.max(this.clock, this.commsFree);
+    this.commsFree = at + length;
+    const cue: Extract<Cue, { kind: 'comms' }> = { kind: 'comms', id: 0, ticks: length, mode, speaker: speaker.slice(0, CUE_LIMITS.speakerLength), text, ...(portrait && { portrait }) };
+    this.note(`comms (${mode}): ${cue.speaker ? cue.speaker + ': ' : ''}${text}`);
+    if (at <= this.clock && this.cuesMade < CUE_LIMITS.perTick) {
+      this.cuesMade++;
+      const shown = { ...cue, id: ++this.cueSeq };
+      this.cues.push(shown);
+      this.commsShown = { cue: shown, end: this.clock + length };
+    } else this.commsPending.push({ at: Math.max(at, this.clock + (at <= this.clock ? 1 : 0)), cue });
+    return wait ? this.block(Math.max(at, this.clock) - this.clock + length) : 1;
+  }
+
   camera(marker: number, zoom: number, ticks: number): number {
     const m = this.marker(marker);
     if (!this.scene || !m) {
@@ -1035,10 +1148,24 @@ export class MissionDirector implements MissionCalls {
       this.note(`hint: no string number ${str}`);
       return 0;
     }
-    const text = line.text.slice(0, CUE_LIMITS.textLength);
+    return this.showHint(line.text, ticks);
+  }
+
+  /** The hint banner for free text (the dev tool); the same cue a script's `hint` makes. */
+  devHint(text: string, ticks: number): number {
+    return this.showHint(text, ticks);
+  }
+
+  private showHint(raw: string, ticks: number): number {
+    const text = raw.slice(0, CUE_LIMITS.textLength);
     this.note(`hint: ${text}`);
     this.cue({ kind: 'hint', id: ++this.cueSeq, ticks: ticks > 0 ? this.cueTicks(ticks) : Math.min(CUE_LIMITS.ticks, 50 + Math.ceil(text.length * 0.7)), text });
     return 1;
+  }
+
+  /** A choice prompt for free text (the dev tool); the same cue a script's `ask` makes. */
+  devAsk(prompt: string, options: readonly string[]): number {
+    return this.raiseChoice(prompt, options.map((t) => t.slice(0, CUE_LIMITS.choiceLabelLength)));
   }
 
   choice(prompt: number, list: readonly number[]): number {
@@ -1056,7 +1183,15 @@ export class MissionDirector implements MissionCalls {
       }
       options.push(t.slice(0, CUE_LIMITS.choiceLabelLength));
     }
-    if (asked === undefined || options.length < 2 || options.length > CUE_LIMITS.choiceOptions) {
+    if (asked === undefined) {
+      this.note('choice: needs a prompt string and two to four option strings');
+      return 0;
+    }
+    return this.raiseChoice(asked, options);
+  }
+
+  private raiseChoice(asked: string, options: string[]): number {
+    if (options.length < 2 || options.length > CUE_LIMITS.choiceOptions) {
       this.note('choice: needs a prompt string and two to four option strings');
       return 0;
     }
@@ -1455,6 +1590,7 @@ export class MissionDirector implements MissionCalls {
   activeCues(): Cue[] {
     const out: Cue[] = [];
     if (this.pendingChoice) out.push(this.pendingChoice);
+    if (this.commsShown && this.commsShown.end > this.clock) out.push({ ...this.commsShown.cue, ticks: this.commsShown.end - this.clock });
     if (!this.scene || this.skipping) return out;
     if (this.lastCamera) out.push({ ...this.lastCamera, ticks: 0 });
     if (this.fadeBlack) out.push({ kind: 'fade', id: this.cueSeq, ticks: 0, to: 1 });

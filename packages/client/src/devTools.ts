@@ -656,6 +656,17 @@ export class DevTools {
     states.value = 'done';
     const choice = this.number(1, 1, 99);
     const aiSlot = this.number(2, 1, 8);
+    const nextLevel = make('input', { type: 'text', value: '', maxLength: 40, placeholder: 'level id' });
+    nextLevel.title = 'A level of this campaign (its file name without .json)';
+    const hintText = make('input', { type: 'text', value: 'Try this first', maxLength: 400 });
+    const hintTicks = this.number(50, 0, 6000);
+    const commsSpeaker = make('input', { type: 'text', value: 'Command', maxLength: 48 });
+    const commsPortrait = make('input', { type: 'text', value: '', maxLength: 100, placeholder: 'none: static' });
+    const commsText = make('input', { type: 'text', value: 'Commander, this is Command. [wait 1s]Do you read me?', maxLength: 400 });
+    const commsTicks = this.number(0, 0, 6000);
+    const raiseComms = (mode: 'bottom' | 'modal'): void => this.run({ kind: 'missionComms', mode, speaker: commsSpeaker.value, text: commsText.value, portrait: commsPortrait.value.trim(), ticks: Math.trunc(commsTicks.valueAsNumber) || 0 });
+    const askPrompt = make('input', { type: 'text', value: 'Which way?', maxLength: 400 });
+    const askOptions = [make('input', { type: 'text', value: 'Left', maxLength: 60 }), make('input', { type: 'text', value: 'Right', maxLength: 60 }), make('input', { type: 'text', placeholder: '(optional)', maxLength: 60 }), make('input', { type: 'text', placeholder: '(optional)', maxLength: 60 })];
     aiSlot.title = 'The slot of a computer faction of the level';
     const slot = this.number(-1, -1, 8);
     slot.title = 'The faction slot (1 is you); -1 means every faction';
@@ -700,6 +711,30 @@ export class DevTools {
       this.row(
         this.labelled('Player choice', choice),
         this.button('Choose', () => this.run({ kind: 'missionChoice', choice: Math.trunc(choice.valueAsNumber) }), 'Act as if the player had picked this option: raises the script\'s PlayerChoice event'),
+      ),
+      this.row(
+        this.labelled('Next level', nextLevel),
+        this.button('Go there', () => this.run({ kind: 'missionNext', mode: 'level', level: nextLevel.value.trim() }), 'After a win the campaign goes to this level, as next(L_...) does'),
+        this.button('End', () => this.run({ kind: 'missionNext', mode: 'end' }), 'After a win the campaign finishes, as next(END) does'),
+        this.button('Default', () => this.run({ kind: 'missionNext', mode: 'default' }), 'The campaign\'s own order again, as next(DEFAULT) does'),
+      ),
+      this.row(
+        this.labelled('Hint text', hintText),
+        this.labelled('ticks', hintTicks),
+        this.button('Hint', () => this.run({ kind: 'missionHint', text: hintText.value, ticks: Math.trunc(hintTicks.valueAsNumber) || 0 }), 'Show the hint banner under the objectives, as the hint call does (0 ticks: the length follows the text)'),
+      ),
+      this.row(
+        this.labelled('Comms speaker', commsSpeaker),
+        this.labelled('portrait file', commsPortrait),
+        this.labelled('text', commsText),
+        this.labelled('ticks', commsTicks),
+        this.button('Bottom', () => raiseComms('bottom'), 'Show an NPC message in a box over the bottom of the screen, as comms(S_..., BOTTOM) does. Leave the portrait empty (or name a file that is not in the campaign) to see the CRT static'),
+        this.button('Modal', () => raiseComms('modal'), 'Show it centred over a dimmed screen until closed (click, Esc or Enter), as comms(S_..., MODAL) does. Messages queue one at a time'),
+      ),
+      this.row(
+        this.labelled('Prompt', askPrompt),
+        ...askOptions,
+        this.button('Ask', () => this.run({ kind: 'missionAsk', prompt: askPrompt.value, options: askOptions.map((o) => o.value.trim()).filter((v) => v.length > 0) }), 'Raise a choice prompt with the filled options (2 to 4), as the ask calls do; the pick raises PlayerChoice'),
       ),
       this.row(
         make('span', { textContent: 'Point of interest' }),

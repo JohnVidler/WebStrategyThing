@@ -100,7 +100,8 @@ export const writeMissionScript = (m: MissionScript): unknown => ({
  * `R_NORTH_GATE`, marker `spawnA` is `MK_SPAWNA`. Names that give the same constant (differing only in case or
  * punctuation) are a clash: the first keeps the constant, the later ones are rejected with a problem.
  *
- * Prefixes: R_ region, MK_ marker, P_ path, U_ named object, F_ faction, T_ trigger, C_ class, S_ string, O_ objective.
+ * Prefixes: R_ region, MK_ marker, P_ path, U_ named object, F_ faction, T_ trigger, C_ class, S_ string, O_ objective,
+ * L_ level of the campaign this level belongs to (its file name; only in a campaign).
  * Values: the index in the level's list (regions, markers, paths, strings and triggers in file order; named objects in
  * the order they appear in `objects`; objectives in order); a faction is its slot; a class is its place in the class
  * table (the level's own classes first, then the starter, drone and neutral classes the level has not replaced).
@@ -120,7 +121,7 @@ export interface MissionNames {
   readonly strings: readonly string[];
 }
 
-export function levelNames(doc: LevelDoc, mission: MissionScript, base: ReadonlyMap<string, number>): MissionNames {
+export function levelNames(doc: LevelDoc, mission: MissionScript, base: ReadonlyMap<string, number>, campaignLevels: readonly string[] = []): MissionNames {
   const constants = new Map<string, number>(base);
   const problems: string[] = [];
   const add = (prefix: string, name: string, value: number, what: string): void => {
@@ -147,5 +148,7 @@ export function levelNames(doc: LevelDoc, mission: MissionScript, base: Readonly
   const strings = Object.keys(doc.strings);
   strings.forEach((s, i) => add('S_', s, i, 'string'));
   mission.objectives.forEach((d, i) => add('O_', d.key, i, 'objective'));
+  // The campaign's levels (campaign.json `maps`), for `next(L_X)`; the value is the level's place in that list.
+  campaignLevels.forEach((id, i) => add('L_', id, i, 'campaign level'));
   return { constants, problems, regions: doc.regions.map((r) => r.name), markers: doc.markers.map((m) => m.name), paths: doc.paths.map((p) => p.name), objects, classes, strings };
 }

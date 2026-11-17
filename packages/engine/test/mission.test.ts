@@ -11,6 +11,8 @@ import {
   LEVEL_VERSION,
   MISSION_HOST,
   MissionDirector,
+  NEXT_END,
+  type MissionCampaign,
   parseLevel,
   parseText,
   serialiseLevel,
@@ -65,12 +67,12 @@ export function missionDoc(script: string, triggers: { name: string; enabled?: b
   };
 }
 
-export function start(script: string, triggers: { name: string; enabled?: boolean; once?: boolean }[] = [], objectives: MissionScript['objectives'] = [], extra: Partial<LevelDoc> = {}) {
+export function start(script: string, triggers: { name: string; enabled?: boolean; once?: boolean }[] = [], objectives: MissionScript['objectives'] = [], extra: Partial<LevelDoc> = {}, campaign?: MissionCampaign) {
   const parsed = parseLevel(JSON.parse(serialiseLevel(missionDoc(script, triggers, extra, objectives))));
   expect(parsed.errors).toEqual([]);
   const build = createLevelMatch(parsed.doc!);
   expect(build.problems).toEqual([]);
-  const d = new MissionDirector(parsed.doc!, build);
+  const d = new MissionDirector(parsed.doc!, build, { campaign });
   const sim = build.sim;
   /** One server tick: the world steps, then the director, then the changes are committed. */
   const run = (ticks: number): void => {
@@ -946,5 +948,155 @@ describe('overlays and effect, sound and music cues', () => {
     t.run(1);
     const cues = t.d.cues.map((c) => c.kind === 'effect' ? `effect:${c.effect}:${c.size}` : c.kind === 'sound' ? `sound:${c.tag}` : c.kind === 'music' ? `music:${c.track}` : c.kind);
     expect(cues).toEqual(['effect:smoke:8', 'sound:mission.alarm', 'music:calm-one', 'music:']);
+  });
+});
+
+describe('next: choosing the level after a win', () => {
+  const camp: MissionCampaign = { level: 'a', levels: ['a', 'b', 'c-end'] };
+  const choose = (call: string) => start(`on(Start, () => {\n  ${call}\n  win();\n});`, T1, [], {}, camp);
+
+  it('records the chosen level, and a win follows', () => {
+    const t = choose('next(L_B);');
+    expect(t.d.problems).toEqual([]);
+    t.run(2);
+    expect(t.d.outcome).toBe('won');
+    expect(t.d.successor).toBe('b');
+  });
+
+  it('level ids with dashes make constants, END finishes, DEFAULT clears, and the last call wins', () => {
+    const t = choose('next(L_C_END);');
+    t.run(2);
+    expect(t.d.successor).toBe('c-end');
+    const e = choose('next(L_B);\n  next(END);');
+    e.run(2);
+    expect(e.d.successor).toBe(NEXT_END);
+    const d = choose('next(L_B);\n  next(DEFAULT);');
+    d.run(2);
+    expect(d.d.successor).toBeUndefined();
+  });
+
+  it('refuses the level itself and unknown numbers, with a log line', () => {
+    const t = start('let r = 5;\nlet q = 5;\non(Start, () => {\n  const x = next(L_A);\n  r = x;\n  const y = next(77);\n  q = y;\n});', T1, [], {}, camp);
+    t.run(1);
+    expect([t.v('r'), t.v('q')]).toEqual([0, 0]);
+    expect(t.d.successor).toBeUndefined();
+    expect(t.d.log.some((l) => l.text.includes('refused'))).toBe(true);
+    expect(t.d.log.some((l) => l.text.includes('no level number 77'))).toBe(true);
+  });
+
+  it('a level that is not in a campaign accepts END and DEFAULT, logs them and records nothing; L_ names do not exist', () => {
+    const t = start('on(Start, () => {\n  next(END);\n  next(DEFAULT);\n});', T1);
+    t.run(1);
+    expect(t.d.successor).toBeUndefined();
+    expect(t.d.log.some((l) => l.text.includes('next:'))).toBe(true);
+    const u = start('on(Start, () => {\n  next(L_B);\n});', T1);
+    expect(u.d.problems.some((p) => p.includes('L_B'))).toBe(true);
+  });
+
+  it('a branch chosen by game state: objective failed picks B, otherwise C', () => {
+    const script = 'on(Start, () => {\n  next(L_C_END);\n});\non(Destroyed, { unit: U_HERO }, () => {\n  next(L_B);\n  win();\n});';
+    const t = start(script, [{ name: 'one' }, { name: 'two' }], [], {}, camp);
+    t.run(2);
+    expect(t.d.successor).toBe('c-end');
+    t.sim.damage(t.entity('Hero'), 1_000_000, 2);
+    t.run(3);
+    expect(t.d.successor).toBe('b');
+    expect(t.d.outcome).toBe('won');
+  });
+
+  it('the dev setSuccessor validates the level', () => {
+    const t = choose('');
+    expect(t.d.setSuccessor('b')).toBe(true);
+    expect(t.d.setSuccessor('a')).toBe(false);
+    expect(t.d.setSuccessor('nope')).toBe(false);
+    expect(t.d.setSuccessor(NEXT_END)).toBe(true);
+    expect(t.d.setSuccessor(undefined)).toBe(true);
+    expect(t.d.successor).toBeUndefined();
+  });
+});
+
+describe('comms (NPC messages)', () => {
+  const strings = {
+    hi: { speaker: 'Mara', text: 'Hello there.[wait 2s] Go.' },
+    two: { speaker: 'Joe', text: 'Second.', portrait: 'joe.png' },
+    third: { speaker: 'Mara', text: 'Third.' },
+  };
+  const extra = { strings, speakers: { Mara: 'mara.png' } };
+  const comms = (t: ReturnType<typeof start>) => t.d.cues.filter((c) => c.kind === 'comms');
+
+  it('sends a bottom message at once with the speaker table portrait, a length that follows the text, and logs it', () => {
+    const t = start('on(Start, () => {\n  comms(S_HI, BOTTOM);\n});', T1, [], extra);
+    t.run(2);
+    expect(t.d.problems).toEqual([]);
+    expect(comms(t)).toMatchObject([{ mode: 'bottom', speaker: 'Mara', portrait: 'mara.png', text: 'Hello there.[wait 2s] Go.', ticks: 30 + Math.ceil(16 * 0.7) + 20 }]);
+    expect(t.d.log.some((e) => e.text.startsWith('comms (bottom): Mara:'))).toBe(true);
+    expect(t.d.scene).toBeUndefined();
+  });
+
+  it('queues messages one at a time in order, using a string portrait over the table', () => {
+    const t = start('on(Start, () => {\n  comms(S_TWO, MODAL, 20);\n  comms(S_THIRD, BOTTOM, 15);\n  comms(S_HI, BOTTOM, 10);\n});', T1, [], extra);
+    t.run(2);
+    expect(comms(t).map((c) => (c as { text: string }).text)).toEqual(['Second.']);
+    expect(comms(t)[0]).toMatchObject({ mode: 'modal', portrait: 'joe.png', ticks: 20 });
+    t.d.cues.length = 0;
+    t.run(18);
+    expect(comms(t)).toEqual([]);
+    t.run(1);
+    expect(comms(t)).toMatchObject([{ text: 'Third.', ticks: 15 }]);
+    t.d.cues.length = 0;
+    t.run(15);
+    expect(comms(t)).toMatchObject([{ text: expect.stringContaining('Hello'), ticks: 10 }]);
+  });
+
+  it('caps the queue, rejects a bad mode, and a join mid-message gets the rest of it', () => {
+    const calls = Array.from({ length: 14 }, () => '  comms(S_THIRD, BOTTOM, 10);').join('\n');
+    const t = start(`on(Start, () => {\n${calls}\n  comms(S_THIRD, 7);\n});`, T1, [], extra);
+    t.run(2);
+    expect(comms(t)).toHaveLength(1);
+    expect(t.d.log.filter((e) => e.text.includes('too many messages waiting'))).toHaveLength(5);
+    expect(t.d.log.some((e) => e.text.includes('mode is BOTTOM or MODAL'))).toBe(true);
+    t.run(3);
+    expect(t.d.activeCues()).toMatchObject([{ kind: 'comms', text: 'Third.', ticks: 6 }]);
+  });
+
+  it('commsWait holds the trigger for the turn and the length; ', () => {
+    const t = start('let flag = 0;\non(Start, () => {\n  comms(S_THIRD, BOTTOM, 20);\n  commsWait(S_TWO, MODAL, 30);\n  flag = 1;\n});', T1, [], extra);
+    t.run(2);
+    expect(t.v('flag')).toBe(0);
+    t.run(49);
+    expect(t.v('flag')).toBe(1);
+  });
+
+  it('is deterministic: the same level gives the same cues with and without a pausing scene', () => {
+    const script = 'on(Start, () => {\n  cutscene(PAUSED);\n  comms(S_TWO, MODAL, 12);\n  commsWait(S_THIRD, BOTTOM, 12);\n  endCutscene();\n  comms(S_HI, BOTTOM);\n});';
+    const run = () => {
+      const t = start(script, T1, [], extra);
+      const seen: unknown[] = [];
+      for (let i = 0; i < 80; i++) {
+        t.run(1);
+        seen.push(...t.d.cues.splice(0));
+      }
+      return JSON.stringify(seen);
+    };
+    expect(run()).toBe(run());
+    expect(run()).toContain('Third.');
+  });
+
+  it('skipping a scene drops its queued messages', () => {
+    const t = start('on(Start, () => {\n  cutscene(PAUSED);\n  comms(S_TWO, MODAL, 50);\n  comms(S_THIRD, BOTTOM, 50);\n  wait(100);\n  endCutscene();\n});', T1, [], extra);
+    t.run(2);
+    expect(comms(t)).toHaveLength(1);
+    t.d.skipScene();
+    t.d.cues.length = 0;
+    t.run(60);
+    expect(comms(t)).toEqual([]);
+  });
+
+  it('the dev call makes the same cue for free text and refuses a bad mode', () => {
+    const t = start('', [], [], extra);
+    t.run(1);
+    expect(t.d.devComms('Dev', 'Hi', 'x.png', 1, 0)).toBe(1);
+    expect(t.d.devComms('Dev', 'Hi', undefined, 5, 0)).toBe(0);
+    expect(comms(t)).toMatchObject([{ mode: 'modal', speaker: 'Dev', portrait: 'x.png', ticks: 32 }]);
   });
 });

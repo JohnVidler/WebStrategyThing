@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { DevServerStore, SaveConflict } from '../src/leveleditor/devStore';
-import { campaignProblems, campaignText, listLevel, moveLevel, nextLevelId, parseCampaignText, unlistLevel } from '../src/leveleditor/campaignEdit';
+import { newLevel } from '../src/leveleditor/doc';
+import { levelScript, missionProblems, setCampaignContext } from '../src/leveleditor/missionCheck';
+import { setScript } from '../src/leveleditor/missionScript';
+import { branchProblems, nextCalls, campaignProblems, campaignText, listLevel, moveLevel, nextLevelId, parseCampaignText, unlistLevel } from '../src/leveleditor/campaignEdit';
 
 function fake(...answers: { status: number; json?: unknown }[]) {
   const calls: { method: string; url: string; body?: Record<string, unknown> }[] = [];
@@ -74,5 +77,45 @@ describe('campaign store calls', () => {
     expect(calls[0]).toMatchObject({ method: 'DELETE', url: 'http://x/api/v1/dev/levels/a/b', body: { confirm: 'a/b' } });
     await expect(store.removeLevel('a', 'b')).rejects.toThrow('still lists');
     await expect(store.removeLevel('a', 'b/c')).rejects.toThrow();
+  });
+});
+
+describe('campaign branching in the editor', () => {
+  it('reads the first argument of each next(...) call', () => {
+    expect(nextCalls('on(Start, () => {\n  next(L_B);\n  next( END );\n  x.next(L_Z);\n  renext(L_Q);\n  next(DEFAULT);\n});')).toEqual(['L_B', 'END', 'DEFAULT']);
+  });
+
+  it('warns about next targets that are not in the campaign, and about the level itself', () => {
+    const out = branchProblems(['a', 'b'], new Map([['a', 'next(L_GHOST);\nnext(L_A);\nnext(L_B);']]));
+    expect(out).toContain('a: next(L_GHOST) names a level that is not in this campaign.');
+    expect(out.some((p) => p.includes('names the level itself'))).toBe(true);
+    expect(out.some((p) => p.includes('never be reached'))).toBe(false);
+  });
+
+  it('follows the order for levels without next calls, and the script when it has them', () => {
+    expect(branchProblems(['a', 'b', 'c'], new Map())).toEqual([]);
+    // a decides for itself and only ever goes to c, so b is out of reach.
+    expect(branchProblems(['a', 'b', 'c'], new Map([['a', 'next(L_C);']]))).toEqual(["b: no level's script or the order leads to it, so it can never be reached."]);
+    // next(DEFAULT) keeps the order as one of its ways on.
+    expect(branchProblems(['a', 'b', 'c'], new Map([['a', 'next(L_C);\nnext(DEFAULT);']]))).toEqual([]);
+    // next(END) ends the path; what comes after is unreachable unless another level points to it.
+    expect(branchProblems(['a', 'b'], new Map([['a', 'next(END);']]))).toHaveLength(1);
+    // Level ids with dashes and digits map to their constants.
+    expect(branchProblems(['01-start', '02-fork', '03-end'], new Map([['01-start', 'next(L_03_END);'], ['02-fork', 'next(L_03_END);']]))).toHaveLength(1);
+  });
+
+  it('knows the campaign levels as L_ constants only when it is told the campaign', () => {
+    const doc = setScript(newLevel(40, 40), 'on(Start, () => {\n  next(L_SECOND);\n});');
+    setCampaignContext(undefined);
+    expect(missionProblems(doc).some((p) => p.level === 'error' && p.text.includes('L_SECOND'))).toBe(true);
+    setCampaignContext({ level: 'first', levels: ['first', 'second'] });
+    try {
+      expect(missionProblems(doc).filter((p) => p.level === 'error')).toEqual([]);
+      const consts = levelScript(doc).docs;
+      expect(consts.some(([n, v]) => n === 'L_SECOND' && v === 1)).toBe(true);
+      expect(consts.some(([n]) => n === 'END') && consts.some(([n]) => n === 'DEFAULT')).toBe(true);
+    } finally {
+      setCampaignContext(undefined);
+    }
   });
 });

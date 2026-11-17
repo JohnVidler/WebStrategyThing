@@ -7,6 +7,7 @@ import {
   MISSION_CONSTANTS,
   missionHostFor,
   parseText,
+  portraitOf,
   serialize,
   type FlowHost,
   type LevelDoc,
@@ -30,11 +31,17 @@ export interface LevelScript {
   readonly docs: ConstantDocs;
 }
 
-const KIND_OF_PREFIX: readonly [string, string][] = [['R_', 'Region'], ['MK_', 'Marker'], ['P_', 'Path'], ['U_', 'Unit or building'], ['F_', 'Faction'], ['T_', 'Trigger'], ['C_', 'Class'], ['S_', 'String'], ['O_', 'Objective']];
+const KIND_OF_PREFIX: readonly [string, string][] = [['R_', 'Region'], ['MK_', 'Marker'], ['P_', 'Path'], ['U_', 'Unit or building'], ['F_', 'Faction'], ['T_', 'Trigger'], ['C_', 'Class'], ['S_', 'String'], ['O_', 'Objective'], ['L_', 'Campaign level']];
+
+/** The campaign the level in the editor belongs to (its levels' ids in order, from campaign.json), so `next(L_X)` compiles; undefined for a level outside a campaign. */
+let campaignContext: { readonly level: string; readonly levels: readonly string[] } | undefined;
+export function setCampaignContext(c: { readonly level: string; readonly levels: readonly string[] } | undefined): void {
+  campaignContext = c;
+}
 
 export function levelScript(doc: LevelDoc): LevelScript {
   const mission = missionOf(doc);
-  const names = levelNames(doc, mission, MISSION_CONSTANTS);
+  const names = levelNames(doc, mission, MISSION_CONSTANTS, campaignContext?.levels);
   const own: [string, number, string][] = [];
   const label = new Map<string, string>();
   const note = (prefix: string, list: readonly string[], kind: string): void => list.forEach((n) => label.set(prefix + mangle(n), `${kind} "${n}"`));
@@ -47,6 +54,7 @@ export function levelScript(doc: LevelDoc): LevelScript {
   note('C_', names.classes, 'Class');
   note('S_', names.strings, 'String');
   note('O_', mission.objectives.map((o) => o.key), 'Objective');
+  note('L_', campaignContext?.levels ?? [], 'Campaign level');
   for (const [name, value] of names.constants) if (!MISSION_CONSTANTS.has(name)) own.push([name, value, label.get(name) ?? KIND_OF_PREFIX.find(([p]) => name.startsWith(p))?.[1] ?? 'Name from the level']);
   return { host: missionHostFor(names.constants), names, docs: [...MISSION_CONSTANT_DOCS, ...own] };
 }
@@ -69,6 +77,13 @@ export function stringProblems(doc: LevelDoc): Problem[] {
   for (const m of script.matchAll(STRING_REFS)) if (!have.has(m[0]) && !missing.has(m[0])) missing.add(m[0]);
   for (const c of missing) out.push({ level: 'error', text: `A trigger uses ${c}, but the level has no string for it. Add it on the Strings tab.`, tab: 'strings', key: c });
   for (const key of Object.keys(doc.strings)) if (!usesConstant(script, `S_${mangle(key)}`)) out.push({ level: 'warning', text: `The string "${key}" is not used by any trigger.`, tab: 'strings', key: `S_${mangle(key)}` });
+  // A comms message with no portrait (its own or its speaker's) shows a static-filled screen: a valid look, so only a note.
+  const spoken = new Set<string>();
+  for (const m of script.matchAll(/(?<![A-Za-z0-9_.])comms(?:Wait)?\s*\(\s*(S_[A-Za-z0-9_]+)/g)) spoken.add(m[1]);
+  for (const key of Object.keys(doc.strings)) {
+    const line = doc.strings[key];
+    if (spoken.has(`S_${mangle(key)}`) && !portraitOf(doc, line)) out.push({ level: 'note', text: `The message "${key}" has no portrait (its own or one set for ${line.speaker ? `"${line.speaker}"` : 'its speaker'}); it shows a screen of static. Add one on the Strings tab, or leave it.`, tab: 'strings', key: `S_${mangle(key)}` });
+  }
   return out;
 }
 

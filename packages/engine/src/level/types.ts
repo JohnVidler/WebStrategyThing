@@ -192,9 +192,12 @@ export type LevelCondition =
 export interface LevelString {
   speaker: string;
   text: string;
-  /** Optional portrait id for the speaker (letters, digits, `_`, `.`, `-`; up to 40). Stored for the dialogue box; the game does not draw it yet. */
+  /** Optional portrait reference for this line: an image file name in the campaign's `images/` folder, or a shipped portrait id (`cleanPortrait`). Overrides the speaker table. */
   portrait?: string;
 }
+
+/** The portrait for a line: its own, else the one set for its speaker in `doc.speakers`. */
+export const portraitOf = (doc: Pick<LevelDoc, 'speakers'>, line: LevelString): string | undefined => line.portrait ?? (line.speaker ? doc.speakers?.[line.speaker] : undefined);
 
 export interface LevelDoc {
   format: typeof LEVEL_FORMAT;
@@ -222,6 +225,8 @@ export interface LevelDoc {
   triggers: unknown;
   /** Dialogue text by key. */
   strings: Record<string, LevelString>;
+  /** Portrait per speaker name (`cleanPortrait` references), so a name is set once for every line it speaks. */
+  speakers?: Record<string, string>;
 }
 
 export interface ParsedLevel {

@@ -10,6 +10,7 @@ describe('end screen and media helpers', () => {
     expect(endScreen(camp({ epilogue: ['Done.', 'Peace.'] })).paragraphs).toEqual(['Done.', 'Peace.']);
     expect(endScreen(camp()).paragraphs).toEqual(['You have completed Camp.']);
     expect(endScreen(camp()).stats).toEqual(['2 levels completed']);
+    expect(endScreen(camp(), 1).stats).toEqual(['1 of 2 levels completed']);
   });
   it('escapes names in image addresses and picks music by id', () => {
     expect(campaignImageUrl('/api/v1', 'c', 'my pic.png')).toBe('/api/v1/campaigns/c/images/my%20pic.png');

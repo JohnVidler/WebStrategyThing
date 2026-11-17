@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanImageName, cleanMusicId, mediaProblems, parseCampaignMedia, pickMusic } from '../src/game/campaignMedia';
+import { cleanImageName, cleanPortrait, cleanMusicId, mediaProblems, parseCampaignMedia, pickMusic } from '../src/game/campaignMedia';
 
 describe('campaign media fields', () => {
   it('accepts plain names and refuses paths and odd types', () => {
@@ -28,5 +28,10 @@ describe('campaign media fields', () => {
     expect(pickMusic(known, 'b.mp3', 'a.mp3')).toBe('b.mp3');
     expect(pickMusic(known, 'zzz', 'a.mp3')).toBe('a.mp3');
     expect(pickMusic(known, undefined, 'zzz')).toBeUndefined();
+  });
+
+  it('accepts only same-origin portrait references', () => {
+    expect(cleanPortrait('mara.png')).toBe('mara.png');
+    for (const bad of ['http://x/a.png', 'https://x/a.png', '//x/a.png', 'javascript:alert(1)', 'data:image/png;base64,AA', '../a.png', 'a/b.png', 'a.svg', 'a.png?x=1', 'plain', '', 4, undefined, 'a'.repeat(120) + '.png']) expect(cleanPortrait(bad)).toBeUndefined();
   });
 });

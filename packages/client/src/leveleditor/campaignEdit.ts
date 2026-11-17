@@ -1,4 +1,4 @@
-import { CAMPAIGN_ID, cleanImageName, cleanMusicId, mediaProblems, type LevelMedia } from '@wst/engine';
+import { CAMPAIGN_ID, cleanImageName, cleanMusicId, mangle, mediaProblems, type LevelMedia } from '@wst/engine';
 
 /**
  * Pure edits for the campaign pane (no DOM): campaign.json as the editor holds it, moving and unlisting levels,
@@ -98,4 +98,48 @@ export function nextLevelId(baseName: string, existing: readonly string[]): stri
     if (!existing.includes(id)) return id;
     n++;
   }
+}
+
+// --- branching: what the levels' scripts say about where the campaign goes ----------------------------------------------
+
+/** The first argument of each `next(...)` call in a script, as written: `L_X`, `END`, `DEFAULT` or a number. A cheap text scan, not a compile. */
+export function nextCalls(script: string): string[] {
+  const out: string[] = [];
+  for (const m of script.matchAll(/(?<![A-Za-z0-9_.])next\s*\(\s*(-?[A-Za-z0-9_]+)\s*[,)]/g)) out.push(m[1]);
+  return out;
+}
+
+/**
+ * Warnings about a campaign's branches, from the trigger scripts of its listed levels (`scripts`: level id to script text;
+ * a level with no entry has no script). Two kinds: a `next(L_X)` that names a level the campaign does not list (or the
+ * level itself), and a level no path reaches from the first one.
+ *
+ * The path check is a heuristic: a level goes on to the one after it in the order unless its script calls `next(...)`, in
+ * which case the script is taken to decide every ending (`next(DEFAULT)` anywhere in it keeps the order as one of its ways
+ * on); a number or a name this cannot read counts as pointing nowhere.
+ */
+export function branchProblems(maps: readonly string[], scripts: ReadonlyMap<string, string>): string[] {
+  const out: string[] = [];
+  const byConstant = new Map(maps.map((id) => [`L_${mangle(id)}`, id]));
+  const edges = new Map<string, Set<string>>();
+  maps.forEach((id, i) => {
+    const calls = nextCalls(scripts.get(id) ?? '');
+    const to = new Set<string>();
+    edges.set(id, to);
+    for (const c of calls) {
+      if (!c.startsWith('L_')) continue;
+      const target = byConstant.get(c);
+      if (target === undefined) out.push(`${id}: next(${c}) names a level that is not in this campaign.`);
+      else if (target === id) out.push(`${id}: next(${c}) names the level itself; the game ignores it.`);
+      else to.add(target);
+    }
+    if ((calls.length === 0 || calls.includes('DEFAULT')) && maps[i + 1] !== undefined) to.add(maps[i + 1]);
+  });
+  const seen = new Set<string>(maps.slice(0, 1));
+  const queue = maps.slice(0, 1);
+  for (let id = queue.shift(); id !== undefined; id = queue.shift()) {
+    for (const t of edges.get(id) ?? []) if (!seen.has(t)) (seen.add(t), queue.push(t));
+  }
+  for (const id of maps) if (!seen.has(id)) out.push(`${id}: no level's script or the order leads to it, so it can never be reached.`);
+  return out;
 }

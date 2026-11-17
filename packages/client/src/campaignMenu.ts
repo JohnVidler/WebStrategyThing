@@ -1,8 +1,10 @@
 /** The Campaigns screens of the main menu: campaign list, a campaign's levels, and the briefing shown before each level. */
 import type { CampaignInfo, CampaignLevelInfo } from '@wst/engine';
-import { completedLevels, resetCampaign, unlockedLevels } from './campaignProgress';
+import { completedCount, continueLevel, readProgress, resetCampaign } from './campaignProgress';
 import { clearStore, campaignStore, storedEntries } from './designStores';
 import { dialog } from './designs';
+import { portraitUrl } from './portraitBox';
+import { NPC_SAMPLE } from './npcSample';
 import { playBriefing, type BriefingPlayback } from './briefingPlayer';
 import { campaignImageUrl, endScreen } from './campaignEnd';
 import { musicPlayer } from './music';
@@ -11,6 +13,9 @@ import { revealScreen, swapContent } from './transition';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const paragraphs = (lines: readonly string[]) => lines.map((l) => `<p>${esc(l)}</p>`).join('');
+
+/** The campaign's level ids in order (what saved progress is keyed by). */
+const idsOf = (c: CampaignInfo): string[] => c.levels.map((l) => l.id);
 
 /** How many designs the player has saved for a campaign. */
 const campaignDesigns = (campaign: string): number => storedEntries(campaignStore(campaign)).filter((e) => !e.levelClass).length;
@@ -130,8 +135,9 @@ export async function showCampaigns(host: CampaignHost, target?: { campaign: str
     const wasFirst = first;
     const cards = campaigns
       .map((c, i) => {
-        const done = Math.min(completedLevels(c.id), c.levels.length);
-        const progress = done >= c.levels.length ? 'Completed' : done ? `${done} of ${c.levels.length} levels completed` : `${c.levels.length} levels`;
+        const p = readProgress(c.id, idsOf(c));
+        const done = completedCount(p);
+        const progress = p.ended ? 'Completed' : done ? `${done} of ${c.levels.length} levels completed` : `${c.levels.length} levels`;
         return `<button data-i="${i}" data-sound="menu.click"><b>${esc(c.name)}</b><small>${esc(c.summary)}</small><small class="camp-progress">${progress}</small></button>`;
       })
       .join('');
@@ -146,7 +152,7 @@ export async function showCampaigns(host: CampaignHost, target?: { campaign: str
   /** After the last level: the epilogue, what was done, and a way to replay or leave. */
   const end = (c: CampaignInfo, dir: 1 | -1) => {
     music(c);
-    const { paragraphs, stats } = endScreen(c);
+    const { paragraphs, stats } = endScreen(c, completedCount(readProgress(c.id, idsOf(c))));
     screen(
       `${head(`← ${c.name}`, 'Campaign complete')}
        <section class="campaign-panel campaign-end"><div class="campaign-story" tabindex="-1" id="camp-epilogue">${paragraphs.map((l) => `<p>${esc(l)}</p>`).join('')}</div>
@@ -164,23 +170,25 @@ export async function showCampaigns(host: CampaignHost, target?: { campaign: str
 
   const overview = (c: CampaignInfo, dir: 1 | -1) => {
     music(c);
-    const done = completedLevels(c.id);
-    const open = unlockedLevels(c.id, c.levels.length);
-    const next = Math.min(done, c.levels.length - 1);
-    const finished = done >= c.levels.length;
+    const progress = readProgress(c.id, idsOf(c));
+    const done = completedCount(progress);
+    const next = Math.max(0, c.levels.findIndex((l) => l.id === continueLevel(progress, idsOf(c))));
+    const finished = progress.ended;
     const rows = c.levels
       .map((l, i) => {
-        const state = i < done ? 'Completed' : i < open ? 'Ready' : 'Locked';
+        const isOpen = progress.open.includes(l.id);
+        // A level no win has led to is "not reached" (a branch the script may or may not send the player down), never plain "locked".
+        const state = progress.done.includes(l.id) ? 'Completed' : isOpen ? 'Ready' : finished ? 'Not reached' : 'Not reached yet';
         // Dev builds only: Edit opens the level in the level editor (a sibling of the level button, which fills the row).
         const edit = devMode() ? `<button class="camp-edit" data-edit="${esc(l.id)}" data-sound="menu.click" style="width:auto;display:block;flex:none" title="Open in the level editor">Edit</button>` : '';
-        return `<li${edit ? ' style="display:flex;gap:6px;align-items:stretch"' : ''}><button data-i="${i}" data-sound="menu.click"${i >= open ? ' disabled' : ''}><span class="camp-num">${i + 1}</span><b>${esc(l.name)}</b>${l.description ? `<small>${esc(l.description)}</small>` : ''}<small>${l.width} × ${l.height} · ${state}</small></button>${edit}</li>`;
+        return `<li${edit ? ' style="display:flex;gap:6px;align-items:stretch"' : ''}><button data-i="${i}" data-sound="menu.click"${isOpen ? '' : ' disabled'}><span class="camp-num">${i + 1}</span><b>${esc(l.name)}</b>${l.description ? `<small>${esc(l.description)}</small>` : ''}<small>${l.width} × ${l.height} · ${state}</small></button>${edit}</li>`;
       })
       .join('');
     screen(
       `${head('← Campaigns', c.name)}
        <section class="campaign-panel">
        <div class="campaign-story">${paragraphs(c.story)}</div>
-       <button id="camp-continue" class="primary" data-sound="ui.confirm">${finished ? 'Replay from the last level' : done ? `Continue: ${esc(c.levels[next].name)}` : 'Start campaign'}</button>
+       <button id="camp-continue" class="primary" data-sound="ui.confirm">${finished ? 'Replay from the last level you won' : done ? `Continue: ${esc(c.levels[next].name)}` : 'Start campaign'}</button>
        <h3>Levels</h3><ol class="campaign-levels">${rows}</ol>
        ${done > 0 || campaignDesigns(c.id) > 0 ? '<p><button id="camp-reset" class="link" data-sound="menu.click">Reset progress…</button></p>' : ''}</section>`,
       dir,
@@ -208,6 +216,7 @@ export async function showCampaigns(host: CampaignHost, target?: { campaign: str
          <div class="campaign-story briefing-text" id="camp-story" title="Click to skip the typing"></div>
          <div id="camp-after" hidden>${section('Objectives', b.objectives)}${section('Tips', b.tips)}</div>
          <div class="camp-designs" id="camp-designs"></div>
+         ${devMode() ? '<button id="camp-npc-demo" data-sound="menu.click" title="Dev: plays a sample NPC conversation here, one speaker with no portrait and one whose picture is missing (both show the CRT static)">Dev: preview NPC briefing</button>' : ''}
          <button id="camp-begin" class="primary" data-sound="ui.confirm">Begin mission</button>
        </div></section>`,
       dir,
@@ -218,16 +227,19 @@ export async function showCampaigns(host: CampaignHost, target?: { campaign: str
         view.querySelector<HTMLButtonElement>('#camp-back')!.onclick = () => (playing?.stop(), overview(c, -1));
         view.querySelector<HTMLButtonElement>('#camp-begin')!.onclick = () => (playing?.stop(), host.play(c.id, level.id, index));
         story.onclick = () => playing?.skip();
+        const demo = view.querySelector<HTMLButtonElement>('#camp-npc-demo');
+        if (demo) demo.onclick = () => (playing?.stop(), (playing = playBriefing(story, NPC_SAMPLE.split('\n\n'), { portraitUrl: (ref) => portraitUrl(ref, host.apiBase, c.id), instant: false })));
         void showDesignChoice(view.querySelector<HTMLElement>('#camp-designs')!, c.id, level.limits);
-        playing = playBriefing(story, b.story, { onDone: () => (after.hidden = false) });
+        playing = playBriefing(story, b.story, { speakers: level.speakers, portraitUrl: (ref) => portraitUrl(ref, host.apiBase, c.id), onDone: () => (after.hidden = false) });
       },
     );
   };
 
   const wanted = target && campaigns?.find((c) => c.id === target.campaign);
-  if (wanted && target.end && completedLevels(wanted.id) >= wanted.levels.length) {
+  const wantedProgress = wanted ? readProgress(wanted.id, idsOf(wanted)) : undefined;
+  if (wanted && wantedProgress?.ended && target.end) {
     end(wanted, 1);
-  } else if (wanted && target.level >= 0 && target.level < wanted.levels.length && target.level < unlockedLevels(wanted.id, wanted.levels.length)) {
+  } else if (wanted && target.level >= 0 && target.level < wanted.levels.length && wantedProgress?.open.includes(wanted.levels[target.level].id)) {
     briefing(wanted, target.level, 1);
   } else if (wanted) {
     overview(wanted, 1);

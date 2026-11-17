@@ -1,4 +1,4 @@
-import { LEVEL_CAPS, mangle, PORTRAIT_ID, type LevelDoc, type LevelString } from '@wst/engine';
+import { cleanPortrait, LEVEL_CAPS, mangle, type LevelDoc, type LevelString } from '@wst/engine';
 import { missionOf } from './missionScript';
 import { renameString, usesConstant } from './rename';
 
@@ -36,7 +36,7 @@ export function setString(doc: LevelDoc, key: string, patch: Partial<LevelString
   if (!was) return doc;
   const next: LevelString = { speaker: (patch.speaker ?? was.speaker).slice(0, MAX_SPEAKER), text: (patch.text ?? was.text).slice(0, MAX_TEXT) };
   const portrait = 'portrait' in patch ? patch.portrait?.trim() : was.portrait;
-  if (portrait && PORTRAIT_ID.test(portrait)) next.portrait = portrait;
+  if (portrait && cleanPortrait(portrait)) next.portrait = portrait;
   if (next.speaker === was.speaker && next.text === was.text && next.portrait === was.portrait) return doc;
   return { ...doc, strings: { ...doc.strings, [key]: next } };
 }
@@ -53,6 +53,22 @@ export function renameKey(doc: LevelDoc, from: string, to: string): { doc: Level
   if (key === from) return { doc };
   const error = keyError(doc, key, from);
   return error ? { doc, error } : { doc: renameString(doc, from, key) };
+}
+
+/** Speaker names to offer: the portrait table's, the strings' and the factions'. */
+export const speakerNames = (doc: LevelDoc): string[] => [...new Set([...Object.keys(doc.speakers ?? {}), ...Object.values(doc.strings).map((s) => s.speaker), ...doc.factions.map((f) => f.name)].filter(Boolean))];
+
+/** Sets (or, with an empty portrait, clears) the portrait of a speaker in the table. A reference that is not safe is refused (the doc comes back unchanged). */
+export function setSpeakerPortrait(doc: LevelDoc, speaker: string, portrait: string): LevelDoc {
+  const name = speaker.trim().slice(0, MAX_SPEAKER);
+  if (!name) return doc;
+  const { [name]: _was, ...rest } = doc.speakers ?? {};
+  const p = portrait.trim();
+  if (p && !cleanPortrait(p)) return doc;
+  if (p && !(name in (doc.speakers ?? {})) && Object.keys(rest).length >= LEVEL_CAPS.speakers) return doc;
+  const speakers = p ? { ...rest, [name]: p } : rest;
+  const { speakers: _old, ...base } = doc;
+  return Object.keys(speakers).length ? { ...base, speakers } : base;
 }
 
 export interface StringRow {

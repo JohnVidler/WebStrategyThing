@@ -116,6 +116,10 @@ export const MISSION_CONSTANT_DOCS: readonly (readonly [string, number, string])
   ['NATURAL', -1, 'Weather: the natural cycle'],
   ['PAUSED', 0, 'Cutscene: the world stands still (the default)'],
   ['RUNNING', 1, 'Cutscene: the world keeps running'],
+  ['DEFAULT', -1, 'next: the campaign\'s own order (clears an earlier choice)'],
+  ['END', -2, 'next: finish the campaign after this level'],
+  ['BOTTOM', 0, 'comms: a box over the bottom of the screen; the game keeps running'],
+  ['MODAL', 1, 'comms: a centred box that dims the screen until the player closes it'],
   ['FX_EXPLOSION', 0, 'Effect: a fireball'],
   ['FX_SPARKS', 1, 'Effect: a burst of sparks'],
   ['FX_SMOKE', 2, 'Effect: a cloud of dust and smoke'],
@@ -149,6 +153,7 @@ export interface MissionCalls {
   objective(obj: number, state: number): number;
   win(): number;
   lose(): number;
+  next(level: number): number;
   enable(trigger: number): number;
   disable(trigger: number): number;
   after(ticks: number, id: number): number;
@@ -159,6 +164,7 @@ export interface MissionCalls {
   cutscene(mode: number): number;
   endCutscene(): number;
   hint(str: number, ticks: number): number;
+  comms(str: number, mode: number, ticks: number, wait: boolean): number;
   choice(prompt: number, options: readonly number[]): number;
   poi(marker: number): number;
   poiRegion(region: number): number;
@@ -208,6 +214,7 @@ export const MISSION_API: HostApi<MissionCalls> = [
   { name: 'objective', argc: 2, kind: 'action', cost: 3, group: 'Mission', args: ['objective', 'state'], doc: 'Sets an objective to HIDDEN, SHOWN, DONE or FAILED.', fn: (c, a) => c.objective(a[0], a[1]) },
   { name: 'win', argc: 0, kind: 'action', cost: 2, group: 'Mission', args: [], doc: 'The player wins the level now.', fn: (c) => c.win() },
   { name: 'lose', argc: 0, kind: 'action', cost: 2, group: 'Mission', args: [], doc: 'The player loses the level now.', fn: (c) => c.lose() },
+  { name: 'next', argc: 1, kind: 'action', cost: 3, group: 'Mission', args: ['level'], doc: 'Chooses the level the campaign goes to after this one is won: a level of the campaign (L_...), END to finish the campaign, or DEFAULT for the campaign\'s own order. Call it any time before `win()`; the last call wins. This level itself and unknown levels are refused (logged, returns 0). In a level played outside a campaign it is only logged.', fn: (c, a) => c.next(a[0]) },
   { name: 'enable', argc: 1, kind: 'action', cost: 2, group: 'Mission', args: ['trigger'], doc: 'Arms a trigger (also one that fired as a `once`).', fn: (c, a) => c.enable(a[0]) },
   { name: 'disable', argc: 1, kind: 'action', cost: 2, group: 'Mission', args: ['trigger'], doc: 'Disarms a trigger: its event no longer starts it (a run already under way finishes).', fn: (c, a) => c.disable(a[0]) },
   { name: 'after', argc: 2, kind: 'action', cost: 3, group: 'Mission', args: ['ticks', 'id'], doc: 'Raises Timer with this id after the given ticks (at most 16 pending). Returns 0 when full.', fn: (c, a) => c.after(a[0], a[1]) },
@@ -216,6 +223,8 @@ export const MISSION_API: HostApi<MissionCalls> = [
   { name: 'camera', argc: 3, minArgc: 1, kind: 'action', cost: 5, blocking: true, group: 'Scenes', args: ['marker', 'zoom', 'ticks'], doc: 'Inside a cutscene: moves the camera to a marker over `ticks` (0: a cut) and waits that long. `zoom` is a percent (100 or 0: normal). The camera stays there until the scene ends.', fn: (c, a) => c.camera(a[0], a[1], a[2]) },
   { name: 'fade', argc: 2, minArgc: 1, kind: 'action', cost: 3, blocking: true, group: 'Scenes', args: ['to', 'ticks'], doc: 'Inside a cutscene: fades the screen to black (ON) or back from black (OFF) over `ticks`, and waits that long.', fn: (c, a) => c.fade(a[0], a[1]) },
   { name: 'hint', argc: 2, minArgc: 1, kind: 'action', cost: 5, group: 'Scenes', args: ['string', 'ticks'], doc: 'Shows a short banner in the objectives area (a string, S_...: its text; the speaker is not shown) and writes it to the mission log. It is not part of a scene and does not wait. `ticks` is how long it stays, in server ticks (10 a second); left out or 0, the length follows the text. At most 8 cues are made in a tick.', fn: (c, a) => c.hint(a[0], a[1]) },
+  { name: 'comms', argc: 3, minArgc: 2, kind: 'action', cost: 5, group: 'Scenes', args: ['string', 'mode', 'ticks'], doc: 'Shows a message from an NPC (a string, S_...: its speaker and text; the portrait comes from the string or the level\'s speaker table, else a static-filled screen is shown). `mode` is BOTTOM (a box over the bottom of the screen; the game keeps running) or MODAL (a centred box that dims the screen until the player clicks, presses Esc or Enter, or `ticks` run out). It does not wait. Messages are shown one at a time in the order they were sent, at most 8 waiting; `ticks` is how long each stays at most, in server ticks (10 a second), left out or 0 the length follows the text. The text may use the briefing tags `[wait 2s]` and `[play sound]`. A modal message does not stop the world: wrap it in `cutscene(PAUSED)` for that. Returns 1 if it was queued.', fn: (c, a) => c.comms(a[0], a[1], a[2], false) },
+  { name: 'commsWait', argc: 3, minArgc: 2, kind: 'action', cost: 5, blocking: true, group: 'Scenes', args: ['string', 'mode', 'ticks'], doc: 'Like `comms`, but this trigger waits until the message has been on screen for its whole length (and any earlier queued messages have had their turn). A player may close it early; the script still waits the server\'s time.', fn: (c, a) => c.comms(a[0], a[1], a[2], true) },
   { name: 'ask', argc: 3, kind: 'action', cost: 8, group: 'Scenes', args: ['prompt', 'optionA', 'optionB'], doc: 'Asks the player to choose between two buttons: a prompt and two options, all strings (S_...) shown as their text. It does not wait: the pick comes back as the PlayerChoice event, 1 for the first button and 2 for the second. Works inside a cutscene. A new prompt replaces one still on screen. Returns 1 if it was shown. `ask3` and `ask4` take three and four options.', fn: (c, a) => c.choice(a[0], [a[1], a[2]]) },
   { name: 'ask3', argc: 4, kind: 'action', cost: 8, group: 'Scenes', args: ['prompt', 'optionA', 'optionB', 'optionC'], doc: 'Like `ask` with three buttons.', fn: (c, a) => c.choice(a[0], [a[1], a[2], a[3]]) },
   { name: 'ask4', argc: 5, kind: 'action', cost: 8, group: 'Scenes', args: ['prompt', 'optionA', 'optionB', 'optionC', 'optionD'], doc: 'Like `ask` with four buttons.', fn: (c, a) => c.choice(a[0], [a[1], a[2], a[3], a[4]]) },

@@ -1,11 +1,14 @@
 import { parseBriefingScript, type LevelMedia } from '@wst/engine';
 import { campaignImageUrl } from '../campaignEnd';
 import { playBriefing, type BriefingPlayback } from '../briefingPlayer';
-import { campaignProblems, campaignText, epilogueOf, levelMediaOf, listLevel, LIMITS, moveLevel, nextLevelId, parseCampaignText, unlistLevel, withMedia, type CampaignJson } from './campaignEdit';
+import { branchProblems, campaignProblems, campaignText, epilogueOf, levelMediaOf, listLevel, LIMITS, moveLevel, nextLevelId, parseCampaignText, unlistLevel, withMedia, type CampaignJson } from './campaignEdit';
 import { newLevel } from './doc';
+import { missionOf } from './missionScript';
 import { SaveConflict, type DevCampaign, type DevServerStore } from './devStore';
 import { linesOf, paragraphsOf, textOfLines, textOfParagraphs, withBriefing } from './session';
-import { richStoryEditor } from './storyEditor';
+import { NPC_SAMPLE, richStoryEditor } from './storyEditor';
+import { speakerNames } from './strings';
+import { portraitUrl } from '../portraitBox';
 
 /**
  * The campaign pane of the level editor (dev only): create a campaign, edit its campaign.json, order its levels, open a level
@@ -135,6 +138,7 @@ export function openCampaignPane(host: CampaignPaneHost, startAt?: string): () =
             </li>`;
           })
           .join('') || '<li class="le-hint">No levels yet.</li>'}</ol>
+        <p class="le-badtext" data-f="branches"></p>
         <div class="le-row"><button data-act="addlevel">Add a new level…</button></div>
       </section>`
           : '<p class="le-hint">No campaigns yet. Use New campaign… first.</p>'
@@ -178,6 +182,7 @@ export function openCampaignPane(host: CampaignPaneHost, startAt?: string): () =
       void edit('Saved the campaign details.', (cur) => host.server.writeCampaign(cur.info.id, campaignText(next), cur.hash));
     };
     box.querySelector<HTMLButtonElement>('[data-act="addlevel"]')!.onclick = () => void addLevel(l);
+    void showBranches(l);
     box.querySelectorAll<HTMLElement>('.le-camp-levels li[data-id]').forEach((li) => {
       const id = li.dataset.id!;
       const i = Number(li.dataset.i);
@@ -195,6 +200,23 @@ export function openCampaignPane(host: CampaignPaneHost, startAt?: string): () =
       on('brief', () => void editBriefing(ref));
       on('remove', () => void removeFile(l, id));
     });
+  }
+
+  /** Reads the listed levels' scripts (a few small requests, on redraw only) and warns about next(...) targets that are not in the campaign and levels no path reaches. */
+  async function showBranches(l: Loaded): Promise<void> {
+    const scripts = new Map<string, string>();
+    const have = existingIds(l);
+    for (const id of l.json.maps) {
+      if (!have.includes(id)) continue;
+      try {
+        scripts.set(id, missionOf(await host.server.peek(`${l.info.id}/${id}`)).script);
+      } catch {
+        // A level that cannot be read is reported elsewhere (its row says the file is missing); skip it here.
+      }
+    }
+    const target = box.querySelector<HTMLElement>('[data-f="branches"]');
+    if (closed || loaded !== l || !target) return;
+    target.textContent = branchProblems(l.json.maps, scripts).join(' ');
   }
 
   async function addLevel(l: Loaded): Promise<void> {
@@ -245,12 +267,12 @@ export function openCampaignPane(host: CampaignPaneHost, startAt?: string): () =
       <label class="block">Objectives (one per line)<textarea data-b="objectives" rows="3">${esc(textOfLines(briefing.objectives))}</textarea></label>
       <label class="block">Tips (one per line)<textarea data-b="tips" rows="3">${esc(textOfLines(briefing.tips))}</textarea></label>
       <div class="le-brief-scroll le-bp-preview" tabindex="0" hidden><div class="campaign-story briefing-text le-brief-text" title="Click to skip the typing"></div><div class="le-brief-after" hidden></div></div>
-      <div class="le-row"><button data-b="preview">Preview</button><span class="le-spacer"></span><button data-b="cancel">Close</button><button class="primary" data-b="save">Save level</button></div>
+      <div class="le-row"><button data-b="preview">Preview</button><button data-b="npc" title="Dev: adds a sample conversation with and without portraits to the story">Insert NPC sample</button><span class="le-spacer"></span><button data-b="cancel">Close</button><button class="primary" data-b="save">Save level</button></div>
     </div>`;
     host.root.appendChild(modal);
     const f = (n: string) => modal.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[data-b="${n}"]`)!;
     const btn = (n: string) => modal.querySelector<HTMLButtonElement>(`button[data-b="${n}"]`)!;
-    richStoryEditor(modal.querySelector<HTMLTextAreaElement>('#le-bp-story')!, { soundTags: host.soundTags });
+    richStoryEditor(modal.querySelector<HTMLTextAreaElement>('#le-bp-story')!, { soundTags: host.soundTags, speakers: () => speakerNames(opened.doc) });
     const check = (): void => void (f('problems').textContent = parseBriefingScript(paragraphsOf(f('story').value)).problems.join(' '));
     check();
     f('story').addEventListener('input', check);
@@ -267,6 +289,11 @@ export function openCampaignPane(host: CampaignPaneHost, startAt?: string): () =
     };
     window.addEventListener('keydown', onEsc, true);
     btn('cancel').onclick = done;
+    btn('npc').onclick = () => {
+      const area = f('story');
+      area.value = `${area.value.trimEnd()}${area.value.trim() ? '\n\n' : ''}${NPC_SAMPLE}`;
+      area.dispatchEvent(new Event('input', { bubbles: true }));
+    };
     btn('preview').onclick = () => {
       const area = modal.querySelector<HTMLElement>('.le-bp-preview')!;
       const text = area.querySelector<HTMLElement>('.le-brief-text')!;
@@ -287,6 +314,8 @@ export function openCampaignPane(host: CampaignPaneHost, startAt?: string): () =
       stop?.stop();
       stop = playBriefing(text, paragraphsOf(f('story').value), {
         instant: false,
+        speakers: opened.doc.speakers,
+        portraitUrl: (r) => portraitUrl(r, host.server.apiBase, ref.split('/')[0]),
         onProgress: () => void (area.scrollTop = area.scrollHeight),
         onDone: () => {
           after.innerHTML = list('Objectives', linesOf(f('objectives').value)) + list('Tips', linesOf(f('tips').value));

@@ -10,9 +10,18 @@ export type CueEffect = (typeof CUE_EFFECTS)[number];
 /** Sounds a cue can play, by the constants SND_PING, SND_ALARM, SND_BEACON, SND_RUMBLE; each is a tag in `SOUND_EVENTS.md` (section 6), and a tag with no sound in the manifest plays nothing. */
 export const CUE_SOUNDS = ['mission.ping', 'mission.alarm', 'mission.beacon', 'mission.rumble'] as const;
 
+export const COMMS_MODES = ['bottom', 'modal'] as const;
+export type CommsMode = (typeof COMMS_MODES)[number];
+
 export type Cue =
   /** A line of dialogue from a speaker. */
   | { kind: 'say'; id: number; ticks: number; speaker: string; text: string }
+  /**
+   * A communications message from an NPC: a box with a portrait, a speaker name and text (the text may carry briefing tags: `[wait]`, `[play]`).
+   * `bottom` is a non-modal box over the bottom of the playfield; `modal` dims the screen and waits for a click, Esc or Enter. `ticks` is how long it stays
+   * at most. The server queues them one at a time, so a cue arrives when its turn starts. `portrait` is a safe reference (`cleanPortrait`), or absent.
+   */
+  | { kind: 'comms'; id: number; ticks: number; mode: CommsMode; speaker: string; text: string; portrait?: string }
   /** The camera moves to a spot (tile coordinates of its centre) at a zoom in percent (100 = normal) over `ticks`; 0 ticks is a cut. It stays there until the scene ends. */
   | { kind: 'camera'; id: number; ticks: number; x: number; y: number; zoom: number }
   /** The screen goes to black (`to` 1) or back from black (`to` 0) over `ticks`. */
@@ -44,6 +53,10 @@ export const CUE_LIMITS = {
   /** Buttons of a choice prompt and the length of a button's label. */
   choiceOptions: 4,
   choiceLabelLength: 60,
+  /** Messages waiting behind the one on show (more are dropped and noted in the mission log). */
+  commsQueue: 8,
+  /** The shortest a comms message stays, in ticks (1 second). */
+  commsMinTicks: 10,
   /** A scene that has not ended after this many server ticks is ended by the director (10 minutes). */
   sceneTicks: 6000,
   /** Effect size in tiles. */

@@ -1,4 +1,5 @@
 import { DRONE_PRESETS, NEUTRAL_CLASS, STARTER_CLASSES } from '../game/content';
+import { cleanPortrait } from '../game/campaignMedia';
 import { DEFAULT_BOT_LEVEL, parseBotLevel } from '../game/difficulty';
 import { FEATURES, FeatureKind } from '../game/features';
 import { PARTS } from '../game/parts';
@@ -65,6 +66,8 @@ export const LEVEL_CAPS = {
   briefingLines: 40,
   lineLength: 1000,
   speakerLength: 40,
+  /** Entries of the speaker portrait table. */
+  speakers: 64,
   textLength: 2000,
   /** A class's flow program, characters (the same cap as a program sent over the wire). */
   programLength: LIMITS.sourceLength,
@@ -245,6 +248,7 @@ function read(json: unknown, warnings: string[], errors: string[]): LevelDoc | u
     defeat,
     triggers: readTriggers(root.triggers, warnings),
     strings: readStrings(root.strings, warnings),
+    ...speakers(root.speakers, warnings),
   };
   return doc;
 }
@@ -637,8 +641,34 @@ function readTriggers(v: unknown, warnings: string[]): unknown {
   return cloned.value;
 }
 
-/** A portrait id: a short name the dialogue box can look up. */
-export const PORTRAIT_ID = /^[A-Za-z0-9_.-]{1,40}$/;
+const portraitWarning = (what: string): string =>
+  `${what} has a portrait that is not an image file name in the campaign's images folder (png, jpg or webp; no addresses or folders) or a shipped portrait; dropped.`;
+
+/** The speaker portrait table as `{ speakers }`, or nothing when it is empty. */
+function speakers(v: unknown, warnings: string[]): { speakers?: Record<string, string> } {
+  if (v === undefined) return {};
+  const s = rec(v);
+  if (!s) {
+    warnings.push('speakers must be an object of speaker name to portrait; ignoring it.');
+    return {};
+  }
+  const out: Record<string, string> = {};
+  let n = 0;
+  for (const name of Object.keys(s)) {
+    if (!name.trim() || name.length > LEVEL_CAPS.speakerLength) {
+      warnings.push(`speakers: "${name.slice(0, 40)}" is not a speaker name of 1 to ${LEVEL_CAPS.speakerLength} characters; dropped.`);
+      continue;
+    }
+    if (++n > LEVEL_CAPS.speakers) {
+      warnings.push(`speakers: only the first ${LEVEL_CAPS.speakers} are kept.`);
+      break;
+    }
+    const p = cleanPortrait(s[name]);
+    if (p) out[name] = p;
+    else warnings.push(portraitWarning(`speakers: "${name.slice(0, 40)}"`));
+  }
+  return Object.keys(out).length ? { speakers: out } : {};
+}
 
 function readStrings(v: unknown, warnings: string[]): Record<string, LevelString> {
   const out: Record<string, LevelString> = {};
@@ -658,8 +688,9 @@ function readStrings(v: unknown, warnings: string[]): Record<string, LevelString
     }
     const line: LevelString = { speaker: text(e.speaker, LEVEL_CAPS.speakerLength), text: e.text.slice(0, LEVEL_CAPS.textLength) };
     if (e.portrait !== undefined) {
-      if (typeof e.portrait === 'string' && PORTRAIT_ID.test(e.portrait)) line.portrait = e.portrait;
-      else warnings.push(`strings: "${key.slice(0, 40)}" has a portrait that is not an id of letters, digits, _ . - (up to 40); dropped.`);
+      const p = cleanPortrait(e.portrait);
+      if (p) line.portrait = p;
+      else warnings.push(portraitWarning(`strings: "${key.slice(0, 40)}"`));
     }
     out[key] = line;
   }

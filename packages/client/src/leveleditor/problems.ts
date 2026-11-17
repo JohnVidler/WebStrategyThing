@@ -6,7 +6,7 @@ import { missionProblems } from './missionCheck';
 /** The editor's live problems list. Pure: the document in, a list out. */
 
 export interface Problem {
-  readonly level: 'error' | 'warning';
+  readonly level: 'error' | 'warning' | 'note';
   readonly text: string;
   /** A tile to show when the problem is picked, if it has a place. */
   readonly x?: number;

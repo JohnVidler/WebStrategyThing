@@ -19,6 +19,7 @@ import { playSound, sound } from './sound';
 import { readPois } from './poi';
 import { readColours } from './factionColours';
 import { playCue } from './cueEffects';
+import { portraitUrl } from './portraitBox';
 import { readOverlays } from './overlays';
 import { ClientState } from './state';
 import { showToast } from './toast';
@@ -253,12 +254,15 @@ async function main(): Promise<void> {
   // Campaign levels: retrying starts the same level again, and a win saves progress and offers the next level.
   const retryLevel = () => void startCampaignLevel(apiBase, campaignId, levelId, levelIndex).catch((err: Error) => alert(err.message));
   if (mode === 'campaign') ui.setCampaign({ retry: retryLevel });
-  const prepareCampaignEnd = async (winners: readonly number[]): Promise<void> => {
+  const prepareCampaignEnd = async (winners: readonly number[], chosen?: string): Promise<void> => {
     if (!winners.includes(state.myId)) return;
-    completeLevel(campaignId, levelIndex);
     const campaign = (await fetchCampaigns(apiBase))?.find((c) => c.id === campaignId);
-    const next = campaign?.levels[levelIndex + 1];
-    if (next) ui.setCampaign({ retry: retryLevel, next: { label: `Next mission: ${next.name}`, go: () => (location.href = briefingUrl(campaignId, levelIndex + 1)) } });
+    const order = campaign?.levels.map((l) => l.id) ?? [];
+    // The level's script may have chosen the next level (`next(...)`); the server's answer is checked against the campaign's own list.
+    const nextId = completeLevel(campaignId, order, levelId, chosen);
+    const nextIndex = nextId ? order.indexOf(nextId) : -1;
+    const next = nextIndex >= 0 ? campaign?.levels[nextIndex] : undefined;
+    if (next) ui.setCampaign({ retry: retryLevel, next: { label: `Next mission: ${next.name}`, go: () => (location.href = briefingUrl(campaignId, nextIndex)) } });
     else ui.setCampaign({ retry: retryLevel, next: { label: 'Campaign complete: finish the story', go: () => (location.href = location.pathname + '?campaign=' + encodeURIComponent(campaignId) + '&level=-1&end=1') } });
   };
   let resignFallback: number | undefined;
@@ -309,6 +313,7 @@ async function main(): Promise<void> {
     setLocked: (on) => (state.sceneOn = on),
     tickRate: () => state.tickRate,
     choose: (n) => send({ t: 'choice', choice: n }),
+    portraitUrl: (ref) => portraitUrl(ref, apiBase, campaignId || undefined),
   });
 
   // Dev Options: only in a client built with WST_DEV_TOOLS=1. The condition is a build-time constant, so any other build drops the branch and the module.
@@ -420,7 +425,7 @@ async function main(): Promise<void> {
         location.href = location.pathname;
         break;
       case 'matchOver':
-        if (mode === 'campaign') void prepareCampaignEnd(msg.winners ?? [msg.winner]).then(() => ui.showStandings(msg.winner, msg.standings, msg.reason, msg.winners));
+        if (mode === 'campaign') void prepareCampaignEnd(msg.winners ?? [msg.winner], msg.next).then(() => ui.showStandings(msg.winner, msg.standings, msg.reason, msg.winners));
         else ui.showStandings(msg.winner, msg.standings, msg.reason, msg.winners);
         break;
       case 'radar':

@@ -45,3 +45,12 @@ export function choiceKey(key: string, count: number): number {
 
 /** How long a hint banner stays, in milliseconds (never 0: a hint with no length shows for a few seconds). */
 export const hintMs = (ticks: number, tickRate: number): number => cueMs(ticks, tickRate) || 4000;
+
+/** How long a comms message stays, in milliseconds (never 0: a message with no length shows for a while). */
+export const commsMs = (ticks: number, tickRate: number): number => cueMs(ticks, tickRate) || 8000;
+
+/** What a key does while a modal comms message is up: Esc and Enter close it, other plain keys are swallowed (so hotkeys do not reach the game), shortcuts pass. */
+export function commsKey(key: string, mods: { ctrl?: boolean; meta?: boolean; alt?: boolean }): 'close' | 'swallow' | 'pass' {
+  if (mods.ctrl || mods.meta || mods.alt) return 'pass';
+  return key === 'Escape' || key === 'Enter' ? 'close' : 'swallow';
+}

@@ -14,6 +14,21 @@ export const MUSIC_ID = /^[A-Za-z0-9_-][A-Za-z0-9_. ()-]{0,98}$/;
 export const cleanImageName = (v: unknown): string | undefined => (typeof v === 'string' && IMAGE_NAME.test(v) && !v.includes('..') ? v : undefined);
 export const cleanMusicId = (v: unknown): string | undefined => (typeof v === 'string' && MUSIC_ID.test(v) && !v.includes('..') ? v : undefined);
 
+/**
+ * Portraits of NPCs (comms and briefing speakers). A level file is untrusted, so a portrait is never a URL: it is either a
+ * plain image file name in the campaign's `images/` folder (shown through the campaign images route) or an id from
+ * `ENGINE_PORTRAITS`, the pictures the game ships. Anything else (http(s) addresses, paths, data URIs) is rejected.
+ */
+export const ENGINE_PORTRAITS: readonly string[] = [];
+export const PORTRAIT_MAX = 100;
+
+/** The portrait reference if it is safe, else undefined. */
+export const cleanPortrait = (v: unknown): string | undefined =>
+  typeof v === 'string' && v.length <= PORTRAIT_MAX && (ENGINE_PORTRAITS.includes(v) || (IMAGE_NAME.test(v) && !v.includes('..'))) ? v : undefined;
+
+/** True when the reference names a shipped picture (not a campaign image). */
+export const isEnginePortrait = (v: string): boolean => ENGINE_PORTRAITS.includes(v);
+
 export interface LevelMedia {
   readonly image?: string;
   readonly music?: string;
