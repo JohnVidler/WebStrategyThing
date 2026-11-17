@@ -544,6 +544,12 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
     const levelEditor = view.querySelector<HTMLButtonElement>('#menu-level-editor');
     if (levelEditor) levelEditor.onclick = () => (location.href = `${location.pathname}?editor`);
     watchOnline(apiBase, view.querySelector<HTMLElement>('.menu-online')!);
+    // Dev builds only: a collapsed panel for the design library, deck and campaign stores (the Designer's storage). A separate chunk.
+    if (__WST_DEV_TOOLS__) {
+      const devHost = document.createElement('div');
+      view.append(devHost);
+      void import('./devStoresPanel').then((m) => devHost.isConnected && m.mountStoresPanel(devHost));
+    }
     if (touchDevice()) {
       if (!touchWarningDismissed) showTouchWarning();
     } else if (smallScreen() && !smallScreenWarningDismissed) showSmallScreenWarning();

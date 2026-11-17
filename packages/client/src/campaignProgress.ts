@@ -108,6 +108,23 @@ export function resetCampaign(campaign: string): void {
   store(saved);
 }
 
+/** Overwrites a campaign's progress as given (ids the campaign does not have are dropped). Used by the dev panels; a normal win goes through `completeLevel`. */
+export function setProgress(campaign: string, order: readonly string[], p: Progress): void {
+  const saved = load();
+  const known = (ids: readonly string[]) => order.filter((id) => ids.includes(id));
+  saved[campaign] = { done: known(p.done), open: known(p.open), ended: p.ended, ...(p.last && order.includes(p.last) && { last: p.last }) };
+  store(saved);
+}
+
+/** The raw text stored for all campaigns' progress (`null` when none or unreadable). For the dev panels. */
+export function storedProgress(): string | null {
+  try {
+    return localStorage.getItem(STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
 /** Levels won. */
 export const completedCount = (p: Progress): number => p.done.length;
 

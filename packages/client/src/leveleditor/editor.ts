@@ -26,6 +26,7 @@ import { mountTriggers, type TriggersHandle } from './triggersPage';
 import type { PageHandle } from './pageKit';
 import { ClassDesigner } from './classDesigner';
 import { openCampaignPane } from './campaignPane';
+import { mountEditorDev } from './devPanel';
 import { parseCampaignText } from './campaignEdit';
 import { setCampaignContext } from './missionCheck';
 import { drawRulesTab, syncClassPalette, type RulesHost } from './rulesTab';
@@ -1440,6 +1441,9 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
       root.remove();
     },
   };
+
+  // Dev panel: sample level and script, the Test tab, the raw JSON (the whole editor is dev-only).
+  mountEditorDev(root, { doc: () => session.doc, warnings: () => fileWarnings, dirty: () => session.dirty, load: (doc) => load(doc, []), commit: (doc) => commit(doc), setTab });
 
   // --- start -----------------------------------------------------------------------------
   rebuild(true);

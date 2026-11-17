@@ -26,6 +26,8 @@ export interface DevToolsActions {
   effects(): EffectSinks;
   /** Ids of the selected units and buildings. */
   selection(): number[];
+  /** Shows or hides the Designer's "game is paused" label, as when the server pauses for it; false when the Designer has not been opened yet. */
+  designerLabel(on: boolean): boolean;
 }
 
 const OUTCOMES: readonly { outcome: DevOutcome; label: string; title: string }[] = [
@@ -132,6 +134,10 @@ export class DevTools {
     this.noteLine.textContent = text;
     this.noteLine.className = `dev-note ${ok ? 'ok' : 'bad'}`;
     this.fogBox.checked = this.state.fog;
+  }
+
+  private designerLabel(on: boolean): void {
+    if (!this.actions.designerLabel(on)) this.note('Open the Designer once first (F2 or the Designer button).', false);
   }
 
   private show(open: boolean): void {
@@ -329,6 +335,14 @@ export class DevTools {
         pauseButton('Fake disconnect', 'disconnect', 'Show the “waiting for a player” pause, as when someone drops'),
       ),
       this.row(this.button('Drop my connection', () => this.actions.drop(), 'Close the socket so the client reconnects with its token')),
+      this.row(
+        this.button('Designer pause label on', () => this.designerLabel(true), 'Shows the label the open Designer gets while the server holds time still for it (open the Designer first, F2; client only, the simulation is not paused)'),
+        this.button('off', () => this.designerLabel(false)),
+      ),
+      this.row(
+        this.labelled('Simulate cutscene input lock', make('input', { type: 'checkbox', onchange: (ev: Event) => (this.state.sceneOn = (ev.target as HTMLInputElement).checked) })),
+        make('span', { className: 'muted', textContent: 'Input is held and the Designer refuses to open, as in a cutscene (client only; untick to release)' }),
+      ),
     );
   }
 

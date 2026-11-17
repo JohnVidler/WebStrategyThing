@@ -1564,3 +1564,13 @@ html[data-reduce-motion] #comms-modal { backdrop-filter: none; }
 .brief-name { margin-bottom: 4px; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); }
 .brief-speech p { margin: 0 0 8px; }
 @media (max-width: 700px) { .portrait-box { width: 54px; height: 68px; } }
+
+/* Dev-only inline panels (devPanel.ts): a collapsed "Dev" strip on screens Dev Options does not reach. Dev builds only; see STYLE.md. No animation. */
+.dev-panel-inline { margin: 16px 0 0; border: 1px dashed var(--line); border-radius: 6px; background: var(--panel); font-size: 12px; text-align: left; }
+.dev-panel-inline > summary { cursor: pointer; padding: 6px 10px; color: var(--muted); }
+.dev-panel-inline > summary b { color: var(--accent); letter-spacing: 0.06em; text-transform: uppercase; }
+.dev-panel-inline-body { padding: 6px 10px 10px; display: flex; flex-direction: column; gap: 8px; }
+.dev-panel-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.dev-panel-inline button { width: auto; font-size: 12px; padding: 4px 8px; }
+.dev-panel-inline input[type="number"] { width: 6em; }
+.dev-panel-out { margin: 0; max-height: 14em; overflow: auto; padding: 6px; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; white-space: pre-wrap; word-break: break-all; color: var(--muted); }

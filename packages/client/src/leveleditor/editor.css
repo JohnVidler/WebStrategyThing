@@ -101,6 +101,8 @@
 .le-page label.block { display: flex; flex-direction: column; gap: 3px; }
 
 .le-notice { position: absolute; left: 50%; top: 56px; transform: translateX(-50%); z-index: 20; max-width: min(640px, 90%); padding: 8px 14px; border-radius: 6px; border: 1px solid var(--line); background: rgb(22 27 34 / 0.96); box-shadow: 0 8px 30px rgb(0 0 0 / 0.5); white-space: pre-line; }
+#le-dev { position: absolute; right: 12px; bottom: 12px; z-index: 15; width: min(460px, calc(100% - 24px)); max-height: 70%; overflow: auto; }
+#le-dev .dev-panel-inline { margin: 0; }
 .le-notice.bad { border-color: var(--bad); }
 .le-notice.good { border-color: var(--good); }
 .le-modal { position: absolute; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; background: rgb(0 0 0 / 0.55); backdrop-filter: blur(3px); }
