@@ -8,11 +8,13 @@
       "title": "Chapter 1: Landfall",
       "story": [
         "Your drop pod hit the surface hard but whole. The ground is open and the fields are rich, which is exactly why the local fragment will come for it.",
-        "Dig in, build up and hold the position until you know what you are facing."
+        "[say Echo]I am Echo, a relay that stayed awake. I can see your pod on the ridge scan. Dig in, build up and I will tell you what I can.",
+        "[say]Hold the position until you know what you are facing."
       ],
       "objectives": [
-        "Establish your base and a steady supply of matter",
-        "Defeat the local fragment's forces"
+        "Field three harvesters and raise a structure of your own",
+        "Defeat the local fragment's forces",
+        "Optional: investigate the dead relay north of the middle"
       ],
       "tips": [
         "Power links carry energy between your buildings; keep your base connected."
@@ -235,7 +237,7 @@
     {
       "slot": 1,
       "name": "You",
-      "colour": 5153279,
+      "colour": 5154815,
       "kind": "player",
       "team": 0,
       "matter": 0,
@@ -247,7 +249,7 @@
     },
     {
       "slot": 2,
-      "name": "Opposition",
+      "name": "Local Fragment",
       "colour": 16739163,
       "kind": "bot",
       "team": 0,
@@ -561,7 +563,8 @@
       "x": 55,
       "y": 55,
       "hp": 100,
-      "energy": 100
+      "energy": 100,
+      "name": "Fragment_HQ"
     },
     {
       "type": "unit",
@@ -661,12 +664,85 @@
       "y": 55,
       "hp": 100,
       "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 0,
+      "class": "Power Pylon",
+      "x": 32,
+      "y": 12,
+      "hp": 100,
+      "energy": 100,
+      "name": "Dead_Relay"
     }
   ],
-  "regions": [],
-  "markers": [],
+  "regions": [
+    {
+      "name": "Home_Fields",
+      "x": 12,
+      "y": 10,
+      "w": 7,
+      "h": 7
+    },
+    {
+      "name": "Dead_Relay",
+      "x": 28,
+      "y": 8,
+      "w": 9,
+      "h": 9
+    },
+    {
+      "name": "Approach",
+      "x": 38,
+      "y": 38,
+      "w": 12,
+      "h": 10
+    },
+    {
+      "name": "Fragment_Base",
+      "x": 46,
+      "y": 46,
+      "w": 17,
+      "h": 17
+    }
+  ],
+  "markers": [
+    {
+      "name": "Drop",
+      "x": 6,
+      "y": 6
+    },
+    {
+      "name": "Relay",
+      "x": 32,
+      "y": 12
+    },
+    {
+      "name": "Raid_Gate",
+      "x": 44,
+      "y": 44
+    }
+  ],
   "paths": [],
-  "classes": [],
+  "classes": [
+    {
+      "name": "Fragment Raider",
+      "parts": [
+        "chassis.light",
+        "cpu.basic",
+        "motor.small",
+        "sensor.short",
+        "gun.light"
+      ],
+      "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"TakeOrders\",\"note\":\"Follows MOVE / ATTACK / STOP / CHARGE orders. Its sensor sweeps every 5 ticks and it shoots the nearest\\nenemy in range without chasing it. ATTACK without a target (the Attack button on open ground) is an\\nattack-move. The \\\"Hold fire\\\" button toggles shooting at things that wander into range.\",\"settings\":{\"types\":[1,5,6],\"urgent\":1}},{\"id\":\"n2\",\"block\":\"RechargeWhenLow\",\"settings\":{\"below\":25}},{\"id\":\"n3\",\"block\":\"ReviveFlatUnits\",\"settings\":{}},{\"id\":\"n4\",\"block\":\"EngageEnemies\",\"settings\":{\"holdFireKey\":\"F\",\"interval\":5,\"watch\":[1]}}],\"handlers\":[],\"vars\":[]}",
+      "owners": [
+        2
+      ],
+      "playerMay": false,
+      "required": false,
+      "lock": "both"
+    }
+  ],
   "climate": {
     "skies": [
       "dry",
@@ -680,11 +756,105 @@
   },
   "fog": true,
   "victory": {
-    "type": "eliminate"
+    "type": "script"
   },
   "defeat": {
     "type": "eliminate"
   },
-  "triggers": [],
-  "strings": {}
+  "triggers": {
+    "script": "// Landfall: an opening scene once the pod is down, a grace period, two scripted raids, an optional side trip that opens the\n// bonus level, and a win when the local fragment is gone.\nlet signalled = 0;\nlet finished = 0;\n\non(Start, () => {\n  next(L_02_THE_LONG_RIDGE);\n  aiOff(F_LOCAL_FRAGMENT);\n});\n\non(Landed, { faction: F_YOU }, () => {\n  cutscene();\n  camera(MK_DROP, 140, 20);\n  say(S_ECHO_1);\n  camera(MK_RELAY, 90, 40);\n  poi(MK_RELAY);\n  say(S_ECHO_2);\n  endCutscene();\n  objective(O_ECON, SHOWN);\n  objective(O_FRAGMENT, SHOWN);\n  objective(O_RELAY, SHOWN);\n  after(1500, 1);\n  after(2400, 2);\n});\n\non(Held, { faction: F_YOU, what: UNITS, class: C_HARVESTER, atLeast: 3 }, () => {\n  objective(O_ECON, DONE);\n  hint(S_ECON);\n});\n\non(Entered, { region: R_DEAD_RELAY, faction: F_YOU }, () => {\n  signalled = 1;\n  objective(O_RELAY, DONE);\n  next(L_01A_DEAD_RELAY);\n  comms(S_SIGNAL, BOTTOM);\n  effect(FX_SPARKS, MK_RELAY, 3);\n  sound(SND_PING);\n});\n\non(Timer, { ids: [1] }, () => {\n  hint(S_WARNING);\n  highlight(R_APPROACH);\n  sound(SND_ALARM);\n});\n\non(Timer, { ids: [2] }, () => {\n  clearOverlay(ANY);\n  aiOn(F_LOCAL_FRAGMENT);\n  spawn(C_FRAGMENT_RAIDER, F_LOCAL_FRAGMENT, MK_RAID_GATE, 3);\n  aiAttack(F_LOCAL_FRAGMENT, MK_DROP);\n  comms(S_RAID, BOTTOM);\n});\n\non(Destroyed, { faction: F_YOU, class: C_HQ }, () => {\n  lose();\n});\n\non(Destroyed, { faction: F_LOCAL_FRAGMENT }, () => {\n  if (finished === 0 && count(F_LOCAL_FRAGMENT, ANY, ANY) === 0) {\n    finished = 1;\n    objective(O_FRAGMENT, DONE);\n    cutscene(RUNNING);\n    if (signalled === 1) {\n      say(S_DONE_SIGNAL);\n    }\n    if (signalled === 0) {\n      say(S_DONE);\n    }\n    endCutscene();\n    win();\n  }\n});\n",
+    "triggers": [
+      {
+        "name": "start",
+        "enabled": true,
+        "once": true
+      },
+      {
+        "name": "landed",
+        "enabled": true,
+        "once": true
+      },
+      {
+        "name": "harvesters",
+        "enabled": true,
+        "once": true
+      },
+      {
+        "name": "found_relay",
+        "enabled": true,
+        "once": true
+      },
+      {
+        "name": "warning",
+        "enabled": true,
+        "once": true
+      },
+      {
+        "name": "raid",
+        "enabled": true,
+        "once": true
+      },
+      {
+        "name": "hq_lost",
+        "enabled": true,
+        "once": true
+      },
+      {
+        "name": "fragment_down",
+        "enabled": true,
+        "once": false
+      }
+    ],
+    "objectives": [
+      {
+        "key": "econ",
+        "text": "Field three harvesters",
+        "state": "hidden"
+      },
+      {
+        "key": "fragment",
+        "text": "Defeat the local fragment's forces",
+        "state": "hidden"
+      },
+      {
+        "key": "relay",
+        "text": "Optional: investigate the dead relay",
+        "state": "hidden"
+      }
+    ]
+  },
+  "strings": {
+    "echo_1": {
+      "speaker": "Echo",
+      "text": "You made it down. I am Echo, a relay that stayed awake. This is your drop site: the headquarters will rise right here."
+    },
+    "echo_2": {
+      "speaker": "Echo",
+      "text": "There is matter in these fields: harvesters first, then anything you like. And there is an old relay of mine to the north east. Something there is still sending."
+    },
+    "warning": {
+      "speaker": "Echo",
+      "text": "Scouts report the local fragment massing south east of the middle. Walls and turrets before engines."
+    },
+    "raid": {
+      "speaker": "Echo",
+      "text": "They are coming for your drop site. All of them at once."
+    },
+    "econ": {
+      "speaker": "Echo",
+      "text": "Three harvesters at work. That is an economy."
+    },
+    "signal": {
+      "speaker": "Echo",
+      "text": "You found my relay. It is still broadcasting, but only to a place I cannot reach from here. There is a bonus job in it, if you have the nerve after this fight."
+    },
+    "done": {
+      "speaker": "Echo",
+      "text": "The local fragment has gone quiet. Good work, Commander. The ridges are next."
+    },
+    "done_signal": {
+      "speaker": "Echo",
+      "text": "The local fragment has gone quiet. And you found the relay first: I will take you to what it is sending."
+    }
+  }
 }

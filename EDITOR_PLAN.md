@@ -480,6 +480,19 @@ The first end-to-end goal is to rebuild `campaigns/tutorial/maps/01-first-steps.
 18. **Reach-region needs a mobile player unit.** An unopposed Scout crosses Relay Run in about ten seconds (105 ticks in the test), so the time limit hardly matters and the difficulty is the turrets; the preset has no "hold the zone for N seconds" variant.
 19. **Faction names are constants.** Renaming the opposition to "Training Drones" changed `F_...` and the player's saved progress is by level id so it was safe, but the editor's rename-updates-triggers did not apply because the level was rebuilt by script; nothing warned.
 
+**Gaps found (2026-11-17, rebuilding the Digital Chaos storyline: Landfall, a new bonus Dead Relay, the Long Ridge, the Citadel and a new branch level Quiet Gate, headless with `scripts/build-storyline-levels.mjs`; tests `storyline.test.ts`; notes in `campaigns/storyline/NOTES.md`; never played in a browser).** Revisit the named levels when the other agent's mission-call branch (objective state reads, named spawn handles, `Built` region filter, HQ naming, survive clock, harvested-since-start) lands.
+
+20. **Levels cannot carry anything forward.** A branch only chooses the next level; the bonus level (01a) cannot hand the player a unit, matter or a design for 02, so its reward is story only. Wanted: a campaign-level flag or a carried-over class/design set.
+21. **A speaker table needs portrait files.** `speakers` maps a name to a portrait and an empty table is dropped, so with no portraits the speaker is named on each string and in `[say Name]` blocks instead (CRT fallback shows). Revisit when portraits exist.
+22. **No music or briefing images.** `music(S_X)` and the `music` / `levels` fields of `campaign.json` need a track id and the music folder is distributed separately, so no level plays a cue and the manifest has none. Revisit with the music manifest.
+23. **Scripted waves still need a `bot` faction for orders (same as gap 12).** 01, 01a, 02 and 03 use `spawn` + `aiAttack` on a bot; the Quiet Gate's sentries are placed and `patrol`led. Revisit 01a (Static Swarm), 02 (Rival) and 03 (Fragment) when named spawn handles land, so a wave can be ordered without waking the whole AI.
+24. **Harvest and survive are hand-made again (gaps 2 and 14).** 01 Landfall counts `Held UNITS` harvesters instead of "harvested since start"; 01a Dead Relay ticks its objective from an `Every` trigger with `time() >= 2390` kept in step with `survive: 240` by hand, and its "one minute left" timer likewise. Revisit both with harvested-since-start and the survive clock.
+25. **Shadow variables for objective state (gap 11).** 01 (`signalled`), 02 (`asked`, `spared`), 03 (`core`, `finished`) and 03a (`quiet`) track what an objective already says. Revisit with objective state reads.
+26. **`win()` waits for a closing cutscene.** A `say` before `win()` delays the end by the line's length (`cutscene(RUNNING)`), so a test must run a few hundred ticks; and a player who is killed during the line still wins. Wanted: `win()` that lets the scene finish, or a flag saying the closing line is the last thing.
+27. **No "seen by sentries" event.** 03a's stealth objective is only "destroy no sentry"; a sentry that spots the player and gives chase does not count. Wanted: a sight or alert event on a faction.
+28. **Part limits cannot say "only" or "plus" (gaps 7 and 15)**: 02 and 03a list the kit by hand again.
+29. **Ask has no default or timeout.** The 02 and 03 prompts wait for the player (the level plays on meanwhile in 02, so a player who ignores it fights on, which is intended; in 03 the level stays at the prompt). Wanted: a default choice after N seconds.
+
 
 ---
 
