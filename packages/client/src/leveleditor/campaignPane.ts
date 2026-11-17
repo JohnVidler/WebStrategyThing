@@ -1,7 +1,7 @@
 import { parseBriefingScript, type LevelMedia } from '@wst/engine';
 import { campaignImageUrl } from '../campaignEnd';
 import { playBriefing, type BriefingPlayback } from '../briefingPlayer';
-import { branchProblems, campaignProblems, campaignText, epilogueOf, levelMediaOf, listLevel, LIMITS, moveLevel, nextLevelId, parseCampaignText, unlistLevel, withMedia, type CampaignJson } from './campaignEdit';
+import { branchProblems, campaignProblems, campaignText, epilogueOf, levelMediaOf, limitLines, listLevel, LIMITS, moveLevel, nextLevelId, parseCampaignText, unlistLevel, withMedia, type CampaignJson } from './campaignEdit';
 import { newLevel } from './doc';
 import { missionOf } from './missionScript';
 import { SaveConflict, type DevCampaign, type DevServerStore } from './devStore';
@@ -118,6 +118,11 @@ export function openCampaignPane(host: CampaignPaneHost, startAt?: string): () =
         <label class="block">Intro (paragraphs separated by a blank line)<textarea data-f="story" rows="5">${esc(textOfParagraphs(l.json.story))}</textarea></label>
         <label class="block">Epilogue (shown after the last level; blank line = new paragraph)<textarea data-f="epilogue" rows="4">${esc(textOfParagraphs(epilogueOf(l.json)))}</textarea></label>
         <label class="block">Campaign music (track id, optional)<input data-f="music" maxlength="100" value="${esc(typeof l.json.music === 'string' ? l.json.music : '')}" /></label>
+        <details><summary>Campaign-wide limits (read only)</summary>${
+          limitLines(l.json).length
+            ? `<ul class="le-hint">${limitLines(l.json).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`
+            : '<p class="le-hint">None set: every part is allowed unless a level limits it.</p>'
+        }<p class="le-hint">These are the defaults for every level; a level's own limits (Level tab) override them key by key. Edit them in <code>campaigns/${esc(l.info.id)}/campaign.json</code>.</p></details>
         <details><summary>Level images and music</summary><p class="le-hint">Images are files in <code>campaigns/${esc(l.info.id)}/images/</code> (png, jpg or webp, up to 3 MB); music is a track id.</p>${l.json.maps
           .map((id) => `<div class="le-row"><span class="le-camp-name">${esc(id)}</span><input data-lm="${esc(id)}" data-k="image" placeholder="image.png" maxlength="100" value="${esc(levelMediaOf(l.json, id).image ?? '')}" /><input data-lm="${esc(id)}" data-k="music" placeholder="track id" maxlength="100" value="${esc(levelMediaOf(l.json, id).music ?? '')}" /></div>`)
           .join('')}</details>

@@ -24,6 +24,12 @@ export type Cue =
   | { kind: 'comms'; id: number; ticks: number; mode: CommsMode; speaker: string; text: string; portrait?: string }
   /** The camera moves to a spot (tile coordinates of its centre) at a zoom in percent (100 = normal) over `ticks`; 0 ticks is a cut. It stays there until the scene ends. */
   | { kind: 'camera'; id: number; ticks: number; x: number; y: number; zoom: number }
+  /**
+   * The camera eases onto a unit (entity index `unit`; `x`, `y` are its tile position when the cue was made, for a client that cannot see it) at a zoom in
+   * percent over `ticks`, then keeps it centred until the scene ends, another camera cue comes, or the unit dies (the server then sends a `camera` cue at
+   * the spot where it fell).
+   */
+  | { kind: 'follow'; id: number; ticks: number; unit: number; x: number; y: number; zoom: number }
   /** The screen goes to black (`to` 1) or back from black (`to` 0) over `ticks`. */
   | { kind: 'fade'; id: number; ticks: number; to: 0 | 1 }
   /** A short banner in the objectives area (not part of a scene): a warning or a nudge, up for `ticks`. */

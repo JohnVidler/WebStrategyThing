@@ -1100,3 +1100,127 @@ describe('comms (NPC messages)', () => {
     expect(comms(t)).toMatchObject([{ mode: 'modal', speaker: 'Dev', portrait: 'x.png', ticks: 32 }]);
   });
 });
+
+describe('Seen event', () => {
+  const fogged = { fog: true } as Partial<LevelDoc>;
+  const moveHero = (t: ReturnType<typeof start>, tx: number, ty: number): void => {
+    const hero = t.entity('Hero');
+    t.sim.pos.f.x[hero] = tx * TILE;
+    t.sim.pos.f.y[hero] = ty * TILE;
+  };
+
+  it('is raised once for each point of interest when the player first sees it, with its id', () => {
+    const t = start(
+      'let n = 0;\nlet first = 0;\nlet only2 = 0;\nlet a = 0;\nlet b = 0;\n' +
+        'on(Start, () => {\n  const pa = poi(MK_GATE_MK);\n  a = pa;\n  const pb = poi(MK_RALLY);\n  b = pb;\n});\n' +
+        'on(Seen, (id) => {\n  n = n + 1;\n  first = id;\n});\n' +
+        'on(Seen, { poi: 2 }, (id) => {\n  only2 = id;\n});',
+      [{ name: 'any' }, { name: 'two' }], [], fogged,
+    );
+    t.run(12);
+    expect(t.v('a')).toBe(1);
+    expect(t.v('b')).toBe(2);
+    // Nothing is in sight of the far gate marker yet.
+    const before = t.v('n');
+    expect(before).toBeLessThanOrEqual(1);
+    moveHero(t, 12, 12);
+    t.run(12);
+    expect(t.v('only2')).toBe(2);
+    moveHero(t, 20, 15);
+    t.run(12);
+    expect(t.d.pois.length).toBe(0);
+    expect(t.v('n')).toBe(2);
+    expect(t.v('first')).toBe(1);
+    // Walking away and back never raises it again.
+    moveHero(t, 6, 6);
+    t.run(12);
+    moveHero(t, 20, 15);
+    t.run(12);
+    expect(t.v('n')).toBe(2);
+  });
+
+  it('is not raised when the point is cleared by the script, or in a level with no fog', () => {
+    const cleared = start('let n = 0;\non(Start, () => {\n  const p = poi(MK_GATE_MK);\n  clearPoi(p);\n});\non(Seen, () => {\n  n = n + 1;\n});', [{ name: 'a' }, { name: 'b' }], [], fogged);
+    moveHero(cleared, 20, 15);
+    cleared.run(20);
+    expect(cleared.v('n')).toBe(0);
+    const open = start('let n = 0;\non(Start, () => {\n  poi(MK_GATE_MK);\n});\non(Seen, () => {\n  n = n + 1;\n});', [{ name: 'a' }, { name: 'b' }]);
+    moveHero(open, 20, 15);
+    open.run(20);
+    expect(open.v('n')).toBe(0);
+    expect(open.d.pois.length).toBe(1);
+  });
+});
+
+describe('follow (camera cue onto a unit)', () => {
+  const run = (script: string, extra: Partial<LevelDoc> = {}) => start(script, T1, [], extra);
+  const follows = (t: ReturnType<typeof start>) => t.d.cues.filter((c) => c.kind === 'follow');
+
+  it('sends a follow cue, waits its length, keeps following, and the camera is given back at the scene end', () => {
+    const t = run('let step = 0;\non(Start, () => {\n  cutscene(RUNNING);\n  follow(U_HERO, 150, 20);\n  step = 1;\n  wait(30);\n  endCutscene();\n  step = 2;\n});');
+    t.run(2);
+    const cue = follows(t)[0] as Extract<(typeof t.d.cues)[number], { kind: 'follow' }>;
+    expect(cue).toMatchObject({ kind: 'follow', ticks: 20, zoom: 150, unit: t.entity('Hero') });
+    expect(cue.x).toBeCloseTo(6.5, 1);
+    expect(t.v('step')).toBe(0);
+    t.run(25);
+    expect(t.v('step')).toBe(1);
+    // A client joining now is told to follow the unit, with no length left.
+    expect(t.d.activeCues().find((c) => c.kind === 'follow')).toMatchObject({ ticks: 0, unit: t.entity('Hero') });
+    t.run(30);
+    expect(t.v('step')).toBe(2);
+    expect(t.d.scene).toBeUndefined();
+    expect(t.d.activeCues()).toEqual([]);
+  });
+
+  it('stops if the unit dies: the camera stays where it fell and the wait ends early', () => {
+    const t = run('let step = 0;\non(Start, () => {\n  cutscene(RUNNING);\n  follow(U_HERO, 100, 200);\n  step = 1;\n  endCutscene();\n});');
+    t.run(5);
+    expect(t.v('step')).toBe(0);
+    const hero = t.entity('Hero');
+    const x = t.sim.pos.f.x[hero] / TILE;
+    t.sim.damage(hero, 1_000_000, 2);
+    t.run(3);
+    expect(t.v('step')).toBe(1);
+    expect(t.d.scene).toBeUndefined();
+    const stay = t.d.cues.filter((c) => c.kind === 'camera');
+    expect(stay).toHaveLength(1);
+    expect(stay[0]).toMatchObject({ ticks: 0, zoom: 100 });
+    expect((stay[0] as { x: number }).x).toBeCloseTo(x, 1);
+  });
+
+  it('does nothing outside a scene or for a missing unit, and is skip-safe and deterministic', () => {
+    const outside = run('let step = 0;\non(Start, () => {\n  follow(U_HERO, 100, 10);\n  step = 1;\n});');
+    outside.run(3);
+    expect(follows(outside)).toEqual([]);
+    expect(outside.v('step')).toBe(1);
+    const src = 'let step = 0;\non(Start, () => {\n  cutscene();\n  follow(U_HERO, 120, 40);\n  step = 1;\n  endCutscene();\n  step = 2;\n});';
+    const watched = run(src);
+    for (let i = 0; i < 200 && (i < 2 || watched.d.scene); i++) watched.run(1);
+    const skipped = run(src);
+    skipped.run(2);
+    expect(skipped.d.skipScene()).toBe(true);
+    for (let i = 0; i < 200 && skipped.d.scene; i++) skipped.run(1);
+    expect(skipped.v('step')).toBe(2);
+    expect(watched.v('step')).toBe(2);
+    expect(worldOf(skipped.sim)).toEqual(worldOf(watched.sim));
+    const again = () => {
+      const t = run(src);
+      t.run(80);
+      return JSON.stringify([Array.from(t.d.fs!.mem), t.d.cues, t.d.log]);
+    };
+    expect(again()).toEqual(again());
+  });
+
+  it('the dev call follows the unit nearest a spot in a running scene and refuses when none is near', () => {
+    const t = start('', [], [], {});
+    t.run(1);
+    const hero = t.entity('Hero');
+    expect(t.d.devFollow(60, 60, 200, 10)).toBe(false);
+    expect(t.d.devFollow(6, 6, 200, 10)).toBe(true);
+    expect(t.d.scene).toBe('running');
+    expect(follows(t)[0]).toMatchObject({ unit: hero, zoom: 200, ticks: 10 });
+    expect(t.d.forceEndScene()).toBe(true);
+    expect(t.d.activeCues()).toEqual([]);
+  });
+});

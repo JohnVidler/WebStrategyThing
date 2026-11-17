@@ -15,7 +15,7 @@ import { TaskType } from '../game/tasks';
  * ids are only ever read through this host's table, so they cannot be confused with the unit events.
  */
 
-export const MissionEvent = { Every: 3, Timer: 4, Start: 20, Entered: 21, Left: 22, Destroyed: 23, Built: 24, Held: 25, Produced: 26, Damaged: 27, ObjectiveDone: 28, PlayerChoice: 29, Landed: 30 } as const;
+export const MissionEvent = { Every: 3, Timer: 4, Start: 20, Entered: 21, Left: 22, Destroyed: 23, Built: 24, Held: 25, Produced: 26, Damaged: 27, ObjectiveDone: 28, PlayerChoice: 29, Landed: 30, Seen: 31 } as const;
 
 const int = (name: string, def: number, min: number, max: number, doc: string): ConfigField => ({ name, type: 'int', default: def, min, max, doc });
 const ints = (name: string, def: readonly number[], doc: string): ConfigField => ({ name, type: 'ints', default: def, doc });
@@ -83,6 +83,11 @@ export const MISSION_EVENTS: readonly EventDef[] = [
     id: MissionEvent.Landed, name: 'Landed', params: ['faction'], multi: true,
     config: [which('faction', 'Only this faction (F_...); -1: any')],
     doc: 'A faction\'s drop pod has landed and its headquarters stands (a drop start or a `drop` call). Raised once for each drop, on the first step after the landing. A level with no drop never raises it.',
+  },
+  {
+    id: MissionEvent.Seen, name: 'Seen', params: ['id'], multi: true,
+    config: [int('poi', -1, -1, 100_000, 'Only this point of interest (the id `poi` returned); -1: any')],
+    doc: 'The player\'s side saw a point of interest (a spot marked with `poi` or `poiRegion`), which then goes from the map. Raised once for each point, with its id as the parameter. Checked every half second; a level with no fog never raises it.',
   },
 ];
 
@@ -160,6 +165,7 @@ export interface MissionCalls {
   wait(ticks: number): number;
   say(str: number, ticks: number): number;
   camera(marker: number, zoom: number, ticks: number): number;
+  follow(obj: number, zoom: number, ticks: number): number;
   fade(to: number, ticks: number): number;
   cutscene(mode: number): number;
   endCutscene(): number;
@@ -221,6 +227,7 @@ export const MISSION_API: HostApi<MissionCalls> = [
   { name: 'wait', argc: 1, kind: 'action', cost: 2, blocking: true, group: 'Mission', args: ['ticks'], doc: 'Pauses this trigger for the given ticks of the mission clock, then carries on with the next statement. Other triggers keep running.', fn: (c, a) => c.wait(a[0]) },
   { name: 'say', argc: 2, minArgc: 1, kind: 'action', cost: 5, blocking: true, group: 'Scenes', args: ['string', 'ticks'], doc: 'Shows a line of dialogue (a string, S_...: its speaker and text) and waits while it is up. `ticks` is how long, in server ticks (10 a second); left out or 0, the length follows the text. A player may shorten what is shown, never what the script waits.', fn: (c, a) => c.say(a[0], a[1]) },
   { name: 'camera', argc: 3, minArgc: 1, kind: 'action', cost: 5, blocking: true, group: 'Scenes', args: ['marker', 'zoom', 'ticks'], doc: 'Inside a cutscene: moves the camera to a marker over `ticks` (0: a cut) and waits that long. `zoom` is a percent (100 or 0: normal). The camera stays there until the scene ends.', fn: (c, a) => c.camera(a[0], a[1], a[2]) },
+  { name: 'follow', argc: 3, minArgc: 1, kind: 'action', cost: 5, blocking: true, group: 'Scenes', args: ['object', 'zoom', 'ticks'], doc: 'Inside a cutscene: like `camera`, onto a named unit. The camera eases onto it over `ticks` (0: a cut), waits that long, and keeps the unit in the middle of the screen until the scene ends or another `camera` or `follow` comes. If the unit dies the camera stays where it fell and the wait ends early.', fn: (c, a) => c.follow(a[0], a[1], a[2]) },
   { name: 'fade', argc: 2, minArgc: 1, kind: 'action', cost: 3, blocking: true, group: 'Scenes', args: ['to', 'ticks'], doc: 'Inside a cutscene: fades the screen to black (ON) or back from black (OFF) over `ticks`, and waits that long.', fn: (c, a) => c.fade(a[0], a[1]) },
   { name: 'hint', argc: 2, minArgc: 1, kind: 'action', cost: 5, group: 'Scenes', args: ['string', 'ticks'], doc: 'Shows a short banner in the objectives area (a string, S_...: its text; the speaker is not shown) and writes it to the mission log. It is not part of a scene and does not wait. `ticks` is how long it stays, in server ticks (10 a second); left out or 0, the length follows the text. At most 8 cues are made in a tick.', fn: (c, a) => c.hint(a[0], a[1]) },
   { name: 'comms', argc: 3, minArgc: 2, kind: 'action', cost: 5, group: 'Scenes', args: ['string', 'mode', 'ticks'], doc: 'Shows a message from an NPC (a string, S_...: its speaker and text; the portrait comes from the string or the level\'s speaker table, else a static-filled screen is shown). `mode` is BOTTOM (a box over the bottom of the screen; the game keeps running) or MODAL (a centred box that dims the screen until the player clicks, presses Esc or Enter, or `ticks` run out). It does not wait. Messages are shown one at a time in the order they were sent, at most 8 waiting; `ticks` is how long each stays at most, in server ticks (10 a second), left out or 0 the length follows the text. The text may use the briefing tags `[wait 2s]` and `[play sound]`. A modal message does not stop the world: wrap it in `cutscene(PAUSED)` for that. Returns 1 if it was queued.', fn: (c, a) => c.comms(a[0], a[1], a[2], false) },

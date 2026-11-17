@@ -715,6 +715,7 @@ export class DevTools {
         make('span', { textContent: 'Cutscene' }),
         this.button('Skip', () => this.run({ kind: 'missionScene', action: 'skip' }), 'Skip the cutscene as the player\'s Skip does: its waits end at once, its world calls still run'),
         this.button('End', () => this.run({ kind: 'missionScene', action: 'end' }), 'End the cutscene at once, without playing the rest of it'),
+        this.button('Follow unit here', () => this.run({ kind: 'missionFollow', ...this.tile(), zoom: 200, ticks: 20 }), 'The camera eases onto the unit nearest the target (or the middle of the view) and keeps it centred, as follow(U_X, 200, 20) does; starts a scene that lets the world run if none is on. Press End to let go'),
       ),
       this.row(
         this.labelled('AI: slot', aiSlot),
@@ -752,7 +753,7 @@ export class DevTools {
       ),
       this.row(
         make('span', { textContent: 'Point of interest' }),
-        this.button('Place here', () => this.run({ kind: 'missionPoi', action: 'add', ...this.tile() }), 'Mark the target (or the middle of the view) as a point of interest: a bouncing triangle that goes once the spot is in sight (with fog on)'),
+        this.button('Place here', () => this.run({ kind: 'missionPoi', action: 'add', ...this.tile() }), 'Mark the target (or the middle of the view) as a point of interest: a bouncing triangle that goes once the spot is in sight (with fog on), raising the script\'s Seen event with its id; off screen it also gets an edge arrow'),
         this.button('Clear all', () => this.run({ kind: 'missionPoi', action: 'clear' }), 'Remove every point of interest'),
       ),
       this.row(

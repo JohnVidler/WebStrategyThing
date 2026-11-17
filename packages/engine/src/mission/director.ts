@@ -196,7 +196,9 @@ export class MissionDirector implements MissionCalls {
   private commsShown: { cue: Extract<Cue, { kind: 'comms' }>; end: number } | undefined;
   private readonly commsPending: { at: number; cue: Extract<Cue, { kind: 'comms' }> }[] = [];
   private commsFree = 0;
-  private lastCamera: Extract<Cue, { kind: 'camera' }> | undefined;
+  private lastCamera: Extract<Cue, { kind: 'camera' | 'follow' }> | undefined;
+  /** The unit the camera is following (its handle, its last tile position and zoom, and the wait of the trigger that asked), if any. */
+  private following: { handle: number; x: number; y: number; zoom: number; wait: { due: number } | undefined } | undefined;
   private fadeBlack = false;
   /** The choice prompt on screen (a joining client gets it again) and the owners whose pod landing was already raised. */
   private pendingChoice: Extract<Cue, { kind: 'choice' }> | undefined;
@@ -321,6 +323,7 @@ export class MissionDirector implements MissionCalls {
       this.endScene();
     }
     this.releaseComms();
+    this.checkFollow();
     const fs = this.fs;
     if (!fs) return;
     const tick = this.sim.tick;
@@ -426,6 +429,7 @@ export class MissionDirector implements MissionCalls {
         ok = s[0] < 0 || s[0] === this.f0;
         break;
       case MissionEvent.PlayerChoice:
+      case MissionEvent.Seen:
         ok = s[0] < 0 || s[0] === this.f0;
         break;
       case MissionEvent.Timer: {
@@ -987,6 +991,7 @@ export class MissionDirector implements MissionCalls {
     this.sceneOwner = -1;
     this.lastSay = undefined;
     this.lastCamera = undefined;
+    this.following = undefined;
     this.fadeBlack = false;
     this.sceneRevision++;
     this.note('the scene ended');
@@ -1127,7 +1132,86 @@ export class MissionDirector implements MissionCalls {
     const cue: Extract<Cue, { kind: 'camera' }> = { kind: 'camera', id: ++this.cueSeq, ticks: length, x: m.x + 0.5, y: m.y + 0.5, zoom: zoom <= 0 ? 100 : Math.max(CUE_LIMITS.zoomMin, Math.min(CUE_LIMITS.zoomMax, zoom)) };
     this.cue(cue);
     this.lastCamera = cue;
+    this.following = undefined;
     return this.block(length);
+  }
+
+  /** `follow(U_X, zoom, ticks)`: like `camera`, onto a unit; the camera then stays on it until the scene ends or the unit dies (which also ends the wait early). */
+  follow(obj: number, zoom: number, ticks: number): number {
+    const e = this.entityOf(obj);
+    if (!this.scene || e < 0) {
+      this.note(!this.scene ? 'follow: only inside a cutscene' : `follow: no live object number ${obj}`);
+      return this.block(0);
+    }
+    if (this.skipping) return this.block(0);
+    const length = this.cueTicks(ticks);
+    const x = this.sim.pos.f.x[e] / TILE;
+    const y = this.sim.pos.f.y[e] / TILE;
+    const z = zoom <= 0 ? 100 : Math.max(CUE_LIMITS.zoomMin, Math.min(CUE_LIMITS.zoomMax, zoom));
+    this.cue({ kind: 'follow', id: ++this.cueSeq, ticks: length, unit: e, x, y, zoom: z });
+    this.lastCamera = { kind: 'follow', id: this.cueSeq, ticks: length, unit: e, x, y, zoom: z };
+    this.block(length);
+    this.following = { handle: this.sim.world.handle(e), x, y, zoom: z, wait: this.waits[this.waits.length - 1] };
+    return 0;
+  }
+
+  /**
+   * The dev tool: follows the finished unit nearest to a spot (tile coordinates, within 4 tiles), starting a running scene if none is on (end it with
+   * the scene End control). Waits for nothing. Returns false when no unit is near.
+   */
+  devFollow(tx: number, ty: number, zoom: number, ticks: number): boolean {
+    const sim = this.sim;
+    let best = -1;
+    let bestD = 16;
+    for (const e of sim.unit.dense) {
+      if (sim.isSite(e)) continue;
+      const dx = sim.pos.f.x[e] / TILE - tx;
+      const dy = sim.pos.f.y[e] / TILE - ty;
+      const d = dx * dx + dy * dy;
+      if (d < bestD) {
+        bestD = d;
+        best = e;
+      }
+    }
+    if (best < 0) return false;
+    if (!this.scene) {
+      this.scene = 'running';
+      this.sceneOwner = -1;
+      this.sceneStart = this.clock;
+      this.skipping = false;
+      this.sceneRevision++;
+      this.note('a scene began (dev follow)');
+    }
+    const x = sim.pos.f.x[best] / TILE;
+    const y = sim.pos.f.y[best] / TILE;
+    const z = zoom <= 0 ? 100 : Math.max(CUE_LIMITS.zoomMin, Math.min(CUE_LIMITS.zoomMax, zoom));
+    const length = this.cueTicks(ticks);
+    this.cues.push({ kind: 'follow', id: ++this.cueSeq, ticks: length, unit: best, x, y, zoom: z });
+    this.lastCamera = { kind: 'follow', id: this.cueSeq, ticks: length, unit: best, x, y, zoom: z };
+    this.following = { handle: sim.world.handle(best), x, y, zoom: z, wait: undefined };
+    return true;
+  }
+
+  /** While the camera follows a unit: keep its last position, and when it is gone cut to where it fell and end the wait of the trigger that asked. */
+  private checkFollow(): void {
+    const f = this.following;
+    if (!f) return;
+    const e = this.sim.world.resolve(f.handle);
+    if (e >= 0) {
+      f.x = this.sim.pos.f.x[e] / TILE;
+      f.y = this.sim.pos.f.y[e] / TILE;
+      if (this.lastCamera?.kind === 'follow') {
+        this.lastCamera.x = f.x;
+        this.lastCamera.y = f.y;
+      }
+      return;
+    }
+    this.following = undefined;
+    this.note('follow: the unit is gone; the camera stays where it fell');
+    const cue: Extract<Cue, { kind: 'camera' }> = { kind: 'camera', id: ++this.cueSeq, ticks: 0, x: f.x, y: f.y, zoom: f.zoom };
+    this.cue(cue);
+    this.lastCamera = cue;
+    if (f.wait && f.wait.due > this.clock) f.wait.due = this.clock;
   }
 
   fade(to: number, ticks: number): number {
@@ -1581,6 +1665,8 @@ export class MissionDirector implements MissionCalls {
         this.note(`point of interest ${p.id} seen`);
         this.pois.splice(i, 1);
         changed = true;
+        this.f0 = p.id;
+        this.raiseEvent(MissionEvent.Seen, p.id, 0, 0, 0);
       }
     }
     if (changed) this.revision++;

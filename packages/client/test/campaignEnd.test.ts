@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CampaignInfo } from '@wst/engine';
 import { campaignImageUrl, endScreen, levelMusic } from '../src/campaignEnd';
-import { campaignProblems, epilogueOf, levelMediaOf, parseCampaignText, withMedia } from '../src/leveleditor/campaignEdit';
+import { campaignProblems, epilogueOf, levelMediaOf, limitLines, parseCampaignText, withMedia } from '../src/leveleditor/campaignEdit';
 
 const camp = (extra: Partial<CampaignInfo> = {}): CampaignInfo => ({ id: 'c', name: 'Camp', summary: '', story: [], levels: [{ id: 'a' }, { id: 'b' }] as never, ...extra });
 
@@ -17,6 +17,12 @@ describe('end screen and media helpers', () => {
     expect(levelMusic(['x', 'y'], { music: 'x' }, { music: 'y' })).toBe('y');
     expect(levelMusic(['x'], { music: 'x' }, { music: 'nope' })).toBe('x');
     expect(levelMusic([], { music: 'x' })).toBeUndefined();
+  });
+  it('lists the campaign-wide limits for the read-only pane, skipping anything malformed', () => {
+    expect(limitLines(parseCampaignText('{"name":"A","maps":[]}')!)).toEqual([]);
+    expect(limitLines(parseCampaignText('{"limits":[1]}')!)).toEqual([]);
+    const c = parseCampaignText('{"limits":{"chassis":["a","b"],"modules":[],"counts":{"laser":2,"bad":"x"},"designs":5,"starters":[3]}}')!;
+    expect(limitLines(c)).toEqual(['Chassis and frames allowed: a, b', 'Modules allowed: none', 'Starter classes allowed: none', 'At most per design: laser 2', 'Designs the player may hold: 5']);
   });
   it('edits media fields in campaign.json, dropping empties and keeping the rest', () => {
     const c = parseCampaignText('{"name":"A","maps":["a"],"extra":1,"epilogue":["E"],"levels":{"a":{"image":"p.png"}}}')!;
