@@ -74,6 +74,8 @@ export type ClientMessage =
   | { t: 'designing'; on: boolean }
   /** Skip the cutscene that is playing (a mission only). Applied at a tick like any command; ignored when no scene is on. */
   | { t: 'skipScene' }
+  /** The player picked option `choice` (1 to 99) of a mission's prompt: raises the script's PlayerChoice event at the next tick. Ignored by a match with no such trigger. */
+  | { t: 'choice'; choice: number }
   /** Developer tools (Dev Options menu): refused unless the server runs with WST_DEV_TOOLS=1. */
   | { t: 'dev'; cmd: DevCommand };
 
@@ -162,6 +164,8 @@ export type ServerMessage =
   | { t: 'weather'; sun: number; wind: number; sky: number; intensity: number; change: number }
   /** A campaign level's mission objectives and their states (`hidden`, `shown`, `done`, `failed`). Sent to the player when any changes, and on joining a level that has objectives. `triggers` (the trigger names) goes only to a server started with dev tools, for the Dev Options Mission tab. */
   | { t: 'missionState'; objectives: { key: string; text: string; state: string }[]; triggers?: string[]; scene?: SceneMode; skipping?: boolean; pois?: { id: number; x: number; y: number }[] }
+  /** Dev tools only: the mission log. `from` is the number of the first entry (entries are numbered from 0 as they are made); a server sends the entries made since the last message, and the whole log (at most 200) to a client that joins. */
+  | { t: 'missionLog'; from: number; entries: { tick: number; text: string }[] }
   /** One presentation cue of a mission (a line of dialogue, a camera move, a fade): it only changes what the player sees. A client that joins mid-scene gets the current ones again, with what is left of their length. */
   | { t: 'cue'; cue: Cue };
 
@@ -343,6 +347,8 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
       return { t: m.t, units: m.units, index: m.index, on: m.on };
     case 'skipScene':
       return { t: m.t };
+    case 'choice':
+      return isInt(m.choice) && m.choice >= 1 && m.choice <= 99 ? { t: m.t, choice: m.choice } : null;
     case 'designing':
       if (typeof m.on !== 'boolean') return null;
       return { t: m.t, on: m.on };

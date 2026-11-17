@@ -8,7 +8,7 @@ import { traffic } from './traffic';
 import { campaignLevel, campaignMap, refreshCampaigns } from './campaign';
 import { devToolsEnabled } from './devTools';
 import { handleDevLevels } from './devLevels';
-import { handleDevTestLevels, TEST_CAMPAIGN, testLevel } from './devTestLevels';
+import { handleDevTestLevels, parseTestOptions, startAtMarker, TEST_CAMPAIGN, testLevel } from './devTestLevels';
 import { loadTracks, sendTrack } from './music';
 import { loadSounds, sendSound } from './sound';
 
@@ -271,13 +271,17 @@ function openRoom(address: string, spec: Record<string, unknown>): { id: string;
   // The editor's play-test levels (campaign "test", only with dev tools on) live in memory under a temporary id.
   const level = mode === 'campaign' ? ((campaignId === TEST_CAMPAIGN && devToolsEnabled() ? testLevel(levelId) : undefined) ?? campaignLevel(campaignId, levelId)) : campaignMap(mapId ?? '');
   if (mode === 'campaign' && !level) return { status: 404, error: 'No such campaign level' };
+  // The editor's Test options only apply to its own test levels, and only with dev tools.
+  const testing = mode === 'campaign' && campaignId === TEST_CAMPAIGN && devToolsEnabled();
+  const testOptions = testing ? parseTestOptions(spec) : undefined;
+  const played = level && testOptions && 'doc' in level ? startAtMarker(level, testOptions.marker) : level;
   const prefix = mode === 'campaign' ? 'campaign' : mode === 'solo' ? 'solo' : 'room';
   let id: string;
   do id = `${prefix}-${randomBytes(6).toString('hex')}`;
   while (rooms.has(id));
   const index = Number(spec.index);
   const room: Room = {
-    match: new Match({ fog: process.env.FOG !== 'off', mapId: mapById(mapId).id, mode, scenario: parseScenario(text(spec.scenario)), bots: parseBotList(spec.bots), difficulty: parseBotLevel(Number(spec.difficulty)), level, devTools: devToolsEnabled() }),
+    match: new Match({ fog: process.env.FOG !== 'off' && !testOptions?.fogOff, mapId: mapById(mapId).id, mode, scenario: parseScenario(text(spec.scenario)), bots: parseBotList(spec.bots), difficulty: parseBotLevel(Number(spec.difficulty)), level: played, devTools: devToolsEnabled(), fastForwardTicks: testOptions?.fastForwardTicks }),
     emptySince: undefined,
     creator: address,
     title: cleanTitle(text(spec.title) ?? null),

@@ -15,6 +15,10 @@
 #level-editor .le-top { flex: none; display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px; padding: 6px 10px; background: rgb(22 27 34 / 0.85); backdrop-filter: blur(4px); border-bottom: 1px solid var(--line); }
 .le-top .le-name { width: 220px; font-weight: 600; }
 .le-top .le-spacer { flex: 1; }
+.le-testopts { position: relative; }
+.le-testopts summary { cursor: pointer; padding: 4px 8px; }
+.le-testopts-body { position: absolute; right: 0; top: 100%; z-index: 20; display: grid; gap: 6px; padding: 8px 10px; min-width: 220px; background: var(--panel, #1c1f24); border: 1px solid var(--line, #3a3f47); border-radius: 6px; }
+.le-testopts-body input[type=number] { width: 5em; }
 .le-top .le-dirty { color: var(--bad); }
 .le-tabs { display: flex; gap: 2px; }
 .le-tabs button { border-color: transparent !important; background: transparent !important; color: var(--muted); }
@@ -43,8 +47,6 @@
 .le-fly:not([data-open='terrain']) .le-section.le-brush { display: none; }
 .le-fly[data-open='terrain'] .le-section.le-owner, .le-fly[data-open='markup'] .le-section.le-owner { display: none; }
 .le-fly-body .le-grid { grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); }
-.le-fly-body .le-sect > summary { pointer-events: none; }
-.le-fly-body .le-sect > summary::before { content: ''; margin: 0; }
 @media (max-width: 700px) {
   .le-fly { width: calc(100% - 56px); }
 }
@@ -57,19 +59,14 @@
 .le-row > label { display: flex; align-items: center; gap: 4px; }
 .le-row input[type='number'] { width: 64px; }
 .le-tools button { flex: 1 1 40%; }
-/* Palette: a folding section per kind of thing, each a grid of icon tiles with a short label. Colours are tokens; no motion, so Reduce motion has nothing to switch off. */
+/* Palette: a section per kind of thing, each a grid of icon tiles with a short label. Colours are tokens; no motion, so Reduce motion has nothing to switch off. */
 .le-sections { display: flex; flex-direction: column; gap: 8px; }
 .le-find { width: 100%; box-sizing: border-box; }
 .le-sect { border: 1px solid var(--line); border-radius: 6px; background: rgb(255 255 255 / 0.025); }
 .le-sect[hidden], .le-item[hidden] { display: none; }
-.le-sect > summary { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 5px 8px; cursor: pointer; list-style: none; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 600; user-select: none; }
-.le-sect > summary::-webkit-details-marker { display: none; }
-.le-sect > summary::before { content: '\25B8'; margin-right: 4px; font-size: 10px; }
-.le-sect[open] > summary::before { content: '\25BE'; }
-.le-sect > summary span { flex: 1; }
-.le-sect > summary small { font-weight: 400; }
-.le-sect > summary:hover { color: var(--text); }
-.le-sect[open] > summary { border-bottom: 1px solid var(--line); }
+.le-sect-h { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 0; padding: 5px 8px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--line); }
+.le-sect-h span { flex: 1; }
+.le-sect-h small { font-weight: 400; }
 .le-sect > .le-grid, .le-sect > .le-empty, .le-sect > .le-layers { margin: 6px; }
 .le-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); gap: 4px; }
 #level-editor .le-item { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 2px; min-width: 0; font-size: 10px; line-height: 1.1; }
@@ -78,7 +75,7 @@
 .le-ico img { display: block; width: 100%; height: 100%; object-fit: contain; image-rendering: auto; }
 .le-lab { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #level-editor .le-item[aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--accent); }
-#level-editor .le-item:focus-visible, #level-editor .le-sect > summary:focus-visible, #level-editor .le-find:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+#level-editor .le-item:focus-visible, #level-editor .le-find:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .le-empty { font-size: 11px; color: var(--muted); font-style: italic; }
 .le-anchors { display: grid; grid-template-columns: repeat(3, 26px); gap: 2px; }
 .le-anchors button { padding: 2px 0 !important; height: 22px; }

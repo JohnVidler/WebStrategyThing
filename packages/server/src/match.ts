@@ -131,6 +131,8 @@ export interface MatchOptions {
   readonly level?: { readonly map: MapDefinition; readonly seed: number; readonly doc?: LevelDoc };
   /** Accept the developer commands of the client's Dev Options menu (cheats). Default off: the server sets it from WST_DEV_TOOLS=1. */
   readonly devTools?: boolean;
+  /** The editor's play-test: run this many game ticks (the world, bots and mission, scenes skipped) before the player sees anything. Dev tools only. */
+  readonly fastForwardTicks?: number;
 }
 
 /**
@@ -175,6 +177,10 @@ export class Match {
   private lastScoreboard = '';
   /** The mission's objective list as last sent (`MissionDirector.revision`). */
   private missionRevision = 0;
+  /** Mission log entries already sent to the clients (dev tools only). */
+  private missionLogSent = 0;
+  /** Game tick to fast-forward to (the editor's play-test); 0 when not. */
+  private fastForwardTo = 0;
   /** The scene state as last sent (`MissionDirector.sceneRevision`). */
   private sceneRevision = 0;
   /** Disconnected players who may still reconnect, by token. */
@@ -219,6 +225,8 @@ export class Match {
     this.sim = this.levelRoom?.build.sim ?? createMatch(options.level?.seed ?? 0x5eed, this.map, this.scenario);
     this.fog = (options.fog ?? true) && (this.levelRoom?.doc.fog ?? true);
     this.devTools = options.devTools ?? false;
+    if (this.levelRoom) this.levelRoom.director.recording = this.devTools;
+    if (this.devTools && this.levelRoom) this.fastForwardTo = Math.max(0, Math.min(18_000, Math.floor(options.fastForwardTicks ?? 0)));
     this.sim.requirePlacementVision = this.fog;
     this.difficulty = parseBotLevel(options.difficulty);
     // A level names its own opposition (their owner ids come from the level); they hold no seat.
@@ -450,6 +458,7 @@ export class Match {
       // Whole, so a refresh in the middle of a scene recovers it: the scene, then what is on show in it.
       this.send(player, this.missionMessage(this.levelRoom.director));
       for (const cue of this.levelRoom.director.activeCues()) this.send(player, { t: 'cue', cue });
+      if (this.devTools) this.send(player, this.missionLogMessage(this.levelRoom.director, 0));
     }
     if (this.sim.devSun >= 0 || this.sim.devWind >= 0 || this.sim.devSky >= 0 || this.sim.weather.intensity < 100 || this.sim.weather.changeTicks >= 0) this.send(player, { t: 'weather', sun: this.sim.devSun, wind: this.sim.devWind, sky: this.sim.devSky, intensity: this.sim.weather.intensity, change: this.sim.weather.changeTicks < 0 ? -1 : this.sim.weather.changeTicks / TICK_RATE });
     this.send(player, { t: 'blueprints', list: this.sim.blueprints.all().map(toInfo) });
@@ -568,6 +577,10 @@ export class Match {
     const reasons = this.pauseReasons;
     const paused = reasons.length > 0 || this.designPaused;
     this.reportPause(reasons);
+    if (!paused && this.fastForwardTo > this.sim.tick && this.players.size > 0 && !this.over) {
+      this.fastForward();
+      return;
+    }
     if (!paused) {
       // A pausing scene holds the world and the bots still; the mission director still runs, on its own clock.
       if (!this.levelRoom?.director.scenePaused) {
@@ -620,6 +633,27 @@ export class Match {
     this.sim.commit();
   }
 
+  /** Runs up to 100 game ticks without sending anything (cutscenes are skipped); once the target is reached each player gets the world whole, as when joining. */
+  private fastForward(): void {
+    const director = this.levelRoom!.director;
+    for (let i = 0; i < 100 && this.sim.tick < this.fastForwardTo && !this.over; i++) {
+      if (director.scene) director.skipScene();
+      if (!director.scenePaused) {
+        for (const bot of this.allBots) bot.controller?.step();
+        this.sim.step();
+      }
+      this.stepMission();
+      this.sim.commit();
+    }
+    if (this.sim.tick < this.fastForwardTo && !this.over) return;
+    this.fastForwardTo = 0;
+    for (const p of this.players.values()) {
+      const view = this.fog && !p.spectating ? p.interest.reset(this.visibleTo(p)) : undefined;
+      p.socket.send(encodeTick(this.sim.world, this.sim.tick, [], true, view));
+      this.send(p, { t: 'weather', sun: this.sim.devSun, wind: this.sim.devWind, sky: this.sim.devSky, intensity: this.sim.weather.intensity, change: -1 });
+    }
+  }
+
   /** The mission director's step (campaign levels): after the world, before the changes are committed, then what clients must be told. */
   private stepMission(): void {
     const director = this.levelRoom?.director;
@@ -627,6 +661,11 @@ export class Match {
     director.fog = this.fog;
     director.step();
     if (director.created.length) this.broadcast({ t: 'blueprints', list: director.created.splice(0).map(toInfo) });
+    for (const plan of director.drops.splice(0)) {
+      const target = [...this.players.values()].find((p) => p.id === plan.owner);
+      if (target) this.sendDrop(target, plan);
+    }
+    for (const cells of director.terrainPatches.splice(0)) this.broadcast({ t: 'terrainPatch', cells });
     if (director.weatherChanged) {
       director.weatherChanged = false;
       this.broadcast({ t: 'weather', sun: this.sim.devSun, wind: this.sim.devWind, sky: this.sim.devSky, intensity: this.sim.weather.intensity, change: -1 });
@@ -637,6 +676,18 @@ export class Match {
       this.broadcast(this.missionMessage(director));
     }
     for (const cue of director.cues.splice(0)) this.broadcast({ t: 'cue', cue });
+    if (this.devTools && director.logSeq !== this.missionLogSent) {
+      const m = this.missionLogMessage(director, this.missionLogSent);
+      this.missionLogSent = director.logSeq;
+      this.broadcast(m);
+    }
+  }
+
+  /** The mission log entries from number `since` on (older ones that have left the ring are skipped). */
+  private missionLogMessage(director: MissionDirector, since: number): ServerMessage {
+    const first = director.logSeq - director.log.length;
+    const from = Math.max(since, first);
+    return { t: 'missionLog', from, entries: director.log.slice(from - first).map((e) => ({ tick: e.tick, text: e.text })) };
   }
 
   private missionMessage(director: MissionDirector): ServerMessage {
@@ -750,6 +801,7 @@ export class Match {
       if (o.faction.kind !== 'bot' || !side || side.controller) continue;
       const set = setUpOpponent(room, o);
       side.controller = set.bot;
+      room.director.registerAi(o.faction.slot, set.bot);
       this.broadcast({ t: 'blueprints', list: set.classes.map(toInfo) });
     }
   }
@@ -1052,6 +1104,9 @@ export class Match {
         return;
       case 'skipScene':
         this.levelRoom?.director.skipScene();
+        return;
+      case 'choice':
+        this.levelRoom?.director.choose(msg.choice);
         return;
       case 'setName':
         player.name = cleanName(msg.name) || `Player ${player.id}`;
@@ -1358,6 +1413,22 @@ export class Match {
         const director = this.levelRoom?.director;
         const done = director ? (cmd.action === 'skip' ? director.skipScene() : director.forceEndScene()) : false;
         note(done ? (cmd.action === 'skip' ? 'The scene is being skipped.' : 'The scene was ended.') : director ? 'No scene is on.' : 'This match has no mission script (only campaign levels do).', done);
+        return;
+      }
+      case 'missionAi': {
+        const director = this.levelRoom?.director;
+        if (!director) {
+          note('This match has no mission script (only campaign levels do).', false);
+          return;
+        }
+        const done = cmd.action === 'attack' ? director.aiAttackAt(cmd.slot, cmd.x, cmd.y) : cmd.action === 'on' ? director.aiOn(cmd.slot) === 1 : director.aiOff(cmd.slot) === 1;
+        note(done ? `AI of faction ${cmd.slot}: ${cmd.action}.` : `Faction ${cmd.slot} has no computer player.`, done);
+        return;
+      }
+      case 'missionChoice': {
+        const director = this.levelRoom?.director;
+        const done = director ? director.choose(cmd.choice) : false;
+        note(done ? `Choice ${cmd.choice} made.` : director ? 'The script has no PlayerChoice trigger (or too many choices are waiting).' : 'This match has no mission script (only campaign levels do).', done);
         return;
       }
       case 'missionPoi': {

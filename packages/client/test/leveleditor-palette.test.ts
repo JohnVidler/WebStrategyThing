@@ -8,8 +8,8 @@ describe('palette layout', () => {
   it('has a section per kind of thing, each with a header, a count and a grid of labelled items', () => {
     const html = sectionsHtml(() => false);
     for (const s of PALETTE) expect(html).toContain(`data-section="${s.id}"`);
-    expect(html.match(/<details /g)?.length).toBe(PALETTE.length);
-    expect(html.match(/<summary>/g)?.length).toBe(PALETTE.length);
+    expect(html.match(/<section class="le-sect"/g)?.length).toBe(PALETTE.length);
+    expect(html.match(/<h4 class="le-sect-h">/g)?.length).toBe(PALETTE.length);
     const items = allPaletteItems();
     expect(html.match(/class="le-item"/g)?.length).toBe(items.length);
     for (const i of items) {

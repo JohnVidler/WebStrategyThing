@@ -69,6 +69,8 @@ export class DevTools {
   private readonly missionBody = make('div', { className: 'dev-mission' });
   private readonly missionTriggers = make('select');
   private readonly missionObjectives = make('select');
+  private readonly missionLogBox = make('pre', { className: 'dev-mission-log' });
+  private missionLogCount = 0;
 
   constructor(
     host: HTMLElement,
@@ -104,7 +106,7 @@ export class DevTools {
         { id: 'fix', label: 'Clean-up', title: 'Remove things, heal, finish construction', sections: [this.removeSection(), this.repairSection()] },
         { id: 'effects', label: 'Effects', title: 'Blasts, sparks, fragments and lights, for looking at', sections: this.effectsSections() },
         { id: 'ui', label: 'Interface', title: 'Previews of interface pieces', sections: [this.alertsSection()] },
-        { id: 'mission', label: 'Mission', title: 'Campaign levels: fire triggers, set objectives, switch immunity', sections: [this.missionSection()] },
+        { id: 'mission', label: 'Mission', title: 'Campaign levels: fire triggers, set objectives, switch immunity', sections: [this.missionSection(), this.section('Mission log', this.missionLogBox)] },
         { id: 'match', label: 'Match', title: 'End the match', sections: [this.endSection()] },
       ]),
     );
@@ -634,12 +636,27 @@ export class DevTools {
     this.missionBody.hidden = msg === undefined;
   }
 
+  /** A `missionLog` message: entries numbered from `from`; ones already shown are skipped, and at most 200 lines are kept. */
+  addMissionLog(from: number, entries: readonly { tick: number; text: string }[]): void {
+    const skip = Math.max(0, this.missionLogCount - from);
+    const lines = entries.slice(skip).map((e) => `${e.tick}  ${e.text}`);
+    if (!lines.length) return;
+    this.missionLogCount = Math.max(this.missionLogCount, from) + lines.length;
+    const box = this.missionLogBox;
+    const text = (box.textContent ? `${box.textContent}\n` : '') + lines.join('\n');
+    box.textContent = text.split('\n').slice(-200).join('\n');
+    box.scrollTop = box.scrollHeight;
+  }
+
   private missionSection(): HTMLElement {
     this.missionNote.textContent = 'This match has no mission (only campaign levels do).';
     this.missionNote.className = 'dev-note muted';
     const states = make('select');
     for (const s of ['hidden', 'shown', 'done', 'failed']) states.append(make('option', { value: s, textContent: s }));
     states.value = 'done';
+    const choice = this.number(1, 1, 99);
+    const aiSlot = this.number(2, 1, 8);
+    aiSlot.title = 'The slot of a computer faction of the level';
     const slot = this.number(-1, -1, 8);
     slot.title = 'The faction slot (1 is you); -1 means every faction';
     this.missionBody.replaceChildren(
@@ -673,6 +690,16 @@ export class DevTools {
         make('span', { textContent: 'Cutscene' }),
         this.button('Skip', () => this.run({ kind: 'missionScene', action: 'skip' }), 'Skip the cutscene as the player\'s Skip does: its waits end at once, its world calls still run'),
         this.button('End', () => this.run({ kind: 'missionScene', action: 'end' }), 'End the cutscene at once, without playing the rest of it'),
+      ),
+      this.row(
+        this.labelled('AI: slot', aiSlot),
+        this.button('On', () => this.run({ kind: 'missionAi', slot: Math.trunc(aiSlot.valueAsNumber), action: 'on' }), 'Let that computer faction think again'),
+        this.button('Off', () => this.run({ kind: 'missionAi', slot: Math.trunc(aiSlot.valueAsNumber), action: 'off' }), 'Freeze that computer faction: it builds and orders nothing'),
+        this.button('Attack here', () => this.run({ kind: 'missionAi', slot: Math.trunc(aiSlot.valueAsNumber), action: 'attack', ...this.tile() }), 'Send its idle fighters to the target (or the middle of the view)'),
+      ),
+      this.row(
+        this.labelled('Player choice', choice),
+        this.button('Choose', () => this.run({ kind: 'missionChoice', choice: Math.trunc(choice.valueAsNumber) }), 'Act as if the player had picked this option: raises the script\'s PlayerChoice event'),
       ),
       this.row(
         make('span', { textContent: 'Point of interest' }),

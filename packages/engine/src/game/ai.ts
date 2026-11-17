@@ -115,7 +115,11 @@ export class AiPlayer implements BotController {
   private expansionAt = 0;
   private readonly credit = new Map<string, number>();
   /** The caller's pace times the level's. */
-  private readonly pace: number;
+  private pace: number;
+  /** Off (a mission's `aiOff`): the AI does not think, and its units keep what they were doing. */
+  active = true;
+  /** A mission's `aiAttack`: send every idle fighter here (tile coordinates) at the next think. */
+  private forced: { x: number; y: number } | undefined;
 
   private readonly classes = new Map<string, Blueprint>();
   private readonly seen = new Map<number, Seen>();
@@ -164,8 +168,19 @@ export class AiPlayer implements BotController {
     return this.wave;
   }
 
+  /** A mission sets the pace again (as for the constructor: 1 is normal, more is slower and gentler); the level's skill still applies. */
+  setPace(pace: number): void {
+    this.pace = pace * this.skill.pace;
+  }
+
+  /** A mission orders an attack: at its next think every idle fighter attack-moves to the tile, whatever the plan was. */
+  attackAt(x: number, y: number): void {
+    this.forced = { x, y };
+  }
+
   /** Call once per tick, before Simulation.step(). */
   step(): void {
+    if (!this.active) return;
     const sim = this.sim;
     if ((sim.tick + this.owner) % this.skill.thinkTicks !== 0) return;
     this.census();
@@ -857,6 +872,13 @@ export class AiPlayer implements BotController {
     const near = (e: number, p: { x: number; y: number }, tiles: number): boolean =>
       Math.hypot(sim.tileX(sim.pos.f.x[e]) - p.x, sim.tileY(sim.pos.f.y[e]) - p.y) <= tiles;
     const idle = this.fighters.filter((e) => this.idle(e));
+    if (this.forced) {
+      const goal = this.forced;
+      this.forced = undefined;
+      for (const e of idle) this.attackMove(e, goal.x, goal.y);
+      if (idle.length) this.wave++;
+      return;
+    }
     const attacking = this.fighters.filter((e) => (sim.tasks[e]?.count ?? 0) > 0 && sim.tasks[e]!.type(0) === TaskType.Attack);
 
     // Defend: fighters nearby go for whatever is attacking a building of ours.

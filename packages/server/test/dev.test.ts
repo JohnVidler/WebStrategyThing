@@ -467,6 +467,46 @@ describe('mission developer commands (campaign levels)', () => {
     expect(first(false)).toEqual({ t: 'missionState', objectives: [{ key: 'first', text: 'Do the first thing', state: 'hidden' }] });
   });
 
+  it('send the mission log to dev servers only, as deltas', () => {
+    const { match, socket, run } = mission('script');
+    const logs = () => socket.messages.filter((m) => m.t === 'missionLog') as { t: 'missionLog'; from: number; entries: { tick: number; text: string }[] }[];
+    expect(logs().length).toBeGreaterThan(0);
+    expect(logs()[0].from).toBe(0);
+    expect(logs().flatMap((m) => m.entries).some((e) => e.text.includes('trigger begin started'))).toBe(true);
+    const sent = logs().reduce((n, m) => n + m.entries.length, 0);
+    run({ kind: 'missionFire', trigger: 'finish' });
+    ticks(match, 3);
+    const after = logs();
+    expect(after.reduce((n, m) => n + m.entries.length, 0)).toBeGreaterThan(sent);
+    expect(after.at(-1)!.from).toBe(sent);
+    expect(mission('script', false).socket.messages.some((m) => m.t === 'missionLog')).toBe(false);
+  });
+
+  it('say plainly when a choice has nothing to answer it, and validate the choice message and command', () => {
+    const { match, socket, run, last } = mission('script');
+    run({ kind: 'missionChoice', choice: 1 });
+    expect(last('devNote')).toMatchObject({ ok: false });
+    match.receive(asSocket(socket), { t: 'choice', choice: 2 });
+    ticks(match, 2);
+    expect(match.sim.tick).toBeGreaterThan(0);
+    expect(parseClientMessage({ t: 'choice', choice: 3 })).toEqual({ t: 'choice', choice: 3 });
+    for (const bad of [0, 100, 1.5, '1', null]) expect(parseClientMessage({ t: 'choice', choice: bad })).toBeNull();
+    expect(parseClientMessage({ t: 'dev', cmd: { kind: 'missionChoice', choice: 0 } })).toBeNull();
+    expect(parseClientMessage({ t: 'dev', cmd: { kind: 'missionChoice', choice: 7 } })).not.toBeNull();
+  });
+
+  it('control a computer faction\'s AI from the Mission tab, and refuse a faction with none', () => {
+    const { run, last } = mission('script');
+    run({ kind: 'missionAi', slot: 2, action: 'off' });
+    expect(last('devNote')).toMatchObject({ ok: false });
+    run({ kind: 'missionAi', slot: 2, action: 'attack', x: 5, y: 5 });
+    expect(last('devNote')).toMatchObject({ ok: false });
+    expect(parseClientMessage({ t: 'dev', cmd: { kind: 'missionAi', slot: 2, action: 'on' } })).not.toBeNull();
+    for (const cmd of [{ kind: 'missionAi', slot: 0, action: 'on' }, { kind: 'missionAi', slot: 2, action: 'wake' }, { kind: 'missionAi', slot: 2, action: 'attack', x: -1, y: 4 }, { kind: 'missionAi', slot: 2, action: 'attack' }]) {
+      expect(parseClientMessage({ t: 'dev', cmd }), JSON.stringify(cmd)).toBeNull();
+    }
+  });
+
   it('are validated before they reach the match', () => {
     for (const cmd of [
       { kind: 'missionFire', trigger: '' },

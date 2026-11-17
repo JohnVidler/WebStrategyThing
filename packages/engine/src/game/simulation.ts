@@ -256,6 +256,9 @@ export function loadDesignsInto(
   return report;
 }
 
+/** Hits a tick keeps for the mission's Damaged event (the rest are not seen by it). */
+export const DAMAGE_SEEN_MAX = 64;
+
 export class Simulation {
   readonly world = new World(GAME_COMPONENTS, 1024);
   readonly blueprints = new BlueprintRegistry();
@@ -351,6 +354,11 @@ export class Simulation {
   /** Units and finished buildings lost this tick as (entity, owner, blueprint id) triples, and construction sites finished this tick as the same; cleared by `commit`. Read by the mission director. */
   readonly deaths: number[] = [];
   readonly finishedSites: number[] = [];
+  /** Units a factory finished this tick, as (entity, owner, blueprint) triples (the mission director reads it; cleared by `commit`). */
+  readonly produced: number[] = [];
+  /** Hits landed this tick as (victim, attacker's owner, amount) triples, at most `DAMAGE_SEEN_MAX` of them, and only while `trackDamage` is on (a mission with a Damaged trigger switches it on). Cleared by `commit`. */
+  readonly damageSeen: number[] = [];
+  trackDamage = false;
   /** Building -> generation left over from last tick (in 1/100 of 1/GENERATION_SCALE energy). */
   readonly genCarry: number[] = [];
   /** Per building with steam turbines: how many vents its footprint covers (worked out when the networks are rebuilt). */
@@ -838,6 +846,7 @@ export class Simulation {
    */
   damage(t: number, amount: number, owner: number, aim = 0): void {
     if (this.immune[this.unit.f.owner[t]] === 1) return; // mission immunity: one array read
+    if (this.trackDamage && amount > 0 && this.damageSeen.length < DAMAGE_SEEN_MAX * 3) this.damageSeen.push(t, owner, amount);
     if (carriesFlame(this, t)) amount = Math.ceil(amount * FLAME_VULNERABILITY); // full of fuel
     this.health.f.hp[t] -= amount;
     this.lastHitBy[t] = owner;
@@ -1863,6 +1872,8 @@ export class Simulation {
     this.events.length = 0;
     this.deaths.length = 0;
     this.finishedSites.length = 0;
+    this.produced.length = 0;
+    this.damageSeen.length = 0;
     this.alerts.length = 0;
     this.notices.length = 0;
     this.radarPulses.length = 0;

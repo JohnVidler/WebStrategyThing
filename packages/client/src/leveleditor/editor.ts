@@ -94,6 +94,11 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
       <button id="le-new" title="Start a new level">New…</button>
       <button id="le-server-open" title="Open a level from the campaigns folder">Open…</button>
       <button id="le-test" title="Play this level as it is now, in a new tab (nothing is saved)">▶ Test</button>
+      <details id="le-testopts" class="le-testopts"><summary title="Options for the next Test">Test options</summary><div class="le-testopts-body">
+        <label><input type="checkbox" id="le-test-fog" /> Fog off</label>
+        <label>Start at <select id="le-test-marker"><option value="">the level's start</option></select></label>
+        <label>Fast-forward <input type="number" id="le-test-ff" min="0" max="1800" step="10" value="0" title="Seconds of game time to run before the test shows" /> s</label>
+      </div></details>
       <button id="le-save" class="primary" title="Save into the campaigns folder (Ctrl+S)">Save</button>
       <button id="le-saveas" title="Save under a new campaign and level id (Ctrl+Shift+S)">Save as…</button>
       <button id="le-newcampaign" title="Make a new campaign folder">New campaign…</button>
@@ -276,7 +281,7 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
     const pin = q('le-fly-pin');
     pin.setAttribute('aria-pressed', String(railState.pinned));
     pin.title = railState.pinned ? 'Pinned: stays open while you paint or place (click to unpin)' : 'Keep the panel open while you paint or place';
-    palette.querySelectorAll<HTMLElement>('details.le-sect').forEach((d) => d.classList.toggle('cur', d.dataset.section === open));
+    palette.querySelectorAll<HTMLElement>('.le-sect').forEach((d) => d.classList.toggle('cur', d.dataset.section === open));
     syncCurrent();
   };
   /** The rail shows what is picked now, so the map stays clear with the panel closed. */
@@ -813,13 +818,26 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
   };
 
   /** Test: the document as it is in memory goes to the server and plays in a new tab; this tab keeps the document. The tab is opened first, inside the click, so the browser does not take it for a pop-up. */
+  // The marker list follows the document each time the options open.
+  q('le-testopts').addEventListener('toggle', () => {
+    const pick = q('le-test-marker') as HTMLSelectElement;
+    const keep = pick.value;
+    pick.replaceChildren(new Option("the level's start", ''), ...session.doc.markers.map((m) => new Option(m.name, m.name)));
+    if (session.doc.markers.some((m) => m.name === keep)) pick.value = keep;
+  });
   q('le-test').onclick = () => {
     flushPages();
     const tab = window.open('', '_blank');
     server
       .playTest(session.doc)
       .then((id) => {
-        const url = `${location.pathname}?${new URLSearchParams({ mode: 'campaign', test: id })}`;
+        const params = new URLSearchParams({ mode: 'campaign', test: id });
+        if ((q('le-test-fog') as HTMLInputElement).checked) params.set('fog', 'off');
+        const at = (q('le-test-marker') as HTMLSelectElement).value;
+        if (at) params.set('marker', at);
+        const ff = Math.trunc((q('le-test-ff') as HTMLInputElement).valueAsNumber);
+        if (ff > 0) params.set('ff', String(Math.min(1800, ff)));
+        const url = `${location.pathname}?${params}`;
         if (tab) tab.location.href = url;
         else notice('The browser blocked the new tab. Allow pop-ups for this page and press Test again.');
       })

@@ -65,7 +65,12 @@ export type DevCommand =
   | { kind: 'missionScene'; action: 'skip' | 'end' }
   /** Mission: mark a spot (tile coordinates) as a point of interest, or clear every one. */
   | { kind: 'missionPoi'; action: 'add'; x: number; y: number }
-  | { kind: 'missionPoi'; action: 'clear' };
+  | { kind: 'missionPoi'; action: 'clear' }
+  /** Mission: act as if the player had made choice `choice` (1 to 99), raising the script's PlayerChoice event. */
+  | { kind: 'missionChoice'; choice: number }
+  /** Mission: the computer faction in this slot thinks again (`on`), stops thinking (`off`), or sends its idle fighters to tile (x, y) (`attack`). */
+  | { kind: 'missionAi'; slot: number; action: 'on' | 'off' }
+  | { kind: 'missionAi'; slot: number; action: 'attack'; x: number; y: number };
 
 export const DEV_WEAPON_ACTIONS = ['smoke', 'ion', 'rail', 'fill', 'launch', 'recall', 'spot'] as const;
 export type DevWeaponAction = (typeof DEV_WEAPON_ACTIONS)[number];
@@ -142,6 +147,12 @@ export function parseDevCommand(raw: unknown): DevCommand | null {
     case 'missionPoi':
       if (m.action === 'clear') return { kind: 'missionPoi', action: 'clear' };
       return m.action === 'add' && inRange(m.x, 0, 4096) && inRange(m.y, 0, 4096) ? { kind: 'missionPoi', action: 'add', x: m.x, y: m.y } : null;
+    case 'missionAi':
+      if (!inRange(m.slot, 1, 8)) return null;
+      if (m.action === 'on' || m.action === 'off') return { kind: 'missionAi', slot: m.slot, action: m.action };
+      return m.action === 'attack' && inRange(m.x, 0, 4096) && inRange(m.y, 0, 4096) ? { kind: 'missionAi', slot: m.slot, action: 'attack', x: m.x, y: m.y } : null;
+    case 'missionChoice':
+      return inRange(m.choice, 1, 99) && Number.isInteger(m.choice) ? { kind: 'missionChoice', choice: m.choice } : null;
     case 'missionImmune':
       return inRange(m.slot, -1, 8) && typeof m.on === 'boolean' ? { kind: 'missionImmune', slot: m.slot, on: m.on } : null;
     default:

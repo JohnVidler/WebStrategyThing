@@ -15,7 +15,7 @@ import { TaskType } from '../game/tasks';
  * ids are only ever read through this host's table, so they cannot be confused with the unit events.
  */
 
-export const MissionEvent = { Every: 3, Timer: 4, Start: 20, Entered: 21, Left: 22, Destroyed: 23, Built: 24, Held: 25 } as const;
+export const MissionEvent = { Every: 3, Timer: 4, Start: 20, Entered: 21, Left: 22, Destroyed: 23, Built: 24, Held: 25, Produced: 26, Damaged: 27, ObjectiveDone: 28, PlayerChoice: 29 } as const;
 
 const int = (name: string, def: number, min: number, max: number, doc: string): ConfigField => ({ name, type: 'int', default: def, min, max, doc });
 const ints = (name: string, def: readonly number[], doc: string): ConfigField => ({ name, type: 'ints', default: def, doc });
@@ -58,6 +58,26 @@ export const MISSION_EVENTS: readonly EventDef[] = [
       which('class', 'UNITS only: count just this class (C_...)'),
     ],
     doc: 'The faction\'s matter or unit count rose to the threshold. Raised when it passes the threshold, and again only after it has dropped below and passed it again. Checked every second.',
+  },
+  {
+    id: MissionEvent.Produced, name: 'Produced', params: ['faction', 'class'], multi: true,
+    config: [which('class', 'Only this class (C_...)'), which('faction', 'Only this faction (F_...)')],
+    doc: 'A factory finished a unit. `faction` is its faction, `class` its class constant (or -2 if the level does not name it). Units placed or spawned by the script do not count. At most 16 a tick are seen.',
+  },
+  {
+    id: MissionEvent.Damaged, name: 'Damaged', params: ['unit', 'faction', 'amount'], multi: true,
+    config: [which('unit', 'Only this named object (U_...)'), which('class', 'Only this class (C_...)'), which('faction', 'Only this faction (F_...)'), int('minAmount', 1, 1, CONST_MAX, 'Ignore hits weaker than this')],
+    doc: 'A unit or building took a hit. `unit` is its name constant or -1, `faction` its faction, `amount` the damage. Hits that do nothing (immune factions) do not count. Only the first 64 hits of a tick are seen and at most 16 raise the event, so a big battle does not flood the script.',
+  },
+  {
+    id: MissionEvent.ObjectiveDone, name: 'ObjectiveDone', params: ['objective'], multi: true,
+    config: [which('objective', 'Only this objective (O_...); -1: any')],
+    doc: 'An objective became DONE (by the script or any other way). Raised on the step after.',
+  },
+  {
+    id: MissionEvent.PlayerChoice, name: 'PlayerChoice', params: ['choice'], multi: true,
+    config: [int('choice', -1, -1, 99, 'Only this choice number (1 to 99); -1: any')],
+    doc: 'The player made a choice, a number from 1 to 99 sent by the game\'s interface. At most 4 are taken a step.',
   },
 ];
 
@@ -131,6 +151,19 @@ export interface MissionCalls {
   movePoi(id: number, marker: number): number;
   clearPoi(id: number): number;
   poiShown(id: number): number;
+  drop(faction: number, marker: number): number;
+  terrain(marker: number, radius: number, elevation: number): number;
+  explode(marker: number, radius: number, damage: number): number;
+  startFires(marker: number, count: number): number;
+  stun(obj: number, ticks: number): number;
+  breakModule(obj: number, index: number): number;
+  repair(obj: number): number;
+  setModule(obj: number, index: number, on: number): number;
+  patrol(obj: number, a: number, b: number): number;
+  aiAttack(faction: number, marker: number): number;
+  aiPace(faction: number, percent: number): number;
+  aiOn(faction: number): number;
+  aiOff(faction: number): number;
 }
 
 /** Cycle costs: every call is bounded work, and a scan costs more than a flag. */
@@ -169,6 +202,19 @@ export const MISSION_API: HostApi<MissionCalls> = [
   { name: 'movePoi', argc: 2, kind: 'action', cost: 4, group: 'Mission', args: ['id', 'marker'], doc: 'Moves a point of interest that is still shown to another marker. Returns 1 if it did.', fn: (c, a) => c.movePoi(a[0], a[1]) },
   { name: 'clearPoi', argc: 1, kind: 'action', cost: 4, group: 'Mission', args: ['id'], doc: 'Removes a point of interest by id, or every one for ANY. Returns how many were removed.', fn: (c, a) => c.clearPoi(a[0]) },
   { name: 'poiShown', argc: 1, kind: 'query', cost: 1, group: 'Queries', args: ['id'], doc: '1 if the point of interest with this id is still on the map, 0 if it was seen, cleared or never made.', fn: (c, a) => c.poiShown(a[0]) },
+  { name: 'drop', argc: 2, kind: 'action', cost: 40, group: 'World', args: ['faction', 'marker'], doc: 'Drops a pod for a faction with its starting base round a marker (the marker is where the headquarters goes), as at the start of a match with a drop start. A faction can have one drop under way at a time. Returns 1 if it began.', fn: (c, a) => c.drop(a[0], a[1]) },
+  { name: 'terrain', argc: 3, kind: 'action', cost: 40, group: 'World', args: ['marker', 'radius', 'elevation'], doc: 'Reshapes the ground within `radius` (0 to 6) tiles of a marker, except under buildings: an elevation above 0 raises rock of that height (up to 8), 0 makes dry ground, below 0 makes liquid (-1 to -2 shallow water, -3 to -5 deep, -6 to -8 lava, -9 void). Returns how many tiles changed.', fn: (c, a) => c.terrain(a[0], a[1], a[2]) },
+  { name: 'explode', argc: 3, kind: 'action', cost: 40, group: 'World', args: ['marker', 'radius', 'damage'], doc: 'A blast at a marker: every unit and building within `radius` (1 to 8) tiles takes `damage` (1 to 1000) hit points, up to 128 of them. Immune factions are not hurt. Returns how many were hit.', fn: (c, a) => c.explode(a[0], a[1], a[2]) },
+  { name: 'fire', argc: 2, minArgc: 1, kind: 'action', cost: 30, group: 'World', args: ['marker', 'count'], doc: 'Starts `count` (1 to 8; 1 if left out) fires on the ground round a marker. Returns how many started.', fn: (c, a) => c.startFires(a[0], a[1]) },
+  { name: 'stun', argc: 2, kind: 'action', cost: 5, group: 'Units', args: ['object', 'ticks'], doc: 'Stops a named unit\'s program for `ticks` (1 to 600) game ticks, as an ion bolt would. It never shortens a stun or a `hold`. Returns 1 if it did.', fn: (c, a) => c.stun(a[0], a[1]) },
+  { name: 'breakModule', argc: 2, kind: 'action', cost: 5, group: 'Units', args: ['object', 'index'], doc: 'Breaks the module at this position (counted from 0 in the class\'s part list) outright, until it is repaired. Returns 1 if it broke.', fn: (c, a) => c.breakModule(a[0], a[1]) },
+  { name: 'repair', argc: 1, kind: 'action', cost: 5, group: 'Units', args: ['object'], doc: 'Mends every broken or worn module of a named unit and brings its hit points back to the maximum. Returns 1 if it was there.', fn: (c, a) => c.repair(a[0]) },
+  { name: 'setModule', argc: 3, kind: 'action', cost: 5, group: 'Units', args: ['object', 'index', 'on'], doc: 'Switches the module at this position (from 0) of a named unit ON or OFF, if it can be switched (a broken module stays out). Returns 1 if it is now as asked.', fn: (c, a) => c.setModule(a[0], a[1], a[2]) },
+  { name: 'patrol', argc: 3, kind: 'action', cost: 8, group: 'Units', args: ['object', 'markerA', 'markerB'], doc: 'The named unit attack-moves back and forth between two markers whenever it is idle, until `patrol(object, ANY, ANY)` or another order. At most 8 patrols at once; checked every second. Returns 1 if it began (or, for ANY, ended).', fn: (c, a) => c.patrol(a[0], a[1], a[2]) },
+  { name: 'aiAttack', argc: 2, kind: 'action', cost: 8, group: 'AI', args: ['faction', 'marker'], doc: 'The computer faction sends every idle fighter to attack-move to the marker at its next think. Returns 1 if the faction has an AI.', fn: (c, a) => c.aiAttack(a[0], a[1]) },
+  { name: 'aiPace', argc: 2, kind: 'action', cost: 4, group: 'AI', args: ['faction', 'percent'], doc: 'Sets how patient the computer faction is, 25 to 400 (100: normal; higher waits longer between attacks and sends smaller waves). Returns 1 if the faction has an AI.', fn: (c, a) => c.aiPace(a[0], a[1]) },
+  { name: 'aiOn', argc: 1, kind: 'action', cost: 3, group: 'AI', args: ['faction'], doc: 'Lets the computer faction think again after `aiOff`. Returns 1 if the faction has an AI.', fn: (c, a) => c.aiOn(a[0]) },
+  { name: 'aiOff', argc: 1, kind: 'action', cost: 3, group: 'AI', args: ['faction'], doc: 'Freezes the computer faction\'s thinking: it builds and orders nothing, and its units carry on with what they were doing. Returns 1 if the faction has an AI.', fn: (c, a) => c.aiOff(a[0]) },
 ];
 
 /** The mission script host without the level's own names (`levelNames` adds them as constants). */

@@ -1,8 +1,9 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { LEVEL_FORMAT, LEVEL_VERSION, parseLevel, serialiseLevel } from '@wst/engine';
+import type { WebSocket } from 'ws';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { clearTestLevels, handleDevTestLevels, keepTestLevel, MAX_TEST_BODY, MAX_TEST_LEVELS, TEST_CAMPAIGN, TEST_TTL_MS, testLevel, testLevelCount } from '../src/devTestLevels';
+import { clearTestLevels, handleDevTestLevels, keepTestLevel, MAX_FAST_FORWARD_SECONDS, MAX_TEST_BODY, MAX_TEST_LEVELS, parseTestOptions, startAtMarker, TEST_CAMPAIGN, TEST_TTL_MS, testLevel, testLevelCount } from '../src/devTestLevels';
 import { Match } from '../src/match';
 import { startServer, type RunningServer } from '../src/server';
 
@@ -143,5 +144,67 @@ describe('test level rooms', () => {
     expect(match.mode).toBe('campaign');
     expect(match.map.name).toBe('M');
     match.stop();
+  });
+});
+
+describe('test options', () => {
+  const withMarker = (): string => {
+    const doc = JSON.parse(levelText('Opts')) as Record<string, unknown>;
+    doc.markers = [{ name: 'Far', x: 20, y: 22 }];
+    return JSON.stringify(doc);
+  };
+  const keptLevel = () => {
+    const kept = keepTestLevel(withMarker(), clock);
+    if (!('id' in kept)) throw new Error('not kept');
+    return testLevel(kept.id, clock)!;
+  };
+
+  it('parses and clamps what a room request asks for', () => {
+    expect(parseTestOptions({})).toEqual({ fogOff: false, fastForwardTicks: 0 });
+    expect(parseTestOptions({ testFog: 'off', testMarker: 'Far', testSeconds: 30 })).toEqual({ fogOff: true, marker: 'Far', fastForwardTicks: 300 });
+    expect(parseTestOptions({ testSeconds: 1e9, testMarker: 5 }).fastForwardTicks).toBe(MAX_FAST_FORWARD_SECONDS * 10);
+    expect(parseTestOptions({ testSeconds: -5, testMarker: 'x'.repeat(65) })).toEqual({ fogOff: false, fastForwardTicks: 0 });
+  });
+
+  it('moves the player start to a marker and leaves the level alone for an unknown one', () => {
+    const level = keptLevel();
+    const moved = startAtMarker(level, 'Far');
+    expect(moved.doc.factions[0].start).toMatchObject({ type: 'drop', x: 20, y: 22 });
+    expect(level.doc.factions[0].start).toMatchObject({ x: 8, y: 8 });
+    expect(startAtMarker(level, 'Nope')).toBe(level);
+    expect(startAtMarker(level, undefined)).toBe(level);
+  });
+
+  it('fast-forwards deterministically before the player sees anything, then sends the world whole', () => {
+    const run = () => {
+      const match = new Match({ mode: 'campaign', level: keptLevel(), devTools: true, fog: false, fastForwardTicks: 250 });
+      const sent: (string | Uint8Array)[] = [];
+      const socket = { readyState: 1, send: (d: string | Uint8Array) => sent.push(d), close() {} } as unknown as WebSocket;
+      match.join(socket);
+      const tick = () => (match as unknown as { tick(): void }).tick();
+      tick();
+      const before = sent.length;
+      tick();
+      expect(match.sim.tick).toBeLessThan(250);
+      while (match.sim.tick < 250) tick();
+      expect(match.sim.tick).toBe(250);
+      // While running forward nothing is sent; the end sends one whole snapshot, then ordinary deltas follow.
+      const snapshots = sent.filter((d) => typeof d !== 'string' && d[0] === 1);
+      expect(snapshots.length).toBeGreaterThanOrEqual(1);
+      expect(sent.length - before).toBeLessThan(8);
+      tick();
+      expect(match.sim.tick).toBe(251);
+      return match.sim.world.dense?.length ?? match.sim.tick;
+    };
+    expect(run()).toBe(run());
+  });
+
+  it('does not fast-forward without dev tools', () => {
+    const match = new Match({ mode: 'campaign', level: keptLevel(), devTools: false, fastForwardTicks: 250 });
+    const socket = { readyState: 1, send() {}, close() {} } as unknown as WebSocket;
+    match.join(socket);
+    (match as unknown as { tick(): void }).tick();
+    (match as unknown as { tick(): void }).tick();
+    expect(match.sim.tick).toBeLessThan(5);
   });
 });

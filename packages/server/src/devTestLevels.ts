@@ -43,6 +43,33 @@ export function testLevel(id: string, now: number = Date.now()): CampaignLevel |
   return k.level;
 }
 
+/** What the editor's Test options ask of a test room (all dev-only): fog off, start at a marker, fast-forward. */
+export interface TestOptions {
+  fogOff: boolean;
+  marker?: string;
+  /** Game ticks to run before the player sees anything. */
+  fastForwardTicks: number;
+}
+export const MAX_FAST_FORWARD_SECONDS = 1800;
+
+/** Reads the test options of a room request, clamped; anything else is ignored. */
+export function parseTestOptions(spec: Record<string, unknown>): TestOptions {
+  const seconds = Number(spec.testSeconds);
+  return {
+    fogOff: spec.testFog === 'off',
+    ...(typeof spec.testMarker === 'string' && spec.testMarker.length > 0 && spec.testMarker.length <= 64 ? { marker: spec.testMarker } : {}),
+    fastForwardTicks: Number.isFinite(seconds) ? Math.max(0, Math.min(MAX_FAST_FORWARD_SECONDS, Math.floor(seconds))) * 10 : 0,
+  };
+}
+
+/** The level with the player's pod or base moved to the named marker. A level that places only objects, or has no such marker, comes back as it was. */
+export function startAtMarker(level: CampaignLevel, marker: string | undefined): CampaignLevel {
+  const m = marker === undefined ? undefined : level.doc.markers.find((k) => k.name === marker);
+  if (!m) return level;
+  const factions = level.doc.factions.map((f) => (f.kind === 'player' && f.start.type !== 'none' ? { ...f, start: { ...f.start, x: m.x, y: m.y } } : f));
+  return { ...level, doc: { ...level.doc, factions } };
+}
+
 export const clearTestLevels = (): void => kept.clear();
 export const testLevelCount = (): number => kept.size;
 

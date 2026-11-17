@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  adoptAi,
   createLevelMatch,
+  devBlueprint,
+  devGive,
   devFinishSites,
+  devSpawn,
   FLOW_HOST,
   LEVEL_FORMAT,
   LEVEL_VERSION,
@@ -105,7 +109,7 @@ describe('mission script compile', () => {
     for (const src of unitSide) expect(parseText(src, FLOW_HOST).errors.length).toBeGreaterThan(0);
     const t = start('on(Detected, () => {\n});', T1);
     expect(t.d.problems.some((p) => /Unknown event 'Detected'/.test(p))).toBe(true);
-    for (const src of ['on(Start, () => {\n  fire(1);\n});', 'on(Start, () => {\n  harvest(1);\n});', 'on(Idle, () => {\n});', 'use(HarvestLoop);']) {
+    for (const src of ['on(Start, () => {\n  hpMax();\n});', 'on(Start, () => {\n  harvest(1);\n});', 'on(Idle, () => {\n});', 'use(HarvestLoop);']) {
       expect(parseText(src, MISSION_HOST).errors.length, src).toBeGreaterThan(0);
     }
     expect(MISSION_HOST.events!.byName.has('Spawned')).toBe(false);
@@ -627,5 +631,210 @@ describe('points of interest', () => {
     b.run(30);
     expect(mem(a)).toEqual(mem(b));
     expect(a.d.revision).toBe(b.d.revision);
+  });
+});
+
+describe('mission log', () => {
+  it('records triggers started, calls run, objectives and points of interest while recording, in a bounded ring', () => {
+    const t = start('on(Start, () => {\n  objective(O_FIRST, SHOWN);\n  poi(MK_RALLY);\n});\non(Every, { ticks: 2 }, () => {\n  give(F_YOU, 1);\n});', [{ name: 'begin' }, { name: 'beat' }], [{ key: 'first', text: 'First', state: 'hidden' }]);
+    t.d.recording = true;
+    t.run(60);
+    const text = t.d.log.map((e) => e.text);
+    expect(text).toContain('trigger begin started (Start)');
+    expect(text.some((x) => x.startsWith('call objective('))).toBe(true);
+    expect(text).toContain('objective first: shown');
+    expect(text.some((x) => x.startsWith('call give(1, 1)'))).toBe(true);
+    expect(text.some((x) => x.includes('trigger beat started'))).toBe(false);
+    expect(text.some((x) => x.startsWith('point of interest 1 shown'))).toBe(true);
+    expect(t.d.log.length).toBeLessThanOrEqual(200);
+    expect(t.d.logSeq).toBe(t.d.log.length);
+    t.run(400);
+    expect(t.d.log.length).toBe(200);
+    expect(t.d.logSeq).toBeGreaterThan(200);
+  });
+
+  it('logs no calls or trigger starts unless recording, but still logs faults', () => {
+    const t = start('on(Start, () => {\n  objective(O_FIRST, SHOWN);\n});', T1, [{ key: 'first', text: 'First', state: 'hidden' }]);
+    t.run(5);
+    expect(t.d.log.map((e) => e.text)).toEqual(['objective first: shown']);
+  });
+});
+
+describe('later events', () => {
+  it('Damaged fires for hits on what the trigger names, with the amount, and not for tiny hits when minAmount is set', () => {
+    const t = start('let hits = 0;\nlet total = 0;\nlet big = 0;\non(Damaged, { faction: F_RAIDERS }, (unit, faction, amount) => {\n  hits = hits + 1;\n  total = total + amount;\n});\non(Damaged, { unit: U_HERO, minAmount: 5 }, (unit, faction, amount) => {\n  big = big + 1;\n});', T1.concat([{ name: 'two' }]));
+    expect(t.sim.trackDamage).toBe(true);
+    t.run(3);
+    t.sim.damage(t.entity('Raider1'), 3, 1);
+    t.sim.damage(t.entity('Hero'), 2, 2);
+    t.sim.damage(t.entity('Hero'), 7, 2);
+    t.run(2);
+    expect(t.v('hits')).toBe(1);
+    expect(t.v('total')).toBe(3);
+    expect(t.v('big')).toBe(1);
+  });
+
+  it('Damaged is off (no hits kept) without such a trigger, and caps what one tick sends to the script', () => {
+    const off = start('on(Start, () => {\n});', T1);
+    expect(off.sim.trackDamage).toBe(false);
+    off.sim.damage(off.entity('Raider1'), 3, 1);
+    expect(off.sim.damageSeen.length).toBe(0);
+    const t = start('let hits = 0;\non(Damaged, () => {\n  hits = hits + 1;\n});', T1);
+    t.run(2);
+    t.sim.health.f.hp[t.entity('Raider1')] = 100_000;
+    for (let i = 0; i < 200; i++) t.sim.damage(t.entity('Raider1'), 1, 1);
+    t.run(1);
+    expect(t.v('hits')).toBeLessThanOrEqual(16);
+    expect(t.v('hits')).toBeGreaterThan(0);
+    expect(t.d.log.some((e) => e.text.includes('Damaged events over the limit'))).toBe(true);
+  });
+
+  it('ObjectiveDone fires for the objective that was completed, by script or by hand', () => {
+    const objs: MissionScript['objectives'] = [
+      { key: 'a', text: 'A', state: 'shown' },
+      { key: 'b', text: 'B', state: 'shown' },
+    ];
+    const t = start('let seenA = 0;\nlet any = 0;\non(Start, () => {\n  objective(O_A, DONE);\n});\non(ObjectiveDone, { objective: O_A }, () => {\n  seenA = seenA + 1;\n});\non(ObjectiveDone, () => {\n  any = any + 1;\n});', [{ name: 'a' }, { name: 'b' }, { name: 'c' }], objs);
+    t.run(4);
+    expect(t.v('seenA')).toBe(1);
+    expect(t.v('any')).toBe(1);
+    t.d.setObjective('b', 'done');
+    t.run(2);
+    expect(t.v('seenA')).toBe(1);
+    expect(t.v('any')).toBe(2);
+  });
+
+  it('PlayerChoice fires with the choice, only for a valid one, at most 4 a step, and only when a trigger listens', () => {
+    const t = start('let last = 0;\nlet n = 0;\nlet two = 0;\non(PlayerChoice, () => {\n  n = n + 1;\n});\non(PlayerChoice, { choice: 2 }, (choice) => {\n  two = two + 1;\n  last = choice;\n});', [{ name: 'any' }, { name: 'two' }]);
+    t.run(2);
+    expect(t.d.choose(0)).toBe(false);
+    expect(t.d.choose(100)).toBe(false);
+    expect(t.d.choose(2)).toBe(true);
+    t.run(2);
+    expect(t.v('n')).toBe(1);
+    expect(t.v('two')).toBe(1);
+    expect(t.v('last')).toBe(2);
+    for (let i = 0; i < 6; i++) t.d.choose(1);
+    t.run(2);
+    expect(t.v('n')).toBe(5);
+    expect(start('on(Start, () => {\n});', T1).d.choose(1)).toBe(false);
+  });
+
+  it('Produced fires when a factory finishes a unit', () => {
+    const t = start('let made = 0;\nlet fac = 0;\non(Produced, { faction: F_YOU }, (faction, cls) => {\n  made = made + 1;\n  fac = faction;\n});', T1);
+    const owner = t.build.owners.get(1)!;
+    const spawned = devSpawn(t.sim, owner, 'Light Factory', 8, 8, 1);
+    const f = spawned!.entities[0];
+    const scout = t.sim.blueprints.ownedBy(owner).find((b) => b.name === 'Scout') ?? devBlueprint(t.sim, owner, 'Scout')!.bp;
+    devGive(t.sim, owner, 1000);
+    t.sim.enqueueProduction(owner, f, scout.id);
+    t.run(400);
+    expect(t.v('made')).toBe(1);
+    expect(t.v('fac')).toBe(1);
+  });
+});
+
+describe('later calls', () => {
+  const markers = { markers: [
+    { name: 'Boom', x: 25, y: 20 },
+    { name: 'A', x: 10, y: 10 },
+    { name: 'B', x: 20, y: 10 },
+  ] };
+  const mem = (t: ReturnType<typeof start>) => t.d.pois.map((p) => ({ x: p.x, y: p.y })).concat(t.d.terrainPatches.flat().map((n) => ({ x: n, y: 0 })));
+  const obj = (t: ReturnType<typeof start>, name: string): number => t.d.names.objects.indexOf(name);
+
+  it('terrain reshapes ground near a marker, reports the patch for the clients, and refuses bad arguments', () => {
+    const t = start('let n = 0;\nlet bad = 0;\non(Start, () => {\n  const a = terrain(MK_A, 2, 3);\n  const b = terrain(MK_A, 2, 99);\n  n = a;\n  bad = b;\n});', T1, [], markers);
+    expect(t.d.problems).toEqual([]);
+    t.run(3);
+    expect(t.v('n')).toBeGreaterThan(0);
+    expect(t.v('bad')).toBe(0);
+    expect(t.sim.terrain.elevationAt(10, 10)).toBe(3);
+    expect(t.d.terrainPatches.length).toBe(1);
+    expect(t.d.terrainPatches[0].length).toBe(t.v('n') * 2);
+  });
+
+  it('explode hurts what stands in the radius, not immune factions, and fire starts fires', () => {
+    const t = start('let hit = 0;\nlet fires = 0;\non(Start, () => {\n  immune(F_YOU, ON);\n  const a = explode(MK_BOOM, 3, 5000);\n  const b = fire(MK_BOOM, 3);\n  hit = a;\n  fires = b;\n});', T1, [], markers);
+    t.run(3);
+    expect(t.v('hit')).toBe(2);
+    expect(t.v('fires')).toBeGreaterThan(0);
+    expect(t.d.alive(obj(t, 'Raider1'))).toBe(0);
+    expect(t.d.alive(obj(t, 'Hero'))).toBe(1);
+  });
+
+  it('stun, breakModule, repair and setModule act on a named unit', () => {
+    const t = start('on(Start, () => {\n});', T1, [], markers);
+    const hero = obj(t, 'Hero');
+    const e = t.entity('Hero');
+    t.run(2);
+    expect(t.d.stun(hero, 50)).toBe(1);
+    expect(t.sim.stunUntil[e]).toBeGreaterThan(t.sim.tick + 40);
+    expect(t.d.stun(hero, 0)).toBe(0);
+    expect(t.d.breakModule(hero, 0)).toBe(1);
+    expect(t.sim.modules.f.broken[e]).not.toBe(0);
+    expect(t.d.breakModule(hero, 99)).toBe(0);
+    t.d.setHp(hero, 10);
+    expect(t.d.repair(hero)).toBe(1);
+    expect(t.sim.modules.f.broken[e]).toBe(0);
+    expect(t.sim.health.f.hp[e]).toBe(t.sim.stats(e).hp);
+    expect(t.d.setModule(hero, 99, 0)).toBe(0);
+    let switched = 0;
+    for (let i = 0; i < 12; i++) switched += t.d.setModule(hero, i, 0);
+    expect(switched).toBeGreaterThan(0);
+    expect(t.d.stun(-5, 10)).toBe(0);
+  });
+
+  it('patrol sends a unit back and forth between two markers, and ends on ANY', () => {
+    const t = start('on(Start, () => {\n  patrol(U_HERO, MK_A, MK_B);\n});', T1, [], markers);
+    const e = t.entity('Hero');
+    const xs = new Set<number>();
+    for (let i = 0; i < 40; i++) {
+      t.run(10);
+      xs.add(Math.round(t.sim.tileX(t.sim.pos.f.x[e]) / 5));
+    }
+    expect(xs.size).toBeGreaterThan(2);
+    expect(t.d.patrol(obj(t, 'Hero'), -1, -1)).toBe(1);
+    expect(t.d.patrol(obj(t, 'Hero'), -1, -1)).toBe(0);
+  });
+
+  it('drop schedules a pod once at a time, for the server to announce', () => {
+    const t = start('let a = 0;\nlet b = 0;\non(Start, () => {\n  const x = drop(F_YOU, MK_A);\n  const y = drop(F_YOU, MK_B);\n  a = x;\n  b = y;\n});', T1, [], markers);
+    t.run(3);
+    expect(t.v('a')).toBe(1);
+    expect(t.v('b')).toBe(0);
+    expect(t.d.drops.length).toBe(1);
+    expect(t.d.created.length).toBeGreaterThan(0);
+  });
+
+  it('aiPace, aiOn, aiOff and aiAttack reach a registered AI and answer 0 for a faction with none', () => {
+    const t = start('let r = 0;\nlet none = 0;\non(Start, () => {\n  aiOff(F_RAIDERS);\n  const x = aiPace(F_RAIDERS, 50);\n  const y = aiAttack(F_RAIDERS, MK_B);\n  const z = aiOn(F_YOU);\n  r = x + y;\n  none = z;\n});', T1, [], markers);
+    const bot = adoptAi(t.sim, t.build.owners.get(2)!, { home: { x: 30, y: 20 }, enemies: [{ x: 8, y: 8 }] }).bot;
+    t.d.registerAi(2, bot);
+    t.run(3);
+    expect(bot.active).toBe(false);
+    expect(t.v('r')).toBe(2);
+    expect(t.v('none')).toBe(0);
+    expect(t.d.aiPace(2, 500)).toBe(0);
+    expect(t.d.aiOn(2)).toBe(1);
+    expect(bot.active).toBe(true);
+  });
+
+  it('caps heavy calls in one step and logs it', () => {
+    const calls = Array.from({ length: 12 }, () => '  terrain(MK_A, 1, 2);').join('\n');
+    const t = start(`on(Start, () => {\n${calls}\n});`, T1, [], markers);
+    t.run(3);
+    expect(t.d.log.some((e) => e.text.includes('too many heavy calls'))).toBe(true);
+  });
+
+  it('is deterministic: two runs of a script using the new calls agree', () => {
+    const src = 'let n = 0;\nlet h = 0;\non(Start, () => {\n  const a = terrain(MK_A, 3, -1);\n  const b = explode(MK_BOOM, 4, 30);\n  n = a;\n  h = b;\n  fire(MK_BOOM, 2);\n  patrol(U_HERO, MK_A, MK_B);\n});';
+    const a = start(src, T1, [], markers);
+    const b = start(src, T1, [], markers);
+    a.run(80);
+    b.run(80);
+    expect(mem(a)).toEqual(mem(b));
+    expect(a.d.terrainPatches).toEqual(b.d.terrainPatches);
+    expect(a.sim.pos.f.x[a.entity('Hero')]).toBe(b.sim.pos.f.x[b.entity('Hero')]);
   });
 });

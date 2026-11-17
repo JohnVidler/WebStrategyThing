@@ -188,26 +188,13 @@ export const allPaletteItems = (): PaletteItem[] => PALETTE.flatMap((s) => s.ite
 
 const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
-/** Sections the user folded away, and the search text, kept across rebuilds of the palette. */
-const folded = new Set<string>();
+/** The search text, kept across rebuilds of the palette. */
 let findText = '';
-try {
-  for (const id of JSON.parse(localStorage.getItem('wst-level-editor-folded') ?? '[]') as string[]) folded.add(id);
-} catch {
-  // No storage: sections start open.
-}
-const saveFolded = (): void => {
-  try {
-    localStorage.setItem('wst-level-editor-folded', JSON.stringify([...folded]));
-  } catch {
-    // Not kept; fine.
-  }
-};
 
 const glyphOf = (i: PaletteItem): string => i.glyph ?? i.label.slice(0, 1).toUpperCase();
 
 /**
- * The search box and a collapsible section (a `details`) per palette section, each a grid of item buttons: icon tile and short
+ * The search box and a plain section (a heading over a grid) per palette section, each a grid of item buttons: icon tile and short
  * label, with the full words in the tooltip. `extras` is HTML placed under a section's grid, by section id (the Markup layer ticks).
  * Item buttons keep `data-item` and `aria-pressed`, which the editor wires and syncs.
  */
@@ -222,17 +209,17 @@ export function sectionsHtml(isOn: (i: PaletteItem) => boolean, extras: Readonly
           )
           .join('')}</div>`
       : `<div class="le-empty">${esc(s.emptyNote)}</div>`;
-    return `<details class="le-sect" data-section="${esc(s.id)}"${folded.has(s.id) ? '' : ' open'}><summary><span>${esc(s.label)}</span><small>${s.items.length || ''}</small></summary>${grid}${extras[s.id] ?? ''}</details>`;
+    return `<section class="le-sect" data-section="${esc(s.id)}"><h4 class="le-sect-h"><span>${esc(s.label)}</span><small>${s.items.length || ''}</small></h4>${grid}${extras[s.id] ?? ''}</section>`;
   }).join('');
   return `${find}<div class="le-sections">${sections}<div class="le-empty le-nomatch" hidden>Nothing matches.</div></div>`;
 }
 
-/** Applies the search text: hides items that do not match and any section left with none (such sections open while searching). */
+/** Applies the search text: hides items that do not match and any section left with none . */
 function applyFind(host: HTMLElement): void {
   const text = findText.trim().toLowerCase();
   let shown = 0;
   host.classList.toggle('finding', !!text);
-  host.querySelectorAll<HTMLDetailsElement>('details.le-sect').forEach((d) => {
+  host.querySelectorAll<HTMLElement>('.le-sect').forEach((d) => {
     let any = false;
     d.querySelectorAll<HTMLElement>('.le-item').forEach((b) => {
       const hit = !text || (b.dataset.find ?? '').includes(text);
@@ -241,8 +228,6 @@ function applyFind(host: HTMLElement): void {
     });
     d.hidden = !!text && !any;
     if (any) shown++;
-    if (text) d.open = any;
-    else d.open = !folded.has(d.dataset.section ?? '');
   });
   const none = host.querySelector<HTMLElement>('.le-nomatch');
   if (none) none.hidden = !text || shown > 0;
@@ -270,18 +255,10 @@ function hydrateIcons(host: HTMLElement): void {
 }
 
 /**
- * Makes the sections work once their HTML is in `host`: folding is remembered, the search box filters, the arrow keys move between
+ * Makes the sections work once their HTML is in `host`: the search box filters, the arrow keys move between
  * items (Tab also reaches every item), and the thumbnails are drawn in. Click and selection stay with the editor.
  */
 export function wirePalette(host: HTMLElement): void {
-  host.querySelectorAll<HTMLDetailsElement>('details.le-sect').forEach((d) => {
-    d.ontoggle = () => {
-      if (findText.trim()) return; // searching opens and closes sections by itself
-      if (d.open) folded.delete(d.dataset.section ?? '');
-      else folded.add(d.dataset.section ?? '');
-      saveFolded();
-    };
-  });
   const find = host.querySelector<HTMLInputElement>('#le-find');
   if (find) {
     find.oninput = () => {

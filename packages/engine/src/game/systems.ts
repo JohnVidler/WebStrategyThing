@@ -959,6 +959,7 @@ export function productionSystem(sim: Simulation): void {
         const y = sim.pos.f.y[b] + (s.footprint / 2 + 0.5) * TILE;
         const e = sim.spawnUnit(bp, x, y);
         sim.addVisitor(b, e, VisitReason.Produced);
+        sim.produced.push(e, sim.unit.f.owner[e], bp.id);
         queue.shift();
         sim.productionTicks[b] = 0;
         progress = 0;

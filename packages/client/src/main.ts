@@ -39,7 +39,22 @@ async function main(): Promise<void> {
   const testId = __WST_DEV_TOOLS__ ? new URLSearchParams(location.search).get('test') : null;
   if (testId) {
     try {
-      location.replace(roomUrl(await createRoom(`${location.origin}/api/v1`, { mode: 'campaign', campaign: 'test', level: testId, index: 0 })));
+      const q = new URLSearchParams(location.search);
+      const seconds = Number(q.get('ff'));
+      const marker = q.get('marker');
+      location.replace(
+        roomUrl(
+          await createRoom(`${location.origin}/api/v1`, {
+            mode: 'campaign',
+            campaign: 'test',
+            level: testId,
+            index: 0,
+            ...(q.get('fog') === 'off' && { testFog: 'off' as const }),
+            ...(marker && { testMarker: marker }),
+            ...(seconds > 0 && { testSeconds: seconds }),
+          }),
+        ),
+      );
     } catch (err) {
       document.body.textContent = `The test level could not be started: ${(err as Error).message} Press Test in the editor again.`;
     }
@@ -432,6 +447,9 @@ async function main(): Promise<void> {
         state.pois = readPois(msg.pois);
         scene.update(msg);
         devTools?.setMission(msg);
+        break;
+      case 'missionLog':
+        devTools?.addMissionLog(msg.from, msg.entries);
         break;
       case 'cue':
         scene.cue(msg.cue);

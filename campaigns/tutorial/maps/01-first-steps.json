@@ -168,21 +168,13 @@
     },
     {
       "slot": 2,
-      "name": "Opposition",
+      "name": "Training Drones",
       "colour": 16739163,
-      "kind": "bot",
+      "kind": "scripted",
       "team": 0,
-      "matter": 300,
+      "matter": 0,
       "start": {
         "type": "none"
-      },
-      "bot": {
-        "skill": 2,
-        "pace": 1,
-        "home": {
-          "x": 39,
-          "y": 39
-        }
       }
     }
   ],
@@ -406,125 +398,136 @@
     {
       "type": "unit",
       "owner": 2,
-      "class": "HQ",
-      "x": 39,
-      "y": 39,
-      "hp": 100,
-      "energy": 100
-    },
-    {
-      "type": "unit",
-      "owner": 2,
-      "class": "Charging Pad",
-      "x": 38,
-      "y": 39,
-      "hp": 100,
-      "energy": 100
-    },
-    {
-      "type": "unit",
-      "owner": 2,
-      "class": "Solar Array",
-      "x": 40,
-      "y": 36,
-      "hp": 100,
-      "energy": 100
-    },
-    {
-      "type": "unit",
-      "owner": 2,
-      "class": "Wind Turbine",
-      "x": 43,
-      "y": 41,
-      "hp": 100,
-      "energy": 100
-    },
-    {
-      "type": "unit",
-      "owner": 2,
-      "class": "Small Energy Storage",
-      "x": 44,
-      "y": 39,
-      "hp": 100,
-      "energy": 50
-    },
-    {
-      "type": "unit",
-      "owner": 2,
-      "class": "Power Pylon",
-      "x": 35,
+      "class": "Laser Turret",
+      "x": 37,
       "y": 35,
       "hp": 100,
-      "energy": 100
+      "energy": 100,
+      "name": "Camp_Turret_West"
     },
     {
       "type": "unit",
       "owner": 2,
-      "class": "Charging Pad",
-      "x": 30,
-      "y": 30,
+      "class": "Laser Turret",
+      "x": 41,
+      "y": 35,
       "hp": 100,
-      "energy": 100
+      "energy": 100,
+      "name": "Camp_Turret_East"
     },
     {
       "type": "unit",
       "owner": 2,
-      "class": "Harvester",
-      "x": 36,
+      "class": "Training Drone",
+      "x": 38,
+      "y": 38,
+      "hp": 100,
+      "energy": 100,
+      "name": "Probe"
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Training Drone",
+      "x": 40,
+      "y": 38,
+      "hp": 100,
+      "energy": 100,
+      "name": "Drone_Two"
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Training Drone",
+      "x": 39,
       "y": 40,
       "hp": 100,
-      "energy": 100
-    },
-    {
-      "type": "unit",
-      "owner": 2,
-      "class": "Harvester",
-      "x": 35,
-      "y": 40,
-      "hp": 100,
-      "energy": 100
-    },
-    {
-      "type": "unit",
-      "owner": 2,
-      "class": "Scout",
-      "x": 36,
-      "y": 37,
-      "hp": 100,
-      "energy": 100
-    },
-    {
-      "type": "unit",
-      "owner": 2,
-      "class": "Scout",
-      "x": 35,
-      "y": 37,
-      "hp": 100,
-      "energy": 100
-    },
-    {
-      "type": "unit",
-      "owner": 2,
-      "class": "Builder",
-      "x": 33,
-      "y": 39,
-      "hp": 100,
-      "energy": 100
+      "energy": 100,
+      "name": "Drone_Three"
     }
   ],
-  "regions": [],
-  "markers": [],
+  "regions": [
+    {
+      "name": "Home_Fields",
+      "x": 12,
+      "y": 10,
+      "w": 7,
+      "h": 6
+    },
+    {
+      "name": "East_Fields",
+      "x": 29,
+      "y": 10,
+      "w": 7,
+      "h": 7
+    },
+    {
+      "name": "Drone_Camp",
+      "x": 35,
+      "y": 33,
+      "w": 9,
+      "h": 9
+    }
+  ],
+  "markers": [
+    {
+      "name": "Drop",
+      "x": 6,
+      "y": 6
+    },
+    {
+      "name": "Home_Field",
+      "x": 15,
+      "y": 13
+    },
+    {
+      "name": "Drone_Camp",
+      "x": 39,
+      "y": 37
+    }
+  ],
   "paths": [],
-  "classes": [],
+  "classes": [
+    {
+      "name": "Training Drone",
+      "parts": [
+        "chassis.light",
+        "cpu.basic",
+        "motor.small",
+        "sensor.short",
+        "gun.light"
+      ],
+      "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"TakeOrders\",\"note\":\"Follows MOVE / ATTACK / STOP / CHARGE orders. Its sensor sweeps every 5 ticks and it shoots the nearest\\nenemy in range without chasing it. ATTACK without a target (the Attack button on open ground) is an\\nattack-move. The \\\"Hold fire\\\" button toggles shooting at things that wander into range.\",\"settings\":{\"types\":[1,5,6],\"urgent\":1}},{\"id\":\"n2\",\"block\":\"RechargeWhenLow\",\"settings\":{\"below\":25}},{\"id\":\"n3\",\"block\":\"ReviveFlatUnits\",\"settings\":{}},{\"id\":\"n4\",\"block\":\"EngageEnemies\",\"settings\":{\"holdFireKey\":\"F\",\"interval\":5,\"watch\":[1]}}],\"handlers\":[],\"vars\":[]}",
+      "owners": [
+        2
+      ],
+      "playerMay": false,
+      "required": false,
+      "lock": "both"
+    }
+  ],
+  "limits": {
+    "chassis": [
+      "chassis.light"
+    ],
+    "modules": [
+      "cpu.basic",
+      "motor.small",
+      "sensor.short",
+      "gun.light",
+      "cargo.bay",
+      "build.arm"
+    ]
+  },
   "fog": true,
   "victory": {
-    "type": "eliminate"
+    "type": "script"
   },
   "defeat": {
     "type": "eliminate"
   },
   "triggers": {
-    "script": "// First Steps: three objectives. The match ends by the level's elimination rule (or by the last trigger).\non(Start, () => {\n  objective(O_HARVEST, SHOWN);\n  objective(O_BUILD, SHOWN);\n  objective(O_DESTROY, SHOWN);\n});\n\n// Objective 1: matter in the silos passes 300.\non(Held, { faction: F_YOU, what: MATTER, atLeast: 300 }, () => {\n  objective(O_HARVEST, DONE);\n});\n\n// Objective 2: the first construction site you finish.\non(Built, { faction: F_YOU }, () => {\n  objective(O_BUILD, DONE);\n});\n\n// Objective 3: nothing of the opposition is left.\non(Destroyed, { faction: F_OPPOSITION }, () => {\n  if (count(F_OPPOSITION, ANY, ANY) === 0) {\n    objective(O_DESTROY, DONE);\n    win();\n  }\n});\n",
+    "script": "// First Steps: an opening scene, three objectives and a drone probe. The level is won by the last trigger.\non(Start, () => {\n  cutscene();\n  camera(MK_DROP, 140, 20);\n  say(S_WELCOME);\n  camera(MK_HOME_FIELD, 100, 40);\n  poi(MK_HOME_FIELD);\n  say(S_FIELDS);\n  endCutscene();\n  objective(O_HARVEST, SHOWN);\n  objective(O_BUILD, SHOWN);\n  objective(O_DESTROY, SHOWN);\n});\n\n// Objective 1: matter in the silos passes 1200. The drop pod lands with 1080 for the starter base, which then falls to\n// about 500, so 1200 is reached only by harvesting.\non(Held, { faction: F_YOU, what: MATTER, atLeast: 1200 }, () => {\n  objective(O_HARVEST, DONE);\n});\n\n// Objective 2: a structure of your own. The starter base the Builder raises on landing also fires Built, so this\n// listens for the classes that base never contains (a silo or a factory). The drones send a probe twenty seconds later.\nlet built = 0;\non(Built, { faction: F_YOU, class: C_RESOURCE_SILO }, () => {\n  if (built === 0) {\n    built = 1;\n    objective(O_BUILD, DONE);\n    after(200, 1);\n  }\n});\n\non(Built, { faction: F_YOU, class: C_LIGHT_FACTORY }, () => {\n  if (built === 0) {\n    built = 1;\n    objective(O_BUILD, DONE);\n    after(200, 1);\n  }\n});\n\non(Timer, { ids: [1] }, () => {\n  order(U_PROBE, ATTACK, MK_DROP);\n});\n\n// Objective 3: nothing of the training drones is left. A closing line, then the level is won.\nlet finished = 0;\non(Destroyed, { faction: F_TRAINING_DRONES }, () => {\n  if (finished === 0 && count(F_TRAINING_DRONES, ANY, ANY) === 0) {\n    finished = 1;\n    objective(O_DESTROY, DONE);\n    cutscene(RUNNING);\n    say(S_DONE);\n    endCutscene();\n    win();\n  }\n});\n",
     "triggers": [
       {
         "name": "intro",
@@ -537,12 +540,22 @@
         "once": true
       },
       {
-        "name": "built",
+        "name": "built_silo",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "built_factory",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "probe",
         "enabled": true,
         "once": true
       },
       {
-        "name": "opposition_down",
+        "name": "drones_down",
         "enabled": true,
         "once": false
       }
@@ -565,5 +578,18 @@
       }
     ]
   },
-  "strings": {}
+  "strings": {
+    "welcome": {
+      "speaker": "Instructor",
+      "text": "Welcome to the range, Commander. This is your drop site: the headquarters will come down right here."
+    },
+    "fields": {
+      "speaker": "Instructor",
+      "text": "Those glittering fields are matter. Send your harvesters to them, and keep the silos filling."
+    },
+    "done": {
+      "speaker": "Instructor",
+      "text": "The range is clear. Well done, Commander: you gathered, built and fought, all in one session."
+    }
+  }
 }
