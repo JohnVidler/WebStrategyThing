@@ -208,48 +208,135 @@ export function unitRadius(look: Pick<Look, 'radius'>, tex: number): number {
   return look.radius * tex;
 }
 
-/** Leg pairs by chassis tier (micro .. colossus): six legs or more from medium up. */
-const LEG_PAIRS = [2, 2, 3, 4, 5, 6];
+/** Legs by chassis tier (micro .. colossus): a biped scout up to a six-legged giant. Always even: one on each side per row. */
+const LEG_COUNT = [2, 2, 4, 4, 6, 6];
 /** Frames in one gait cycle; the renderer picks one by how far the unit has walked. */
 export const GAIT_FRAMES = 8;
+/** Gait cycle fractions at which a foot comes down (the legs of group 0 at the first, group 1 at the second). */
+export const FOOTFALL_AT = [0.25, 0.75] as const;
 
-/** Legs on a look, in legs (not pairs). */
+/** Legs on a look (2 to 6). */
 export function legCount(l: Pick<Look, 'size'>): number {
-  return LEG_PAIRS[Math.max(0, Math.min(5, l.size))] * 2;
+  return LEG_COUNT[Math.max(0, Math.min(5, l.size))];
 }
 
-/** Tiles a unit walks in one gait cycle: bigger legs take longer strides. */
+/** Tiles a unit walks in one gait cycle: bigger legs take longer, heavier strides. */
 export function gaitLength(l: Pick<Look, 'radius'>): number {
-  return Math.max(0.25, l.radius * 1.6);
+  return Math.max(0.35, l.radius * 2.2);
+}
+
+/** Row of a pair of legs: -1 front .. 1 rear, and how far along the hull it sits (in body radii). */
+function legRow(rows: number, i: number): { t: number; y: number } {
+  const t = rows === 1 ? 0 : (i / (rows - 1)) * 2 - 1;
+  return { t, y: t * (rows === 2 ? 0.5 : 0.8) };
+}
+
+/** Where each leg's foot rests, in texture pixels from the hull centre facing up, and which half of the gait it steps with. */
+export function legFeet(l: Pick<Look, 'size' | 'long' | 'radius'>, tex: number): { x: number; y: number; group: 0 | 1 }[] {
+  const r = l.radius * tex;
+  const len = l.long ? LONG : 1;
+  const rows = legCount(l) / 2;
+  const out: { x: number; y: number; group: 0 | 1 }[] = [];
+  for (let i = 0; i < rows; i++) {
+    const { t, y } = legRow(rows, i);
+    for (const sx of [-1, 1]) out.push({ x: sx * r * 1.3, y: y * r * len + t * r * 0.25, group: ((i + (sx > 0 ? 1 : 0)) & 1) as 0 | 1 });
+  }
+  return out;
+}
+
+/** A tapered armoured slab from (x0, y0) to (x1, y1), `w0` wide at the start and `w1` at the end: dark rim, plate, bright top edge, a groove down the middle. */
+function slab(g: Graphics, x0: number, y0: number, x1: number, y1: number, w0: number, w1: number, plate: number, vents = 0): void {
+  const dx = x1 - x0, dy = y1 - y0;
+  const len = Math.hypot(dx, dy) || 1;
+  const nx = -dy / len, ny = dx / len;
+  const quad = (k: number, a0: number, a1: number): number[] => [
+    x0 + nx * w0 * k * 0.5 + (dx / len) * a0, y0 + ny * w0 * k * 0.5 + (dy / len) * a0,
+    x1 + nx * w1 * k * 0.5 - (dx / len) * a1, y1 + ny * w1 * k * 0.5 - (dy / len) * a1,
+    x1 - nx * w1 * k * 0.5 - (dx / len) * a1, y1 - ny * w1 * k * 0.5 - (dy / len) * a1,
+    x0 - nx * w0 * k * 0.5 + (dx / len) * a0, y0 - ny * w0 * k * 0.5 + (dy / len) * a0,
+  ];
+  g.poly(quad(1, 0, 0)).fill(DARK);
+  g.poly(quad(0.82, w0 * 0.06, w1 * 0.06)).fill(plate);
+  // Lit edge on one side, a shaded panel on the other.
+  const lit = (side: number): number[] => [
+    x0 + nx * w0 * 0.41 * side + (dx / len) * w0 * 0.08, y0 + ny * w0 * 0.41 * side + (dy / len) * w0 * 0.08,
+    x1 + nx * w1 * 0.41 * side - (dx / len) * w1 * 0.08, y1 + ny * w1 * 0.41 * side - (dy / len) * w1 * 0.08,
+    x1 + nx * w1 * 0.2 * side - (dx / len) * w1 * 0.08, y1 + ny * w1 * 0.2 * side - (dy / len) * w1 * 0.08,
+    x0 + nx * w0 * 0.2 * side + (dx / len) * w0 * 0.08, y0 + ny * w0 * 0.2 * side + (dy / len) * w0 * 0.08,
+  ];
+  g.poly(lit(1)).fill({ color: shade(plate, 0.22), alpha: 0.9 });
+  g.poly(lit(-1)).fill({ color: shade(plate, -0.25), alpha: 0.9 });
+  // Vent slats across the middle.
+  for (let i = 0; i < vents; i++) {
+    const t = 0.3 + (0.45 * (i + 0.5)) / vents;
+    const cx = x0 + dx * t, cy = y0 + dy * t;
+    const w = (w0 + (w1 - w0) * t) * 0.16;
+    g.moveTo(cx - nx * w, cy - ny * w).lineTo(cx + nx * w, cy + ny * w).stroke({ width: Math.max(1, w0 * 0.07), color: DARK, cap: 'butt' });
+  }
+}
+
+/** A joint drum seen from above: dark housing, ringed plate, steel hub with a bolt. */
+function drum(g: Graphics, x: number, y: number, rad: number, plate: number): void {
+  g.circle(x, y, rad).fill(DARK);
+  g.circle(x, y, rad * 0.84).fill(shade(plate, 0.1));
+  g.circle(x, y, rad * 0.62).fill(DARK);
+  g.circle(x, y, rad * 0.5).fill(STEEL);
+  g.circle(x, y, rad * 0.22).fill(DARK);
 }
 
 /**
- * Walking legs seen from above: jointed, splayed out from the hull. `gait` is the cycle phase in
- * radians (undefined = standing). Neighbouring legs, and the two sides, swing in opposite phase, so
- * half the feet are always planted; a swinging foot lifts, pulling in towards the hull.
+ * Heavy mechanical legs seen from above, in the manner of a battle mech: a big hip drum, a boxy armoured thigh, a
+ * knee drum with a hydraulic ram running alongside, a tapering armoured shin, an ankle drum and a broad three-toed
+ * foot. There are only two to six, so each one is chunky. `gait` is the cycle phase in radians (undefined =
+ * standing). Diagonal legs step together, so some feet are always planted; a lifted foot swings forward, swells
+ * (it is nearer the viewer) and the leg throws a shadow on the ground.
  */
 function drawLegs(g: Graphics, l: Look, r: number, len: number, colour: number, gait?: number): void {
-  const pairs = LEG_PAIRS[Math.max(0, Math.min(5, l.size))];
-  const thick = (l.legs === 'light' ? Math.max(1.5, r * 0.09) : Math.max(2, r * 0.14)) * Math.min(1, Math.sqrt(3 / pairs) * 1.1);
-  const amp = r * 0.4;
-  for (let i = 0; i < pairs; i++) {
-    const t = (i / (pairs - 1)) * 2 - 1; // -1 front .. 1 rear
-    const y = t * r * len * 0.78;
-    // The front legs reach forward, the rear legs back, the middle ones straight out.
-    const reach = t * r * 0.35;
+  const rows = legCount(l) / 2;
+  const thick = r * (l.legs === 'light' ? 0.2 : l.legs === 'colossus' ? 0.27 : 0.24) * (rows === 3 ? 0.85 : 1);
+  const amp = r * 0.3;
+  const armour = shade(colour, -0.28);
+  const lower = shade(colour, -0.4);
+  for (let i = 0; i < rows; i++) {
+    const row = legRow(rows, i);
+    const y = row.y * r * len;
+    const reach = row.t * r * 0.25; // front legs reach forward, rear legs back
     for (const sx of [-1, 1]) {
       const phase = gait === undefined ? 0 : gait + ((i + (sx > 0 ? 1 : 0)) & 1 ? Math.PI : 0);
       const swing = gait === undefined ? 0 : -Math.sin(phase) * amp;
       const lift = gait === undefined ? 0 : Math.max(0, Math.cos(phase));
-      const hipX = sx * r * 0.5;
-      const kneeX = sx * r * (1.25 + 0.22 * lift);
-      const kneeY = y + reach * 0.5 + swing * 0.5;
-      const footX = sx * r * (1.4 - 0.14 * lift);
+      const hipX = sx * r * 0.45;
+      const footX = sx * r * 1.3;
       const footY = y + reach + swing;
-      g.moveTo(hipX, y).lineTo(kneeX, kneeY).lineTo(footX, footY).stroke({ width: thick, color: DARK, cap: 'round', join: 'round' });
-      g.moveTo(hipX, y).lineTo(kneeX, kneeY).lineTo(footX, footY).stroke({ width: Math.max(1, thick * 0.45), color: STEEL, cap: 'round', join: 'round' });
-      g.circle(kneeX, kneeY, thick * 0.6).fill(shade(colour, -0.35));
-      g.circle(footX, footY, thick * (0.7 + 0.25 * lift)).fill(STEEL);
+      const kneeX = sx * r * (1.02 + 0.18 * lift);
+      const kneeY = y + reach * 0.4 + swing * 0.35 - r * 0.05;
+      const f = 1 + 0.22 * lift;
+      // Shadow on the ground, offset away from the light, stronger the higher the foot.
+      const so = r * 0.05 * (1 + 2 * lift);
+      g.moveTo(hipX + so, y + so).lineTo(kneeX + so, kneeY + so).lineTo(footX + so, footY + so).stroke({ width: thick * 1.8, color: DARK, alpha: 0.18 + 0.12 * lift, join: 'round', cap: 'round' });
+      // Thigh: a big boxy slab out to the knee, with vents.
+      slab(g, hipX, y, kneeX, kneeY, thick * 2.5, thick * 2.2, armour, 3);
+      // Hydraulic ram from the hip block, past the knee, to the shin: a cylinder over the front of the slabs.
+      const rx = hipX + sx * thick * 0.2, ry = y + thick * 1.1;
+      const ax = kneeX - sx * thick * 0.5, ay = kneeY + thick * 1.1;
+      g.moveTo(rx, ry).lineTo(ax, ay).stroke({ width: thick * 0.55, color: DARK, cap: 'round' });
+      g.moveTo(rx, ry).lineTo(ax, ay).stroke({ width: thick * 0.32, color: STEEL, cap: 'round' });
+      g.moveTo(rx + (ax - rx) * 0.55, ry + (ay - ry) * 0.55).lineTo(ax, ay).stroke({ width: thick * 0.2, color: shade(STEEL, 0.3), cap: 'round' });
+      // Knee drum, then the shin: a heavy tapering plate down to the ankle.
+      drum(g, kneeX, kneeY, thick * 1.45, armour);
+      slab(g, kneeX, kneeY, footX, footY - Math.sign(reach || 1) * thick * 0.4, thick * 2, thick * 1.5, lower, 2);
+      drum(g, footX, footY, thick * 0.95, lower);
+      // Hip drum where the leg meets the hull (the hull covers its inner half).
+      drum(g, hipX, y, thick * 1.35, armour);
+      // Foot: a broad pad with three toe plates, bigger while it is in the air.
+      const fw = thick * 1.3 * f, fl = thick * 1.55 * f;
+      g.roundRect(footX - fw, footY - fl * 1.15, fw * 2, fl * 1.7, thick * 0.3).fill(DARK);
+      g.roundRect(footX - fw * 0.82, footY - fl * 1.0, fw * 1.64, fl * 1.4, thick * 0.22).fill(lift > 0.05 ? shade(lower, 0.2) : shade(lower, 0.08));
+      for (let t = -1; t <= 1; t++) {
+        const tx = footX + t * fw * 0.56;
+        g.roundRect(tx - fw * 0.22, footY - fl * 1.7, fw * 0.44, fl * 0.55, thick * 0.15).fill(DARK);
+        g.roundRect(tx - fw * 0.15, footY - fl * 1.67, fw * 0.3, fl * 0.42, thick * 0.1).fill(STEEL);
+      }
     }
   }
 }

@@ -97,11 +97,12 @@ describe('class art', () => {
     }
   });
 
-  it('gives walkers six legs or more from medium up', () => {
+  it('gives walkers two to six heavy legs, more on bigger hulls', () => {
     for (let size = 0; size <= 5; size++) {
       const n = legCount({ size });
       expect(n % 2).toBe(0);
-      if (size >= 2) expect(n).toBeGreaterThanOrEqual(6);
+      expect(n).toBeGreaterThanOrEqual(2);
+      expect(n).toBeLessThanOrEqual(6);
     }
     expect(legCount({ size: 5 })).toBeGreaterThan(legCount({ size: 2 }));
   });

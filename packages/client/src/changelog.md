@@ -6,8 +6,14 @@
 # Other lines starting with # and blank lines are ignored.
 
 ## 2026-11-17
-### A crusted-over look for lava
-Deep lava now wears a cooled, cracked crust: ragged dark plates with glowing seams, thickest in the deepest pools and absent in the shallows, in place of the old round dark patches.
+### Mechs on the march, and a crusted-over look for lava
+Walkers now stride on a few heavy mechanical legs and leave footprints and the occasional thump behind them. Deep lava also wears a cooled, cracked crust: ragged dark plates with glowing seams, thickest in the deepest pools and absent in the shallows.
+
+Walking is now properly slower than driving: climbing rock is what legs are for, so keep wheels for open ground. This applies to every walker, and designs with legs will move at roughly half the speed they did before relative to wheeled units.
+- Walkers have two to six big, armoured mechanical legs with knee joints, pistons and broad feet, instead of a crowd of thin ones; bigger hulls get more of them.
+- Every step leaves a footprint in the ground that fades away, staying darker and longer in the rain.
+- Heavy steps now sometimes land with a ring across the ground and a puff of dust, more often on bigger walkers.
+- Walkers are slower on open ground than before, so wheels remain the way to cross it quickly.
 - Deeper lava is covered in rocky crust plates with glowing cracks between them.
 - Where lava meets water, fresh dark rock now forms along the line, with jagged chunks and a few glowing cracks.
 
