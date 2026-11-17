@@ -1,0 +1,1449 @@
+{
+ "pages": {
+  "#/manual": "c559c081f52630b7",
+  "#/m-game": "88bdce2172a45a34",
+  "#/m-play": "143891d3353b546c",
+  "#/m-economy": "fc8ded9e31a878cc",
+  "#/m-build": "b03f8583baa9fd2f",
+  "#/m-fight": "e54249f81238ea83",
+  "#/m-design": "25d58a1077b25734",
+  "#/m-code": "1e339cd4309359c4",
+  "#/m-graph": "e1bbcd2074d86ddf",
+  "#/m-recipes": "94e6f58aa5a39167",
+  "#/m-blocks": "ce32099c6999748e",
+  "#/m-help": "88c72b77a7948d71",
+  "#/start": "4da94c537c8dff09",
+  "#/language": "2eaba38de96ae218",
+  "#/events": "fd977979bd7db161",
+  "#/cost": "88f161ff70999800",
+  "#/orders": "42477051248ff31b",
+  "#/lists": "564f8153a4e83e35",
+  "#/blocks": "1f24d32ec47a417e",
+  "#/fog": "c1e337dca935f0e7",
+  "#/buttons": "4fc474dc6bf97ece",
+  "#/buildings": "d5dde926a85f4771",
+  "#/energy": "34e1b4d3489d02b8",
+  "#/construction": "92b77cec7a5ff249",
+  "#/modules": "95474977e801fac7",
+  "#/movement": "08874d555800cb67",
+  "#/api/index": "fb2f52a71024f183",
+  "#/api/self": "60019a383defe8db",
+  "#/api/orders": "96188ff8c9ff510f",
+  "#/api/sensing": "1dee648be4225c62",
+  "#/api/lists": "b88d00b6c60ec61d",
+  "#/api/movement": "70ebd2f6d383cbd0",
+  "#/api/activities": "1313e851de52f8fd",
+  "#/api/actions": "2aaab4ac46b44701",
+  "#/api/construction-resources": "f1127681cdfdcf21",
+  "#/api/energy-modules": "b4b9027de2b48eb3",
+  "#/api/power-network": "6bac0fb06930e201",
+  "#/api/communication": "23e542c5a6cc495b",
+  "#/api/buildings": "d034596f3792274c",
+  "#/constants": "469e76299eb752a2",
+  "#/parts": "b68b2fdb391f040e",
+  "#/examples": "ab4f05735485fa17"
+ },
+ "palette": [
+  {
+   "id": "bl:TakeOrders",
+   "label": "TakeOrders",
+   "group": "Blocks",
+   "kind": "block",
+   "doc": "Obeys the player's MOVE, STOP and CHARGE orders: starts the right activity for each, and when it ends takes the next order. An urgent order replaces the plan (or waits its turn, with urgent: QUEUE)."
+  },
+  {
+   "id": "bl:RechargeWhenLow",
+   "label": "RechargeWhenLow",
+   "group": "Blocks",
+   "kind": "block",
+   "doc": "Below a threshold, puts the current activity aside, recharges at the nearest charging pad, then carries on with what it was doing. Raises Charged when it is done."
+  },
+  {
+   "id": "bl:LeaveLava",
+   "label": "LeaveLava",
+   "group": "Blocks",
+   "kind": "block",
+   "doc": "For hover units: when standing still on lava (depth 6 or more) it walks to the nearest ground that is not lava or a void, within 8 tiles. Lava scorches a hover unit every moment it stays on it; crossing it on the way somewhere is fine and is left alone."
+  },
+  {
+   "id": "bl:ReviveFlatUnits",
+   "label": "ReviveFlatUnits",
+   "group": "Blocks",
+   "kind": "block",
+   "doc": "Right-click a flat unit: hand it 10% of our capacity until it reaches 50%, as long as we stay above half ourselves."
+  },
+  {
+   "id": "bl:HarvestLoop",
+   "label": "HarvestLoop",
+   "group": "Blocks",
+   "kind": "block",
+   "doc": "Harvest, unload at the nearest depot when full, and swap an empty or unreachable field for another. It prefers fields close to a depot and moves on to another depot (and its fields) when one is overcrowded. When free it unloads any cargo and finds a field itself. Raises Delivered(amount) after each unload."
+  },
+  {
+   "id": "bl:BuildJobs",
+   "label": "BuildJobs",
+   "group": "Blocks",
+   "kind": "block",
+   "doc": "Works BUILD orders; a remote site with nothing to build with sends it to fetch a load from the nearest stocked depot. When free it picks the nearest unfinished site itself."
+  },
+  {
+   "id": "bl:RepairJobs",
+   "label": "RepairJobs",
+   "group": "Blocks",
+   "kind": "block",
+   "doc": "Works REPAIR orders (fetching matter when starved) and, when free, picks the nearest damaged own unit or building itself."
+  },
+  {
+   "id": "bl:MaintainNearby",
+   "label": "MaintainNearby",
+   "group": "Blocks",
+   "kind": "block",
+   "doc": "A building with a crane or repair beam: builds the nearest own construction site in reach and, with none, mends the nearest damaged own unit or building."
+  },
+  {
+   "id": "bl:EngageEnemies",
+   "label": "EngageEnemies",
+   "group": "Blocks",
+   "kind": "block",
+   "doc": "Shoots what the sensor finds (without chasing it), with a Hold fire button; and with orders on, closes in on an ATTACK target only until it is in weapon range (an enemy shield arc counts) and fights it until it is dead, or heads for where it was if it slips away. On an attack-move (ATTACK with no target) it stops to fight the first enemy its sensor finds, then marches on."
+  },
+  {
+   "id": "bl:Resupply",
+   "label": "Resupply",
+   "group": "Blocks",
+   "kind": "block",
+   "doc": "For weapons that use matter: when the cargo bay runs low, puts the job aside, fetches a full load from the nearest stocked silo, then goes back to it."
+  },
+  {
+   "id": "bl:RallyPoint",
+   "label": "RallyPoint",
+   "group": "Blocks",
+   "kind": "block",
+   "doc": "Right-click with the building selected to set a rally point (an urgent order replaces the old one); every new non-harvester unit is sent there as it is produced."
+  },
+  {
+   "id": "bl:DispatchHarvesters",
+   "label": "DispatchHarvesters",
+   "group": "Blocks",
+   "kind": "block",
+   "doc": "Sends every visiting harvester (produced here or docked here) to a field close to a depot, preferring a depot that is not overcrowded."
+  },
+  {
+   "id": "bl:StorageController",
+   "label": "StorageController",
+   "group": "Blocks",
+   "kind": "block",
+   "doc": "Energy storage: soaks up surplus power, gives it back when generation falls short. Its Hold charge and Automatic buttons let the player keep the charge for later."
+  },
+  {
+   "id": "bl:RadarPing",
+   "label": "RadarPing",
+   "group": "Blocks",
+   "kind": "block",
+   "doc": "Pings the map as soon as the radar has rested, while the module is on and the building holds more than half its energy."
+  },
+  {
+   "id": "bl:ShieldGuard",
+   "label": "ShieldGuard",
+   "group": "Blocks",
+   "kind": "block",
+   "doc": "Points the energy shield at the nearest incoming enemy shell or missile, else at the nearest enemy its sensor finds, and leaves it where it was when there is nothing to face. Needs a shield emitter (and a sensor for the enemy part)."
+  },
+  {
+   "id": "bl:Hunt",
+   "label": "Hunt",
+   "group": "Blocks",
+   "kind": "block",
+   "doc": "Goes at the nearest enemy its sensor finds, while it is standing still, so a unit that has no orders closes in on what it sees. Pair it with EngageEnemies, which does the shooting. Made for drones."
+  },
+  {
+   "id": "bl:SmokeScreen",
+   "label": "SmokeScreen",
+   "group": "Blocks",
+   "kind": "block",
+   "doc": "Throws a volley of smoke towards whoever hurts the unit (or the nearest enemy its sensor finds), hiding it from their sensors for a while. Needs a smoke launcher; it rests 30 seconds between volleys, so the block simply tries each time the unit is hit."
+  },
+  {
+   "id": "bl:DroneBay",
+   "label": "DroneBay",
+   "group": "Blocks",
+   "kind": "block",
+   "doc": "Runs a drone bay: the first bay builds the named drone design (a small unit design of yours) and, when its sensor finds an enemy, the drones swarm it. They come home by themselves when the enemy is gone. Send at most \"Drones at once\" out (0 sends them all). Needs a drone bay module and a sensor."
+  },
+  {
+   "id": "bl:Spotlight",
+   "label": "Spotlight",
+   "group": "Blocks",
+   "kind": "block",
+   "doc": "Points the spotlight at the nearest enemy its sensor finds. With none in sight it pans left and right across the way out from home (away from the allied units and buildings round it) to light the edge of the fog, and turns back rather than shine on an allied unit. Gives the player a Light power slider. Needs a spotlight module (and a sensor to follow enemies)."
+  },
+  {
+   "id": "ev:Spawned",
+   "label": "Spawned",
+   "group": "Events",
+   "kind": "event",
+   "doc": "The unit was just built (reason 0) or rebooted after a crash or a new program (reason 1)."
+  },
+  {
+   "id": "ev:Idle",
+   "label": "Idle",
+   "group": "Events",
+   "kind": "event",
+   "doc": "The CPU was evaluated and nothing else is queued or running. Never fires while there is other work, and a class without an Idle block never pays for idling. `rest(n)` pauses it.",
+   "disabled": "A class can only have one Idle block"
+  },
+  {
+   "id": "ev:Every",
+   "label": "Every",
+   "group": "Events",
+   "kind": "event",
+   "doc": "A repeating timer."
+  },
+  {
+   "id": "ev:Timer",
+   "label": "Timer",
+   "group": "Events",
+   "kind": "event",
+   "doc": "A one-shot timer set by `after(ticks, id)` went off."
+  },
+  {
+   "id": "ev:Order",
+   "label": "Order",
+   "group": "Events",
+   "kind": "event",
+   "doc": "An order reached the front of the unit's order list: the player or a building gave it while the unit was free, an urgent order replaced the plan, or nextOrder() moved on to it."
+  },
+  {
+   "id": "ev:Arrived",
+   "label": "Arrived",
+   "group": "Events",
+   "kind": "event",
+   "doc": "Travel finished (or ended near the goal)."
+  },
+  {
+   "id": "ev:Damaged",
+   "label": "Damaged",
+   "group": "Events",
+   "kind": "event",
+   "doc": "The unit took damage. `attacker` is the owner id of the weapon that hit."
+  },
+  {
+   "id": "ev:Detected",
+   "label": "Detected",
+   "group": "Events",
+   "kind": "event",
+   "doc": "The sensor swept and found something. Raised once per report, in priority order, only when something is found; each sweep costs the sensor its energy."
+  },
+  {
+   "id": "ev:Visitor",
+   "label": "Visitor",
+   "group": "Events",
+   "kind": "event",
+   "doc": "Building: a unit was just produced here or docked here. While the handler runs, order() and the visitor queries apply to that unit."
+  },
+  {
+   "id": "ev:Button",
+   "label": "Button",
+   "group": "Events",
+   "kind": "event",
+   "doc": "The player pressed this button. Aimed buttons carry the picked tile and target handle (-1 if none); others the unit's own tile."
+  },
+  {
+   "id": "ev:EnergyLow",
+   "label": "EnergyLow",
+   "group": "Events",
+   "kind": "event",
+   "doc": "Stored energy fell below the threshold."
+  },
+  {
+   "id": "ev:Free",
+   "label": "Free",
+   "group": "Events",
+   "kind": "event",
+   "doc": "The unit has nothing left to do: a job ended with no chain attached, or there is no next order, or it was just built. Raised once when that happens, and again every `repeat` ticks while the unit stays free, so a free unit can look for work without polling."
+  },
+  {
+   "id": "ev:Message",
+   "label": "Message",
+   "group": "Events",
+   "kind": "event",
+   "doc": "A radio or laser message from an allied unit or building reached this one. `channel` and `value` are what the sender passed to radioSend / laserSend, `sender` is its handle and `link` is RADIO or LASER. Needs a radio or laser module of the same kind."
+  },
+  {
+   "id": "ev:EnergyFull",
+   "label": "EnergyFull",
+   "group": "Events",
+   "kind": "event",
+   "doc": "Stored energy rose above the threshold."
+  },
+  {
+   "id": "ev:Mine",
+   "label": "on Mine",
+   "group": "Your events",
+   "kind": "event",
+   "doc": "A block that runs when this unit raises Mine"
+  },
+  {
+   "id": "st:emit:Mine",
+   "label": "emit Mine",
+   "group": "Your events",
+   "kind": "action",
+   "doc": "Raises Mine for this unit's blocks"
+  },
+  {
+   "id": "ev:new",
+   "label": "New event block…",
+   "group": "Your events",
+   "kind": "event",
+   "doc": "A block for an event of your own, raised with emit"
+  },
+  {
+   "id": "st:emit:new",
+   "label": "emit (new event)",
+   "group": "Your events",
+   "kind": "action",
+   "doc": "Raises an event of your own"
+  },
+  {
+   "id": "st:if",
+   "label": "Branch (if)",
+   "group": "Flow",
+   "kind": "flow",
+   "doc": "Runs one of two chains, then continues"
+  },
+  {
+   "id": "st:while",
+   "label": "While loop",
+   "group": "Flow",
+   "kind": "flow",
+   "doc": "Repeats a chain while a condition holds"
+  },
+  {
+   "id": "st:set",
+   "label": "Set variable",
+   "group": "Flow",
+   "kind": "flow",
+   "doc": "Assigns a variable"
+  },
+  {
+   "id": "st:note",
+   "label": "Note",
+   "group": "Flow",
+   "kind": "note",
+   "doc": "A comment"
+  },
+  {
+   "id": "ex:call:x",
+   "label": "x()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Own tile x."
+  },
+  {
+   "id": "ex:call:y",
+   "label": "y()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Own tile y."
+  },
+  {
+   "id": "ex:call:hp",
+   "label": "hp()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Own hit points."
+  },
+  {
+   "id": "ex:call:hpMax",
+   "label": "hpMax()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Own maximum hit points."
+  },
+  {
+   "id": "ex:call:me",
+   "label": "me()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Own handle."
+  },
+  {
+   "id": "ex:call:caps",
+   "label": "caps()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Own capability bits (CAN_*, IS_*), reflecting switched-off modules."
+  },
+  {
+   "id": "ex:call:tick",
+   "label": "tick()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Current simulation tick (10 per second)."
+  },
+  {
+   "id": "ex:call:calc",
+   "label": "calc(x)",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Returns x. It lets a const hold any expression: in the text form write const best = findResources(10).first(); (a graph shows it as a calc node)."
+  },
+  {
+   "id": "ex:call:rand",
+   "label": "rand(n)",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Random integer 0..n-1 (deterministic)."
+  },
+  {
+   "id": "ex:call:credits",
+   "label": "credits()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Owner's common pool: resources held in all their silos."
+  },
+  {
+   "id": "st:call:rest",
+   "label": "config.rest(n)",
+   "group": "Runtime settings",
+   "kind": "config",
+   "doc": "Pause the Idle event for the next n ticks (max 600). Other events still arrive, and a unit with nothing to do while resting uses no energy. Replaces sleep()."
+  },
+  {
+   "id": "st:call:after",
+   "label": "after(ticks, id)",
+   "group": "Actions",
+   "kind": "action",
+   "doc": "Start a one-shot timer: a Timer event with this id is raised in `ticks` ticks (at most 8 timers pending). Returns 1 if set."
+  },
+  {
+   "id": "ex:call:orderCount",
+   "label": "orderCount()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Orders waiting. The front one is the order being worked on."
+  },
+  {
+   "id": "ex:call:orderType",
+   "label": "orderType()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Type of the order being worked on, as a task constant such as ATTACK or MOVE, or -1 when there is none."
+  },
+  {
+   "id": "st:call:nextOrder",
+   "label": "nextOrder()",
+   "group": "Actions",
+   "kind": "action",
+   "doc": "Finish the current order: cancels the activity working on it, drops the order and raises Order for the next one (or marks the unit Free when there is none)."
+  },
+  {
+   "id": "st:call:swapOrder",
+   "label": "swapOrder(type, x, y, target)",
+   "group": "Actions",
+   "kind": "action",
+   "doc": "Replace the order being worked on by another one (or add it if there is none) and raise Order for it. The way a job hands itself on: a harvester whose field is spent swaps in a harvest order for another field."
+  },
+  {
+   "id": "st:call:clearOrders",
+   "label": "clearOrders()",
+   "group": "Actions",
+   "kind": "action",
+   "doc": "Drop every order and cancel the current activity."
+  },
+  {
+   "id": "ex:call:scan",
+   "label": "scan()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Nearest enemy in sensor range, or -1. Energy: sensor use."
+  },
+  {
+   "id": "ex:call:scanAlly",
+   "label": "scanAlly()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Nearest own unit in sensor range, or -1. Energy: sensor use."
+  },
+  {
+   "id": "ex:call:scanResource",
+   "label": "scanResource()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Nearest resource in sensor range, or -1. Energy: sensor use."
+  },
+  {
+   "id": "st:call:radarPulse",
+   "label": "radarPulse(energy)",
+   "group": "Actions",
+   "kind": "action",
+   "doc": "One-off radar scan: spends `energy` (at most the module allows; 25 per tile of range) and reveals every non-allied unit and building in that radius to you as fading blips on the map. Returns the number of contacts, or -1 with no radar, while it rests, or if the energy is not there."
+  },
+  {
+   "id": "st:call:radioSend",
+   "label": "radioSend(channel, value)",
+   "group": "Actions",
+   "kind": "action",
+   "doc": "Sends a radio message to every allied unit and building within radio range that has a radio: their Message event fires with this channel and value. Costs a little energy. Returns how many received it, or -1 with no working radio or no energy."
+  },
+  {
+   "id": "st:call:laserSend",
+   "label": "laserSend(channel, value)",
+   "group": "Actions",
+   "kind": "action",
+   "doc": "Like radioSend, but over a laser link: much longer range, but only to receivers with a laser link and a clear line of sight (rock blocks it). Returns how many received it, or -1 with no working laser link or no energy."
+  },
+  {
+   "id": "ex:call:radarCooldown",
+   "label": "radarCooldown()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Ticks until the radar can pulse again; 0 when ready (or if there is no radar)."
+  },
+  {
+   "id": "ex:call:nearestDepot",
+   "label": "nearestDepot()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Nearest own finished building with silo space to spare, or -1."
+  },
+  {
+   "id": "ex:call:nearestStock",
+   "label": "nearestStock()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Nearest own finished building with resources in its silos, or -1."
+  },
+  {
+   "id": "ex:call:nearestCharger",
+   "label": "nearestCharger()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Nearest own building with a working charging pad, or -1."
+  },
+  {
+   "id": "ex:call:posx",
+   "label": "posx(h)",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Tile x of a known unit, or -1. Enemies must be in sensor range."
+  },
+  {
+   "id": "ex:call:posy",
+   "label": "posy(h)",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Tile y of a known unit, or -1."
+  },
+  {
+   "id": "ex:call:dist",
+   "label": "dist(h)",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Tiles to a known unit (to a building's edge), or -1."
+  },
+  {
+   "id": "ex:call:nearestStorage",
+   "label": "nearestStorage()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Nearest own finished building with silos, even if they are full, or -1."
+  },
+  {
+   "id": "ex:call:randomResource",
+   "label": "randomResource(k, min)",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "One of the k nearest resources that hold at least min matter, picked at random so workers spread out instead of farming one field, or -1. Resources are known everywhere; no sensor needed."
+  },
+  {
+   "id": "ex:call:findResources",
+   "label": "findResources(min)",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "List of the resources that hold at least min matter, nearest to you first (at most 32). Resources are known everywhere; no sensor needed. Start of a chain: findResources(10).first()."
+  },
+  {
+   "id": "ex:call:findResourcesNear",
+   "label": "findResourcesNear(h, min)",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Like findResources, but nearest to the known thing h first (a depot, say): findResourcesNear(depot, 10).first() is the field closest to the depot. An unknown h gives an empty list."
+  },
+  {
+   "id": "ex:call:findDepots",
+   "label": "findDepots()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "List of your finished buildings with silos, nearest first (at most 32). A depot running this sees itself first. Full silos are included: filter with stock(d) < stockMax(d) for ones with room."
+  },
+  {
+   "id": "ex:call:findChargers",
+   "label": "findChargers()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "List of your buildings with a working charging pad, nearest first."
+  },
+  {
+   "id": "ex:call:findSites",
+   "label": "findSites()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "List of your unfinished construction sites, nearest first."
+  },
+  {
+   "id": "ex:call:findDamaged",
+   "label": "findDamaged()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "List of your other finished units and buildings that are missing hit points, nearest first."
+  },
+  {
+   "id": "ex:call:findEnemies",
+   "label": "findEnemies()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "List of the enemies in sensor range, nearest first. Energy: sensor use."
+  },
+  {
+   "id": "ex:call:findAllies",
+   "label": "findAllies()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "List of your other units in sensor range, nearest first. Energy: sensor use."
+  },
+  {
+   "id": "ex:call:distBetween",
+   "label": "distBetween(a, b)",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Tiles between two known things (from edge to edge for buildings), or -1 if either is not known. Handy inside a list function: distBetween(depot, r)."
+  },
+  {
+   "id": "ex:call:crowd",
+   "label": "crowd(h, r)",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "How many of your other harvesters (units that can gather) are within r tiles (at most 20) of the known thing h: a measure of how busy a depot or field is. 0 if h is not known."
+  },
+  {
+   "id": "ex:call:crowdOver",
+   "label": "crowdOver(h, r, limit)",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "How many of your other harvesters within r tiles (at most 20) of the known thing h are beyond the first `limit`: 0 while it is not overcrowded. crowdOver(depot, 6, 4) is 3 when 7 harvesters are round the depot."
+  },
+  {
+   "id": "ex:call:resource",
+   "label": "resource(h)",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Amount left in a resource; 0 if gone."
+  },
+  {
+   "id": "ex:call:passable",
+   "label": "passable(x, y)",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "1 if tile (x, y) is dry, open ground with no building (rock, water, lava and voids are all 0: see depthAt, and wade for what this unit itself can enter)."
+  },
+  {
+   "id": "ex:call:moving",
+   "label": "moving()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "1 while travelling."
+  },
+  {
+   "id": "ex:call:flying",
+   "label": "flying()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "1 if this unit flies (has a working rotor)."
+  },
+  {
+   "id": "st:call:moveTo",
+   "label": "moveTo(x, y)",
+   "group": "Actions",
+   "kind": "action",
+   "doc": "Travel to tile (x, y), pathing around obstacles. Energy: motor use per tick moving."
+  },
+  {
+   "id": "st:call:move",
+   "label": "move(dx, dy)",
+   "group": "Actions",
+   "kind": "action",
+   "doc": "Travel by (dx, dy) tiles."
+  },
+  {
+   "id": "st:call:stop",
+   "label": "stop()",
+   "group": "Actions",
+   "kind": "action",
+   "doc": "Cancel the current activity and stop travelling (flying units still drift to a cell they can land on)."
+  },
+  {
+   "id": "st:call:goTo",
+   "label": "goTo(x, y)",
+   "group": "Actions",
+   "kind": "action",
+   "doc": "Walk to tile (x, y), pathing around obstacles, until there (or as close as it can get). Energy: motor use per tick moving."
+  },
+  {
+   "id": "st:call:approach",
+   "label": "approach(h, r)",
+   "group": "Actions",
+   "kind": "action",
+   "doc": "Walk until within r tiles of a known unit (a building's edge). Ends `lost` if the target is gone or not known, `blocked` if it cannot be reached."
+  },
+  {
+   "id": "st:call:harvest",
+   "label": "harvest(h)",
+   "group": "Actions",
+   "kind": "action",
+   "doc": "Walk to a resource field and gather from it until the cargo bay is full (`full`), the field is nearly spent (`empty`) or gone (`lost`). Energy: cargo bay use per tick gathering."
+  },
+  {
+   "id": "st:call:dock",
+   "label": "dock(h)",
+   "group": "Actions",
+   "kind": "action",
+   "doc": "Walk to an own depot and unload as much cargo as its silos have room for, becoming its visitor. Ends `docked` (all unloaded) or `noRoom` (some cargo left)."
+  },
+  {
+   "id": "st:call:take",
+   "label": "take(h, n)",
+   "group": "Actions",
+   "kind": "action",
+   "doc": "Walk to an own depot and load up to n resources from its silos into the cargo bay."
+  },
+  {
+   "id": "st:call:build",
+   "label": "build(h)",
+   "group": "Actions",
+   "kind": "action",
+   "doc": "Walk to an own construction site (1 tile; a building's crane reaches 4) and work on it until it is finished (`built`). Pays from cargo first, then the common pool if the site is supplied; ends `starved` when it is neither. Energy: build-arm use per tick."
+  },
+  {
+   "id": "st:call:repair",
+   "label": "repair(h)",
+   "group": "Actions",
+   "kind": "action",
+   "doc": "Walk to a damaged own unit or building and mend it until it is whole (`repaired`). Costs energy plus matter per hit point mended (more for armour): from the cargo bay on a unit (`starved` when it runs out), from the silos on a building."
+  },
+  {
+   "id": "st:call:charge",
+   "label": "charge(h)",
+   "group": "Actions",
+   "kind": "action",
+   "doc": "Walk to an own charging pad and wait beside it until the energy store is at least 95% (`charged`)."
+  },
+  {
+   "id": "st:call:supply",
+   "label": "supply(h)",
+   "group": "Actions",
+   "kind": "action",
+   "doc": "Walk to a flat or low own unit and hand it energy (10% of your capacity every other tick) until it is at 50% (`revived`); ends `refused` if that would leave you under half."
+  },
+  {
+   "id": "st:call:engage",
+   "label": "engage(h)",
+   "group": "Actions",
+   "kind": "action",
+   "doc": "Lock the weapon on a unit and close in until it is in range (within 3 tiles if it is not), until it is `destroyed` or out of sensor range (`lost`). Energy: weapon use per shot."
+  },
+  {
+   "id": "ex:call:activity",
+   "label": "activity()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "The kind of activity under way, as an A_* constant (A_NONE when there is none)."
+  },
+  {
+   "id": "st:call:suspendActivity",
+   "label": "suspendActivity()",
+   "group": "Actions",
+   "kind": "action",
+   "doc": "Put the current activity aside and stop moving, to be brought back by resumeActivity(). Returns 1 if there was one."
+  },
+  {
+   "id": "st:call:resumeActivity",
+   "label": "resumeActivity()",
+   "group": "Actions",
+   "kind": "action",
+   "doc": "Bring back the activity put aside by suspendActivity(). Returns 1 if there was one."
+  },
+  {
+   "id": "st:call:alert",
+   "label": "alert(text, duration_ms)",
+   "group": "Actions",
+   "kind": "action",
+   "doc": "Show a speech bubble with text (in quotes, up to 40 characters) over the unit for duration_ms milliseconds (100 to 30000). A newer alert replaces the unit's current one. Everyone who can see the unit sees it."
+  },
+  {
+   "id": "st:call:notify",
+   "label": "notify(text, kind)",
+   "group": "Actions",
+   "kind": "action",
+   "doc": "Show your player a pop-up alert with text (in quotes, up to 40 characters); kind is NOTE_OK, NOTE_INFO, NOTE_WARN or NOTE_ERROR and sets its colour. Only the unit's owner sees it. A unit can raise one every 2 seconds and a player at most 2 a tick; extra ones are dropped. Returns 1 if shown, 0 if dropped."
+  },
+  {
+   "id": "st:call:fire",
+   "label": "fire(h, n)",
+   "group": "Actions",
+   "kind": "action",
+   "doc": "Lock every weapon, and every drone bay, on a unit; returns 1 if one is in range. A locked weapon fires automatically and holds fire while it has no lock. Drone bays send their drones to swarm the target: with n, at most n drones are out at once (0 or left out: all of them). Energy: weapon use per shot, from each weapon."
+  },
+  {
+   "id": "st:call:laserPower",
+   "label": "config.laserPower(energy)",
+   "group": "Runtime settings",
+   "kind": "config",
+   "doc": "Set the energy a laser spends per shot (1 to the laser's maximum); damage scales in proportion, so half the energy is half the damage. 0 restores the maximum. Returns the energy now in use, or 0 without a laser."
+  },
+  {
+   "id": "st:call:aim",
+   "label": "config.aim(kind)",
+   "group": "Runtime settings",
+   "kind": "config",
+   "doc": "Aim shots at one kind of module of the target (M_MOTOR, M_WEAPON, M_CPU, ...), or at M_ANY (the default) for a random module each hit. A module that takes enough damage breaks and does nothing until it is repaired; legs break easily. If the target has no working module of that kind, the hit lands on a random one. Returns the kind now aimed at, or -1 without a weapon."
+  },
+  {
+   "id": "ex:call:weaponCount",
+   "label": "weaponCount()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "How many weapon modules this unit has, working or not (self.modules.weapon.length)."
+  },
+  {
+   "id": "ex:call:weapons",
+   "label": "weapons()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "List of the weapons of this unit, as indices 0 up (self.modules.weapon): self.modules.weapon.filter(w => self.modules.weapon[w].kind === W_LASER).first()."
+  },
+  {
+   "id": "ex:call:weaponKind",
+   "label": "weaponKind(i)",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Kind of weapon i as a W_* constant (W_GUN, W_LASER, ...), or -1 if there is no such weapon or it is off or broken."
+  },
+  {
+   "id": "ex:call:weaponRange",
+   "label": "weaponRange(i)",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Reach of weapon i in tiles, or -1 if there is no such weapon or it is off or broken."
+  },
+  {
+   "id": "st:call:weaponFire",
+   "label": "weaponFire(i, h)",
+   "group": "Actions",
+   "kind": "action",
+   "doc": "Like fire(h), for weapon i only. Returns 0 if there is no such weapon or it is off or broken."
+  },
+  {
+   "id": "st:call:weaponLaserPower",
+   "label": "config.weaponLaserPower(i, energy)",
+   "group": "Runtime settings",
+   "kind": "config",
+   "doc": "Like laserPower(energy), for weapon i. Returns 0 if there is no such laser."
+  },
+  {
+   "id": "st:call:weaponAim",
+   "label": "config.weaponAim(i, kind)",
+   "group": "Runtime settings",
+   "kind": "config",
+   "doc": "Like aim(kind), for weapon i. Returns -1 if there is no such weapon."
+  },
+  {
+   "id": "st:call:shieldAngle",
+   "label": "config.shieldAngle(degrees)",
+   "group": "Runtime settings",
+   "kind": "config",
+   "doc": "Point the energy shield along an angle in degrees (0 = east, 90 = south, 180 = west, 270 = north). The shield never aims itself: a program (the ShieldGuard block, say) must point it. It turns at a limited speed. Returns the angle, or -1 without a working shield emitter."
+  },
+  {
+   "id": "st:call:shieldArc",
+   "label": "config.shieldArc(degrees)",
+   "group": "Runtime settings",
+   "kind": "config",
+   "doc": "Set how wide the energy shield is, in degrees (10 up to what the emitter allows). A wider arc costs more energy every tick. Returns the arc now, or -1 without a working shield emitter."
+  },
+  {
+   "id": "st:call:shieldRange",
+   "label": "config.shieldRange(tiles)",
+   "group": "Runtime settings",
+   "kind": "config",
+   "doc": "Set how far from the unit or building the energy shield is cast, in tiles (from just outside the hull up to what the emitter allows). A longer reach costs more energy every tick. Returns the tiles now, or -1 without a working shield emitter."
+  },
+  {
+   "id": "st:call:smoke",
+   "label": "smoke(degrees)",
+   "group": "Actions",
+   "kind": "action",
+   "doc": "Throw a volley of 3 smoke canisters along an angle in degrees (0 = east, 90 = south): clouds that block sight for a while. Needs a smoke launcher that is rested and has the energy. Returns 1 if thrown, else 0."
+  },
+  {
+   "id": "ex:call:smokeReady",
+   "label": "smokeReady()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "1 if the smoke launcher is working and rested, else 0."
+  },
+  {
+   "id": "ex:call:charging",
+   "label": "charging(h)",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "1 if a unit you know about is charging a railgun right now, else 0. A charge takes 5 seconds and shows to everyone."
+  },
+  {
+   "id": "st:call:buildDrone",
+   "label": "config.buildDrone(bay, name)",
+   "group": "Runtime settings",
+   "kind": "config",
+   "doc": "Choose which of your small (micro or light) drone designs bay number `bay` (0 is the first) builds, by name: each drone bay builds one design, and the bay refills itself with it. Returns 1 if the bay exists and the design is one of yours, else 0."
+  },
+  {
+   "id": "st:call:recallDrones",
+   "label": "recallDrones()",
+   "group": "Actions",
+   "kind": "action",
+   "doc": "Call every launched drone home: each docks when it reaches this unit. Drones also go home by themselves a moment after the unit stops locking a target with fire(). Returns how many are out, or 0 without a working drone bay."
+  },
+  {
+   "id": "ex:call:bays",
+   "label": "bays()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "How many working drone bays this unit has."
+  },
+  {
+   "id": "ex:call:dronesDocked",
+   "label": "dronesDocked(bay)",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Drones docked in drone bay number `bay` (0 is the first); -1 adds up every bay."
+  },
+  {
+   "id": "ex:call:dronesOut",
+   "label": "dronesOut(bay)",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Drones from drone bay number `bay` that are out and alive; -1 adds up every bay."
+  },
+  {
+   "id": "ex:call:droneCapacity",
+   "label": "droneCapacity(bay)",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "How many drones drone bay number `bay` holds; -1 adds up every bay."
+  },
+  {
+   "id": "st:call:lightAngle",
+   "label": "config.lightAngle(degrees)",
+   "group": "Runtime settings",
+   "kind": "config",
+   "doc": "Point the spotlight along an angle in degrees (0 = east, 90 = south, 180 = west, 270 = north). The light never aims itself: a program (the Spotlight block, say) must point it. It turns slowly. Returns the angle, or -1 without a working spotlight."
+  },
+  {
+   "id": "st:call:lightPower",
+   "label": "config.lightPower(energy)",
+   "group": "Runtime settings",
+   "kind": "config",
+   "doc": "Set the energy per tick the spotlight is given, from 0 (off) up to what the module allows. The beam is 4 tiles long for every point, so more power sees further, and it is paid every tick. Returns the power now, or -1 without a working spotlight."
+  },
+  {
+   "id": "ex:call:lightHeading",
+   "label": "lightHeading()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "The angle in degrees (0 = east, 90 = south) the spotlight is turning to, or -1 without a working spotlight."
+  },
+  {
+   "id": "ex:call:outwardBearing",
+   "label": "outwardBearing()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Angle in degrees (0 = east, 90 = south) that points away from home: opposite the middle of the allied units and buildings within 15 tiles, or away from the middle of the map if there are none. It is where a light should look to see the edge of the fog."
+  },
+  {
+   "id": "ex:call:lightBlocked",
+   "label": "lightBlocked(degrees)",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "1 if a beam pointed along that angle would fall on an allied unit (not a building) within 10 tiles, else 0."
+  },
+  {
+   "id": "ex:call:lightOn",
+   "label": "lightOn()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "1 while the spotlight is lit (module on, finished and paid for this tick), else 0."
+  },
+  {
+   "id": "ex:call:shieldUp",
+   "label": "shieldUp()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "1 while the energy shield is up (emitter on, unbroken and paid for this tick), else 0."
+  },
+  {
+   "id": "ex:call:incomingBearing",
+   "label": "incomingBearing()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Angle in degrees (0 = east, 90 = south) to the nearest enemy shell or missile in flight within 10 tiles, or -1 if none. No sensor needed: it is what a shield turns to face."
+  },
+  {
+   "id": "ex:call:bearing",
+   "label": "bearing(h)",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Angle in degrees (0 = east, 90 = south) from you to a known unit, or -1 if it is not known: pass it to config.shieldAngle to face it."
+  },
+  {
+   "id": "ex:call:cargo",
+   "label": "cargo()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Resources carried."
+  },
+  {
+   "id": "ex:call:cargoMax",
+   "label": "cargoMax()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Cargo capacity (0 if the cargo bay is off)."
+  },
+  {
+   "id": "ex:call:nearestSite",
+   "label": "nearestSite()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Nearest own construction site, or -1. A construction tower can pass it straight to build()."
+  },
+  {
+   "id": "ex:call:buildProgress",
+   "label": "buildProgress(h)",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Percent built of a construction site; 100 if finished, -1 if gone."
+  },
+  {
+   "id": "ex:call:siteSupplied",
+   "label": "siteSupplied(h)",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "1 if a construction site is linked (via the power grid) to a silo, so builders can draw from the common pool; 0 means resources must be carried there."
+  },
+  {
+   "id": "ex:call:stock",
+   "label": "stock(h)",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Resources held in an own building's silos (-1 if not an own depot)."
+  },
+  {
+   "id": "ex:call:stockMax",
+   "label": "stockMax(h)",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Silo capacity of an own building (-1 if not an own depot)."
+  },
+  {
+   "id": "ex:call:energy",
+   "label": "energy()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Stored energy."
+  },
+  {
+   "id": "ex:call:energyMax",
+   "label": "energyMax()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Energy capacity."
+  },
+  {
+   "id": "ex:call:energyOf",
+   "label": "energyOf(h)",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Energy percentage of an own unit or building, or -1."
+  },
+  {
+   "id": "st:call:giveEnergy",
+   "label": "giveEnergy(h, n)",
+   "group": "Actions",
+   "kind": "action",
+   "doc": "Transfer n energy to an own unit or building — only if you have at least n, and within reach (units: 1 tile; buildings: 3 tiles from their edge). Returns the amount the receiver took."
+  },
+  {
+   "id": "ex:call:moduleCount",
+   "label": "moduleCount()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Number of parts, including the chassis (index 0..n-1)."
+  },
+  {
+   "id": "ex:call:moduleKind",
+   "label": "moduleKind(i)",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Kind of part i as an M_* constant (0 if out of range)."
+  },
+  {
+   "id": "ex:call:moduleOn",
+   "label": "moduleOn(i)",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "1 if part i is switched on, not broken and not held down by an ion bolt (passive parts are always on)."
+  },
+  {
+   "id": "ex:call:moduleBroken",
+   "label": "moduleBroken(i)",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "1 if part i has been broken by damage: it does nothing until a repair module mends it."
+  },
+  {
+   "id": "ex:call:ionLeft",
+   "label": "ionLeft()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Ticks left before the module an ion bolt is holding down on this unit or building works again (0 if none is held down)."
+  },
+  {
+   "id": "ex:call:brokenOf",
+   "label": "brokenOf(h)",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Number of broken modules of an own unit or building (0 if none, -1 if it is not yours): worth a visit from a repair module."
+  },
+  {
+   "id": "st:call:setModule",
+   "label": "config.setModule(i, on)",
+   "group": "Runtime settings",
+   "kind": "config",
+   "doc": "Switch part i on (1) or off (0). Only energy-using modules switch; a script cannot switch off its last CPU. Returns 1 on success."
+  },
+  {
+   "id": "ex:call:lightLevel",
+   "label": "lightLevel()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Light 0..100 where this unit stands: bright by day, dim at night (never fully dark), following the time of day. Unlike daylight(), which is the sun for solar power, this is what the unit can see by."
+  },
+  {
+   "id": "ex:call:daylight",
+   "label": "daylight()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Sunlight 0..100 (solar output follows it, but weather such as rain, storms and dust cuts what panels get, and a heatwave adds to it)."
+  },
+  {
+   "id": "ex:call:wind",
+   "label": "wind()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Wind 0..100 (turbine output follows it; rain, storms and dust keep it up, a heatwave holds it down)."
+  },
+  {
+   "id": "ex:call:netSupply",
+   "label": "netSupply()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "This building's network: energy generated last tick (0 for units)."
+  },
+  {
+   "id": "ex:call:netDemand",
+   "label": "netDemand()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "This building's network: energy normal consumers wanted last tick."
+  },
+  {
+   "id": "ex:call:netStored",
+   "label": "netStored()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "This building's network: total energy stored."
+  },
+  {
+   "id": "ex:call:netCapacity",
+   "label": "netCapacity()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "This building's network: total storage capacity."
+  },
+  {
+   "id": "st:call:storageMode",
+   "label": "config.storageMode(m)",
+   "group": "Runtime settings",
+   "kind": "config",
+   "doc": "Set how the network treats this building's store: NORMAL, CHARGE_STORE, DISCHARGE or HOLD."
+  },
+  {
+   "id": "ex:call:visitor",
+   "label": "visitor()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Handle of the current visitor, or -1."
+  },
+  {
+   "id": "ex:call:visitorCaps",
+   "label": "visitorCaps()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Current visitor's CAN_* / IS_* bits."
+  },
+  {
+   "id": "ex:call:visitorEnergy",
+   "label": "visitorEnergy()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Current visitor's energy as a percentage, or -1."
+  },
+  {
+   "id": "ex:call:visitorLastHarvest",
+   "label": "visitorLastHarvest()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Resource the current visitor last worked, or -1."
+  },
+  {
+   "id": "st:call:order",
+   "label": "order(type, x, y, target)",
+   "group": "Actions",
+   "kind": "action",
+   "doc": "Queue a task on the current visitor (flagged FROM_BUILDING). Returns 1 if accepted."
+  },
+  {
+   "id": "ex:call:unitClassCount",
+   "label": "unitClassCount()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Number of your own unit classes (not retired, not buildings) a factory can produce, in the order they were defined."
+  },
+  {
+   "id": "st:call:queueUnit",
+   "label": "queueUnit(i)",
+   "group": "Actions",
+   "kind": "action",
+   "doc": "Factory only: queue one unit of your i-th unit class (0 to unitClassCount() - 1), paid from the common pool. Returns 1 if queued."
+  },
+  {
+   "id": "ex:call:queueLength",
+   "label": "queueLength()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Units waiting in this factory's production queue."
+  },
+  {
+   "id": "ex:call:nearestDamaged",
+   "label": "nearestDamaged()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Nearest other own unit or building that is missing hit points (finished buildings only), or -1."
+  },
+  {
+   "id": "ex:call:hpOf",
+   "label": "hpOf(h)",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Health percentage of an own unit or building, or -1."
+  },
+  {
+   "id": "ex:call:size",
+   "label": "size()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Chassis size tier of this unit: SIZE_MICRO (0) up to SIZE_COLOSSUS (5); 0 for a building."
+  },
+  {
+   "id": "ex:call:unitSize",
+   "label": "unitSize(h)",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Chassis size tier of a unit this unit knows about (0 micro to 5 colossus), or -1 (unknown, or a building)."
+  },
+  {
+   "id": "ex:call:climb",
+   "label": "climb()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Highest rock this unit can walk onto: 0 on wheels or tracks, 1 light legs, 2 heavy legs, 9 colossus legs (flying units: 0)."
+  },
+  {
+   "id": "ex:call:heightAt",
+   "label": "heightAt(x, y)",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Terrain height of tile (x, y): 0 open ground (and under any liquid: see depthAt), 1-9 rock (higher deeper inside an outcrop; cliffs are 3 or more from their edge), 10 off the map."
+  },
+  {
+   "id": "ex:call:depthAt",
+   "label": "depthAt(x, y)",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Liquid depth of tile (x, y): 0 on dry ground, rock and off the map; 1-2 shallow water, 3-5 deep water, 6-8 lava, 9 a void (a drop with no floor). heightAt reads 0 over liquid, so check depthAt before assuming open ground can be stood on."
+  },
+  {
+   "id": "ex:call:escapeX",
+   "label": "escapeX()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Tile x of the nearest tile within 8 of this unit that it can stand on and that is not lava or a void (so a hover unit that stopped on lava can step off it), or -1 if there is none. Pair with escapeY()."
+  },
+  {
+   "id": "ex:call:escapeY",
+   "label": "escapeY()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Tile y of the tile escapeX() finds, or -1."
+  },
+  {
+   "id": "ex:call:wade",
+   "label": "wade()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "Deepest liquid (see depthAt) this unit can enter: 2 (shallow water, slowly) on wheels, tracks and legs, 5 on an amphibious drive, 8 on a hover skirt (which skims at full speed, and is scorched by lava). Flying units: 0."
+  },
+  {
+   "id": "ex:bin:+",
+   "label": "+",
+   "group": "Maths",
+   "kind": "logic",
+   "doc": "Operator +"
+  },
+  {
+   "id": "ex:bin:-",
+   "label": "-",
+   "group": "Maths",
+   "kind": "logic",
+   "doc": "Operator -"
+  },
+  {
+   "id": "ex:bin:*",
+   "label": "*",
+   "group": "Maths",
+   "kind": "logic",
+   "doc": "Operator *"
+  },
+  {
+   "id": "ex:bin:/",
+   "label": "/",
+   "group": "Maths",
+   "kind": "logic",
+   "doc": "Operator /"
+  },
+  {
+   "id": "ex:bin:%",
+   "label": "%",
+   "group": "Maths",
+   "kind": "logic",
+   "doc": "Operator %"
+  },
+  {
+   "id": "ex:bin:==",
+   "label": "=",
+   "group": "Compare",
+   "kind": "logic",
+   "doc": "Operator =="
+  },
+  {
+   "id": "ex:bin:!=",
+   "label": "≠",
+   "group": "Compare",
+   "kind": "logic",
+   "doc": "Operator !="
+  },
+  {
+   "id": "ex:bin:<",
+   "label": "<",
+   "group": "Compare",
+   "kind": "logic",
+   "doc": "Operator <"
+  },
+  {
+   "id": "ex:bin:<=",
+   "label": "≤",
+   "group": "Compare",
+   "kind": "logic",
+   "doc": "Operator <="
+  },
+  {
+   "id": "ex:bin:>",
+   "label": ">",
+   "group": "Compare",
+   "kind": "logic",
+   "doc": "Operator >"
+  },
+  {
+   "id": "ex:bin:>=",
+   "label": "≥",
+   "group": "Compare",
+   "kind": "logic",
+   "doc": "Operator >="
+  },
+  {
+   "id": "ex:bin:&&",
+   "label": "AND",
+   "group": "Logic",
+   "kind": "logic",
+   "doc": "Operator &&"
+  },
+  {
+   "id": "ex:bin:||",
+   "label": "OR",
+   "group": "Logic",
+   "kind": "logic",
+   "doc": "Operator ||"
+  },
+  {
+   "id": "ex:bin:&",
+   "label": "bit AND",
+   "group": "Logic",
+   "kind": "logic",
+   "doc": "Operator &"
+  },
+  {
+   "id": "ex:bin:|",
+   "label": "bit OR",
+   "group": "Logic",
+   "kind": "logic",
+   "doc": "Operator |"
+  },
+  {
+   "id": "ex:un:!",
+   "label": "NOT",
+   "group": "Logic",
+   "kind": "logic",
+   "doc": "Logical not"
+  },
+  {
+   "id": "ex:un:-",
+   "label": "Negate",
+   "group": "Maths",
+   "kind": "logic",
+   "doc": "Negative of a number"
+  },
+  {
+   "id": "ex:cond",
+   "label": "Select",
+   "group": "Logic",
+   "kind": "logic",
+   "doc": "Picks one of two values"
+  },
+  {
+   "id": "ex:var:a",
+   "label": "Get a",
+   "group": "Variables",
+   "kind": "variable",
+   "doc": "Reads the variable a"
+  }
+ ]
+}

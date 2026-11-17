@@ -89,6 +89,8 @@ export const MISSION_CONSTANT_DOCS: readonly (readonly [string, number, string])
   ['DUST', Sky.Dust, 'Weather: dust'],
   ['MIST', Sky.Mist, 'Weather: mist'],
   ['NATURAL', -1, 'Weather: the natural cycle'],
+  ['PAUSED', 0, 'Cutscene: the world stands still (the default)'],
+  ['RUNNING', 1, 'Cutscene: the world keeps running'],
 ];
 
 export const MISSION_CONSTANTS: ReadonlyMap<string, number> = new Map(MISSION_CONSTANT_DOCS.map(([n, v]) => [n, v]));
@@ -119,6 +121,16 @@ export interface MissionCalls {
   disable(trigger: number): number;
   after(ticks: number, id: number): number;
   wait(ticks: number): number;
+  say(str: number, ticks: number): number;
+  camera(marker: number, zoom: number, ticks: number): number;
+  fade(to: number, ticks: number): number;
+  cutscene(mode: number): number;
+  endCutscene(): number;
+  poi(marker: number): number;
+  poiRegion(region: number): number;
+  movePoi(id: number, marker: number): number;
+  clearPoi(id: number): number;
+  poiShown(id: number): number;
 }
 
 /** Cycle costs: every call is bounded work, and a scan costs more than a flag. */
@@ -147,6 +159,16 @@ export const MISSION_API: HostApi<MissionCalls> = [
   { name: 'disable', argc: 1, kind: 'action', cost: 2, group: 'Mission', args: ['trigger'], doc: 'Disarms a trigger: its event no longer starts it (a run already under way finishes).', fn: (c, a) => c.disable(a[0]) },
   { name: 'after', argc: 2, kind: 'action', cost: 3, group: 'Mission', args: ['ticks', 'id'], doc: 'Raises Timer with this id after the given ticks (at most 16 pending). Returns 0 when full.', fn: (c, a) => c.after(a[0], a[1]) },
   { name: 'wait', argc: 1, kind: 'action', cost: 2, blocking: true, group: 'Mission', args: ['ticks'], doc: 'Pauses this trigger for the given ticks of the mission clock, then carries on with the next statement. Other triggers keep running.', fn: (c, a) => c.wait(a[0]) },
+  { name: 'say', argc: 2, minArgc: 1, kind: 'action', cost: 5, blocking: true, group: 'Scenes', args: ['string', 'ticks'], doc: 'Shows a line of dialogue (a string, S_...: its speaker and text) and waits while it is up. `ticks` is how long, in server ticks (10 a second); left out or 0, the length follows the text. A player may shorten what is shown, never what the script waits.', fn: (c, a) => c.say(a[0], a[1]) },
+  { name: 'camera', argc: 3, minArgc: 1, kind: 'action', cost: 5, blocking: true, group: 'Scenes', args: ['marker', 'zoom', 'ticks'], doc: 'Inside a cutscene: moves the camera to a marker over `ticks` (0: a cut) and waits that long. `zoom` is a percent (100 or 0: normal). The camera stays there until the scene ends.', fn: (c, a) => c.camera(a[0], a[1], a[2]) },
+  { name: 'fade', argc: 2, minArgc: 1, kind: 'action', cost: 3, blocking: true, group: 'Scenes', args: ['to', 'ticks'], doc: 'Inside a cutscene: fades the screen to black (ON) or back from black (OFF) over `ticks`, and waits that long.', fn: (c, a) => c.fade(a[0], a[1]) },
+  { name: 'cutscene', argc: 1, minArgc: 0, kind: 'action', cost: 3, group: 'Scenes', args: ['mode'], doc: 'Starts a cutscene: the screen gets bars, the interface hides and the player cannot give orders. `cutscene()` stops the world until `endCutscene()`; `cutscene(RUNNING)` lets it run (then use `hold` and `immune` for what must stand still or stay safe). A player may skip a scene: its waits end at once and its cues are not shown, but every other call still runs.', fn: (c, a) => c.cutscene(a[0]) },
+  { name: 'endCutscene', argc: 0, kind: 'action', cost: 3, group: 'Scenes', args: [], doc: 'Ends the cutscene: the camera, bars and interface come back. It does not switch immunity off.', fn: (c) => c.endCutscene() },
+  { name: 'poi', argc: 1, kind: 'action', cost: 4, group: 'Mission', args: ['marker'], doc: 'Marks a marker as a point of interest: a bouncing triangle that shows on the map even through the fog of war, and goes for good once the player\'s units or buildings can see the spot (with the fog switched off it stays until cleared). At most 16 at once. Returns its id (use it with `movePoi`, `clearPoi` and `poiShown`), or 0 when there are too many or the marker does not exist.', fn: (c, a) => c.poi(a[0]) },
+  { name: 'poiRegion', argc: 1, kind: 'action', cost: 4, group: 'Mission', args: ['region'], doc: 'Like `poi`, at the centre of a region.', fn: (c, a) => c.poiRegion(a[0]) },
+  { name: 'movePoi', argc: 2, kind: 'action', cost: 4, group: 'Mission', args: ['id', 'marker'], doc: 'Moves a point of interest that is still shown to another marker. Returns 1 if it did.', fn: (c, a) => c.movePoi(a[0], a[1]) },
+  { name: 'clearPoi', argc: 1, kind: 'action', cost: 4, group: 'Mission', args: ['id'], doc: 'Removes a point of interest by id, or every one for ANY. Returns how many were removed.', fn: (c, a) => c.clearPoi(a[0]) },
+  { name: 'poiShown', argc: 1, kind: 'query', cost: 1, group: 'Queries', args: ['id'], doc: '1 if the point of interest with this id is still on the map, 0 if it was seen, cleared or never made.', fn: (c, a) => c.poiShown(a[0]) },
 ];
 
 /** The mission script host without the level's own names (`levelNames` adds them as constants). */

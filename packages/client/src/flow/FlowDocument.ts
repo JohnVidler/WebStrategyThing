@@ -61,7 +61,7 @@ export class FlowDocument {
   private past: Snapshot[] = [];
   private future: Snapshot[] = [];
 
-  constructor(private readonly host: FlowHost) {}
+  constructor(readonly host: FlowHost) {}
 
   /** True when the text is a valid program: it parses and passes every check. */
   get valid(): boolean {

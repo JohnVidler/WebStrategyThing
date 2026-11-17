@@ -8,6 +8,7 @@ import { traffic } from './traffic';
 import { campaignLevel, campaignMap, refreshCampaigns } from './campaign';
 import { devToolsEnabled } from './devTools';
 import { handleDevLevels } from './devLevels';
+import { handleDevTestLevels, TEST_CAMPAIGN, testLevel } from './devTestLevels';
 import { loadTracks, sendTrack } from './music';
 import { loadSounds, sendSound } from './sound';
 
@@ -204,6 +205,7 @@ const http = createServer((req, res) => {
     return;
   }
   // Dev-only level editor endpoints: false (a plain 404 below) unless dev tools are on.
+  if (handleDevTestLevels(req, res, path, API_ROOT, clientAddress(req))) return;
   if (handleDevLevels(req, res, path, API_ROOT, clientAddress(req))) return;
   res.writeHead(404).end();
 });
@@ -266,7 +268,8 @@ function openRoom(address: string, spec: Record<string, unknown>): { id: string;
   const campaignId = text(spec.campaign) ?? '';
   const levelId = text(spec.level) ?? '';
   // A campaign room needs a level that exists; the client's saved progress is trusted (it is a single-player game).
-  const level = mode === 'campaign' ? campaignLevel(campaignId, levelId) : campaignMap(mapId ?? '');
+  // The editor's play-test levels (campaign "test", only with dev tools on) live in memory under a temporary id.
+  const level = mode === 'campaign' ? ((campaignId === TEST_CAMPAIGN && devToolsEnabled() ? testLevel(levelId) : undefined) ?? campaignLevel(campaignId, levelId)) : campaignMap(mapId ?? '');
   if (mode === 'campaign' && !level) return { status: 404, error: 'No such campaign level' };
   const prefix = mode === 'campaign' ? 'campaign' : mode === 'solo' ? 'solo' : 'room';
   let id: string;

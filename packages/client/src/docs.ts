@@ -1,10 +1,9 @@
 import './docs.css';
 import { defaultKeyLabel, orderControl } from './controls';
 import { MANUAL } from './manual';
+import { apiGroupHtml, apiGroups, apiIndexHtml, blockRowsHtml, constantsTableHtml, esc, eventRowsHtml, eventsTableHtml, slug } from './hostDocs';
 import {
   API_GROUPS,
-  BLOCKS,
-  configToText,
   ANTENNA_THROUGHPUT_PER_TILE,
   BASE_LINK_RANGE,
   BUILD_RANGE,
@@ -16,7 +15,6 @@ import {
   DAYLIGHT_TICKS,
   DEMOLISH_REFUND,
   DOCK_RANGE,
-  EVENTS,
   FLOW_HOST,
   FREE_LITERALS,
   HARVEST_RANGE,
@@ -32,6 +30,11 @@ import {
   PART_LIST,
   printText,
   RESOURCE_REGEN_INTERVAL_TICKS,
+  hostBlocks,
+  hostEvents,
+  MISSION_API,
+  MISSION_CONSTANT_DOCS,
+  MISSION_EVENT_TABLE,
   SCRIPT_CONSTANT_DOCS,
   SOLAR_GENERATION_MULTIPLIER,
   STEAM_GENERATION_MULTIPLIER,
@@ -55,19 +58,13 @@ import {
  * always match the build being played. Guide pages are hand-written below.
  */
 
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const code = (s: string) => `<pre><code>${esc(s.trim())}</code></pre>`;
-const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 const tiles = (sub: number) => sub / TILE;
 const fnLink = (name: string) => {
   const b = UNIT_API.find((f) => f.name === name);
   return b ? `<a href="#/api/${slug(b.group ?? '')}#${name}"><code>${callSignature({ ...b, args: [] })}</code></a>` : `<code>${name}</code>`;
 };
-const KIND_LABEL = { query: 'query', action: 'action', config: 'runtime setting' } as const;
 const callName = callSyntax;
-const configText = (f: { name: string; type: string; default: unknown }) =>
-  `<code>${f.name}</code> <span class="note">(${f.type === 'ints' ? 'list' : f.type}${Array.isArray(f.default) ? '' : `, default ${f.default === '' ? "''" : String(f.default)}`})</span>`;
-
 interface Page {
   id: string;
   title: string;
@@ -213,11 +210,7 @@ self.modules.weapon[0].fire(foe);     // weapon 0 only; self.modules.weapon.fire
       <code>types</code> on <code>Order</code>) drop events for free too.</p>
       <div class="table-wrap"><table>
         <tr><th>Event</th><th>Parameters</th><th>Settings</th><th>Raised when</th></tr>
-        ${EVENTS.map(
-          (e) => `<tr id="${e.name}"><td><code>${e.name}</code>${e.multi ? '<br><span class="note">several blocks allowed</span>' : ''}</td>
-            <td>${e.params.map((p) => `<code>${p}</code>`).join(', ') || '—'}</td>
-            <td>${e.config.map(configText).join('<br>') || '—'}</td><td>${esc(e.doc)}</td></tr>`,
-        ).join('')}
+        ${eventRowsHtml(hostEvents(FLOW_HOST))}
       </table></div>
       <h2>Free: nothing left to do</h2>
       <p><code>Free</code> fires when the unit has no job and no order: it was just built, a job ended with nothing attached to it, or the order list ran out.
@@ -424,11 +417,7 @@ on(Delivered, (load) => {
       <h2>The blocks</h2>
       <table>
         <tr><th>Block</th><th>What it does</th><th>Settings (default)</th><th>Raises</th></tr>
-        ${BLOCKS.map(
-          (b) => `<tr><td><code>${b.name}</code><br><span class="muted">${b.group}</span></td><td>${b.doc}</td><td>${
-            b.settings.map((f) => `<code>${f.name}</code> (${configToText(b.name, f, undefined, FLOW_HOST) || "''"}): ${f.doc}`).join('<br>') || '—'
-          }</td><td>${b.emits?.map((e) => `<code>${e}</code>`).join(', ') ?? '—'}</td></tr>`,
-        ).join('')}
+        ${blockRowsHtml(hostBlocks(FLOW_HOST), FLOW_HOST)}
       </table>`,
   },
   {
@@ -720,18 +709,7 @@ const apiPages: Page[] = API_GROUPS.map((group) => ({
   id: `api/${slug(group)}`,
   title: group,
   section: 'API reference',
-  render: () => {
-    const fns = UNIT_API.filter((b) => b.group === group);
-    return `<h1>${esc(group)}</h1>${fns
-      .map(
-        (b) => `<div class="fn" id="${b.name}">
-          <span class="meta">${KIND_LABEL[b.kind]}${b.cost ? ` · +${b.cost} cycles` : ''}</span>
-          <div class="sig">${callSignature(b)}</div>
-          <p>${esc(b.doc ?? '')}</p>
-        </div>`,
-      )
-      .join('')}`;
-  },
+  render: () => apiGroupHtml(UNIT_API, group),
 }));
 
 const reference: Page[] = [
@@ -739,24 +717,14 @@ const reference: Page[] = [
     id: 'api/index',
     title: 'All functions',
     section: 'API reference',
-    render: () => `<h1>All functions</h1><div class="table-wrap"><table>
-      <tr><th>Function</th><th>Kind</th><th>Extra cycles</th><th>Group</th><th>Description</th></tr>
-      ${[...UNIT_API]
-        .sort((a, b) => a.name.localeCompare(b.name))
-        .map((b) => `<tr><td><a href="#/api/${slug(b.group ?? '')}#${b.name}"><code>${callSignature(b)}</code></a></td>
-          <td>${KIND_LABEL[b.kind]}</td><td>${b.cost}</td><td>${esc(b.group ?? '')}</td><td>${esc(b.doc ?? '')}</td></tr>`)
-        .join('')}
-    </table></div>`,
+    render: () => apiIndexHtml(UNIT_API, 'api', 'All functions'),
   },
   ...apiPages,
   {
     id: 'constants',
     title: 'Constants',
     section: 'Reference',
-    render: () => `<h1>Constants</h1><p>Built-in names, usable anywhere an integer is (and in event settings).</p><div class="table-wrap"><table>
-      <tr><th>Name</th><th>Value</th><th>Meaning</th></tr>
-      ${SCRIPT_CONSTANT_DOCS.map(([n, v, d]) => `<tr><td><code>${n}</code></td><td>${v}</td><td>${esc(d)}</td></tr>`).join('')}
-    </table></div>`,
+    render: () => `<h1>Constants</h1><p>Built-in names, usable anywhere an integer is (and in event settings).</p>${constantsTableHtml(SCRIPT_CONSTANT_DOCS)}`,
   },
   {
     id: 'parts',
@@ -789,8 +757,72 @@ const reference: Page[] = [
   },
 ];
 
+// --- mission scripts (a level's triggers): generated from MISSION_HOST, never mixed with the unit pages ----------------
+
+const MISSION_SECTION = 'Mission scripts';
+const missionGroups = apiGroups(MISSION_API);
+const missionApiPages: Page[] = missionGroups.map((group) => ({
+  id: `mission/api/${slug(group)}`,
+  title: group,
+  section: MISSION_SECTION,
+  render: () => apiGroupHtml(MISSION_API, group),
+}));
+
+const missionPages: Page[] = [
+  {
+    id: 'mission',
+    title: 'Writing triggers',
+    section: MISSION_SECTION,
+    render: () => `
+      <h1>Writing triggers</h1>
+      <p>A level's script is a list of <b>triggers</b>. Each trigger has a name, an event, whether it is armed when the match starts, and whether it fires once or
+      every time. The body runs when the event is raised. Mission scripts are a different language host from unit programs: they have their own events, calls and
+      constants (listed under this heading), and a unit program cannot use any of them.</p>
+      ${code(`let seen = 0;
+on(Start, () => {
+  objective(O_FIND_THE_RELAY, SHOWN);
+  say(S_WELCOME, 60);
+});
+on(Entered, { region: R_GATE, faction: F_PLAYER }, () => {
+  objective(O_FIND_THE_RELAY, DONE);
+  spawn(C_SCOUT, F_ENEMY, MK_AMBUSH, 3);
+  win();
+});`)}
+      <h2>Names from the level</h2>
+      <p>Everything you name in the level editor is a constant, written as a prefix and the name in capitals (every run of characters other than letters and digits
+      becomes one underscore): region <code>North Gate</code> is <code>R_NORTH_GATE</code>. Click the thing on the map while editing a trigger to insert its constant.</p>
+      <div class="table-wrap"><table>
+        <tr><th>Prefix</th><th>Names</th></tr>
+        <tr><td><code>R_</code></td><td>regions</td></tr>
+        <tr><td><code>MK_</code></td><td>markers</td></tr>
+        <tr><td><code>P_</code></td><td>paths</td></tr>
+        <tr><td><code>U_</code></td><td>named objects</td></tr>
+        <tr><td><code>F_</code></td><td>factions</td></tr>
+        <tr><td><code>T_</code></td><td>triggers</td></tr>
+        <tr><td><code>C_</code></td><td>classes</td></tr>
+        <tr><td><code>S_</code></td><td>strings (dialogue lines)</td></tr>
+        <tr><td><code>O_</code></td><td>objectives</td></tr>
+      </table></div>
+      <h2>Rules</h2>
+      <ul>
+        <li><code>immune(faction, ON)</code> stays on until the script calls <code>immune(faction, OFF)</code>: nothing switches it off for you, not even the end of a scene.</li>
+        <li><code>wait</code>, <code>say</code>, <code>camera</code> and <code>fade</code> pause only their own trigger; the others keep running.</li>
+        <li>Every call costs cycles and every trigger has a budget; a trigger that runs away is stopped and reported.</li>
+      </ul>`,
+  },
+  { id: 'mission/events', title: 'Events', section: MISSION_SECTION, render: () => `<h1>Mission events</h1><p>The events a trigger can be set to. Triggers cannot make up events of their own.</p>${eventsTableHtml(MISSION_EVENT_TABLE)}` },
+  { id: 'mission/index', title: 'All calls', section: MISSION_SECTION, render: () => apiIndexHtml(MISSION_API, 'mission/api', 'All mission calls') },
+  ...missionApiPages,
+  {
+    id: 'mission/constants',
+    title: 'Constants',
+    section: MISSION_SECTION,
+    render: () => `<h1>Mission constants</h1><p>Besides the names from the level (see Writing triggers), these are always there.</p>${constantsTableHtml(MISSION_CONSTANT_DOCS)}`,
+  },
+];
+
 const manual: Page[] = MANUAL.map((p) => ({ ...p, section: 'Manual' }));
-const pages = [...manual, ...guides, ...reference];
+const pages = [...manual, ...guides, ...reference, ...missionPages];
 
 function renderNav(active: string, filter: string): void {
   const nav = document.getElementById('nav')!;

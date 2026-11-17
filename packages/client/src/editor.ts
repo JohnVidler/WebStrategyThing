@@ -23,23 +23,22 @@ import {
 } from '@codemirror/view';
 import {
   compileDoc,
-  BLOCKS,
-  EVENT_BY_NAME,
-  EVENTS,
-  FLOW_HOST,
   callSignature,
   callSyntax,
+  hostBlocks,
+  hostEvents,
   resolveSweep,
-  SCRIPT_CONSTANT_DOCS,
-  UNIT_API,
   type BlueprintStats,
+  type BuiltinSig,
   type EventDef,
+  type EventTable,
+  type FlowHost,
 } from '@wst/engine';
 import { tags as t } from '@lezer/highlight';
 import type { FlowDocument } from './flow/FlowDocument';
 
-const BUILTINS = new Map(UNIT_API.map((b) => [b.name, b]));
-const CONSTANT_DOCS = new Map(SCRIPT_CONSTANT_DOCS.map(([name, value, doc]) => [name, { value, doc }]));
+/** Names, values and one-line docs of the constants a script may use (the host's own, plus whatever the document adds). */
+export type ConstantDocs = readonly (readonly [string, number, string])[];
 
 const highlight = HighlightStyle.define([
   { tag: t.keyword, color: '#c792ea' },
@@ -90,8 +89,7 @@ const KIND_LABEL = { query: 'query', action: 'action', config: 'runtime setting'
 /** Written form of a call: runtime settings live in the `config` namespace. */
 const callName = callSyntax;
 
-function builtinDoc(name: string): string {
-  const b = BUILTINS.get(name)!;
+function builtinDoc(b: BuiltinSig): string {
   const sig = callSignature(b);
   return `<code>${sig}</code> · ${KIND_LABEL[b.kind]}${b.cost ? ` · +${b.cost} cycles` : ''}<br>${escapeHtml(b.doc ?? '')}`;
 }
@@ -110,11 +108,11 @@ export type Place =
   | { kind: 'event' }
   | { kind: 'code' };
 
-export function placeAt(before: string): Place {
+export function placeAt(before: string, events: EventTable): Place {
   // Inside the settings object of an on(Event, { ... block.
   const cfg = /\bon\(\s*([A-Za-z]+)\s*,\s*\{[^{}()]*$/.exec(before);
   if (cfg) {
-    const event = EVENT_BY_NAME.get(cfg[1]);
+    const event = events.byName.get(cfg[1]);
     if (event) return { kind: 'config', event };
   }
   if (/\bon\(\s*[A-Za-z]*$/.test(before)) return { kind: 'event' };
@@ -139,14 +137,17 @@ function blockSnippet(def: EventDef): Completion {
   });
 }
 
-/** Builtins, constants, events, snippets and the program's own variables. */
-function completions(context: CompletionContext) {
-  const word = context.matchBefore(/[A-Za-z_][A-Za-z0-9_.]*/);
-  if (!word || (word.from === word.to && !context.explicit)) return null;
-  const place = placeAt(context.state.sliceDoc(0, context.pos));
+/**
+ * What can be typed at the cursor, for one host: its calls, constants, events and blocks and nothing of any other
+ * host's. `before` is the text up to the cursor, `word` what is being typed. Exported for tests.
+ */
+export function completionOptions(host: FlowHost, constants: ConstantDocs, before: string, text: string, word: string): Completion[] {
+  const events = hostEvents(host);
+  const place = placeAt(before, events);
+  const constantOptions = (): Completion[] => constants.map(([name, value, doc]) => ({ label: name, type: 'constant', detail: String(value), info: doc }));
 
   if (place.kind === 'config') {
-    const options: Completion[] = [
+    return [
       ...place.event.config.map((f) => ({
         label: f.name,
         type: 'property',
@@ -154,69 +155,79 @@ function completions(context: CompletionContext) {
         info: f.doc,
         apply: `${f.name}: `,
       })),
-      ...SCRIPT_CONSTANT_DOCS.map(([name, value, doc]) => ({ label: name, type: 'constant', detail: String(value), info: doc })),
+      ...constantOptions(),
     ];
-    return { from: word.from, options, validFor: /^[A-Za-z0-9_]*$/ };
   }
   if (place.kind === 'event') {
-    return {
-      from: word.from,
-      options: EVENTS.map((e) => ({ label: e.name, type: 'keyword', detail: e.params.length ? `(${e.params.join(', ')})` : '', info: () => docNode(eventDoc(e)) })),
-      validFor: /^[A-Za-z0-9_]*$/,
-    };
+    return events.defs.map((e) => ({ label: e.name, type: 'keyword', detail: e.params.length ? `(${e.params.join(', ')})` : '', info: () => docNode(eventDoc(e)) }));
   }
 
-  const text = context.state.doc.toString();
   const vars = new Set<string>();
   for (const m of text.matchAll(/\blet\s+([A-Za-z_][A-Za-z0-9_]*)/g)) vars.add(m[1]);
   const locals = new Set<string>();
   for (const m of text.matchAll(/\bconst\s+([A-Za-z_][A-Za-z0-9_]*)/g)) locals.add(m[1]);
   for (const m of text.matchAll(/=>|\(([^()]*)\)\s*=>/g)) for (const p of (m[1] ?? '').split(',')) if (p.trim()) locals.add(p.trim());
 
-  const onConfig = word.text.startsWith('config.');
-  const options: Completion[] = [
-    ...UNIT_API.filter((b) => (onConfig ? b.kind === 'config' : true)).map((b) => ({
+  const onConfig = word.startsWith('config.');
+  return [
+    ...host.api.filter((b) => (onConfig ? b.kind === 'config' : true)).map((b) => ({
       label: callName(b),
       type: b.kind === 'query' ? 'function' : b.kind === 'action' ? 'method' : 'property',
       detail: `(${(b.args ?? []).join(', ')}) ${KIND_LABEL[b.kind]}`,
-      info: () => docNode(builtinDoc(b.name)),
+      info: () => docNode(builtinDoc(b)),
       apply: b.prop ? callName(b) : `${callName(b)}(`,
       boost: b.kind === 'config' ? -1 : 0,
     })),
-    ...SCRIPT_CONSTANT_DOCS.map(([name, value, doc]) => ({ label: name, type: 'constant', detail: String(value), info: doc })),
-    ...EVENTS.map(blockSnippet),
-    ...BLOCKS.map((b) => snippetCompletion(`use(${b.name}${b.settings.length ? ', { ${} }' : ''});`, { label: `use ${b.name}`, type: 'class', detail: `block · ${b.group}`, info: b.doc })),
+    ...constantOptions(),
+    ...events.defs.map(blockSnippet),
+    ...hostBlocks(host).defs.map((b) => snippetCompletion(`use(${b.name}${b.settings.length ? ', { ${} }' : ''});`, { label: `use ${b.name}`, type: 'class', detail: `block · ${b.group}`, info: b.doc })),
     ...KEYWORD_SNIPPETS,
     ...[...vars].map((v) => ({ label: v, type: 'variable', detail: 'variable' })),
     ...[...locals].map((v) => ({ label: v, type: 'variable', detail: 'event parameter or result' })),
   ];
-  return { from: word.from, options, validFor: /^[A-Za-z0-9_.]*$/ };
 }
 
-/** Docs on hover for built-in calls, constants and event names. */
-const hoverDocs = hoverTooltip((view, pos) => {
-  const line = view.state.doc.lineAt(pos);
-  const text = line.text;
-  let start = pos - line.from;
-  let end = start;
-  while (start > 0 && /\w/.test(text[start - 1])) start--;
-  while (end < text.length && /\w/.test(text[end])) end++;
-  const word = text.slice(start, end);
-  let html: string | undefined;
-  const event = EVENT_BY_NAME.get(word);
-  if (event && /\bon\(\s*$/.test(text.slice(0, start))) html = eventDoc(event);
-  else if (BUILTINS.has(word)) html = builtinDoc(word);
-  else if (CONSTANT_DOCS.has(word)) html = `<code>${word} = ${CONSTANT_DOCS.get(word)!.value}</code><br>${escapeHtml(CONSTANT_DOCS.get(word)!.doc)}`;
-  if (!html) return null;
-  const content = html;
-  return { pos: line.from + start, end: line.from + end, above: true, create: () => ({ dom: docNode(content) }) };
-});
+function completionSource(host: FlowHost, ctx: EditorContext) {
+  return (context: CompletionContext) => {
+    const word = context.matchBefore(/[A-Za-z_][A-Za-z0-9_.]*/);
+    if (!word || (word.from === word.to && !context.explicit)) return null;
+    const before = context.state.sliceDoc(0, context.pos);
+    const place = placeAt(before, hostEvents(host));
+    const options = completionOptions(host, ctx.constants(), before, context.state.doc.toString(), word.text);
+    return { from: word.from, options, validFor: place.kind === 'code' ? /^[A-Za-z0-9_.]*$/ : /^[A-Za-z0-9_]*$/ };
+  };
+}
+
+/** Docs on hover for the host's calls, constants and event names. */
+function hoverDocsFor(host: FlowHost, ctx: EditorContext) {
+  return hoverTooltip((view, pos) => {
+    const line = view.state.doc.lineAt(pos);
+    const text = line.text;
+    let start = pos - line.from;
+    let end = start;
+    while (start > 0 && /\w/.test(text[start - 1])) start--;
+    while (end < text.length && /\w/.test(text[end])) end++;
+    const word = text.slice(start, end);
+    let html: string | undefined;
+    const event = hostEvents(host).byName.get(word);
+    const builtin = host.api.find((b) => b.name === word);
+    const constant = ctx.constants().find(([name]) => name === word);
+    if (event && /\bon\(\s*$/.test(text.slice(0, start))) html = eventDoc(event);
+    else if (builtin) html = builtinDoc(builtin);
+    else if (constant) html = `<code>${word} = ${constant[1]}</code><br>${escapeHtml(constant[2])}`;
+    if (!html) return null;
+    const content = html;
+    return { pos: line.from + start, end: line.from + end, above: true, create: () => ({ dom: docNode(content) }) };
+  });
+}
 
 // --- diagnostics -------------------------------------------------------------------------
 
 export interface EditorContext {
-  /** Stats of the class being edited (undefined: invalid design). */
+  /** Stats of the class being edited (undefined: invalid design, or a script that has no hardware, like a level's triggers). */
   stats(): BlueprintStats | undefined;
+  /** The constants the script may use, with their values and docs. Read on every completion, so a level can add its own names. */
+  constants(): ConstantDocs;
 }
 
 export interface Problem {
@@ -252,9 +263,10 @@ export function problemsOf(doc: FlowDocument, stats: BlueprintStats | undefined)
   }
   // What the installed sensor cannot do is clamped when the program runs; say so where it is written.
   try {
-    const program = compileDoc(doc.doc, FLOW_HOST, '');
+    const program = compileDoc(doc.doc, doc.host, '');
+    const detected = hostEvents(doc.host).byName.get('Detected');
     const at = [...text.matchAll(/\bon\(\s*Detected\b/g)].map((m) => m.index ?? 0);
-    program.byEvent[EVENT_BY_NAME.get('Detected')!.id]?.forEach((h, i) => {
+    if (detected) program.byEvent[detected.id]?.forEach((h, i) => {
       for (const note of resolveSweep(program.handlers[h], stats).notes) {
         const from = at[i] ?? 0;
         out.push({ from, to: text.indexOf('\n', from) >= 0 ? text.indexOf('\n', from) : text.length, severity: 'warning', message: note });
@@ -301,13 +313,13 @@ export function createTextView(parent: HTMLElement, doc: FlowDocument, ctx: Edit
         indentOnInput(),
         bracketMatching(),
         closeBrackets(),
-        autocompletion({ override: [completions] }),
+        autocompletion({ override: [completionSource(doc.host, ctx)] }),
         highlightActiveLine(),
         javascript({ typescript: true }),
         syntaxHighlighting(highlight),
         programLinter(doc, ctx),
         lintGutter(),
-        hoverDocs,
+        hoverDocsFor(doc.host, ctx),
         EditorState.tabSize.of(2),
         keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, ...completionKeymap, indentWithTab]),
         EditorView.updateListener.of((u) => {

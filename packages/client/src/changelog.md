@@ -6,8 +6,9 @@
 # Other lines starting with # and blank lines are ignored.
 
 ## 2026-11-17
-### A crusted-over look for lava
-Deep lava now wears a cooled, cracked crust: ragged dark plates with glowing seams, thickest in the deepest pools and absent in the shallows, in place of the old round dark patches.
+### Design in peace, and a crusted-over look for lava
+In Single Player and campaign levels the game now waits while the Designer is open, so you can build and reprogram units without the clock running. Deep lava also wears a cooled, cracked crust: ragged dark plates with glowing seams, thickest in the deepest pools and absent in the shallows.
+- The game pauses while the Designer is open in Single Player and campaigns, and carries on when you close it. Multiplayer matches keep running as before.
 - Deeper lava is covered in rocky crust plates with glowing cracks between them.
 - Where lava meets water, fresh dark rock now forms along the line, with jagged chunks and a few glowing cracks.
 

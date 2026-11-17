@@ -1,4 +1,4 @@
-import { deriveStats, isDroneDesign, NEW_CLASS_TEXT, type BlueprintStats } from '@wst/engine';
+import { deriveStats, isDroneDesign, NEW_CLASS_TEXT, PARTS, type BlueprintStats } from '@wst/engine';
 import type { Draft } from '../flow/FlowDocument';
 import { placeMusic } from '../music';
 import type { ClientState } from '../state';
@@ -6,7 +6,7 @@ import { isShown, setShown } from '../transition';
 import { CodeTab } from './CodeTab';
 import { ClassLibrary } from './ClassLibrary';
 import { DesignTab } from './DesignTab';
-import { ProgramHistory, type DesignerActions, type DesignerModel } from './shared';
+import { LOCK_BADGE, partAllowed, ProgramHistory, type DesignerActions, type DesignerModel } from './shared';
 
 type TabName = 'design' | 'code';
 const TAB_KEY = 'wst-designer-tab';
@@ -86,6 +86,7 @@ export class Designer implements DesignerModel {
         </div>
         <div class="designer-centre" data-role="context"></div>
         <div class="designer-right">
+          <span class="designer-paused" data-role="paused" role="status" hidden>Game paused while you design</span>
           <span data-role="meta"></span>
           <span class="designer-music"></span>
           <details class="designer-files" data-role="files" hidden>
@@ -187,10 +188,19 @@ export class Designer implements DesignerModel {
 
   /** Called when the overlay goes from open to closed, by whatever means. */
   onClose?: () => void;
+  /** Called whenever the overlay opens or closes (the server pauses a single-player match while it is open). */
+  onToggle?: (open: boolean) => void;
+
+  /** Shows the quiet pause label: the server says the game is waiting for the designer. */
+  setGamePaused(paused: boolean): void {
+    const label = this.root.querySelector<HTMLElement>('[data-role="paused"]');
+    if (label) label.hidden = !paused;
+  }
 
   toggle(open: boolean): void {
     const wasOpen = this.isOpen;
     setShown(this.root, open);
+    if (wasOpen !== open) this.onToggle?.(open);
     // The music widget lives in the top bar while the designer covers the page.
     placeMusic(open ? this.root.querySelector<HTMLElement>('.designer-music') : null);
     if (wasOpen && !open) {
@@ -301,14 +311,35 @@ export class Designer implements DesignerModel {
     const drone = isDroneDesign(parts);
     for (const btn of this.tabButtons) if (btn.dataset.tab === 'code') btn.hidden = drone;
     if (drone && this.tab === 'code') this.setTab('design');
+    // What the mission lets the player change of a class it gave them (the server enforces the same; this only hides the controls).
+    const designLocked = bp?.origin === 'level' && (bp.lock === 'design' || bp.lock === 'both');
+    const scriptLocked = bp?.origin === 'level' && (bp.lock === 'script' || bp.lock === 'both');
     this.createBtn.hidden = !editable;
-    this.uploadBtn.hidden = editable;
+    this.uploadBtn.hidden = editable || scriptLocked;
     this.copyBtn.hidden = editable;
-    this.retireBtn.hidden = editable;
+    this.retireBtn.hidden = editable || designLocked || bp?.required === true || bp?.barred === true;
     this.retireBtn.textContent = bp?.retired ? 'Restore class' : 'Retire class';
+    this.applyScriptLock(scriptLocked ? bp : undefined);
     this.designTab.render();
     this.renderChip();
     this.codeTab.refresh();
+  }
+
+  /** A program the mission fixes is shown but cannot be edited: the code panel stops taking input and says why. */
+  private applyScriptLock(bp: { name: string; lock?: 'design' | 'script' | 'both' } | undefined): void {
+    const panel = this.codeTab.panel;
+    panel.classList.toggle('script-locked', bp !== undefined);
+    panel.querySelectorAll('.cm-content').forEach((el) => el.setAttribute('contenteditable', bp ? 'false' : 'true'));
+    let note = panel.querySelector<HTMLElement>('.lock-note');
+    if (bp && !note) {
+      note = document.createElement('div');
+      note.className = 'lock-note';
+      panel.prepend(note);
+    }
+    if (note) {
+      note.hidden = bp === undefined;
+      note.textContent = bp ? `${LOCK_BADGE[bp.lock ?? 'script'].title} (${bp.name})` : '';
+    }
   }
 
   /** The class named in the top bar; clicking it returns to the library. */
@@ -371,6 +402,11 @@ export class Designer implements DesignerModel {
       source = this.codeTab.programSource();
     } catch (err) {
       this.showResult(`Fix the program first: ${(err as Error).message}`, false);
+      return;
+    }
+    const banned = this.draft.filter((id) => !partAllowed(this.state, id));
+    if (banned.length) {
+      this.showResult(`Not available in this mission: ${banned.map((id) => PARTS[id]?.name ?? id).join(', ')}.`, false);
       return;
     }
     const name = this.draftName.trim() || 'Unnamed';

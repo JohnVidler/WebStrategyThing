@@ -263,7 +263,7 @@ function placeOutposts(sim: Simulation, c: Corner, count: number): void {
 }
 
 export function defineClass(sim: Simulation, owner: number, c: ClassTemplate): Blueprint {
-  const bp = sim.blueprints.define(owner, c.name, c.parts);
+  const bp = sim.blueprints.define(owner, c.name, c.parts, { exempt: true });
   if (c.program) sim.setProgram(bp.id, c.program);
   return bp;
 }

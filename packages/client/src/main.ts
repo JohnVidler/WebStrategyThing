@@ -13,12 +13,14 @@ import { getPlayerName, getSavedPlayerName } from './playerName';
 import { randomHex } from './random';
 import { Renderer } from './renderer';
 import { ObjectivesPanel } from './objectivesPanel';
+import { SceneView } from './sceneView';
 import { playSound, sound } from './sound';
+import { readPois } from './poi';
 import { ClientState } from './state';
 import { showToast } from './toast';
 import { Ui } from './ui';
 import { briefingUrl, fetchCampaigns, startCampaignLevel } from './campaignMenu';
-import { fetchRoom } from './roomApi';
+import { createRoom, fetchRoom, roomUrl } from './roomApi';
 import { completeLevel } from './campaignProgress';
 import { hideDropIntro, setDropCaption, showDropIntro } from './dropIntro';
 import { initSettings } from './settings';
@@ -32,6 +34,16 @@ async function main(): Promise<void> {
   initSettings();
   // Level editor (dev builds only): `?editor` replaces the game page with the editor; `?editor=<campaign>/<level>` is accepted too. The branch is a build-time constant, so other builds drop the editor module.
   if (__WST_DEV_TOOLS__ && new URLSearchParams(location.search).has('editor')) return import('./leveleditor/editor').then(({ openLevelEditor }) => openLevelEditor(`${location.origin}/api/v1`, new URLSearchParams(location.search).get('editor') ?? '')).then(() => undefined);
+  // Level editor play-test (dev builds only): `?mode=campaign&test=<id>` opens a campaign room from the editor's temporary level and moves on to it.
+  const testId = __WST_DEV_TOOLS__ ? new URLSearchParams(location.search).get('test') : null;
+  if (testId) {
+    try {
+      location.replace(roomUrl(await createRoom(`${location.origin}/api/v1`, { mode: 'campaign', campaign: 'test', level: testId, index: 0 })));
+    } catch (err) {
+      document.body.textContent = `The test level could not be started: ${(err as Error).message} Press Test in the editor again.`;
+    }
+    return;
+  }
   // index.html paints this cover in advance (dark, with the same box), so the page never flashes white; the screen takes it over
   // here and keeps it going: real steps as they finish, flavour text between them, then it fades once the page is ready.
   const connecting = new ConnectingScreen(document.getElementById('connecting')!);
@@ -131,7 +143,8 @@ async function main(): Promise<void> {
     requestCpuProfile: (unit) => send({ t: 'cpuProfile', unit }),
   });
   // Designs and scripts persist in this browser and can be downloaded, uploaded or reset.
-  const designs = new DesignStore(state, { send, notify: (text, ok) => ui.showResult(text, ok) });
+  // A campaign match holds only the classes its level allows, so it never writes over the saved set (EDITOR_PLAN Challenge 15).
+  const designs = new DesignStore(state, { send, notify: (text, ok) => ui.showResult(text, ok) }, mode !== 'campaign');
   const fileInput = document.getElementById('designs-file') as HTMLInputElement;
   document.getElementById('designs-download')!.onclick = () => designs.download();
   document.getElementById('designs-upload')!.onclick = () => fileInput.click();
@@ -175,7 +188,10 @@ async function main(): Promise<void> {
           iconFor: (blueprint) => renderer.iconFor(state.blueprints.get(blueprint)!),
         })),
     );
-    (await loading).toggle(true);
+    const d = await loading;
+    d.onToggle ??= (open) => send({ t: 'designing', on: open });
+    if (state.inputLocked) return; // a cutscene or drop-in holds input: the two pauses never overlap
+    d.toggle(true);
   };
   document.getElementById('designer-open')!.onclick = () => void openDesigner();
   window.addEventListener('keydown', (ev) => {
@@ -241,6 +257,14 @@ async function main(): Promise<void> {
 
   // Mission objectives (campaign levels only): hidden until the server sends a `missionState` with a visible objective.
   const objectives = new ObjectivesPanel(document.getElementById('map')!, (tag) => playSound(tag));
+  // Mission cutscenes: bars, dialogue, fades, the camera cues and Skip; it only shows what the server's `missionState` and `cue` messages say.
+  const scene = new SceneView(document.body, {
+    skip: () => send({ t: 'skipScene' }),
+    camera: (x, y, zoom, ms) => renderer.sceneCamera(x, y, zoom, ms),
+    releaseCamera: () => renderer.releaseSceneCamera(),
+    setLocked: (on) => (state.sceneOn = on),
+    tickRate: () => state.tickRate,
+  });
 
   // Dev Options: only in a client built with WST_DEV_TOOLS=1. The condition is a build-time constant, so any other build drops the branch and the module.
   let devTools: DevTools | undefined;
@@ -257,10 +281,12 @@ async function main(): Promise<void> {
         state.myId = msg.playerId;
         state.resetSession();
         objectives.reset();
+        scene.reset();
         devTools?.setMission(undefined);
         hideDropIntro();
         state.seed = msg.seed;
         state.setClimate(msg.climate);
+        state.partLimits = msg.limits && { ...(msg.limits.chassis && { chassis: new Set(msg.limits.chassis) }), ...(msg.limits.modules && { modules: new Set(msg.limits.modules) }) };
         state.tickRate = msg.tickRate;
         state.terrain = Terrain.decode(msg.width, msg.height, msg.terrain);
         state.fog = msg.fog;
@@ -317,6 +343,7 @@ async function main(): Promise<void> {
         break;
       case 'pause':
         // A match waiting for another player offers the invite link again.
+        designer?.setGamePaused(msg.designing === true);
         ui.showPause(msg.reasons, msg.away, msg.reasons.some((reason) => reason.includes('Waiting for another player')) ? location.href : undefined);
         break;
       case 'lobby':
@@ -378,7 +405,12 @@ async function main(): Promise<void> {
       }
       case 'missionState':
         objectives.update(msg.objectives);
+        state.pois = readPois(msg.pois);
+        scene.update(msg);
         devTools?.setMission(msg);
+        break;
+      case 'cue':
+        scene.cue(msg.cue);
         break;
       case 'devNote':
         devTools?.note(msg.text, msg.ok);
@@ -408,6 +440,8 @@ async function main(): Promise<void> {
     open: () => {
       ui.setStatus('connected');
       connecting.step(STAGE.link);
+      // A reconnect clears the flag on the server: say again that the Designer is open.
+      if (designer?.isOpen) send({ t: 'designing', on: true });
     },
     close: (retrying) => {
       if (retrying) connecting.retrying('Server not answering, retrying');

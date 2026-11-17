@@ -107,6 +107,8 @@ interface Player extends Side {
   spectating: boolean;
   /** Messages queued for the next tick. */
   queued: number;
+  /** Has the Designer open in a single-player room: the game waits (M3d). Cleared when the socket closes. */
+  designing?: boolean;
 }
 
 export interface MatchOptions {
@@ -173,6 +175,8 @@ export class Match {
   private lastScoreboard = '';
   /** The mission's objective list as last sent (`MissionDirector.revision`). */
   private missionRevision = 0;
+  /** The scene state as last sent (`MissionDirector.sceneRevision`). */
+  private sceneRevision = 0;
   /** Disconnected players who may still reconnect, by token. */
   private readonly away = new Map<string, { player: Player; since: number }>();
   private over = false;
@@ -434,13 +438,18 @@ export class Match {
       height,
       seed,
       ...(this.map.climate && { climate: this.map.climate }),
+      ...(this.levelRoom?.doc.limits && (this.levelRoom.doc.limits.chassis || this.levelRoom.doc.limits.modules) && { limits: { ...(this.levelRoom.doc.limits.chassis && { chassis: this.levelRoom.doc.limits.chassis }), ...(this.levelRoom.doc.limits.modules && { modules: this.levelRoom.doc.limits.modules }) } }),
       terrain: this.sim.terrain.encode(),
       fog: this.fog && !player.spectating,
       lobby: !this.started,
       spectating: player.spectating,
     });
     if (!this.started) this.send(player, this.lobbyMessage());
-    if (this.levelRoom && (this.levelRoom.director.objectives.length || (this.devTools && this.levelRoom.director.triggers.length))) this.send(player, this.missionMessage(this.levelRoom.director));
+    if (this.levelRoom && (this.levelRoom.director.objectives.length || this.levelRoom.director.scene || this.levelRoom.director.pois.length || (this.devTools && this.levelRoom.director.triggers.length))) {
+      // Whole, so a refresh in the middle of a scene recovers it: the scene, then what is on show in it.
+      this.send(player, this.missionMessage(this.levelRoom.director));
+      for (const cue of this.levelRoom.director.activeCues()) this.send(player, { t: 'cue', cue });
+    }
     if (this.sim.devSun >= 0 || this.sim.devWind >= 0 || this.sim.devSky >= 0 || this.sim.weather.intensity < 100 || this.sim.weather.changeTicks >= 0) this.send(player, { t: 'weather', sun: this.sim.devSun, wind: this.sim.devWind, sky: this.sim.devSky, intensity: this.sim.weather.intensity, change: this.sim.weather.changeTicks < 0 ? -1 : this.sim.weather.changeTicks / TICK_RATE });
     this.send(player, { t: 'blueprints', list: this.sim.blueprints.all().map(toInfo) });
     this.send(player, this.pauseMessage());
@@ -476,6 +485,7 @@ export class Match {
     const player = this.players.get(socket);
     if (!player) return;
     this.players.delete(socket);
+    player.designing = false;
     // Nobody is kept waiting for a lobby member or a defeated player: there is no base to hold.
     if (player.token && this.started && !player.defeated) this.away.set(player.token, { player, since: Date.now() });
     else this.pending.push({ kind: 'leave', player });
@@ -538,6 +548,8 @@ export class Match {
     if (!player) return;
     if (msg.t === 'resign') this.resign(player);
     else if (msg.t === 'forfeit') this.forfeit(player);
+    // Quiet pause: only a single-player room honours it, and it takes effect at once.
+    else if (msg.t === 'designing') player.designing = this.single && this.players.size === 1 && msg.on;
     else if (msg.t === 'leave') this.leaveForGood(player);
     else if (player.queued < MAX_QUEUED_PER_PLAYER) {
       player.queued++;
@@ -553,11 +565,14 @@ export class Match {
     }
     // Commands still apply while paused (a new player's base appears), but time stands still.
     const reasons = this.pauseReasons;
-    const paused = reasons.length > 0;
+    const paused = reasons.length > 0 || this.designPaused;
     this.reportPause(reasons);
     if (!paused) {
-      for (const bot of this.allBots) bot.controller?.step();
-      this.sim.step();
+      // A pausing scene holds the world and the bots still; the mission director still runs, on its own clock.
+      if (!this.levelRoom?.director.scenePaused) {
+        for (const bot of this.allBots) bot.controller?.step();
+        this.sim.step();
+      }
       this.stepMission();
     }
     // Without fog: one encode, broadcast to everyone. With fog: one per client, filtered to what it sees.
@@ -608,22 +623,29 @@ export class Match {
   private stepMission(): void {
     const director = this.levelRoom?.director;
     if (!director) return;
+    director.fog = this.fog;
     director.step();
     if (director.created.length) this.broadcast({ t: 'blueprints', list: director.created.splice(0).map(toInfo) });
     if (director.weatherChanged) {
       director.weatherChanged = false;
       this.broadcast({ t: 'weather', sun: this.sim.devSun, wind: this.sim.devWind, sky: this.sim.devSky, intensity: this.sim.weather.intensity, change: -1 });
     }
-    if (director.revision !== this.missionRevision) {
+    if (director.revision !== this.missionRevision || director.sceneRevision !== this.sceneRevision) {
       this.missionRevision = director.revision;
+      this.sceneRevision = director.sceneRevision;
       this.broadcast(this.missionMessage(director));
     }
+    for (const cue of director.cues.splice(0)) this.broadcast({ t: 'cue', cue });
   }
 
   private missionMessage(director: MissionDirector): ServerMessage {
     const objectives = director.objectives.map((o) => ({ key: o.key, text: o.text, state: o.state }));
+    const scene = {
+      ...(director.scene ? { scene: director.scene, ...(director.skipping ? { skipping: true } : {}) } : {}),
+      ...(director.pois.length ? { pois: director.pois.map((p) => ({ id: p.id, x: p.x, y: p.y })) } : {}),
+    };
     // Trigger names are for the Dev Options Mission tab: only a server started with dev tools sends them.
-    return this.devTools ? { t: 'missionState', objectives, triggers: director.triggers.map((t) => t.name) } : { t: 'missionState', objectives };
+    return this.devTools ? { t: 'missionState', objectives, triggers: director.triggers.map((t) => t.name), ...scene } : { t: 'missionState', objectives, ...scene };
   }
 
   /** Why the game is stopped, if it is: it needs two connected players and nobody missing. */
@@ -637,10 +659,18 @@ export class Match {
     return reasons;
   }
 
+  /** The one human of a single-player room has the Designer open: time stands still, with no pause notice. */
+  get designPaused(): boolean {
+    if (!this.started || !this.single) return false;
+    for (const p of this.players.values()) if (p.designing) return true;
+    return false;
+  }
+
   private pauseMessage(): Extract<ServerMessage, { t: 'pause' }> {
     return {
       t: 'pause',
       reasons: this.pauseReasons,
+      ...(this.designPaused ? { designing: true } : {}),
       away: [...this.away.values()].map(({ player, since }) => ({
         name: player.name,
         remainingMs: Math.max(0, RECONNECT_GRACE_MS - (Date.now() - since)),
@@ -766,6 +796,7 @@ export class Match {
     const message = this.pauseMessage();
     const key = JSON.stringify({
       reasons,
+      designing: message.designing === true,
       away: message.away.map(({ name, remainingMs }) => [name, Math.ceil(remainingMs / 1000)]),
     });
     if (key === this.lastPause) return;
@@ -1006,7 +1037,7 @@ export class Match {
     // Spectators only watch, and nothing can be ordered before the match starts.
     if (!messageAllowed(phase, msg.t)) return;
     // While the pod is coming down and unloading there is nothing to command yet.
-    if (phase === 'playing' && DROP_LOCKED.has(msg.t) && dropOf(this.sim, player.id)) return;
+    if (phase === 'playing' && DROP_LOCKED.has(msg.t) && (dropOf(this.sim, player.id) || this.levelRoom?.director.scene)) return;
     switch (msg.t) {
       case 'startGame':
         if (!this.started && this.host === player && this.players.size >= this.minPlayers && (!this.chosenBots || this.opposed())) this.startMatch();
@@ -1017,6 +1048,9 @@ export class Match {
           player.spectating = true;
           this.sendWelcome(player);
         }
+        return;
+      case 'skipScene':
+        this.levelRoom?.director.skipScene();
         return;
       case 'setName':
         player.name = cleanName(msg.name) || `Player ${player.id}`;
@@ -1033,6 +1067,10 @@ export class Match {
       case 'defineBlueprint': {
         if (this.sim.blueprints.ownedBy(player.id).filter((b) => !b.retired).length >= MAX_CLASSES_PER_PLAYER) {
           throw new CommandError(`At most ${MAX_CLASSES_PER_PLAYER} classes per player`);
+        }
+        // A class the level locked the design of cannot be replaced by a design of the same name.
+        if (this.sim.blueprints.ownedBy(player.id).some((b) => b.origin === 'level' && !b.retired && b.name === msg.name && (b.lock === 'design' || b.lock === 'both'))) {
+          throw new CommandError(`${msg.name} is locked in this mission`);
         }
         this.announce(player, [this.sim.blueprints.define(player.id, msg.name, msg.parts)]);
         return;
@@ -1061,6 +1099,10 @@ export class Match {
       case 'setProgram': {
         const bp = this.sim.blueprints.get(msg.blueprint);
         if (!bp || bp.owner !== player.id) throw new CommandError('Not your class');
+        if (bp.lock === 'script' || bp.lock === 'both') {
+          this.send(player, { t: 'programResult', blueprint: msg.blueprint, ok: false, error: `The program of ${bp.name} is locked in this mission` });
+          return;
+        }
         try {
           this.sim.setProgram(msg.blueprint, msg.source);
           this.send(player, { t: 'programResult', blueprint: msg.blueprint, ok: true });
@@ -1296,6 +1338,27 @@ export class Match {
       case 'defeat':
         this.defeat(player);
         return;
+      case 'missionScene': {
+        const director = this.levelRoom?.director;
+        const done = director ? (cmd.action === 'skip' ? director.skipScene() : director.forceEndScene()) : false;
+        note(done ? (cmd.action === 'skip' ? 'The scene is being skipped.' : 'The scene was ended.') : director ? 'No scene is on.' : 'This match has no mission script (only campaign levels do).', done);
+        return;
+      }
+      case 'missionPoi': {
+        const director = this.levelRoom?.director;
+        if (!director) {
+          note('This match has no mission script (only campaign levels do).', false);
+          return;
+        }
+        if (cmd.action === 'clear') {
+          const n = director.clearPoi(-1);
+          note(`Cleared ${n} point${n === 1 ? '' : 's'} of interest.`);
+        } else {
+          const id = director.addPoiAt(cmd.x, cmd.y);
+          note(id ? 'Point of interest placed.' : 'Too many points of interest (16).', id > 0);
+        }
+        return;
+      }
       case 'missionFire':
       case 'missionObjective':
       case 'missionImmune': {

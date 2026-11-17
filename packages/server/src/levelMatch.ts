@@ -1,5 +1,6 @@
 import {
   adoptAi,
+  applyStarterLimits,
   BASE_ANCHOR,
   createLevelMatch,
   defineClassOnce,
@@ -87,16 +88,18 @@ const classesOf = (room: LevelRoom, owner: number): Blueprint[] => room.build.si
 export function setUpHuman(room: LevelRoom): { classes: Blueprint[]; plan?: DropPlan } {
   const { sim } = room.build;
   const { start, matter } = room.human;
+  // The level's starter limit retires (and bars) the starter classes it does not list; they are still announced, as retired.
+  const withLimits = (classes: Blueprint[]): Blueprint[] => [...new Set([...classes, ...applyStarterLimits(sim, room.doc, HUMAN_OWNER)])];
   if (start.type === 'drop') {
     const { plan } = scheduleDropAt(sim, HUMAN_OWNER, start.x, start.y);
-    return { classes: classesOf(room, HUMAN_OWNER), plan };
+    return { classes: withLimits(classesOf(room, HUMAN_OWNER)), plan };
   }
   if (start.type === 'base') {
     setUpPlayer(sim, HUMAN_OWNER, { flipX: false, flipY: false, offsetX: start.x - BASE_ANCHOR.x, offsetY: start.y - BASE_ANCHOR.y }, matter);
   } else {
     for (const c of [...STARTER_CLASSES, ...DRONE_PRESETS]) defineClassOnce(sim, HUMAN_OWNER, c);
   }
-  return { classes: classesOf(room, HUMAN_OWNER) };
+  return { classes: withLimits(classesOf(room, HUMAN_OWNER)) };
 }
 
 /** Where an enemy of `of` is thought to be before anyone has seen it: the start tile it was given, else the middle of what it has placed. */

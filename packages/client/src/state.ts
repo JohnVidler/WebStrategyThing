@@ -1,5 +1,6 @@
 import { CombatLog } from './combatFocus';
 import type { DropState } from './dropPod';
+import type { Poi } from './poi';
 import {
   BlueprintRegistry,
   Caps,
@@ -91,8 +92,14 @@ export class ClientState {
   drop: DropState | null = null;
   /** The pod is still landing and unloading: the player cannot select, order or place yet. */
   get inputLocked(): boolean {
-    return this.drop !== null && this.tick < this.drop.unlock;
+    return this.sceneOn || (this.drop !== null && this.tick < this.drop.unlock);
   }
+  /** A mission cutscene is on (`sceneView.ts` sets it from `missionState`): orders and the interface are locked. */
+  sceneOn = false;
+  /** The level's part limits for the player (a campaign mission); undefined means every part. Set from `welcome`. */
+  partLimits: { readonly chassis?: ReadonlySet<string>; readonly modules?: ReadonlySet<string> } | undefined;
+  /** Points of interest the mission marked (`missionState`): drawn above the fog until the server says they are gone. */
+  pois: readonly Poi[] = [];
   /** Own units' task queues: entity -> [type, x, y, targetEntity, ...]. */
   readonly tasks = new Map<number, number[]>();
   /** The last two CPU profile answers per own unit (cumulative counters at a server tick), so the panel can show rates. */
@@ -418,6 +425,7 @@ export class ClientState {
   /** Called on every (re)welcome: owner-only data is about to be resent. */
   resetSession(): void {
     this.drop = null;
+    this.sceneOn = false;
     this.tasks.clear();
     this.cpuProfiles.clear();
     this.controlValues.clear();

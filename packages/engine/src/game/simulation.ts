@@ -199,15 +199,22 @@ export function loadDesignsInto(
     }
   };
   const sameParts = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((p, i) => p === b[i]);
+  const levelNames = new Set(host.blueprints.ownedBy(owner).filter((b) => b.origin === 'level').map((b) => b.name));
 
   for (const entry of entries) {
-    const mine = host.blueprints.ownedBy(owner).filter((b) => b.name === entry.name && !used.has(b));
+    // A class the level gave the owner is never matched, replaced or retired by a saved set.
+    if (levelNames.has(entry.name)) continue;
+    const mine = host.blueprints.ownedBy(owner).filter((b) => b.name === entry.name && !used.has(b) && b.origin !== 'level');
     const match = mine.find((b) => !b.retired && sameParts(b.parts, entry.parts)) ?? mine.find((b) => sameParts(b.parts, entry.parts));
     const retired = entry.retired === true;
     if (match) {
       used.add(match);
       const before = match.program?.source ?? '';
       if (match.retired !== retired) {
+        if (!retired && match.barred) {
+          report.errors.push(`${entry.name}: not available in this mission`);
+          continue;
+        }
         if (!retired && active() >= maxActive) {
           report.errors.push(`${entry.name}: class limit (${maxActive}) reached`);
           continue;
@@ -241,7 +248,7 @@ export function loadDesignsInto(
   }
   const named = new Set(entries.map((e) => e.name));
   for (const bp of host.blueprints.ownedBy(owner)) {
-    if (used.has(bp) || bp.retired || merge) continue; // merging leaves classes the set doesn't mention alone
+    if (used.has(bp) || bp.retired || merge || bp.origin === 'level') continue; // merging leaves classes the set doesn't mention alone
     if (!named.has(bp.name) && DEFAULT_DESIGNS.has(bp.name)) continue; // a default this set predates
     retire(bp);
   }
@@ -607,6 +614,9 @@ export class Simulation {
   retireClass(owner: number, blueprintId: number, retired: boolean): Blueprint {
     const bp = this.blueprints.get(blueprintId);
     if (!bp || bp.owner !== owner) throw new CommandError('Not your class');
+    if (!retired && bp.barred) throw new CommandError(`${bp.name} is not available in this mission`);
+    if (retired && bp.required) throw new CommandError(`${bp.name} is needed in this mission`);
+    if (bp.lock === 'design' || bp.lock === 'both') throw new CommandError(`${bp.name} is locked in this mission`);
     bp.retired = retired;
     return bp;
   }
@@ -1490,6 +1500,7 @@ export class Simulation {
     if (!bp || bp.owner !== owner) throw new CommandError('Not your class');
     if (bp.stats.structure) throw new CommandError('Buildings cannot be produced by a factory');
     if (bp.retired) throw new CommandError(`${bp.name} is retired`);
+    if (bp.barred || bp.noProduce) throw new CommandError(`${bp.name} is not available in this mission`);
     if (isDroneDesign(bp.parts)) throw new CommandError(`${bp.name} is a drone design: a drone bay builds it, not a factory`);
     if (!factoryCanBuild(this.stats(building).factoryTiers, bp.stats.size)) {
       const tier = FACTORY_TIER_NAMES[bp.stats.size] ?? `tier ${bp.stats.size}`;
@@ -1561,6 +1572,7 @@ export class Simulation {
     if (!bp || bp.owner !== owner) throw new CommandError('Not your class');
     if (!bp.stats.structure) throw new CommandError(`${bp.name} is not a building`);
     if (bp.retired) throw new CommandError(`${bp.name} is retired`);
+    if (bp.barred || bp.noProduce) throw new CommandError(`${bp.name} is not available in this mission`);
     const sites = this.construction.dense.filter((e) => this.unit.f.owner[e] === owner).length;
     if (sites >= MAX_SITES_PER_PLAYER) throw new CommandError(`At most ${MAX_SITES_PER_PLAYER} construction sites at once`);
     if (this.requirePlacementVision && !this.canSeeTile(owner, tx + bp.stats.footprint / 2, ty + bp.stats.footprint / 2)) {

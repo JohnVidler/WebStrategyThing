@@ -3,6 +3,7 @@ import { MAX_DESIGNS, type DesignEntry } from '../game/designs';
 import type { GameMode } from '../game/map';
 import type { Climate } from '../game/power';
 import type { CpuProfile } from '../flow/run';
+import type { Cue, SceneMode } from '../mission/cues';
 import { parseDevCommand, type DevCommand } from './dev';
 
 export const TICK_RATE = 10;
@@ -69,6 +70,10 @@ export type ClientMessage =
   | { t: 'place'; blueprint: number; x: number; y: number; builders: number[]; queue: boolean }
   /** Ask where an own unit's CPU goes (the info panel polls this about once a second while one unit is selected). */
   | { t: 'cpuProfile'; unit: number }
+  /** The Designer is open (on) or closed (off): a single-player room pauses quietly while it is open. Other rooms ignore it. */
+  | { t: 'designing'; on: boolean }
+  /** Skip the cutscene that is playing (a mission only). Applied at a tick like any command; ignored when no scene is on. */
+  | { t: 'skipScene' }
   /** Developer tools (Dev Options menu): refused unless the server runs with WST_DEV_TOOLS=1. */
   | { t: 'dev'; cmd: DevCommand };
 
@@ -83,6 +88,8 @@ export type ServerMessage =
       seed: number;
       /** The level's limits on weather, wind and sunlight (campaign missions); the client applies them to its own weather. */
       climate?: Climate;
+      /** The level's part limits for the player (campaign missions): the Designer offers only these. A kind left out has no limit. */
+      limits?: { chassis?: string[]; modules?: string[] };
       /** Terrain.encode(): one character per cell, row-major: '0' open ground, '1'-'9' rock height, 'a'-'i' liquid depth 1-9. */
       terrain: string;
       /** Fog of war: the client only receives what its units and buildings can see (never for spectators). */
@@ -122,7 +129,7 @@ export type ServerMessage =
   /** Every present player's score and tallies (broadcast to all, when they change). */
   | { t: 'scoreboard'; players: ScoreEntry[] }
   /** The game is stopped for these reasons; away players include their reconnect deadline. */
-  | { t: 'pause'; reasons: string[]; away: { name: string; remainingMs: number }[] }
+  | { t: 'pause'; reasons: string[]; designing?: boolean; away: { name: string; remainingMs: number }[] }
   /** A resignation has been accepted and the player is being removed immediately. */
   | { t: 'resigned' }
   /** Sent once when the match has a winner: `winner` is their player id. In team matches `winners` lists every winning side (the humans, or the bots). */
@@ -150,7 +157,9 @@ export type ServerMessage =
   /** Dev tools: sunlight and wind are fixed at these levels the sky forced to a `Sky` (-1: natural), all weather scaled to `intensity` 0..100, and changes taking `change` seconds (-1: natural). Sent to everyone when they change, and on joining. */
   | { t: 'weather'; sun: number; wind: number; sky: number; intensity: number; change: number }
   /** A campaign level's mission objectives and their states (`hidden`, `shown`, `done`, `failed`). Sent to the player when any changes, and on joining a level that has objectives. `triggers` (the trigger names) goes only to a server started with dev tools, for the Dev Options Mission tab. */
-  | { t: 'missionState'; objectives: { key: string; text: string; state: string }[]; triggers?: string[] };
+  | { t: 'missionState'; objectives: { key: string; text: string; state: string }[]; triggers?: string[]; scene?: SceneMode; skipping?: boolean; pois?: { id: number; x: number; y: number }[] }
+  /** One presentation cue of a mission (a line of dialogue, a camera move, a fade): it only changes what the player sees. A client that joins mid-scene gets the current ones again, with what is left of their length. */
+  | { t: 'cue'; cue: Cue };
 
 /**
  * Why a match ended: every other side was destroyed, every other player left,
@@ -328,6 +337,11 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
     case 'setModule':
       if (!isUnitList(m.units) || !isInt(m.index) || typeof m.on !== 'boolean') return null;
       return { t: m.t, units: m.units, index: m.index, on: m.on };
+    case 'skipScene':
+      return { t: m.t };
+    case 'designing':
+      if (typeof m.on !== 'boolean') return null;
+      return { t: m.t, on: m.on };
     case 'cpuProfile':
       if (!isInt(m.unit) || m.unit < 0) return null;
       return { t: m.t, unit: m.unit };

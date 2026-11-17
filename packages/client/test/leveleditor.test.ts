@@ -284,11 +284,11 @@ describe('files and briefing', () => {
     expect(doc.meta.briefing.objectives).toEqual(['o']);
   });
 
-  it('the palette lists every terrain and leaves the other sections empty', () => {
+  it('the palette lists every terrain, then resources, features, units, buildings and markup', () => {
     const terrain = PALETTE[0].items;
     expect(terrain.map((i) => i.elevation)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, -1, -4, -7, -9]);
     expect(PALETTE.slice(1).map((s) => s.label)).toEqual(['Resources', 'Features', 'Units', 'Buildings', 'Markup']);
-    expect(PALETTE.slice(1).every((s) => s.items.length === 0)).toBe(true);
+    expect(PALETTE.slice(1).every((s) => s.items.length > 0)).toBe(true);
     // fillFrom is exported for the fill tool
     expect(typeof fillFrom).toBe('function');
   });

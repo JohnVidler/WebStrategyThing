@@ -257,7 +257,8 @@ export async function checkSavedDesignsOnMenu(): Promise<void> {
 
 /** The player's current classes as a design file (superseded copies left out). */
 export function snapshotDesigns(state: ClientState): DesignFile {
-  const mine = state.blueprints.ownedBy(state.myId);
+  // Designs the level gave the player belong to the mission: they never reach the player's saved set.
+  const mine = state.blueprints.ownedBy(state.myId).filter((b) => b.origin !== 'level');
   const activeNames = new Set(mine.filter((b) => !b.retired).map((b) => b.name));
   return makeDesignFile(
     mine
@@ -283,6 +284,8 @@ export class DesignStore {
   constructor(
     private readonly state: ClientState,
     private readonly host: DesignHost,
+    /** False in a campaign match: it holds fewer classes than the saved set, so saving would overwrite designs the level withheld. */
+    private readonly autosave = true,
   ) {}
 
   /** The player's current classes as a design file (superseded copies left out). */
@@ -308,8 +311,12 @@ export class DesignStore {
       msg.updated && `${msg.updated} program(s) updated`,
       msg.retired && `${msg.retired} retired`,
     ].filter(Boolean);
-    const errors = msg.errors.length ? ` — ${msg.errors.length} problem(s): ${msg.errors.join('; ')}` : '';
-    this.host.notify(`${what}${counts.length ? ` (${counts.join(', ')})` : ''}${errors}`, msg.errors.length === 0);
+    // A saved class that uses a part this mission does not allow is not an error: it is just not here.
+    const withheld = msg.errors.filter((e) => /not available in this mission/i.test(e)).map((e) => e.split(':')[0]);
+    const problems = msg.errors.filter((e) => !/not available in this mission/i.test(e));
+    const errors = problems.length ? ` — ${problems.length} problem(s): ${problems.join('; ')}` : '';
+    const left = withheld.length ? ` — not available in this mission: ${withheld.join(', ')}` : '';
+    this.host.notify(`${what}${counts.length ? ` (${counts.join(', ')})` : ''}${left}${errors}`, problems.length === 0);
     if (msg.reason !== 'session') acceptGameVersion(); // an upload or reset settles the question too
     this.ready = true;
     this.scheduleSave();
@@ -403,8 +410,11 @@ export class DesignStore {
    * A short summary of what loading `entries` would change, compared with the
    * player's current classes (mirrors Simulation.loadDesigns). Empty if nothing.
    */
-  private plan(entries: readonly DesignEntry[], quiet = false): string {
-    const current = this.state.blueprints.ownedBy(this.state.myId).filter((b) => !b.retired);
+  private plan(allEntries: readonly DesignEntry[], quiet = false): string {
+    const own = this.state.blueprints.ownedBy(this.state.myId).filter((b) => b.origin !== 'level');
+    const levelNames = new Set(this.state.blueprints.ownedBy(this.state.myId).filter((b) => b.origin === 'level').map((b) => b.name));
+    const entries = allEntries.filter((e) => !levelNames.has(e.name));
+    const current = own.filter((b) => !b.retired);
     const byName = new Map(current.map((b) => [b.name, b]));
     const updated: string[] = [];
     const added: string[] = [];
@@ -418,7 +428,7 @@ export class DesignStore {
         continue;
       }
       if (!bp) {
-        const old = this.state.blueprints.ownedBy(this.state.myId).find((b) => b.name === e.name);
+        const old = own.find((b) => b.name === e.name);
         (old ? restored : added).push(e.name);
       } else if (designHash(bp.parts, this.state.programs.get(bp.id) ?? '') !== designHash(e.parts, e.program)) {
         updated.push(e.name);
@@ -449,7 +459,7 @@ export class DesignStore {
   private scheduleSave(): void {
     clearTimeout(this.saveTimer);
     this.saveTimer = setTimeout(() => {
-      if (!this.ready || this.state.spectating || !this.programsLoaded()) return;
+      if (!this.autosave || !this.ready || this.state.spectating || !this.programsLoaded()) return;
       if (!writeStorage(JSON.stringify(this.snapshot())) && this.storageWorks) {
         this.storageWorks = false;
         this.host.notify('This browser won’t store your designs; use Download designs to keep a copy.', false);

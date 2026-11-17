@@ -102,6 +102,11 @@ export function createLevelMatch(doc: LevelDoc, options: LevelBuildOptions = {})
     sim.spawnResourcePatch(o.x * TILE + TILE / 2, o.y * TILE + TILE / 2, o.amount);
   }
 
+  // The player's part limits (the level's own classes and the starter classes are exempt from them).
+  const playerFaction = doc.factions.find((f) => f.kind === 'player');
+  const playerOwner = playerFaction ? owners.get(playerFaction.slot) : undefined;
+  if (playerOwner !== undefined) sim.blueprints.setLimits(playerOwner, doc.limits);
+
   // Classes: the level's own first, then starter classes as they are needed.
   const classes = new Map<string, Blueprint>();
   const key = (owner: number, name: string): string => `${owner}:${name}`;
@@ -110,7 +115,13 @@ export function createLevelMatch(doc: LevelDoc, options: LevelBuildOptions = {})
       const owner = owners.get(slot);
       if (owner === undefined) continue;
       try {
-        const bp = sim.blueprints.define(owner, c.name, c.parts);
+        const forPlayer = owner === playerOwner;
+        const bp = sim.blueprints.define(owner, c.name, c.parts, {
+          origin: 'level',
+          ...(forPlayer && c.lock !== 'none' && { lock: c.lock }),
+          ...(forPlayer && !c.playerMay && { noProduce: true }),
+          ...(forPlayer && c.required && { required: true }),
+        });
         classes.set(key(owner, c.name), bp);
         if (c.program) {
           try {
@@ -207,4 +218,23 @@ function place(sim: Simulation, bp: Blueprint, o: LevelPlaced, problems: string[
     sim.cargo.markChanged(e);
   }
   return e;
+}
+
+/**
+ * Applies `limits.starters`: a starter or drone class the level does not list is retired and barred for the player
+ * (it stays defined, so the starter base and the pod still work, and units already placed carry on). Call it after
+ * the player's start has defined the starter classes. Returns the classes that changed, for the owner's clients.
+ */
+export function applyStarterLimits(sim: Simulation, doc: LevelDoc, owner: number): Blueprint[] {
+  const allowed = doc.limits?.starters;
+  if (!allowed) return [];
+  const names = new Set([...STARTER_CLASSES, ...DRONE_PRESETS].map((c) => c.name));
+  const changed: Blueprint[] = [];
+  for (const bp of sim.blueprints.ownedBy(owner)) {
+    if (bp.origin === 'level' || !names.has(bp.name) || allowed.includes(bp.name)) continue;
+    bp.retired = true;
+    bp.barred = true;
+    changed.push(bp);
+  }
+  return changed;
 }

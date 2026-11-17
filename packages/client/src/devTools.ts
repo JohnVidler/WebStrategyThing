@@ -645,6 +645,16 @@ export class DevTools {
         this.button('On', () => this.run({ kind: 'missionImmune', slot: Math.trunc(slot.valueAsNumber), on: true }), 'Nothing of that faction (or of every faction) loses hit points'),
         this.button('Off', () => this.run({ kind: 'missionImmune', slot: Math.trunc(slot.valueAsNumber), on: false })),
       ),
+      this.row(
+        make('span', { textContent: 'Cutscene' }),
+        this.button('Skip', () => this.run({ kind: 'missionScene', action: 'skip' }), 'Skip the cutscene as the player\'s Skip does: its waits end at once, its world calls still run'),
+        this.button('End', () => this.run({ kind: 'missionScene', action: 'end' }), 'End the cutscene at once, without playing the rest of it'),
+      ),
+      this.row(
+        make('span', { textContent: 'Point of interest' }),
+        this.button('Place here', () => this.run({ kind: 'missionPoi', action: 'add', ...this.tile() }), 'Mark the target (or the middle of the view) as a point of interest: a bouncing triangle that goes once the spot is in sight (with fog on)'),
+        this.button('Clear all', () => this.run({ kind: 'missionPoi', action: 'clear' }), 'Remove every point of interest'),
+      ),
     );
     this.setMission(undefined);
     return this.section('Mission', this.missionNote, this.missionBody);

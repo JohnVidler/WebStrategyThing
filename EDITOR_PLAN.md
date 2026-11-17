@@ -11,20 +11,20 @@ Implementation started 2026-11-16. One coordinating session hands each work pack
 | Package | Scope | State |
 |---|---|---|
 | M1a | Engine: `engine/src/level/` (types, parse, serialise, build), `docs/level-format.md`, tests | **done 2026-11-16** (typecheck clean, `level.test.ts` 11 cases; not yet used by the server). Notes for later packages: `LevelDoc` has a top-level `seed`; slot 0 is neutral, other slots map to the same owner id unless `options.owners` says otherwise; `ownerColour` (`renderer.ts`) is a pure function of owner id, so level colours need a per-owner override it consults; run vitest from PowerShell, not Git Bash |
-| M5a | Engine: flow events and blocks per host, blocking calls (Spike A), tests. Client host parameters are left for M6 | **done 2026-11-16** (engine half; typecheck clean; golden test over 53 built-in programs unchanged; `flow-host.test.ts` 16 cases). Notes for M5b: `FlowHost.events` / `.blocks` built with `makeEventTable(defs, custom)` and `makeBlockTable`; the mission host uses `custom: false` (coordinator's decision: triggers do not invent events, and unit event names are then rejected) and event ids above 14 (the runtime hard-codes unit ids 1 to 14); a blocking call is `blocking: true` on its `BuiltinSig`, reads `fs.blockToken`, and the host resumes it with `resumeBlocked(fs, token, result)` (false means not resumed: retry) or drops it with `cancelBlocked`; at most 32 suspended handlers per program. **Never regenerate `engine/test/fixtures/flow-host-golden.ts`** |
+| M5a | Engine: flow events and blocks per host, blocking calls (Spike A), tests. Client host parameters done with M6 | **done 2026-11-16** (engine half; client half 2026-11-17; typecheck clean; golden test over 53 built-in programs unchanged; `flow-host.test.ts` 16 cases). Notes for M5b: `FlowHost.events` / `.blocks` built with `makeEventTable(defs, custom)` and `makeBlockTable`; the mission host uses `custom: false` (coordinator's decision: triggers do not invent events, and unit event names are then rejected) and event ids above 14 (the runtime hard-codes unit ids 1 to 14); a blocking call is `blocking: true` on its `BuiltinSig`, reads `fs.blockToken`, and the host resumes it with `resumeBlocked(fs, token, result)` (false means not resumed: retry) or drops it with `cancelBlocked`; at most 32 suspended handlers per program. **Never regenerate `engine/test/fixtures/flow-host-golden.ts`** |
 | M1b | Server loads v2 levels, `Match` factions from the level, migration of the six levels, `AiPlayer` home tile | **done 2026-11-16** (typecheck clean, server tests 121 pass; not seen in a browser). All six levels are v2 and the v1 reader is gone; the v1 originals (three had uncommitted edits) are kept in `scripts/v1-level-backup/`. Notes: `server/src/levelMatch.ts` sets a campaign room up from the level, with small hooks in `match.ts` (`levelRoom`, `levelBots`); `adoptAi(sim, owner, {home, enemies}, pace, level)` starts a bot away from the corners; `defineClassOnce` stops duplicate classes; migrated bots are `start: none` with their base as placed objects; the human always drops top-left and the bot is bottom-right (the old server picked corners at random); victory: the human wins when every `bot` or `scripted` faction that ever had forces has none. Faction colours are not applied on the client yet (hook: `ownerColour` in `renderer.ts`) |
 | M2a | Client only: Spike B, editor shell in `client/src/leveleditor/`, entry buttons, file store (Download / Open file) and draft, terrain palette and tools, undo | **done in code 2026-11-16 (editor shell, palette, terrain tools, undo, files, briefing, problems; typecheck clean, `leveleditor.test.ts` 24 cases; never seen in a browser; per-level Edit buttons and named levels wait for M2b)**; earlier note: first pass stopped 2026-11-16 for budget (typecheck clean; only `leveleditor-feed.test.ts`, 4 cases, was run). Done: Spike B (the unchanged renderer works from a `ClientState` fed by `leveleditor/feed.ts`; a full rebuild of 192x192 with 200+ objects is about 4 ms; no edits to shared client files) and the logic modules `feed.ts`, `doc.ts`, `terrainTools.ts`, `history.ts`, `draft.ts`, `store.ts`, `problems.ts` (all but the feed untested). **Left: the whole visible editor** (DOM shell, CSS, palette, entry buttons on the menu and Campaigns screen, `?editor`), a `Renderer.destroy()` seam, the Dockerfile marker string, the `STYLE.md` section, tests for the tools, undo, resize, generate and problems, and fields/features from Generate. Nothing is reachable from the menu yet. Nothing was seen in a browser |
 | M2b | Dev server store (list, read, write levels in `campaigns/`), per-level Edit buttons, Save into the repo | **done in code 2026-11-16 (endpoints and store tested; editor dialogs and Edit buttons never seen in a browser)** |
-| M3 | Placing objects, factions, regions, markers | **in progress** (agent started 2026-11-16; only `client/src/leveleditor/` and its tests; its "Level editor M3" PROGRESS entry and the M3 boxes say how far it got) |
-| M4 | Play-test loop | not started |
+| M3 | Placing objects, factions, regions, markers | **done in code 2026-11-17** (`objectTools.ts` mouse model, `inspector.ts` factions and selection panels, `scatter.ts`, palette sections; typecheck clean, client tests pass; never seen in a browser, see TODO.md; faction colours on the map itself and level classes in the palette are left) |
+| M4 | Play-test loop | **done in code 2026-11-17** (Test button, `server/src/devTestLevels.ts`, `?test=<id>`; server tests pass; not seen in a browser; test options and mission log not done) |
 | M5b | Mission runtime: director, triggers, objectives, win and lose | **first slice done 2026-11-16** (engine and server; headless tests; no client UI; cutscenes, cues and the Dev Options Mission tab are left; see its PROGRESS entry) |
-| M6 | Triggers tab, strings tab, client host parameters | not started |
-| M3b | Level classes, locks, part limits | not started |
+| M6 | Triggers tab, strings tab, client host parameters | **done in code 2026-11-17** (`leveleditor/triggersPage.ts`, `stringsPage.ts`, `missionScript.ts`, `missionCheck.ts`, `rename.ts`, `pick.ts`; client flow code takes a host; mission API pages; logic tested, UI never seen in a browser; see TODO.md. Left: portraits; the script is one editor with the selected trigger as the cursor, not one editor per trigger) |
+| M3b | Level classes, locks, part limits | **done in code 2026-11-17** (engine, server and client enforcement and tests pass; Level rules tab section, level classes in the palette and the Designer's badges, locks and limits never seen in a browser, see TODO.md; left: count caps and campaign-wide defaults, weather part of the tab; see its PROGRESS entry) |
 | M3c | Library, deck, campaign designs | not started |
-| M3d | Pause while designing | not started (independent) |
+| M3d | Pause while designing | done 2026-11-17 (server test passes; browser check in TODO.md) |
 | M7a | In-match objectives panel (`missionState`), Dev Options Mission tab | **done in code 2026-11-16** (objectives panel top left of the playfield, Dev Options Mission tab, trigger names sent to dev servers only; unit and server tests; not seen in a browser, see TODO.md; `client/src/objectives.ts`, `objectivesPanel.ts`, `main.ts`, `style.css`, `devTools.ts`, small edits to `match.ts` / `protocol.ts`) |
-| M7b | Cutscenes and cues: `cutscene`, `say`, `camera`, skip, scene pause (engine, server and client) | not started (needs M7a) |
-| Next up | In order: brush feathering (M2 box, after M3); M4 play-test button; M7b; M6 Triggers tab; M3b; M3c; M3d; M8 | not started |
+| M7b | Cutscenes and cues: `cutscene`, `say`, `camera`, skip, scene pause (engine, server and client) | **vertical slice done in code 2026-11-17** (`cutscene` / `endCutscene`, `say`, `camera`, `fade`, scene clock, skip, scene pause, `cue` messages, `skipScene`, dialogue box, bars, fade, camera cues, Dev Options Skip and End; headless, server and logic tests pass; **never seen in a browser**, see TODO.md). Left: overlays (ping, highlight, arrow), effect and sound cues, follow-unit and path cameras, title cards |
+| Next up | In order: brush feathering (M2 box, after M3); M3b; M3c; M3d; M8 | not started |
 | M8 | Campaign pane, storyline rebuilt, Tiled deleted | not started |
 
 **Visibility:** dev builds only (`__WST_DEV_TOOLS__`, `devMode()` in `campaignMenu.ts`), like Campaigns today. No changelog entries until it goes live (`STYLE.md`, "Unfinished features"). The design still allows releasing it to players later.
@@ -156,7 +156,7 @@ Every milestone ends with `npm test` and `npm run typecheck` passing, a `PROGRES
   - **File store**: Download and Open file, through the engine parser and serialiser.
   - A `localStorage` draft autosaves either way.
 - [x] Layout: map in the middle, **palette** on the left, inspector on the right, tabs along the top: **Map · Triggers · Strings · Briefing · Level rules · Test**. Follow `STYLE.md` and add a "Level editor" section to it. **Done in code 2026-11-16** (`editor.ts`, `editor.css`; only Map and Briefing do anything; STYLE.md has a Level editor section). Not seen in a browser.
-- [ ] **Palette** in sections with thumbnails: Terrain (ground, rock 1-9, shallow water, deep water, lava, void), Resources, Features, Units, Buildings (starter classes plus the level's own, drawn with `art.ts`), Markup (region, marker, path). An **owner strip** of faction chips above it sets who placed units and buildings belong to. **Terrain section done; other sections are labelled empty placeholders with an owner strip placeholder (`palette.ts`); no thumbnails, plain swatches.**
+- [ ] **Palette** in sections with thumbnails: Terrain (ground, rock 1-9, shallow water, deep water, lava, void), Resources, Features, Units, Buildings (starter classes plus the level's own, drawn with `art.ts`), Markup (region, marker, path). An **owner strip** of faction chips above it sets who placed units and buildings belong to. **Done in code 2026-11-17 (`palette.ts`, `paletteIcons.ts`): folding sections with icon thumbnails, search and a section data API (`setPaletteItems`, `addPaletteSection`) for level classes; not seen in a browser.**
 - [ ] One mouse model for every palette item (**M2a: terrain only**: drag paints, a blue footprint ghost, middle-drag or Space+drag pans, wheel zooms; placing, selecting and the red invalid ghost are M3):
   - Click places one; drag paints terrain or places a row. A ghost shows the footprint, red where it cannot go.
   - Click selects; drag a box selects many; drag a selection moves it; Alt+drag duplicates; Delete removes; Esc or right-click drops the tool.
@@ -172,10 +172,10 @@ Every milestone ends with `npm test` and `npm run typecheck` passing, a `PROGRES
 
 ### M3: Placing things
 
-- [ ] (**pure edits done in `leveleditor/objects.ts`, no panel yet**) Factions panel: add, remove and edit factions (kind, colour, team, start, AI settings); each gets a chip in its colour on the owner strip, and the map draws its units in that colour.
-- [ ] (**pure edits and footprint checks done (`objects.ts`, `footprint.ts`), no tools or inspector yet**) Units and buildings: place, move, delete, multi-select, copy and paste, for any faction. Inspector: owner, hp, energy, cargo, name, "construction site".
-- [ ] (**pure edits done, no palette yet**) Resource fields with amounts; vents and scenery.
-- [ ] (**pure edits and name rules done, no tools yet**) Regions (drag out), markers (click), paths (click point by point): name, show and hide. Names are unique across the level and become trigger constants (M5b).
+- [x] (**done in code 2026-11-17; never seen in a browser**) Factions panel (`inspector.ts`): add (bot, scripted), remove (with a confirm that names what goes with it; undo brings it back) and edit factions (name, kind, colour, team, matter, start none/drop/base set by clicking the map, bot skill, pace and home). Each has a chip in its colour on the owner strip. **Left: the map draws units in the renderer's colour for the slot, not the faction's** (`ownerColour` in `renderer.ts` is a pure function of owner id with no override seam, and the renderer is not this package's); the editor draws a small dot in the faction's colour on each placed unit instead.
+- [x] (**done in code, not seen in a browser**) Units and buildings: place (palette Units and Buildings, built from the starter, drone and neutral classes, for the chosen owner), move, delete, box-select, Alt-drag duplicate, copy and paste (Ctrl+C, Ctrl+V), with a red ghost when the spot does not fit. Inspector: owner, health, energy, cargo, name, construction site, X and Y; several units share owner, health, energy and cargo. Level classes (M3b) are not in the palette yet.
+- [x] (**done in code, not seen in a browser**) Resource fields with amounts (inspector); vents and scenery (palette Features). Generate has a tick box that also scatters fields (near each start and across the map) and features, deterministically for the seed (`scatter.ts`).
+- [x] (**done in code, not seen in a browser**) Regions (drag out), markers (click), paths (click point by point; Enter or double-click finishes, Esc cancels): name, position, size, and show and hide (Markup layer tick boxes). Names are unique across the level and become trigger constants (M5b). The live Problems list asks `placementProblems`.
 
 **Done when:** First Steps can be laid out entirely in the editor (player drop, fields, a scripted faction's turrets and units, two regions and a marker), saved, and plays through the Campaigns menu.
 
@@ -202,8 +202,8 @@ Asked for by the user 2026-11-16. The level format already stores these (`climat
 
 ### M3b: Embedded designs and part limits
 
-- [ ] **Level classes** (`classes`): the Level rules tab lists them; New and Edit open the existing Designer on a level class, saved into the document. Each says which factions own it, whether the player may produce it, and whether it is `required` (always available to the player in this level; see M3c). Once defined, it appears in the palette.
-- [ ] **Lock states** (decision 19): each level class given to the player has a `lock`, set in the editor, with four values. It is the one rule for what the player may change; it replaces the earlier idea of deriving this from the part limits.
+- [x] (**done in code, not seen in a browser**) **Level classes** (`classes`): the Level rules tab lists them; New and Edit open the existing Designer on a level class, saved into the document. Each says which factions own it, whether the player may produce it, and whether it is `required` (always available to the player in this level; see M3c). Once defined, it appears in the palette.
+- [x] (**done in code; server enforced and tested, Designer controls not seen in a browser**) **Lock states** (decision 19): each level class given to the player has a `lock`, set in the editor, with four values. It is the one rule for what the player may change; it replaces the earlier idea of deriving this from the part limits.
 
   | `lock` | Parts (the design) | Program (the script) |
   |---|---|---|
@@ -219,15 +219,15 @@ Asked for by the user 2026-11-16. The level format already stores these (`climat
   - `lock` and `required` are separate settings: `required` is about whether the class is always there, `lock` about whether it can be changed. A story unit that must not be touched is `required` with `lock: both`.
 
   The level file is never changed by anything the player does. Until M3c a reprogrammed level class lasts for that match only; M3c keeps the player's version for the rest of the campaign.
-- [ ] **Origin flag**: `Blueprint` and `BlueprintInfo` gain an `origin` (`level` or absent). Three places must honour it (Challenge 15):
+- [x] (**done and tested**) **Origin flag**: `Blueprint` and `BlueprintInfo` gain an `origin` (`level` or absent). Three places must honour it (Challenge 15):
   - `snapshotDesigns` (`client/src/designs.ts`) leaves level classes out, so they never reach the player's saved designs or a download by themselves (M3c lets the player save one they were given, by choice).
   - `loadDesignsInto` never matches a saved class onto a level class and never retires one.
   - The Designer's class list marks them as belonging to the mission, with a badge for each lock (design, script, or both).
-- [ ] **Part limits** (`limits`): checkboxes for chassis and modules in the Level rules tab, grouped as the Designer groups them, plus the starter classes the player begins with. Count caps per part kind and campaign-wide defaults in `campaign.json` **(later)**.
+- [x] (**done in code; count caps and campaign-wide defaults still later**) **Part limits** (`limits`): checkboxes for chassis and modules in the Level rules tab, grouped as the Designer groups them, plus the starter classes the player begins with. Count caps per part kind and campaign-wide defaults in `campaign.json` **(later)**.
   - Enforced in `BlueprintRegistry.define` with a per-owner allowed set, so every route (designer, saved session, upload) is covered by one check.
   - The in-match Designer offers only allowed parts.
   - A saved class that uses a forbidden part is listed as "not available in this mission", not as a load error.
-- [ ] **Protect the player's saved designs**: in a level with limits, the match holds fewer classes than the player's saved set, and today's autosave would overwrite the saved set with that smaller one. Until M3c gives campaigns their own store, the autosave is simply **switched off in campaign matches**. M3c replaces that with saving to the campaign's store.
+- [x] (**done and tested**) **Protect the player's saved designs**: in a level with limits, the match holds fewer classes than the player's saved set, and today's autosave would overwrite the saved set with that smaller one. Until M3c gives campaigns their own store, the autosave is simply **switched off in campaign matches**. M3c replaces that with saving to the campaign's store.
 
 **Done when:** tests show that a level class is absent from the design file a client would save; that a saved class with the same name does not replace it; that each of the four lock states allows and refuses the right changes on the server, whatever the client sends; that a forbidden design cannot be defined, produced or placed; and that playing a limited level leaves the player's saved designs intact.
 
@@ -268,7 +268,7 @@ Today there is one saved set (`wst-designs` in `localStorage`): every match rest
 
 ### M4: Play-test loop
 
-- [ ] **Test** button: post the in-memory document to a dev endpoint, which keeps it under a temporary id (memory only, a handful at most, expiring) and opens `?mode=campaign&test=<id>` in a new tab. The Dev Options work there as usual.
+- [x] **Test** button: post the in-memory document to a dev endpoint, which keeps it under a temporary id (memory only, a handful at most, expiring) and opens `?mode=campaign&test=<id>` in a new tab. The Dev Options work there as usual.
 - [ ] Test options: fog off; start from a chosen marker **(later)**; fast-forward to a time **(later)**.
 - [ ] Mission log in the dev panel (with M5b): triggers fired, calls run, script faults, objective changes.
 
@@ -278,7 +278,7 @@ Today there is one saved set (`wst-designs` in `localStorage`): every match rest
 
 - [x] `FlowHost` gains `events` (the event table and its lookups) and `blocks`. `check.ts`, `compile.ts`, `config.ts`, `text.ts` and `blocks.ts` read them from the host; `isCustomEventName` takes the host's table.
 - [x] The unit host carries today's `EVENTS` and `BLOCKS` unchanged. Event ids, compiled code and saved designs must not change. (Golden fingerprints of 53 built-in programs in `engine/test/flow-host-golden.test.ts` pass; toy host in `engine/test/flow-host.test.ts`.)
-- [ ] Client: `editor.ts` (autocomplete, hover, lint), `FlowDocument`, `GraphView` and the docs generators take a host parameter in place of importing `FLOW_HOST`, `UNIT_API`, `EVENTS` or `BLOCKS`.
+- [x] Client: `editor.ts` (autocomplete, hover, lint), `FlowDocument`, `GraphView` and the docs generators take a host parameter in place of importing `FLOW_HOST`, `UNIT_API`, `EVENTS` or `BLOCKS`. **Done 2026-11-17** (`completionOptions(host, constants, ...)`, `GraphHost.templates`, `hostDocs.ts`; `test/hosts.test.ts` holds a golden of the unit palette and every manual page taken before the change, and the per-host name lists).
 - [x] A flag on `BuiltinSig` for blocking calls and its compile path (from Spike A). The unit host has no blocking calls.
 
 **Done when:** a test compiles every starter class before and after and the outputs are identical; a toy host with one event and one call compiles and runs in a test; no unit name is reachable through the toy host; the perf tests are unchanged.
@@ -298,38 +298,39 @@ Today there is one saved set (`wst-designs` in `localStorage`): every match rest
   - Queries: `count(faction, class, region)`, `alive(name)`, `inRegion(name, region)`, `pool(faction)`, `time()`.
   - Mission flow: `objective(O_…, SHOWN | DONE | FAILED | HIDDEN)`, `win()`, `lose()`, `enable(T_…)`, `disable(T_…)`, `after(ticks, id)`.
   - **(later)**: `drop`, `terrain`, `explode`, `fire`, `stun`, `breakModule`, `repair`, `setModule`, `patrol`, `aiAttack`, `aiPace`, `aiOn` / `aiOff`.
-- [ ] **Blocking calls** (from Spike A): `wait(ticks)` and the cue calls (`say`, `camera`, `fade`) suspend the trigger and resume it at the next statement, so a scene reads top to bottom. Other triggers keep running meanwhile. **Partly done 2026-11-16**: `wait(ticks)` works; `say`, `camera`, `fade` are not built.
-- [ ] **Cutscenes**: `cutscene()` pauses the world; `cutscene(RUNNING)` does not; `endCutscene()` ends either.
+- [x] **Blocking calls** (from Spike A): `wait(ticks)` and the cue calls (`say`, `camera`, `fade`) suspend the trigger and resume it at the next statement, so a scene reads top to bottom. Other triggers keep running meanwhile. **Done 2026-11-17** (`say(S_KEY, ticks?)`, `camera(MK_X, zoom, ticks)`, `fade(ON | OFF, ticks)`; `camera` and `fade` need a scene).
+- [x] **Cutscenes** (**done 2026-11-17**, in the director: one scene at a time, owned by the trigger that started it; a scene ends on `endCutscene()`, when its trigger faults, or after 6000 ticks): `cutscene()` pauses the world; `cutscene(RUNNING)` does not; `endCutscene()` ends either.
   - The director counts its own **scene clock**, one per server tick whether or not the world steps. Blocking calls wait on that clock; `Every`, `Timer` and `time()` use world ticks.
   - While a scene pauses the world, `Match` skips the bots and `sim.step()` but still steps the director. World calls made in the scene still apply and are sent (commands already work while paused).
   - It is a new pause kind, so the client shows the scene, not the pause notice. A dev pause or a real pause stops the director too.
   - **Skip**: the director marks the scene as skipping; every blocking call returns at once and cues are not sent, but world calls still run, so the world ends up as if the scene had been watched.
 - [x] Victory and defeat: the presets are built-in triggers; `script` leaves it to `win()` and `lose()`. `Match.checkVictory` asks the director first. **Done 2026-11-16** (`missionResult`, `endsByScript` in `server/src/levelMatch.ts`; the presets are not built-in triggers: `script` simply defers to `win()`/`lose()`).
-- [ ] Dev tools (AGENTS rule 9): a Mission tab in Dev Options to fire a trigger by name, set an objective, switch immunity for a faction or everyone, and skip or end a scene; covered in `server/test/dev.test.ts`. **Partly done 2026-11-16**: DevCommands `missionFire`, `missionObjective`, `missionImmune` and their server tests; the Dev Options Mission tab is built (M7a; not seen in a browser; trigger names reach it in `missionState.triggers`, sent only by a server with dev tools); scene skip is not built.
+- [x] Dev tools (AGENTS rule 9): a Mission tab in Dev Options to fire a trigger by name, set an objective, switch immunity for a faction or everyone, and skip or end a scene; covered in `server/test/dev.test.ts`. **Done 2026-11-17**: DevCommands `missionFire`, `missionObjective`, `missionImmune`, `missionScene` (skip, end) and their server tests; the Dev Options Mission tab (not seen in a browser; trigger names reach it in `missionState.triggers`, sent only by a server with dev tools).
 
 **Done when:** `engine/test/mission.test.ts` covers each event and call headless; a scripted level run twice gives identical state, with and without a pausing scene; an endless loop faults the trigger and the match goes on; a mission case is in `perf.test.ts`; First Steps' three objectives complete and the level is won by triggers alone.
 
 ### M6: Triggers inside the editor
 
-- [ ] **Triggers** tab: a list on the left (name, event, enabled at start, once or repeat; add, duplicate, reorder, delete) and the selected trigger's body on the right. Text view first; the graph view second, which costs little once M5a is done because both views take a host.
-- [ ] Each editor instance is created with one host and shares nothing with the other, so the unit Designer and the trigger editor cannot offer each other's names.
-- [ ] Pick from the map: clicking a region, marker or object while editing inserts its constant; selecting a trigger highlights what it refers to.
-- [ ] **Strings** tab: dialogue lines with a speaker, keyed; warnings for unused and missing keys. Portraits **(later)**.
-- [ ] Renaming a region, marker, object or string updates every trigger that uses it.
-- [ ] One problems list for compiler errors and level problems.
-- [ ] Mission API reference pages generated from the host's metadata, separate from the unit pages.
+- [x] **Triggers** tab: a list on the left (name, event, enabled at start, once or repeat; add, duplicate, reorder, delete) and the selected trigger's body on the right. Text view first; the graph view second, which costs little once M5a is done because both views take a host. **Done in code 2026-11-17** (both views; the script is one editor, the list's selection puts the cursor at that trigger).
+- [x] Each editor instance is created with one host and shares nothing with the other, so the unit Designer and the trigger editor cannot offer each other's names.
+- [x] Pick from the map: clicking a region, marker or object while editing inserts its constant; selecting a trigger highlights what it refers to.
+- [x] **Strings** tab: dialogue lines with a speaker, keyed; warnings for unused and missing keys. Portraits **(later)**.
+- [x] Renaming a region, marker, object or string updates every trigger that uses it.
+- [x] One problems list for compiler errors and level problems.
+- [x] Mission API reference pages generated from the host's metadata, separate from the unit pages.
 
 **Done when:** First Steps' triggers are written entirely in the editor; a test asserts that the autocomplete, graph palette and docs built for each host list only that host's names.
 
 ### M7: Narrative presentation
 
-- [ ] Protocol: `cue` (one per cue, with an id and a length in ticks) and `missionState` (objectives, overlays, scene on or off, pausing or not), resent whole on join so a refresh in mid-scene recovers. Client message `skipScene`, and `choice` **(later)**; both are ordinary commands applied at a tick.
+- [x] Protocol: `cue` (one per cue, with an id and a length in ticks) and `missionState` (objectives, overlays, scene on or off, pausing or not), resent whole on join so a refresh in mid-scene recovers. Client message `skipScene`, and `choice` **(later)**; both are ordinary commands applied at a tick. **Done 2026-11-17** except overlays and `choice`: `{ t: 'cue', cue }` (kinds `say`, `camera`, `fade`), `missionState.scene` and `.skipping`, `{ t: 'skipScene' }`; a joining client gets the scene and the cues on show (camera, black screen, rest of the line).
 - [x] Objectives panel with states, and a short tick when one completes. **Done in code 2026-11-16 (M7a; not seen in a browser)**: `objectives.ts` (logic), `objectivesPanel.ts` (DOM), rebuilt only on `missionState`.
-- [ ] Dialogue box: speaker, typed-out text (instant with Reduce motion), click to advance. Advancing only shortens what is shown: line lengths are fixed in ticks on the server (Challenge 8).
-- [ ] Camera cues: pan and zoom to a marker, follow a unit, using the renderer's camera easing; cuts in place of moves with Reduce motion. Player panning is off while a scene holds the camera. Camera along a path **(later)**.
-- [ ] Scene mode: letterbox bars, UI hidden, input locked, **Skip** on Esc.
+- [x] Dialogue box: speaker, typed-out text (instant with Reduce motion), click to advance. Advancing only shortens what is shown: line lengths are fixed in ticks on the server (Challenge 8). **Done in code 2026-11-17, not seen in a browser** (`sceneView.ts`).
+- [x] Camera cues: pan and zoom to a marker, follow a unit, using the renderer's camera easing; cuts in place of moves with Reduce motion. Player panning is off while a scene holds the camera. Camera along a path **(later)**. **Done in code 2026-11-17 for a marker** (`Renderer.sceneCamera`: smoothstep ease over the cue's length, view restored when the scene ends); follow-a-unit is left.
+- [x] Scene mode: letterbox bars, UI hidden, input locked, **Skip** on Esc. **Done in code 2026-11-17, not seen in a browser.**
+- [x] **Point of interest markers (2026-11-17, done in code, not seen in a browser)**: `poi`, `poiRegion`, `movePoi`, `clearPoi`, `poiShown` (cap 16); a bouncing triangle drawn above the fog; the server drops each one for good when the player's side first sees it (`missionState.pois`, so reconnects recover); static under Reduce motion. Left: a `Seen` event, an edge arrow for off-screen points, and an editor preview of POIs on the map **(later)**.
 - [ ] Map overlays: ping a marker, highlight a region, an arrow on a unit; drawn in the renderer's overlay layer with reused objects, never rebuilt per frame.
-- [ ] Fade to and from black; title cards **(later)**.
+- [x] Fade to and from black; title cards **(later)**. **Fade done in code 2026-11-17**; title cards are left.
 - [ ] Visual-only effect cues reusing the client's blasts, sparks and smoke **(later)**; sound and music cues through `gameSounds.ts` and `music.ts`, with new ids in `SOUND_EVENTS.md` **(later)**.
 - [ ] Editor preview of one trigger's cues on the static map **(later)**.
 

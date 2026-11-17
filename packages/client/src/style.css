@@ -778,6 +778,7 @@ header { display: flex; flex-direction: column; gap: 8px; }
 .designer-centre { display: inline-flex; align-items: center; justify-content: center; min-width: 0; }
 .code-toolbar[hidden] { display: none; }
 .designer-title { font-size: 14px; letter-spacing: 0.02em; }
+.designer-paused { font-size: 12px; opacity: 0.75; white-space: nowrap; }
 #designer-overlay[data-view='work'] .designer-title { display: none; }
 .designer-close { padding: 2px 10px; }
 .class-chip-wrap { position: relative; }
@@ -1475,3 +1476,30 @@ html[data-reduce-motion] #drop-intro .drop-bar, html[data-reduce-motion] #drop-i
 @keyframes obj-draw { from { stroke-dashoffset: 1; } }
 @keyframes obj-glow { from { background-color: rgb(78 161 255 / 0.28); } }
 html[data-reduce-motion] .obj-mark.fresh path, html[data-reduce-motion] .objectives-list li.fresh .obj-text, html[data-reduce-motion] .objectives-head.news { animation: none; }
+
+/* Mission cutscenes (sceneView.ts; STYLE.md "Cutscenes"). The root passes clicks through (the dev panel sits under it); only the dialogue box and Skip take them. */
+#scene { position: fixed; inset: 0; z-index: 60; pointer-events: none; }
+#scene[hidden] { display: none; }
+#scene .scene-bar { position: absolute; left: 0; right: 0; height: 11vh; background: #05080d; transition: transform 0.45s ease-out; }
+#scene .scene-bar.top { top: 0; }
+#scene .scene-bar.bottom { bottom: 0; }
+#scene.leaving .scene-bar.top { transform: translateY(-100%); }
+#scene.leaving .scene-bar.bottom { transform: translateY(100%); }
+#scene.lines-only .scene-bar { display: none; }
+#scene .scene-fade { position: absolute; inset: 0; background: #000; opacity: 0; transition-property: opacity; transition-timing-function: ease-in-out; }
+#scene .scene-box { position: absolute; left: 50%; bottom: calc(11vh + 18px); transform: translateX(-50%); width: min(720px, calc(100vw - 32px)); min-height: 4.2em; padding: 10px 16px 12px; background: rgb(22 27 34 / 0.92); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 10px 30px rgb(0 0 0 / 0.5); pointer-events: auto; cursor: pointer; }
+#scene.lines-only .scene-box { bottom: 24px; }
+#scene .scene-speaker { margin-bottom: 4px; font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); }
+#scene .scene-text { font-size: 15px; line-height: 1.45; white-space: pre-wrap; }
+#scene .scene-skip { position: absolute; right: 16px; bottom: calc(11vh + 18px); pointer-events: auto; padding: 5px 14px; border: 1px solid var(--line); border-radius: 6px; background: rgb(22 27 34 / 0.85); color: var(--muted); font: inherit; cursor: pointer; }
+#scene .scene-skip:hover:not(:disabled) { color: var(--text); border-color: var(--accent); }
+#scene .scene-skip:disabled { opacity: 0.5; cursor: default; }
+#scene.lines-only .scene-skip { display: none; }
+body.in-scene :is(#panel, #topbar, #alerts-column, #objectives, #standings, #pause, #spectating) { visibility: hidden; }
+html[data-reduce-motion] #scene .scene-bar { transition: none; }
+@media (max-width: 700px) { #scene .scene-box { bottom: calc(11vh + 56px); } #scene .scene-skip { bottom: calc(11vh + 8px); } }
+
+/* Mission-owned classes in the Designer (level classes and their locks). */
+.level-badge { color: var(--accent); }
+#designer-overlay .script-locked .cm-editor, #designer-overlay .script-locked .graph-slot { pointer-events: none; opacity: 0.85; }
+#designer-overlay .lock-note { padding: 6px 12px; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--border, #2a3a52); }

@@ -71,7 +71,7 @@ export function start(script: string, triggers: { name: string; enabled?: boolea
   /** One server tick: the world steps, then the director, then the changes are committed. */
   const run = (ticks: number): void => {
     for (let i = 0; i < ticks; i++) {
-      sim.step();
+      if (!d.scenePaused) sim.step();
       d.step();
       sim.commit();
     }
@@ -417,5 +417,215 @@ describe('determinism', () => {
     const b = once();
     expect(a).toEqual(b);
     expect(a.history).toContain('"state":"done"');
+  });
+});
+
+describe('cutscenes and cues', () => {
+  const strings = {
+    welcome: { speaker: 'Command', text: 'Welcome.' },
+    long: { speaker: 'Instructor', text: 'This line is long enough that its length follows its text, not a number.' },
+  };
+  const scene =
+    'let step = 0;\nlet later = 0;\n' +
+    'on(Start, () => {\n  cutscene();\n  fade(ON, 0);\n  camera(MK_GATE_MK, 200, 10);\n  fade(OFF, 5);\n  say(S_WELCOME, 20);\n  spawn(C_SCOUT, F_RAIDERS, MK_GATE_MK, 3);\n  step = 1;\n  say(S_LONG);\n  give(F_YOU, 70);\n  order(U_HERO, MOVE, MK_RALLY);\n  step = 2;\n  endCutscene();\n  later = 1;\n});\n' +
+    'on(Every, { ticks: 5 }, () => {\n  later = later + 10;\n});';
+  const make = () => start(scene, [{ name: 'intro' }, { name: 'beat' }], [], { strings });
+
+  it('a pausing scene runs top to bottom on the scene clock while the world stands still, then hands back', () => {
+    const t = make();
+    t.run(2);
+    expect(t.d.problems).toEqual([]);
+    expect(t.d.scene).toBe('paused');
+    expect(t.d.scenePaused).toBe(true);
+    expect(t.d.cues.map((c) => c.kind)).toEqual(['fade', 'camera']);
+    const tick = t.sim.tick;
+    t.run(10);
+    expect(t.v('step')).toBe(0);
+    t.run(30);
+    expect(t.v('step')).toBe(1);
+    expect(t.sim.tick).toBe(tick); // the world did not move
+    expect(t.v('later')).toBe(0); // Every uses world ticks, which stood still
+    const lines = t.d.cues.filter((c) => c.kind === 'say');
+    expect(lines).toHaveLength(2); // the second line starts as the first ends
+    t.run(90);
+    expect(t.d.scene).toBeUndefined();
+    expect(t.v('step')).toBe(2);
+    expect(t.sim.tick).toBeGreaterThan(tick); // it moves again once the scene is over
+    t.run(12);
+    expect(t.v('later')).toBeGreaterThan(10);
+  });
+
+  it('cues carry the string, the marker as tile coordinates and a length that follows the text when left out', () => {
+    const t = make();
+    t.run(40);
+    const cues = t.d.cues;
+    const cam = cues.find((c) => c.kind === 'camera')!;
+    expect(cam).toMatchObject({ x: 20.5, y: 15.5, zoom: 200, ticks: 10 });
+    const say = cues.find((c) => c.kind === 'say')!;
+    expect(say).toMatchObject({ speaker: 'Command', text: 'Welcome.', ticks: 20 });
+    t.run(30);
+    const long = t.d.cues.filter((c) => c.kind === 'say')[1];
+    expect(long).toMatchObject({ speaker: 'Instructor' });
+    expect(long.ticks).toBeGreaterThan(60);
+    expect(new Set(t.d.cues.map((c) => c.id)).size).toBe(t.d.cues.length);
+  });
+
+  it('a scene run twice is identical', () => {
+    const once = () => {
+      const t = make();
+      t.run(150);
+      return JSON.stringify([worldOf(t.sim), Array.from(t.d.fs!.mem), t.d.cues, t.d.log]);
+    };
+    expect(once()).toEqual(once());
+  });
+
+  it('a skipped scene gives the same world as a watched one, and sends no more cues', () => {
+    const watched = make();
+    for (let i = 0; i < 400 && (i < 2 || watched.d.scene); i++) watched.run(1);
+    const skipped = make();
+    skipped.run(2);
+    const before = skipped.d.cues.length;
+    expect(skipped.d.skipScene()).toBe(true);
+    expect(skipped.d.skipping).toBe(true);
+    for (let i = 0; i < 400 && skipped.d.scene; i++) skipped.run(1);
+    expect(skipped.d.scene).toBeUndefined();
+    expect(skipped.d.skipping).toBe(false);
+    expect(skipped.d.cues.length).toBe(before);
+    expect(watched.d.scene).toBeUndefined();
+    // The world stood still through both scenes, so the same number of ticks later the two worlds agree.
+    watched.run(30);
+    skipped.run(30);
+    expect(skipped.sim.tick).toBe(watched.sim.tick);
+    expect(worldOf(skipped.sim)).toEqual(worldOf(watched.sim));
+    expect(skipped.v('step')).toBe(2);
+    expect(skipped.v('later')).toBe(watched.v('later'));
+  });
+
+  it('a running scene lets the world step; camera and fade outside a scene do nothing', () => {
+    const t = start('let n = 0;\non(Start, () => {\n  camera(MK_RALLY, 100, 5);\n  n = 1;\n  cutscene(RUNNING);\n  wait(30);\n  n = 2;\n  endCutscene();\n});', [{ name: 'a' }], [], { strings });
+    t.run(3);
+    expect(t.d.cues).toEqual([]);
+    expect(t.v('n')).toBe(1);
+    expect(t.d.scene).toBe('running');
+    expect(t.d.scenePaused).toBe(false);
+    const tick = t.sim.tick;
+    t.run(10);
+    expect(t.sim.tick).toBe(tick + 10);
+    t.run(30);
+    expect(t.v('n')).toBe(2);
+    expect(t.d.scene).toBeUndefined();
+  });
+
+  it('a joining client is told the camera, the black screen and the rest of the line', () => {
+    const t = make();
+    t.run(20);
+    const mid = t.d.activeCues();
+    expect(mid.find((c) => c.kind === 'camera')).toMatchObject({ ticks: 0, zoom: 200 });
+    expect(mid.find((c) => c.kind === 'say')).toMatchObject({ speaker: 'Command' });
+    expect(mid.find((c) => c.kind === 'say')!.ticks).toBeLessThanOrEqual(20);
+    t.run(150);
+    expect(t.d.activeCues()).toEqual([]);
+  });
+
+  it('cues are capped per tick', () => {
+    const lines = Array.from({ length: 20 }, () => '  fade(ON, 0);').join('\n');
+    const t = start(`on(Start, () => {\n  cutscene(RUNNING);\n${lines}\n  endCutscene();\n});`, [{ name: 'a' }]);
+    t.run(40);
+    expect(t.d.cues.length).toBeLessThanOrEqual(8 * 40);
+    expect(t.d.cues.length).toBeGreaterThan(0);
+  });
+
+  it('an endless loop inside a scene ends the scene and stops that trigger only', () => {
+    const t = start('let fine = 0;\non(Start, () => {\n  cutscene();\n  wait(2);\n  while (1 === 1) {\n    fine = fine + 0;\n  }\n});\non(Every, { ticks: 5 }, () => {\n  fine = fine + 1;\n});', [{ name: 'loop' }, { name: 'ok' }]);
+    t.run(10);
+    expect(t.d.faulted).toEqual(['loop']);
+    expect(t.d.scene).toBeUndefined();
+    t.run(30);
+    expect(t.v('fine')).toBeGreaterThanOrEqual(5);
+    expect(t.sim.tick).toBeGreaterThan(30);
+  });
+
+  it('a scene that never ends is ended by the director', () => {
+    const t = start('on(Start, () => {\n  cutscene();\n});', [{ name: 'a' }]);
+    t.run(6100);
+    expect(t.d.scene).toBeUndefined();
+  });
+
+  it('forceEndScene ends a scene with no script help; endCutscene with no scene returns 0', () => {
+    const t = make();
+    t.run(5);
+    expect(t.d.forceEndScene()).toBe(true);
+    expect(t.d.scene).toBeUndefined();
+    expect(t.d.forceEndScene()).toBe(false);
+    expect(t.d.endCutscene()).toBe(0);
+  });
+});
+
+function worldOf(sim: { unit: { dense: readonly number[]; f: { owner: ArrayLike<number> } }; pos: { f: { x: ArrayLike<number>; y: ArrayLike<number> } }; health: { f: { hp: ArrayLike<number> } } }): string {
+  return sim.unit.dense.map((e) => `${e}:${sim.unit.f.owner[e]}:${Math.round(sim.pos.f.x[e])},${Math.round(sim.pos.f.y[e])}:${sim.health.f.hp[e]}`).join('|');
+}
+
+describe('points of interest', () => {
+  const fogged = { fog: true } as Partial<LevelDoc>;
+  const mem = (t: ReturnType<typeof start>) => t.d.pois.map((p) => ({ x: p.x, y: p.y }));
+
+  it('poi and poiRegion mark a marker or a region centre, and clearPoi / poiShown / movePoi work by id', () => {
+    const t = start(
+      'let a = 0;\nlet b = 0;\nlet shown = 0;\nlet moved = 0;\nlet cleared = 0;\n' +
+        'on(Start, () => {\n  const pa = poi(MK_GATE_MK);\n  a = pa;\n  const pb = poiRegion(R_CAMP);\n  b = pb;\n  shown = poiShown(a);\n  const mv = movePoi(b, MK_RALLY);\n  moved = mv;\n  const cl = clearPoi(a);\n  cleared = cl;\n});',
+      T1, [], fogged,
+    );
+    t.run(1);
+    expect(t.v('a')).toBe(1);
+    expect(t.v('b')).toBe(2);
+    expect(t.v('shown')).toBe(1);
+    expect(t.v('moved')).toBe(1);
+    expect(t.v('cleared')).toBe(1);
+    expect(mem(t)).toEqual([{ x: 12.5, y: 12.5 }]);
+  });
+
+  it('clearPoi(ANY) removes all, and at most 16 are shown (the 17th returns 0)', () => {
+    const calls = Array.from({ length: 17 }, (_, i) => `  const p${i} = poi(MK_GATE_MK);\n  last = p${i};`).join('\n');
+    const t = start(`let last = 0;\nlet n = 0;\non(Start, () => {\n${calls}\n});\non(Every, { ticks: 50 }, () => {\n  const c = clearPoi(ANY);\n  n = c;\n});`, [{ name: 'a' }, { name: 'b' }], [], fogged);
+    t.run(1);
+    expect(t.v('last')).toBe(0);
+    expect(t.d.pois.length).toBe(16);
+    t.run(60);
+    expect(t.v('n')).toBe(16);
+    expect(t.d.pois.length).toBe(0);
+  });
+
+  it('is gone for good once the spot is in sight of the player, and the script can mark it again', () => {
+    const t = start('on(Start, () => {\n  poi(MK_GATE_MK);\n  poi(MK_RALLY);\n});', T1, [], fogged);
+    t.run(12);
+    // The Scout at (6,6) cannot see the gate marker at (20,15) but the silo and scout reach the rally point at (12,12) or not; whichever, the far one stays.
+    expect(t.d.pois.some((p) => p.x === 20.5)).toBe(true);
+    // Move the hero next to the gate marker: it is seen, so it goes, and stays gone when he walks away.
+    const hero = t.entity('Hero');
+    t.sim.pos.f.x[hero] = 20 * TILE;
+    t.sim.pos.f.y[hero] = 15 * TILE;
+    t.run(6);
+    expect(t.d.pois.some((p) => p.x === 20.5)).toBe(false);
+    t.sim.pos.f.x[hero] = 6 * TILE;
+    t.sim.pos.f.y[hero] = 6 * TILE;
+    t.run(10);
+    expect(t.d.pois.some((p) => p.x === 20.5)).toBe(false);
+  });
+
+  it('stays while the level has no fog, and a bad marker is refused', () => {
+    const t = start('let bad = 5;\non(Start, () => {\n  poi(MK_RALLY);\n  const b = poi(99);\n  bad = b;\n});', T1);
+    t.run(20);
+    expect(t.d.pois.length).toBe(1);
+    expect(t.v('bad')).toBe(0);
+  });
+
+  it('is deterministic: two runs of the same script agree', () => {
+    const src = 'on(Start, () => {\n  poi(MK_GATE_MK);\n  poi(MK_RALLY);\n});';
+    const a = start(src, T1, [], fogged);
+    const b = start(src, T1, [], fogged);
+    a.run(30);
+    b.run(30);
+    expect(mem(a)).toEqual(mem(b));
+    expect(a.d.revision).toBe(b.d.revision);
   });
 });

@@ -8,8 +8,20 @@ import { clampSize, newLevel } from './doc';
 import { DevServerStore, isLevelId, levelIdFromName, SaveConflict, splitRef, validateNewLevelId } from './devStore';
 import { clearDraft, draftChoice, loadDraft, loadDraftBase, saveDraft } from './draft';
 import { feedLevel } from './feed';
-import { OWNER_STRIP_NOTE, PALETTE, type PaletteItem } from './palette';
+import { onPaletteChange, PALETTE, sectionsHtml, wirePalette, type PaletteItem } from './palette';
+import { setClassIconSource } from './paletteIcons';
+import { drawFactions, drawOwnerStrip, drawSelection, type Host } from './inspector';
+import { ObjectTools } from './objectTools';
+import { scatterObjects } from './scatter';
+import { editFaction, factionOf, hexOfColour, itemAt, itemBox, type Item } from './objects';
 import { levelProblems, type Problem } from './problems';
+import { constantOfItem } from './pick';
+import { followRenames } from './rename';
+import { mountStrings } from './stringsPage';
+import { mountTriggers, type TriggersHandle } from './triggersPage';
+import type { PageHandle } from './pageKit';
+import { ClassDesigner } from './classDesigner';
+import { drawRulesTab, syncClassPalette, type RulesHost } from './rulesTab';
 import { playBriefing, type BriefingPlayback } from '../briefingPlayer';
 import { richStoryEditor } from './storyEditor';
 import { EditorSession, linesOf, paragraphsOf, textOfLines, textOfParagraphs, withBriefing } from './session';
@@ -33,9 +45,6 @@ const TABS = [
 ] as const;
 type TabId = (typeof TABS)[number][0];
 const NOT_BUILT: Partial<Record<TabId, string>> = {
-  triggers: 'Triggers (the level script) are not built yet.',
-  strings: 'Strings (dialogue and message text) are not built yet.',
-  rules: 'Level rules (classes, locks, part limits, weather) are not built yet.',
   test: 'Play-testing from the editor is not built yet.',
 };
 const ANCHOR_ARROWS: Record<Anchor, string> = { nw: '↖', n: '↑', ne: '↗', w: '←', c: '•', e: '→', sw: '↙', s: '↓', se: '↘' };
@@ -82,6 +91,7 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
       <button id="le-redo" title="Redo (Ctrl+Y or Ctrl+Shift+Z)">↷ Redo</button>
       <button id="le-new" title="Start a new level">New…</button>
       <button id="le-server-open" title="Open a level from the campaigns folder">Open…</button>
+      <button id="le-test" title="Play this level as it is now, in a new tab (nothing is saved)">▶ Test</button>
       <button id="le-save" class="primary" title="Save into the campaigns folder (Ctrl+S)">Save</button>
       <button id="le-saveas" title="Save under a new campaign and level id (Ctrl+Shift+S)">Save as…</button>
       <button id="le-newcampaign" title="Make a new campaign folder">New campaign…</button>
@@ -114,6 +124,10 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
   let size = 3;
   let mirror: MirrorMode = 'off';
   let stroke: TerrainStroke | null = null;
+  const tools = new ObjectTools();
+  tools.mode = 'terrain';
+  /** A faction whose start (slot) or bot home (-1 - slot) the next map click sets. */
+  let picking: number | undefined;
   let hover: { x: number; y: number } | null = null;
   let panning: { x: number; y: number } | null = null;
   let spaceHeld = false;
@@ -220,7 +234,7 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
   };
 
   const commit = (next: Parameters<EditorSession['commit']>[0], resetCamera = false): void => {
-    if (session.commit(next)) changed(resetCamera);
+    if (session.commit(followRenames(session.doc, next))) changed(resetCamera);
   };
 
   const sizeOf = () => `${session.doc.terrain.width}x${session.doc.terrain.height}`;
@@ -231,29 +245,46 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
 
   // --- palette (left) --------------------------------------------------------------------
   const palette = q('le-palette');
+  /** Is a palette item the chosen one? */
+  const itemOn = (i: PaletteItem): boolean => (i.place ? tools.mode === 'place' && tools.placing?.name === i.place.name && tools.placing.type === i.place.type : i.mode ? tools.mode === i.mode : tools.mode === 'terrain' && i.id === kind.id);
+  const setOwner = (slot: number): void => {
+    tools.setOwner(slot);
+    drawOwnerStrip(palette.querySelector<HTMLElement>('#le-owners')!, session.doc, slot, setOwner);
+    drawInspector();
+    overlayDirty = true;
+  };
   const buildPalette = (): void => {
     palette.innerHTML = `
       <section class="le-section"><h3>Tools</h3>
-        <div class="le-row le-tools">${TOOLS.map((t) => `<button data-tool="${t.id}" title="${esc(t.title)}" aria-pressed="${t.id === tool}">${t.label}</button>`).join('')}</div>
+        <div class="le-row le-tools">${TOOLS.map((t) => `<button data-tool="${t.id}" title="${esc(t.title)}" aria-pressed="${tools.mode === 'terrain' && t.id === tool}">${t.label}</button>`).join('')}</div>
         <div class="le-row"><label>Size <input id="le-size" type="range" min="1" max="${MAX_BRUSH + 1}" value="${size}" /></label><span id="le-size-n" class="muted">${size}</span></div>
         <div class="le-row"><label>Mirror <select id="le-mirror"><option value="off">Off</option><option value="2way">2-way (left/right)</option><option value="4way">4-way</option></select></label></div>
       </section>
-      <section class="le-section"><h3>Owner</h3><div class="le-owners">${esc(OWNER_STRIP_NOTE)}</div></section>
-      ${PALETTE.map(
-        (s) => `<section class="le-section" data-section="${s.id}"><h3>${esc(s.label)}</h3>${
-          s.items.length
-            ? `<div class="le-swatches">${s.items.map((i) => `<button class="le-swatch" data-item="${i.id}" title="${esc(i.title)}" aria-pressed="${i.id === kind.id}"><i style="background:${i.swatch}"></i>${esc(i.label)}</button>`).join('')}</div>`
-            : `<div class="le-empty">${esc(s.emptyNote)}</div>`
-        }</section>`,
-      ).join('')}`;
+      <section class="le-section"><h3>Owner</h3><div class="le-owners" id="le-owners"></div></section>
+      ${sectionsHtml(itemOn, { markup: `<div class="le-row le-layers">${(['objects', 'regions', 'markers', 'paths'] as const).map((l) => `<label><input type="checkbox" data-layer="${l}"${tools.layers[l] ? ' checked' : ''} /> ${l}</label>`).join('')}</div>` })}`;
+    wirePalette(palette);
+    drawOwnerStrip(palette.querySelector<HTMLElement>('#le-owners')!, session.doc, tools.owner, setOwner);
+    palette.querySelectorAll<HTMLInputElement>('[data-layer]').forEach((c) => (c.onchange = () => {
+      tools.layers[c.dataset.layer as keyof typeof tools.layers] = c.checked;
+      overlayDirty = true;
+    }));
     palette.querySelector<HTMLSelectElement>('#le-mirror')!.value = mirror;
     palette.querySelectorAll<HTMLButtonElement>('[data-tool]').forEach((b) => (b.onclick = () => selectTool(b.dataset.tool as TerrainToolId)));
     palette.querySelectorAll<HTMLButtonElement>('[data-item]').forEach(
       (b) =>
         (b.onclick = () => {
-          kind = PALETTE.flatMap((s) => s.items).find((i) => i.id === b.dataset.item) ?? kind;
-          if (tool === 'eraser') tool = 'brush';
+          const item = PALETTE.flatMap((s) => s.items).find((i) => i.id === b.dataset.item);
+          if (!item) return;
+          if (item.place) tools.setMode('place', item.place);
+          else if (item.mode) tools.setMode(item.mode);
+          else {
+            kind = item;
+            tools.setMode('terrain');
+            if (tool === 'eraser') tool = 'brush';
+          }
+          picking = undefined;
           syncPalette();
+          drawInspector();
         }),
     );
     const sizeInput = palette.querySelector<HTMLInputElement>('#le-size')!;
@@ -269,20 +300,25 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
     };
   };
   const syncPalette = (): void => {
-    palette.querySelectorAll<HTMLButtonElement>('[data-tool]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tool === tool)));
-    palette.querySelectorAll<HTMLButtonElement>('[data-item]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.item === kind.id)));
+    palette.querySelectorAll<HTMLButtonElement>('[data-tool]').forEach((b) => b.setAttribute('aria-pressed', String(tools.mode === 'terrain' && b.dataset.tool === tool)));
+    palette.querySelectorAll<HTMLButtonElement>('[data-item]').forEach((b) => b.setAttribute('aria-pressed', String(itemOn(PALETTE.flatMap((s) => s.items).find((i) => i.id === b.dataset.item)!))));
     overlayDirty = true;
   };
   const selectTool = (t: TerrainToolId): void => {
     tool = t;
+    tools.setMode('terrain');
     syncPalette();
   };
+  setClassIconSource((parts) => renderer.previewImage(parts, 0, undefined, 40));
+  onPaletteChange(() => buildPalette()); // items added from outside (level classes)
   buildPalette();
 
   // --- inspector (right) -----------------------------------------------------------------
   const inspector = q('le-inspector');
   let anchor: Anchor = 'c';
   inspector.innerHTML = `
+    <section class="le-section"><h3>Selection</h3><div id="le-selection" class="le-fields"></div></section>
+    <section class="le-section"><h3>Factions</h3><div id="le-factions"></div></section>
     <section class="le-section"><h3>Canvas</h3>
       <div class="le-row"><label>Width <input id="le-w" type="number" min="24" max="192" /></label><label>Height <input id="le-h" type="number" min="24" max="192" /></label></div>
       <div class="le-row"><div class="le-anchors" role="group" aria-label="Keep the map at">${ANCHORS.map((a) => `<button data-anchor="${a}" title="Hold the map at ${a}" aria-pressed="${a === anchor}">${ANCHOR_ARROWS[a]}</button>`).join('')}</div>
@@ -292,7 +328,8 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
       <div class="le-row"><label>Layout <select id="le-layout">${LAYOUTS.map((l) => `<option value="${l.id}">${l.label}</option>`).join('')}</select></label></div>
       <div class="le-row"><label>Liquids <select id="le-liquid">${LIQUID_PRESETS.map((l) => `<option value="${l.id}">${l.label}</option>`).join('')}</select></label></div>
       <div class="le-row"><label>Seed <input id="le-seed" type="number" value="1" /></label><button id="le-dice" title="A random seed">Random</button></div>
-      <button id="le-generate" title="Replace the ground with a generated map (resources and objects are not generated; you can undo this)">Generate terrain</button>
+      <label class="le-check"><input id="le-scatter" type="checkbox" checked /> Also scatter resource fields and scenery (replaces the ones placed)</label>
+      <button id="le-generate" title="Replace the ground with a generated map; units and buildings stay. One undo step.">Generate terrain</button>
     </section>
     <section class="le-section"><h3>Problems</h3><ul id="le-problems" class="le-problems"></ul></section>`;
   const wInput = q<HTMLInputElement>('le-w');
@@ -307,20 +344,75 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
   q('le-resize').onclick = () => commit(resizeLevel(session.doc, clampSize(Number(wInput.value)), clampSize(Number(hInput.value)), anchor), true);
   const seedInput = q<HTMLInputElement>('le-seed');
   q('le-dice').onclick = () => (seedInput.value = String(1 + Math.floor(Math.random() * 99999)));
-  q('le-generate').onclick = () => commit(generateLevel(session.doc, q<HTMLSelectElement>('le-layout').value as TerrainLayout, Number(seedInput.value) || 1, q<HTMLSelectElement>('le-liquid').value));
+  q('le-generate').onclick = () => {
+    const seed = Number(seedInput.value) || 1;
+    const ground = generateLevel(session.doc, q<HTMLSelectElement>('le-layout').value as TerrainLayout, seed, q<HTMLSelectElement>('le-liquid').value);
+    commit(q<HTMLInputElement>('le-scatter').checked ? scatterObjects(ground, seed) : ground);
+  };
+
+  // Object panels (selection and factions).
+  const host: Host = {
+    doc: () => session.doc,
+    commit: (next) => commit(next),
+    selection: () => tools.selection,
+    owner: () => tools.owner,
+    setOwner,
+    pickStart: (slot) => {
+      picking = picking === slot ? undefined : slot;
+      drawInspector();
+    },
+    pickingStart: () => picking,
+    say: (text) => notice(text),
+    confirm: async (html, yes) => (await ask(html, [{ id: 'no', label: 'Cancel', primary: true }, { id: 'yes', label: yes }])) === 'yes',
+  };
+  function drawInspector(): void {
+    drawSelection(q('le-selection'), host);
+    drawFactions(q('le-factions'), host);
+  }
 
   const problemList = q('le-problems');
   const drawProblems = (): void => {
     const list = problems();
     problemList.innerHTML = list.length
-      ? list.map((p) => `<li class="${p.level}"${p.x !== undefined ? ` data-x="${p.x}" data-y="${p.y}" title="Show on the map"` : ''}>${esc(p.text)}</li>`).join('')
+      ? list.map((p, i) => `<li class="${p.level}"${p.x !== undefined ? ` data-x="${p.x}" data-y="${p.y}" title="Show on the map"` : p.tab ? ` data-p="${i}" title="Show in the ${p.tab === 'strings' ? 'Strings' : 'Triggers'} tab"` : ''}>${esc(p.text)}</li>`).join('')
       : '<li class="ok">No problems found.</li>';
     problemList.querySelectorAll<HTMLElement>('li[data-x]').forEach((li) => (li.onclick = () => renderer.centreOn(Number(li.dataset.x) + 0.5, Number(li.dataset.y) + 0.5)));
+    problemList.querySelectorAll<HTMLElement>('li[data-p]').forEach((li) => {
+      const p = list[Number(li.dataset.p)];
+      li.onclick = () => {
+        setTab(p.tab!);
+        if (p.tab === 'triggers' && p.trigger !== undefined) triggers.select(p.trigger, p.at);
+      };
+    });
   };
 
   // --- briefing and other tabs -----------------------------------------------------------
   let preview: BriefingPlayback | undefined;
   const page = q('le-page');
+  const classDesigner = new ClassDesigner();
+  const rulesHost: RulesHost = {
+    doc: () => session.doc,
+    commit: (next) => commit(next),
+    say: (text) => notice(text),
+    previewImage: (parts, pxPerTile, owner, fit) => renderer.previewImage(parts, pxPerTile, owner, fit),
+  };
+  /** The Triggers and Strings pages: what is on show, and what the map shows for it. */
+  let pageHandle: PageHandle | undefined;
+  let highlighted: readonly Item[] = [];
+  const flushPages = (): void => pageHandle?.flush();
+  const pageHost = {
+    root: page,
+    doc: () => session.doc,
+    commit: (next: Parameters<EditorSession['commit']>[0]) => commit(next),
+    notice,
+  };
+  const triggers: TriggersHandle = mountTriggers({
+    ...pageHost,
+    highlight: (items) => {
+      highlighted = items;
+      overlayDirty = true;
+    },
+  });
   const drawPage = (): void => {
     preview?.stop();
     if (tab === 'map') {
@@ -328,6 +420,17 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
       return;
     }
     page.hidden = false;
+    page.classList.toggle('docked', tab === 'triggers');
+    if (tab === 'triggers' || tab === 'strings') {
+      pageHandle?.dispose();
+      pageHandle = tab === 'triggers' ? triggers : mountStrings(pageHost);
+      pageHandle.render();
+      return;
+    }
+    if (tab === 'rules') {
+      drawRulesTab(page, rulesHost, classDesigner);
+      return;
+    }
     if (tab !== 'briefing') {
       page.innerHTML = `<div class="le-panel"><h3>${TABS.find((t) => t[0] === tab)![1]}</h3><p class="muted">${esc(NOT_BUILT[tab] ?? '')}</p></div>`;
       return;
@@ -408,6 +511,10 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
   const setTab = (t: TabId): void => {
     if (t === tab) return;
     if (stroke) cancelStroke();
+    tools.escape();
+    pageHandle?.dispose();
+    pageHandle = undefined;
+    page.classList.remove('docked');
     tab = t;
     root.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === t)));
     drawPage();
@@ -435,8 +542,14 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
       wInput.value = String(session.doc.terrain.width);
       hInput.value = String(session.doc.terrain.height);
     }
+    tools.setDoc(session.doc);
+    if (!factionOf(session.doc, tools.owner)) tools.setOwner(1);
+    drawOwnerStrip(palette.querySelector<HTMLElement>('#le-owners')!, session.doc, tools.owner, setOwner);
+    drawInspector();
     drawProblems();
-    if (tab === 'briefing' && !page.contains(document.activeElement)) drawPage();
+    syncClassPalette(session.doc);
+    if ((tab === 'briefing' || tab === 'rules') && !page.contains(document.activeElement)) drawPage();
+    pageHandle?.sync();
     overlayDirty = true;
   };
 
@@ -444,6 +557,8 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
   const load = (doc: Parameters<EditorSession['replace']>[0], warnings: string[], id?: string, from?: string): void => {
     clearDraft(undefined, slotNow()); // the document being left was discarded or saved
     session = new EditorSession(doc);
+    tools.reset();
+    picking = undefined;
     fileId = id;
     serverId = from;
     fileWarnings = warnings;
@@ -515,6 +630,7 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
 
   /** Save (Ctrl+S): over the server level this document came from, else Save as. */
   const saveToServer = async (): Promise<void> => {
+    flushPages();
     if (!serverId) return saveAsServer();
     try {
       await server.save(serverId, session.doc);
@@ -527,6 +643,7 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
 
   /** Save as: choose a campaign and a new level id (checked against the id rule and the campaign's existing levels). */
   const saveAsServer = async (): Promise<void> => {
+    flushPages();
     let campaigns;
     try {
       campaigns = await server.campaigns();
@@ -628,6 +745,22 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
     }
   };
 
+  /** Test: the document as it is in memory goes to the server and plays in a new tab; this tab keeps the document. The tab is opened first, inside the click, so the browser does not take it for a pop-up. */
+  q('le-test').onclick = () => {
+    flushPages();
+    const tab = window.open('', '_blank');
+    server
+      .playTest(session.doc)
+      .then((id) => {
+        const url = `${location.pathname}?${new URLSearchParams({ mode: 'campaign', test: id })}`;
+        if (tab) tab.location.href = url;
+        else notice('The browser blocked the new tab. Allow pop-ups for this page and press Test again.');
+      })
+      .catch((err: unknown) => {
+        tab?.close();
+        notice(messageOf(err));
+      });
+  };
   q('le-save').onclick = () => void saveToServer();
   q('le-saveas').onclick = () => void saveAsServer();
   q('le-server-open').onclick = () => void openServerList();
@@ -672,6 +805,7 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
   };
 
   q('le-download').onclick = async () => {
+    flushPages();
     const list = problems().filter((p) => p.level === 'error');
     try {
       await (fileId ? store.save(fileId, session.doc) : store.create(session.doc).then((ref) => void (fileId = ref.id)));
@@ -719,9 +853,58 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
     rebuild(false); // puts back what the stroke patched
   };
 
+  const modsOf = (ev: MouseEvent) => ({ alt: ev.altKey, shift: ev.shiftKey, ctrl: ev.ctrlKey || ev.metaKey });
+  const selectionChanged = (): void => {
+    drawSelection(q('le-selection'), host);
+    overlayDirty = true;
+  };
+  /** The next map click sets a faction's start (or a bot's home): applies it. */
+  const applyPick = (t: { x: number; y: number }): void => {
+    const target = picking!;
+    picking = undefined;
+    if (!inMap(t.x, t.y)) return drawInspector();
+    const doc = session.doc;
+    const f = factionOf(doc, target >= 0 ? target : -1 - target);
+    const r = target >= 0 ? editFaction(doc, target, { start: { type: f && f.start.type !== 'none' ? f.start.type : 'drop', x: t.x, y: t.y } }) : editFaction(doc, -1 - target, { bot: { home: { x: t.x, y: t.y } } });
+    if (r.error) notice(r.error);
+    else commit(r.doc);
+    drawInspector();
+  };
+  const objectDown = (ev: PointerEvent): void => {
+    const t = tileAt(ev);
+    if (picking !== undefined) return applyPick(t);
+    if (!inMap(t.x, t.y)) return;
+    mapHost.setPointerCapture(ev.pointerId);
+    const next = tools.down(session.doc, t.x, t.y, modsOf(ev));
+    if (next !== session.doc) commit(next);
+    selectionChanged();
+  };
+  const objectEscape = (): boolean => {
+    if (picking !== undefined) {
+      picking = undefined;
+      drawInspector();
+      return true;
+    }
+    if (!tools.escape()) return false;
+    syncPalette();
+    drawInspector();
+    return true;
+  };
+  /** On the Triggers tab a click on the map puts the name of what is under it into the script. */
+  const pickConstant = (ev: PointerEvent): void => {
+    const t = tileAt(ev);
+    const item = itemAt(session.doc, t.x, t.y);
+    const name = item ? constantOfItem(session.doc, item) : undefined;
+    if (!name) return notice(item ? 'Only regions, markers, paths and units or buildings with a name can be used in a script. Give it a name on the Map tab.' : 'Click a region, marker, path or named unit to put its name in the script.');
+    if (!triggers.insert(name)) notice('Switch to the Text view to insert names.');
+  };
+  mapHost.addEventListener('dblclick', () => {
+    if (tab === 'map' && tools.mode === 'path') commit(tools.finishPath(session.doc));
+    selectionChanged();
+  });
   mapHost.addEventListener('contextmenu', (ev) => ev.preventDefault());
   mapHost.addEventListener('pointerdown', (ev) => {
-    if (tab !== 'map') return;
+    if (tab !== 'map' && tab !== 'triggers') return;
     const pan = ev.button === 1 || (ev.button === 0 && spaceHeld);
     if (pan) {
       ev.preventDefault();
@@ -731,6 +914,8 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
       return;
     }
     if (ev.button !== 0) return;
+    if (tab === 'triggers') return pickConstant(ev);
+    if (tools.mode !== 'terrain') return objectDown(ev);
     const t = tileAt(ev);
     if (!inMap(t.x, t.y)) return;
     mapHost.setPointerCapture(ev.pointerId);
@@ -749,6 +934,7 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
     if (!hover || hover.x !== t.x || hover.y !== t.y) {
       hover = t;
       overlayDirty = true;
+      if (tools.mode !== 'terrain') tools.move(t.x, t.y);
       const e = inMap(t.x, t.y) ? state.terrain.elevationAt(t.x, t.y) : undefined;
       status.textContent = e === undefined ? '' : `${t.x}, ${t.y}  ·  ${e > 0 ? `rock ${e}` : e < 0 ? `liquid depth ${-e}` : 'ground'}  ·  ${sizeOf().replace('x', ' × ')}`;
       if (stroke) {
@@ -765,6 +951,13 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
       mapHost.classList.remove('panning');
       return;
     }
+    if (tools.drag) {
+      const at = tileAt(ev);
+      const next = tools.up(session.doc, at.x, at.y, modsOf(ev));
+      if (next !== session.doc) commit(next);
+      selectionChanged();
+      return;
+    }
     if (!stroke) return;
     const t = tileAt(ev);
     cells.length = 0;
@@ -779,6 +972,7 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
     if (mapHost.hasPointerCapture(ev.pointerId)) mapHost.releasePointerCapture(ev.pointerId);
     panning = null;
     mapHost.classList.remove('panning');
+    if (tools.drag) tools.escape();
     if (stroke) cancelStroke();
   });
   mapHost.addEventListener('pointerleave', () => {
@@ -808,6 +1002,11 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
     if (ev.ctrlKey || ev.metaKey) {
       if (key === 'z') undoRedo(ev.shiftKey);
       else if (key === 'y') undoRedo(true);
+      else if (key === 'c' && tab === 'map') tools.copy(session.doc);
+      else if (key === 'v' && tab === 'map') {
+        commit(tools.paste(session.doc));
+        selectionChanged();
+      }
       else return;
       ev.preventDefault();
       return;
@@ -819,6 +1018,18 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
       mapHost.classList.add('space');
     } else if (ev.key === 'Escape' && stroke) cancelStroke();
     else if (tab !== 'map') return;
+    else if (ev.key === 'Escape') objectEscape();
+    else if ((ev.key === 'Delete' || ev.key === 'Backspace') && tools.mode !== 'terrain') {
+      commit(tools.deleteSelection(session.doc));
+      selectionChanged();
+    } else if (ev.key === 'Enter' && tools.mode === 'path') {
+      commit(tools.finishPath(session.doc));
+      selectionChanged();
+    } else if (key === 'v') {
+      tools.setMode('select');
+      syncPalette();
+      drawInspector();
+    }
     else if (key === 'b') selectTool('brush');
     else if (key === 'e') selectTool('eraser');
     else if (key === 'f') selectTool('fill');
@@ -845,6 +1056,113 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
   window.addEventListener('blur', onBlur);
 
   // --- overlay: brush footprint, rectangle, start markers --------------------------------
+  const boxPath = (b: { x: number; y: number; w: number; h: number }, o: { x: number; y: number }, s: number, dx = 0, dy = 0): void => octx!.rect(o.x + (b.x + dx) * s, o.y + (b.y + dy) * s, b.w * s, b.h * s);
+  /** Placed things' faction colour dots, regions, markers, paths, selection, and the drag in progress. */
+  const drawObjects = (o: { x: number; y: number }, s: number): void => {
+    const c = octx!;
+    const doc = session.doc;
+    c.font = '11px sans-serif';
+    c.lineWidth = 1;
+    for (const ob of doc.objects) {
+      if (ob.type !== 'unit' || !tools.layers.objects) continue;
+      const f = factionOf(doc, ob.owner);
+      if (!f) continue;
+      c.fillStyle = hexOfColour(f.colour);
+      c.fillRect(o.x + ob.x * s, o.y + ob.y * s, Math.max(3, s * 0.3), Math.max(3, s * 0.3));
+    }
+    if (tools.layers.regions)
+      for (const r of doc.regions) {
+        c.fillStyle = 'rgba(63,185,122,0.12)';
+        c.strokeStyle = 'rgba(63,185,122,0.9)';
+        c.fillRect(o.x + r.x * s, o.y + r.y * s, r.w * s, r.h * s);
+        c.strokeRect(o.x + r.x * s + 0.5, o.y + r.y * s + 0.5, r.w * s - 1, r.h * s - 1);
+        c.fillStyle = '#7ee0a8';
+        c.fillText(r.name, o.x + r.x * s + 3, o.y + r.y * s + 12);
+      }
+    if (tools.layers.markers)
+      for (const m of doc.markers) {
+        const cx = o.x + (m.x + 0.5) * s;
+        const cy = o.y + (m.y + 0.5) * s;
+        const r = Math.max(5, s * 0.45);
+        c.fillStyle = 'rgba(224,179,65,0.35)';
+        c.strokeStyle = '#e0b341';
+        c.beginPath();
+        c.moveTo(cx, cy - r);
+        c.lineTo(cx + r, cy);
+        c.lineTo(cx, cy + r);
+        c.lineTo(cx - r, cy);
+        c.closePath();
+        c.fill();
+        c.stroke();
+        c.fillStyle = '#f2d27a';
+        c.fillText(m.name, cx + r + 3, cy + 4);
+      }
+    const line = (pts: readonly { x: number; y: number }[], tail?: { x: number; y: number } | null): void => {
+      c.beginPath();
+      pts.forEach((p, i) => (i ? c.lineTo(o.x + (p.x + 0.5) * s, o.y + (p.y + 0.5) * s) : c.moveTo(o.x + (p.x + 0.5) * s, o.y + (p.y + 0.5) * s)));
+      if (tail) c.lineTo(o.x + (tail.x + 0.5) * s, o.y + (tail.y + 0.5) * s);
+      c.stroke();
+      for (const p of pts) c.fillRect(o.x + (p.x + 0.5) * s - 3, o.y + (p.y + 0.5) * s - 3, 6, 6);
+    };
+    c.fillStyle = c.strokeStyle = '#c77dff';
+    if (tools.layers.paths)
+      for (const p of doc.paths) {
+        line(p.points);
+        c.fillText(p.name, o.x + (p.points[0].x + 0.5) * s + 6, o.y + (p.points[0].y + 0.5) * s - 6);
+      }
+    if (tools.pathPoints.length) line(tools.pathPoints, hover);
+    // Selection.
+    c.strokeStyle = '#ffffff';
+    c.setLineDash([4, 3]);
+    c.beginPath();
+    for (const it of tools.selection) {
+      const b = itemBox(doc, it);
+      if (b) boxPath(b, o, s);
+    }
+    c.stroke();
+    c.setLineDash([]);
+    const d = tools.drag;
+    if (d?.t === 'move' && (tools.dx || tools.dy)) {
+      const ok = tools.ghostOk;
+      c.fillStyle = ok ? 'rgba(78,161,255,0.28)' : 'rgba(255,80,70,0.38)';
+      c.strokeStyle = ok ? 'rgba(78,161,255,0.95)' : 'rgba(255,80,70,0.95)';
+      c.beginPath();
+      for (const it of d.items) {
+        const b = itemBox(doc, it);
+        if (b) boxPath(b, o, s, tools.dx, tools.dy);
+      }
+      c.fill();
+      c.stroke();
+    } else if ((d?.t === 'box' || d?.t === 'region') && hover) {
+      const b = { x: Math.min(d.ax, hover.x), y: Math.min(d.ay, hover.y), w: Math.abs(d.ax - hover.x) + 1, h: Math.abs(d.ay - hover.y) + 1 };
+      c.fillStyle = d.t === 'region' ? 'rgba(63,185,122,0.2)' : 'rgba(78,161,255,0.12)';
+      c.strokeStyle = d.t === 'region' ? '#3fb97a' : '#4ea1ff';
+      c.beginPath();
+      boxPath(b, o, s);
+      c.fill();
+      c.stroke();
+    }
+  };
+  /** The place tool's ghost under the pointer: blue where it fits, red where it does not. */
+  const drawGhost = (o: { x: number; y: number }, s: number): void => {
+    if (tools.mode !== 'place' || !hover || tab !== 'map') return;
+    const g = tools.ghostSize;
+    const ok = tools.ghostOk;
+    octx!.fillStyle = ok ? 'rgba(78,161,255,0.28)' : 'rgba(255,80,70,0.38)';
+    octx!.strokeStyle = ok ? 'rgba(78,161,255,0.95)' : 'rgba(255,80,70,0.95)';
+    octx!.fillRect(o.x + hover.x * s, o.y + hover.y * s, g * s, g * s);
+    octx!.strokeRect(o.x + hover.x * s + 0.5, o.y + hover.y * s + 0.5, g * s - 1, g * s - 1);
+  };
+  /** What the selected trigger refers to: a bright outline round each thing. */
+  const drawHighlight = (o: { x: number; y: number }, s: number): void => {
+    octx!.strokeStyle = '#ffd92c';
+    octx!.lineWidth = 3;
+    for (const it of highlighted) {
+      const b = itemBox(session.doc, it);
+      if (b) octx!.strokeRect(o.x + b.x * s - 2, o.y + b.y * s - 2, b.w * s + 4, b.h * s + 4);
+    }
+    octx!.lineWidth = 2;
+  };
   const last = { ox: NaN, oy: NaN, s: NaN, w: 0, h: 0 };
   const rects: number[] = [];
   const draw = (): void => {
@@ -881,8 +1199,11 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
       octx.font = '11px sans-serif';
       octx.fillText(`${f.name} (${f.start.type})`, cx + Math.max(8, s * 1.5), cy + 4);
     }
+    if (tab === 'map' || tab === 'triggers') drawObjects(o, s);
+    if (tab === 'triggers') drawHighlight(o, s);
     // The tool's footprint under the pointer.
     if (tab !== 'map' || !hover || (!stroke && !inMap(hover.x, hover.y))) return;
+    if (tools.mode !== 'terrain') return drawGhost(o, s);
     rects.length = 0;
     const pts: number[] = [];
     if (tool === 'rect' && stroke?.anchor) {
@@ -914,6 +1235,8 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
       if (disposed) return;
       disposed = true;
       preview?.stop();
+      pageHandle?.dispose();
+      classDesigner.close();
       cancelAnimationFrame(raf);
       clearTimeout(draftTimer);
       clearTimeout(noticeTimer);

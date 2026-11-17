@@ -142,6 +142,13 @@ export class DevServerStore implements LevelStore {
     return { ref: { id, name: doc.meta.name }, doc, warnings };
   }
 
+  /** Sends the in-memory document to the server for a play-test; resolves to the temporary level id to play (`?mode=campaign&test=<id>`). */
+  async playTest(doc: LevelDoc): Promise<string> {
+    const { status, json } = await this.call('POST', '/dev/test-levels', { text: serialiseLevel(doc) });
+    if (status === 201 && typeof json.id === 'string') return json.id;
+    throw this.failure(status, json);
+  }
+
   /** Writes the document over `id`, if the file is still the one that was opened. */
   async save(id: string, doc: LevelDoc): Promise<LevelRef> {
     const base = this.hashes.get(id);

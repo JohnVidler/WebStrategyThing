@@ -8,9 +8,11 @@ import { DRONE_PRESETS, NEUTRAL_CLASS, STARTER_CLASSES, type ClassTemplate } fro
 import { devGive, devSpawn } from '../game/dev';
 import { defineClassOnce } from '../game/map';
 import { TILE } from '../game/rules';
+import { inSight, viewersOf } from '../game/vision';
 import type { Simulation } from '../game/simulation';
 import type { LevelBuild } from '../level/build';
 import type { LevelDoc } from '../level/types';
+import { CUE_LIMITS, type Cue, type SceneMode } from './cues';
 import { MISSION_API, MissionEvent, missionHostFor, MISSION_CONSTANTS, type MissionCalls } from './host';
 import { levelNames, OBJECTIVE_STATES, readMissionScript, type MissionNames, type MissionScript, type ObjectiveState, type TriggerMeta } from './script';
 
@@ -40,6 +42,9 @@ export const MISSION_LIMITS = {
   history: 256,
   /** Repeated faults of the flow in one step (each disables one trigger). */
   faultsPerStep: 8,
+  /** Points of interest shown at once, and how often they are checked against what the player sees. */
+  pois: 16,
+  poiInterval: 5,
 } as const;
 
 const HOLD_UNTIL = 0x3fffffff;
@@ -85,6 +90,18 @@ export class MissionDirector implements MissionCalls {
   clock = 0;
   /** Triggers that faulted, by name. */
   readonly faulted: string[] = [];
+  /** The scene on now (`cutscene()` ... `endCutscene()`), or none. */
+  scene: SceneMode | undefined;
+  /** Counts changes of the scene (started, ended, mode, skip), so a server knows when to resend `missionState`. */
+  sceneRevision = 0;
+  /** Cues made since the server last looked: send each to the clients, then empty it. */
+  readonly cues: Cue[] = [];
+  /** The scene is being skipped: its waits end at once and its cues are not made, but its world calls still run. */
+  skipping = false;
+  /** Points of interest on the map now (tile coordinates of the centre). `revision` is bumped when the list changes, so a server resends `missionState`. */
+  readonly pois: { id: number; x: number; y: number }[] = [];
+  /** Whether the match has fog of war; the server keeps it current. With no fog nothing is hidden, so a point of interest is never "seen" and stays until cleared. */
+  fog: boolean;
 
   private readonly owners: ReadonlyMap<number, number>;
   private readonly slotOf = new Map<number, number>();
@@ -92,7 +109,7 @@ export class MissionDirector implements MissionCalls {
   private readonly nameOf = new Map<number, number>();
   private readonly classIndex = new Map<string, number>();
   private started = false;
-  private readonly waits: { token: number; due: number }[] = [];
+  private readonly waits: { token: number; due: number; handler: number }[] = [];
   private readonly timers: number[] = [];
   /** Per handler: its settings as numbers (see `settingsOf`), and when an Every is next due. */
   private readonly settings: Int32Array[] = [];
@@ -108,6 +125,15 @@ export class MissionDirector implements MissionCalls {
   private scanRegion = -1;
   private readonly now = new Set<number>();
   private lastDropped = 0;
+  private lastTick = -1;
+  private sceneOwner = -1;
+  private sceneStart = 0;
+  private cueSeq = 0;
+  private cuesMade = 0;
+  /** What a client that joins mid-scene needs: the line on show, where the camera is, and whether the screen is black. */
+  private lastSay: { cue: Extract<Cue, { kind: 'say' }>; end: number } | undefined;
+  private lastCamera: Extract<Cue, { kind: 'camera' }> | undefined;
+  private fadeBlack = false;
   // The event being raised, for `accept`.
   private f0 = 0;
   private f1 = 0;
@@ -119,6 +145,7 @@ export class MissionDirector implements MissionCalls {
   constructor(doc: LevelDoc, build: LevelBuild, options: { cyclesPerTick?: number } = {}) {
     this.sim = build.sim;
     this.doc = doc;
+    this.fog = doc.fog ?? true;
     this.owners = build.owners;
     this.cycles = options.cyclesPerTick ?? MISSION_CYCLES_PER_TICK;
     for (const [slot, owner] of build.owners) this.slotOf.set(owner, slot);
@@ -188,6 +215,11 @@ export class MissionDirector implements MissionCalls {
   /** One mission step: the scene clock advances, due waits resume, this tick's events are raised, and the flow runs. */
   step(): void {
     this.clock++;
+    this.cuesMade = 0;
+    if (this.scene && this.clock - this.sceneStart > CUE_LIMITS.sceneTicks) {
+      this.note('the scene ran too long and was ended');
+      this.endScene();
+    }
     const fs = this.fs;
     if (!fs) return;
     const tick = this.sim.tick;
@@ -198,12 +230,17 @@ export class MissionDirector implements MissionCalls {
       const every = this.program!.byEvent[MissionEvent.Every];
       if (every) for (const h of every) this.everyDue[h] = tick + this.settings[h][0];
     }
-    this.raiseEvery(tick);
-    this.raiseTimers(tick);
-    this.scanRegions(tick);
-    this.raiseDeaths();
-    this.raiseBuilt();
-    if (tick % MISSION_LIMITS.heldInterval === 0) this.checkHeld();
+    // While a scene holds the world still the tick does not move: nothing of the world's own is due, so only waits and calls run.
+    if (tick !== this.lastTick) {
+      this.lastTick = tick;
+      this.raiseEvery(tick);
+      this.raiseTimers(tick);
+      this.scanRegions(tick);
+      this.raiseDeaths();
+      this.raiseBuilt();
+      if (tick % MISSION_LIMITS.heldInterval === 0) this.checkHeld();
+      if (this.pois.length && tick % MISSION_LIMITS.poiInterval === 0) this.checkPois();
+    }
     this.run(fs);
   }
 
@@ -389,6 +426,7 @@ export class MissionDirector implements MissionCalls {
       const name = h >= 0 ? this.triggers[h]?.name ?? `#${h}` : '?';
       this.note(`trigger ${name} stopped: ${FAULT_NAMES[fs.fault] ?? `fault ${fs.fault}`}`);
       if (h >= 0) {
+        if (h === this.sceneOwner) this.endScene();
         this.enabled[h] = 0;
         if (!this.faulted.includes(name)) this.faulted.push(name);
       }
@@ -680,8 +718,230 @@ export class MissionDirector implements MissionCalls {
   }
 
   wait(ticks: number): number {
+    return this.block(Math.max(0, Math.min(1_000_000, ticks)));
+  }
+
+  /** The blocking calls' common part: the running handler resumes after `ticks` of the scene clock, or at once if its scene is being skipped. Always returns 0. */
+  private block(ticks: number): number {
     const fs = this.fs!;
-    this.waits.push({ token: fs.blockToken, due: this.clock + Math.max(0, Math.min(1_000_000, ticks)) });
+    const token = fs.blockToken;
+    const handler = fs.running;
+    if (this.skipping && handler === this.sceneOwner) ticks = 0;
+    this.waits.push({ token, due: this.clock + ticks, handler });
+    // A skipped wait is resumed now (this step) rather than at the next wake.
+    if (ticks === 0 && this.skipping && resumeBlocked(fs, token, 0)) this.waits.pop();
     return 0;
+  }
+
+  // --- scenes -------------------------------------------------------------------------------------
+
+  /** Is the world held still by a scene? (`Match` skips the bots and the simulation while this is true.) */
+  get scenePaused(): boolean {
+    return this.scene === 'paused';
+  }
+
+  private endScene(): void {
+    if (!this.scene) return;
+    this.scene = undefined;
+    this.skipping = false;
+    this.sceneOwner = -1;
+    this.lastSay = undefined;
+    this.lastCamera = undefined;
+    this.fadeBlack = false;
+    this.sceneRevision++;
+    this.note('the scene ended');
+  }
+
+  cutscene(mode: number): number {
+    const m: SceneMode = mode === 1 ? 'running' : 'paused';
+    if (this.scene === m) return 1;
+    if (!this.scene) {
+      this.sceneOwner = this.fs?.running ?? -1;
+      this.sceneStart = this.clock;
+      this.skipping = false;
+      this.note(`a ${m === 'paused' ? 'pausing ' : ''}scene began`);
+    }
+    this.scene = m;
+    this.sceneRevision++;
+    return 1;
+  }
+
+  endCutscene(): number {
+    if (!this.scene) return 0;
+    this.endScene();
+    return 1;
+  }
+
+  /** The player (or a dev tool) skips the scene: its waits end now and its cues stop. False if no scene is on. */
+  skipScene(): boolean {
+    if (!this.scene || this.skipping) return !!this.scene;
+    this.skipping = true;
+    for (const w of this.waits) if (w.handler === this.sceneOwner) w.due = 0;
+    this.lastSay = undefined;
+    this.sceneRevision++;
+    this.note('the scene was skipped');
+    return true;
+  }
+
+  /** Ends the scene at once without running the rest of it (the dev tool): the trigger that made it carries on from where it waits. */
+  forceEndScene(): boolean {
+    if (!this.scene) return false;
+    this.skipScene();
+    this.endScene();
+    return true;
+  }
+
+  private cue(c: Cue): void {
+    if (this.skipping) return;
+    if (this.cuesMade++ >= CUE_LIMITS.perTick) {
+      if (this.cuesMade === CUE_LIMITS.perTick + 1) this.note('too many cues in one tick; the rest were dropped');
+      return;
+    }
+    this.cues.push(c);
+  }
+
+  private cueTicks(ticks: number): number {
+    return Math.max(0, Math.min(CUE_LIMITS.ticks, ticks));
+  }
+
+  say(str: number, ticks: number): number {
+    const key = this.names.strings[str];
+    const line = key === undefined ? undefined : this.doc.strings[key];
+    if (!line) {
+      this.note(`say: no string number ${str}`);
+      return this.block(0);
+    }
+    const text = line.text.slice(0, CUE_LIMITS.textLength);
+    // Left out, the length follows the text: a short pause, then about a tenth of a second for each character and a bit.
+    const length = ticks > 0 ? this.cueTicks(ticks) : Math.min(CUE_LIMITS.ticks, 30 + Math.ceil(text.length * 0.7));
+    const cue: Extract<Cue, { kind: 'say' }> = { kind: 'say', id: ++this.cueSeq, ticks: length, speaker: line.speaker.slice(0, CUE_LIMITS.speakerLength), text };
+    this.cue(cue);
+    if (!this.skipping) this.lastSay = { cue, end: this.clock + length };
+    return this.block(length);
+  }
+
+  camera(marker: number, zoom: number, ticks: number): number {
+    const m = this.marker(marker);
+    if (!this.scene || !m) {
+      this.note(!this.scene ? 'camera: only inside a cutscene' : `camera: no marker number ${marker}`);
+      return this.block(0);
+    }
+    const length = this.cueTicks(ticks);
+    const cue: Extract<Cue, { kind: 'camera' }> = { kind: 'camera', id: ++this.cueSeq, ticks: length, x: m.x + 0.5, y: m.y + 0.5, zoom: zoom <= 0 ? 100 : Math.max(CUE_LIMITS.zoomMin, Math.min(CUE_LIMITS.zoomMax, zoom)) };
+    this.cue(cue);
+    this.lastCamera = cue;
+    return this.block(length);
+  }
+
+  fade(to: number, ticks: number): number {
+    if (!this.scene) {
+      this.note('fade: only inside a cutscene');
+      return this.block(0);
+    }
+    const length = this.cueTicks(ticks);
+    this.cue({ kind: 'fade', id: ++this.cueSeq, ticks: length, to: to ? 1 : 0 });
+    this.fadeBlack = to !== 0;
+    return this.block(length);
+  }
+
+  // --- points of interest -------------------------------------------------------------------------
+
+  private poiSeq = 0;
+
+  /** A point of interest at a spot in tile coordinates (the dev tool). Returns its id, or 0 when full. */
+  addPoiAt(x: number, y: number): number {
+    return this.addPoi(x, y);
+  }
+
+  private addPoi(x: number, y: number): number {
+    if (this.pois.length >= MISSION_LIMITS.pois) {
+      this.note('poi: too many points of interest (16)');
+      return 0;
+    }
+    const id = ++this.poiSeq;
+    this.pois.push({ id, x, y });
+    this.revision++;
+    return id;
+  }
+
+  poi(marker: number): number {
+    const m = this.marker(marker);
+    if (!m) {
+      this.note(`poi: no marker number ${marker}`);
+      return 0;
+    }
+    return this.addPoi(m.x + 0.5, m.y + 0.5);
+  }
+
+  poiRegion(region: number): number {
+    const r = this.doc.regions[region];
+    if (!r) {
+      this.note(`poi: no region number ${region}`);
+      return 0;
+    }
+    return this.addPoi(r.x + r.w / 2, r.y + r.h / 2);
+  }
+
+  movePoi(id: number, marker: number): number {
+    const p = this.pois.find((q) => q.id === id);
+    const m = this.marker(marker);
+    if (!p || !m) return 0;
+    p.x = m.x + 0.5;
+    p.y = m.y + 0.5;
+    this.revision++;
+    return 1;
+  }
+
+  clearPoi(id: number): number {
+    const before = this.pois.length;
+    if (id === -1) this.pois.length = 0;
+    else {
+      const i = this.pois.findIndex((q) => q.id === id);
+      if (i >= 0) this.pois.splice(i, 1);
+    }
+    const n = before - this.pois.length;
+    if (n) this.revision++;
+    return n;
+  }
+
+  poiShown(id: number): number {
+    return this.pois.some((q) => q.id === id) ? 1 : 0;
+  }
+
+  /** The tile of every point of interest in view of the player's side (its team too) now? Those are removed for good. */
+  private checkPois(): void {
+    if (!this.fog) return;
+    const sim = this.sim;
+    const mine = new Set<number>();
+    for (const f of this.doc.factions) {
+      if (f.kind !== 'player') continue;
+      const owner = this.owners.get(f.slot);
+      if (owner === undefined) continue;
+      mine.add(owner);
+      const team = sim.teams.get(owner);
+      if (team !== undefined) for (const [o, t] of sim.teams) if (t === team) mine.add(o);
+    }
+    if (!mine.size) return;
+    const viewers = viewersOf(sim.world, mine, (e) => sim.stats(e), undefined, sim.sunNow(), sim.hazeNow());
+    if (!viewers.length) return;
+    let changed = false;
+    for (let i = this.pois.length - 1; i >= 0; i--) {
+      const p = this.pois[i];
+      if (inSight(sim.terrain, viewers, p.x * TILE, p.y * TILE)) {
+        this.pois.splice(i, 1);
+        changed = true;
+      }
+    }
+    if (changed) this.revision++;
+  }
+
+  /** What a client joining mid-scene needs to see what a client that watched from the start sees now (the line on show with its remaining ticks, the camera as already moved, the black screen). */
+  activeCues(): Cue[] {
+    const out: Cue[] = [];
+    if (!this.scene || this.skipping) return out;
+    if (this.lastCamera) out.push({ ...this.lastCamera, ticks: 0 });
+    if (this.fadeBlack) out.push({ kind: 'fade', id: this.cueSeq, ticks: 0, to: 1 });
+    if (this.lastSay && this.lastSay.end > this.clock) out.push({ ...this.lastSay.cue, ticks: this.lastSay.end - this.clock });
+    return out;
   }
 }

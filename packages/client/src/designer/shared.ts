@@ -1,5 +1,5 @@
 import type { BlueprintStats } from '@wst/engine';
-import { isFlowSource } from '@wst/engine';
+import { isFlowSource, PARTS } from '@wst/engine';
 import type { Draft } from '../flow/FlowDocument';
 import type { ClientState } from '../state';
 
@@ -13,6 +13,21 @@ export interface DesignerActions {
   /** When given, the designer shows buttons to download, upload and reset the saved set of classes (the offline designer; in a match they live on the menu). */
   designFiles?: { download(): void; upload(file: File): void; reset(): void };
 }
+
+/** False when the level's part limits forbid this part for the player (always true outside a limited mission). */
+export function partAllowed(state: ClientState, id: string): boolean {
+  const l = state.partLimits;
+  if (!l) return true;
+  const set = PARTS[id]?.slot === 'chassis' ? l.chassis : l.modules;
+  return !set || set.has(id);
+}
+
+/** The label of a level class's lock, for the badge and the tooltip; undefined for a class that is not locked. */
+export const LOCK_BADGE: Readonly<Record<'design' | 'script' | 'both', { text: string; title: string }>> = {
+  design: { text: 'Design locked', title: 'The mission fixes this design; you can still change its program.' },
+  script: { text: 'Script locked', title: 'The mission fixes this program; you can read it but not change it.' },
+  both: { text: 'Locked', title: 'The mission fixes both the design and the program of this unit.' },
+};
 
 export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 

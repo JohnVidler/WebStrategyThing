@@ -1,6 +1,7 @@
 import { DRY, Terrain, type LevelDoc } from '@wst/engine';
 import { featureSize, footOf, Occupancy } from './footprint';
 import { isValidName } from './objects';
+import { missionProblems } from './missionCheck';
 
 /** The editor's live problems list. Pure: the document in, a list out. */
 
@@ -10,6 +11,13 @@ export interface Problem {
   /** A tile to show when the problem is picked, if it has a place. */
   readonly x?: number;
   readonly y?: number;
+  /** The editor tab that shows it ('triggers', 'strings'), for problems that are not on the map. */
+  readonly tab?: 'triggers' | 'strings';
+  /** The trigger (by position) it is in, and the offset in the script text. */
+  readonly trigger?: number;
+  readonly at?: number;
+  /** The string constant (`S_KEY`) it is about. */
+  readonly key?: string;
 }
 
 /** Pockets smaller than this many tiles are not worth a line. */
@@ -90,6 +98,7 @@ export function levelProblems(doc: LevelDoc, buildProblems: readonly string[], p
   return [
     ...unreachableGround(doc),
     ...placementProblems(doc),
+    ...missionProblems(doc),
     ...buildProblems.map((text): Problem => ({ level: 'warning', text })),
     ...parseWarnings.map((text): Problem => ({ level: 'warning', text: `When the file was read: ${text}` })),
   ];

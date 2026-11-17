@@ -56,6 +56,7 @@ import { drawScenery, drawVent, drawVentSteam, SCENERY_VARIANTS } from './featur
 import { BEAM_H, BEAM_LAMP_Y, GLOW_SIZE, lampDaylight, lampLevel, makeBeamTexture, makeGlowTexture, makeMistTexture, mixColour } from './lights';
 import { unit as hash01 } from './precipitation';
 import { fogImage } from './fogmap';
+import { poiBob } from './poi';
 import { Precipitation, type SkyProbe } from './precipitation';
 import { flashesAllowed, flickerAllowed, reduceMotion, weatherDetail } from './settings';
 import { BEAM_RAYS, BeamHeadings, beamReach, drawBeam } from './spotBeam';
@@ -529,6 +530,9 @@ export class Renderer {
   private readonly radarSprites: Sprite[] = [];
   private fogDrawnFor = '';
   private readonly overlay = new Graphics();
+  /** Mission points of interest: bouncing triangles above the fog (redrawn only while there are some, plus once to clear). */
+  private readonly poiGfx = new Graphics();
+  private poiDrawn = false;
   /** Rain, storm gloom and lightning, over the fog and under the interface. */
   private readonly precipitation = new Precipitation();
   /** What the weather needs to know of the view: where things are on screen, and what the player can see. */
@@ -675,6 +679,8 @@ export class Renderer {
   private combatHave = false;
   /** Called when the player takes the camera back from the follow-combat mode by panning or zooming. */
   onManualCamera: (() => void) | undefined;
+  /** A mission cutscene holds the camera: where it was before (to go back to), and the move under way (positions in tiles, zoom as a multiple of "whole map fits"). Null when the player has it. */
+  private sceneCam: { saved: { x: number; y: number; zoom: number }; fx: number; fy: number; fz: number; tx: number; ty: number; tz: number; start: number; ms: number } | null = null;
 
   private constructor(
     private readonly app: Application,
@@ -697,7 +703,7 @@ export class Renderer {
     this.mapGeo.addChild(this.backdrop, this.rockMask); // the mask rides along when the camera slides the map (a mask is not drawn)
     this.liquidFx.setMask({ mask: this.rockMask, inverse: true });
     this.zoneLayer.setMask({ mask: this.rockMask, inverse: true }); // the charge zone lies on the ground, never over rock
-    app.stage.addChild(this.mapGeo, this.liquidFx, this.zoneLayer, this.trackLayer, this.linkLayer, this.shadowLayer, this.fieldGlow, this.fieldShards, this.groundLayer, this.beamLayer, this.layer, this.steamLayer, this.smokeLayer, this.lavaSteam, this.hissSteam, this.nightLayer, this.lightLayer, this.spotBeamLayer, this.shieldLayer, this.fogView, this.precipitation.view, this.radarLayer, this.softLayer, this.glowLayer, this.overlay, this.haloLayer, this.damageLayer, this.bubbleLayer, this.powerLabelLayer, this.ghost);
+    app.stage.addChild(this.mapGeo, this.liquidFx, this.zoneLayer, this.trackLayer, this.linkLayer, this.shadowLayer, this.fieldGlow, this.fieldShards, this.groundLayer, this.beamLayer, this.layer, this.steamLayer, this.smokeLayer, this.lavaSteam, this.hissSteam, this.nightLayer, this.lightLayer, this.spotBeamLayer, this.shieldLayer, this.fogView, this.precipitation.view, this.radarLayer, this.softLayer, this.glowLayer, this.overlay, this.poiGfx, this.haloLayer, this.damageLayer, this.bubbleLayer, this.powerLabelLayer, this.ghost);
     app.ticker.add(() => this.frame());
   }
 
@@ -768,6 +774,7 @@ export class Renderer {
 
   /** Zooms by `factor`, keeping the tile under (sx, sy) fixed on screen. */
   zoomAt(sx: number, sy: number, factor: number): void {
+    if (this.sceneCam) return;
     this.takeCamera();
     const before = this.screenToTile(sx, sy);
     const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, this.zoom * factor));
@@ -817,8 +824,55 @@ export class Renderer {
     this.laidOutFor = '';
   }
 
+  /**
+   * A mission cutscene moves the camera to a tile position at a zoom (a multiple of "whole map fits", clamped) over `ms`
+   * milliseconds, easing in and out; 0 ms or Reduce motion cuts. The player's panning and zooming are off until
+   * `releaseSceneCamera`, which puts the view back where it was.
+   */
+  sceneCamera(x: number, y: number, zoom: number, ms: number): void {
+    const tz = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
+    const fx = Number.isNaN(this.camX) ? x : this.camX;
+    const fy = Number.isNaN(this.camY) ? y : this.camY;
+    this.sceneCam = { saved: this.sceneCam?.saved ?? { x: this.camX, y: this.camY, zoom: this.zoom }, fx, fy, fz: this.zoom, tx: x, ty: y, tz, start: performance.now(), ms: reduceMotion() ? 0 : ms };
+    this.frameOwnBase = false;
+    this.stepSceneCamera(this.sceneCam.start);
+  }
+
+  /** The cutscene is over: the view goes back to where the player had it (a cut under Reduce motion). */
+  releaseSceneCamera(): void {
+    const cam = this.sceneCam;
+    if (!cam) return;
+    this.sceneCam = null;
+    if (Number.isNaN(cam.saved.x)) return;
+    this.camX = cam.saved.x;
+    this.camY = cam.saved.y;
+    this.zoom = cam.saved.zoom;
+    this.laidOutFor = '';
+  }
+
+  /** Is a cutscene holding the camera? */
+  get sceneHeld(): boolean {
+    return this.sceneCam !== null;
+  }
+
+  private stepSceneCamera(now: number): void {
+    const cam = this.sceneCam;
+    if (!cam) return;
+    const t = cam.ms <= 0 ? 1 : Math.min(1, Math.max(0, (now - cam.start) / cam.ms));
+    const k = t * t * (3 - 2 * t); // smoothstep: eases in and out
+    const x = cam.fx + (cam.tx - cam.fx) * k;
+    const y = cam.fy + (cam.ty - cam.fy) * k;
+    const z = cam.fz + (cam.tz - cam.fz) * k;
+    if (x === this.camX && y === this.camY && z === this.zoom) return;
+    this.camX = x;
+    this.camY = y;
+    this.zoom = z;
+    this.laidOutFor = '';
+  }
+
   /** Pans by a screen-space delta (drag the map with the pointer). */
   panBy(dx: number, dy: number): void {
+    if (this.sceneCam) return;
     this.takeCamera();
     this.frameOwnBase = false;
     this.camX -= dx / this.scale;
@@ -865,6 +919,7 @@ export class Renderer {
 
   /** Moves the camera to a tile position, keeping the zoom. */
   centreOn(x: number, y: number): void {
+    if (this.sceneCam) return;
     this.takeCamera();
     this.frameOwnBase = false;
     this.camX = x;
@@ -2473,6 +2528,7 @@ export class Renderer {
     const now = performance.now();
     if (this.frameOwnBase && !this.state.spectating && this.frameBase()) this.frameOwnBase = false;
     this.followCombat(now);
+    this.stepSceneCamera(now);
     this.layout();
     this.alpha = Math.min(1, (now - this.lastTickAt) / this.tickMs);
     const k = this.scale / TEX;
@@ -2517,6 +2573,7 @@ export class Renderer {
     this.drawFog();
     this.drawRadar();
     this.drawOverlay(now);
+    this.drawPois(now);
     this.drawGlows(now);
     this.drawDamageNumbers(now);
     this.drawBubbles(now);
@@ -3266,6 +3323,28 @@ export class Renderer {
       g.moveTo(pa.x, pa.y)
         .lineTo(pb.x, pb.y)
         .stroke({ width, color: lit ? 0xfff2a8 : ownerColour(unit.f.owner[a]), alpha: lit ? 0.8 : 0.4, cap: 'round' });
+    }
+  }
+
+  /** Mission points of interest: a downward-pointing triangle, tip on the spot, bobbing gently; above the fog, so it shows in the dark. */
+  private drawPois(now: number): void {
+    const pois = this.state.pois;
+    if (pois.length === 0) {
+      if (this.poiDrawn) {
+        this.poiGfx.clear();
+        this.poiDrawn = false;
+      }
+      return;
+    }
+    const g = this.poiGfx.clear();
+    this.poiDrawn = true;
+    const still = reduceMotion();
+    const w = 10;
+    const h = 17;
+    for (const p of pois) {
+      const x = this.offX + p.x * this.scale;
+      const tip = this.offY + p.y * this.scale - 6 - poiBob(now, p.id, still);
+      g.poly([x - w, tip - h, x + w, tip - h, x, tip]).fill({ color: 0xffc247, alpha: 0.95 }).stroke({ width: 2, color: 0x2a1c00, alpha: 0.9, join: 'round' });
     }
   }
 

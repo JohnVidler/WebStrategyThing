@@ -66,6 +66,7 @@ export * from './level/briefingScript';
 export * from './mission/script';
 export * from './mission/host';
 export * from './mission/director';
+export * from './mission/cues';
 
 export * from './net/codec';
 export * from './net/protocol';

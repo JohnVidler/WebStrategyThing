@@ -156,3 +156,20 @@ describe('drafts and saved files', () => {
     expect(loadDraft(store)?.meta.name).toBe('Draft'); // the other slot is untouched
   });
 });
+
+describe('play-test', () => {
+  it('posts the document text and returns the temporary id', async () => {
+    const { calls, fetcher } = fake({ status: 201, json: { id: 'abc123' } });
+    const doc = newLevel(24, 24, 'T');
+    expect(await new DevServerStore('http://h/api/v1', fetcher).playTest(doc)).toBe('abc123');
+    expect(calls[0]).toMatchObject({ method: 'POST', url: 'http://h/api/v1/dev/test-levels' });
+    expect(calls[0].body?.text).toBe(serialiseLevel(doc));
+  });
+
+  it('reports the parser errors the server sends, and a server without dev tools', async () => {
+    const { fetcher } = fake({ status: 422, json: { error: 'The level does not pass the parser', errors: ['Bad.'] } }, { status: 404 });
+    const store = new DevServerStore('http://h/api/v1', fetcher);
+    await expect(store.playTest(newLevel(24, 24, 'T'))).rejects.toThrow('Bad.');
+    await expect(store.playTest(newLevel(24, 24, 'T'))).rejects.toThrow('WST_DEV_TOOLS=1');
+  });
+});

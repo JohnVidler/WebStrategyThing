@@ -1,6 +1,6 @@
 import { DRONE_CHASSIS, DRONE_PARTS, isDroneDesign, GENERATION_SCALE, LIGHT_TILES_PER_ENERGY, STEAM_GENERATION_MULTIPLIER, PART_LIST, PARTS, TIER_NAMES, TILE, type PartDef, type PartSlot } from '@wst/engine';
 import { partIcon } from './partIcons';
-import { esc, type DesignerModel } from './shared';
+import { esc, partAllowed, type DesignerModel } from './shared';
 
 
 /** Module palette groups, in display order. Chassis are split into unit bodies and building frames. */
@@ -250,7 +250,7 @@ export class DesignTab {
     const fitsOf = (p: PartDef) => p.slot === 'chassis' || ((structure ? !p.mobileOnly : !p.structureOnly) && !tooSmallFor(p) && (!drone || DRONE_PARTS.includes(p.id)));
     const listOf = (cat: (typeof CATEGORIES)[number]) =>
       PART_LIST.filter(
-        (p) => cat.match(p) && (!onlyFits || fitsOf(p)) && (!query || [p.name, p.description, p.slot, cat.title].some((t) => t?.toLowerCase().includes(query))),
+        (p) => cat.match(p) && (!editable || partAllowed(this.m.state, p.id)) && (!onlyFits || fitsOf(p)) && (!query || [p.name, p.description, p.slot, cat.title].some((t) => t?.toLowerCase().includes(query))),
       );
 
     // Category chips with how many modules each would show.

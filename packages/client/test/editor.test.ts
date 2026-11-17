@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { deriveStats, FLOW_HOST } from '@wst/engine';
+import { deriveStats, FLOW_HOST, hostEvents } from '@wst/engine';
 import { placeAt, problemsOf } from '../src/editor';
 import { FlowDocument } from '../src/flow/FlowDocument';
 
+const events = hostEvents(FLOW_HOST);
 const docOf = (text: string) => {
   const d = new FlowDocument(FLOW_HOST);
   d.loadText(text);
@@ -11,14 +12,14 @@ const docOf = (text: string) => {
 
 describe('text editor: where the cursor is', () => {
   it('knows event names, event settings and ordinary code apart', () => {
-    expect(placeAt('let a = 0;\non(Id')).toEqual({ kind: 'event' });
-    expect(placeAt('on(')).toEqual({ kind: 'event' });
-    const cfg = placeAt('on(Detected, { watch: [ENEMY], ra');
+    expect(placeAt('let a = 0;\non(Id', events)).toEqual({ kind: 'event' });
+    expect(placeAt('on(', events)).toEqual({ kind: 'event' });
+    const cfg = placeAt('on(Detected, { watch: [ENEMY], ra', events);
     expect(cfg.kind).toBe('config');
     expect(cfg.kind === 'config' && cfg.event.name).toBe('Detected');
-    expect(placeAt('on(Idle, () => {\n  fi')).toEqual({ kind: 'code' });
-    expect(placeAt('on(Idle, { interval: 4 }, () => {\n  fi')).toEqual({ kind: 'code' });
-    expect(placeAt('on(Nope, { ')).toEqual({ kind: 'code' });
+    expect(placeAt('on(Idle, () => {\n  fi', events)).toEqual({ kind: 'code' });
+    expect(placeAt('on(Idle, { interval: 4 }, () => {\n  fi', events)).toEqual({ kind: 'code' });
+    expect(placeAt('on(Nope, { ', events)).toEqual({ kind: 'code' });
   });
 });
 

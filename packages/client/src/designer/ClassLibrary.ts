@@ -1,5 +1,5 @@
 import { DRONE_CHASSIS, isDroneDesign, TIER_NAMES } from '@wst/engine';
-import { esc, type DesignerModel } from './shared';
+import { esc, LOCK_BADGE, type DesignerModel } from './shared';
 
 type Kind = 'units' | 'buildings';
 const KIND_KEY = 'wst-designer-library';
@@ -145,7 +145,8 @@ export class ClassLibrary {
             })
             .catch(() => img.remove());
         const info = document.createElement('span');
-        info.innerHTML = `<b>${esc(bp.name)}</b><small>${bp.stats.cyclesPerTick ? `${bp.stats.cyclesPerTick} c/t` : 'no CPU'} · ◆${bp.stats.cost}${bp.retired ? ' · retired' : ''}</small>`;
+        const badge = bp.origin === 'level' && bp.lock ? LOCK_BADGE[bp.lock] : undefined;
+        info.innerHTML = `<b>${esc(bp.name)}</b><small>${bp.stats.cyclesPerTick ? `${bp.stats.cyclesPerTick} c/t` : 'no CPU'} · ◆${bp.stats.cost}${bp.barred ? ' · not available in this mission' : bp.retired ? ' · retired' : ''}</small>${bp.origin === 'level' ? `<small class="level-badge" title="${esc(badge?.title ?? 'A unit of this mission.')}">Mission${badge ? ` · ${badge.text}` : ''}</small>` : ''}`;
         card.append(img, info);
         card.onclick = () => {
           m.select(bp.id);

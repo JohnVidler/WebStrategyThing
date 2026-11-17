@@ -58,7 +58,12 @@ export type DevCommand =
   /** Mission: set an objective (by key) to `hidden`, `shown`, `done` or `failed`. */
   | { kind: 'missionObjective'; key: string; state: string }
   /** Mission: switch immunity from damage on or off for a faction slot of the level, or for every faction (slot -1). */
-  | { kind: 'missionImmune'; slot: number; on: boolean };
+  | { kind: 'missionImmune'; slot: number; on: boolean }
+  /** Mission: skip the cutscene that is on (as the player's Skip does), or end it at once (`end`). */
+  | { kind: 'missionScene'; action: 'skip' | 'end' }
+  /** Mission: mark a spot (tile coordinates) as a point of interest, or clear every one. */
+  | { kind: 'missionPoi'; action: 'add'; x: number; y: number }
+  | { kind: 'missionPoi'; action: 'clear' };
 
 export const DEV_WEAPON_ACTIONS = ['smoke', 'ion', 'rail', 'fill', 'launch', 'recall', 'spot'] as const;
 export type DevWeaponAction = (typeof DEV_WEAPON_ACTIONS)[number];
@@ -126,6 +131,11 @@ export function parseDevCommand(raw: unknown): DevCommand | null {
       return typeof m.trigger === 'string' && m.trigger.length > 0 && m.trigger.length <= 32 ? { kind: 'missionFire', trigger: m.trigger } : null;
     case 'missionObjective':
       return typeof m.key === 'string' && m.key.length > 0 && m.key.length <= 32 && typeof m.state === 'string' && ['hidden', 'shown', 'done', 'failed'].includes(m.state) ? { kind: 'missionObjective', key: m.key, state: m.state } : null;
+    case 'missionScene':
+      return m.action === 'skip' || m.action === 'end' ? { kind: 'missionScene', action: m.action } : null;
+    case 'missionPoi':
+      if (m.action === 'clear') return { kind: 'missionPoi', action: 'clear' };
+      return m.action === 'add' && inRange(m.x, 0, 4096) && inRange(m.y, 0, 4096) ? { kind: 'missionPoi', action: 'add', x: m.x, y: m.y } : null;
     case 'missionImmune':
       return inRange(m.slot, -1, 8) && typeof m.on === 'boolean' ? { kind: 'missionImmune', slot: m.slot, on: m.on } : null;
     default:
