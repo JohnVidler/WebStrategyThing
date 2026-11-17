@@ -1,0 +1,85 @@
+import { CAMPAIGN_ID } from '@wst/engine';
+
+/**
+ * Pure edits for the campaign pane (no DOM): campaign.json as the editor holds it, moving and unlisting levels,
+ * and the checks the server also applies (`server/src/devLevels.ts`), so mistakes show before a save is tried.
+ */
+
+export interface CampaignJson {
+  name: string;
+  summary: string;
+  order: number;
+  /** Intro paragraphs shown above the level list. */
+  story: string[];
+  /** Level ids in play order. */
+  maps: string[];
+  /** Fields the editor does not know, kept as they were. */
+  readonly [extra: string]: unknown;
+}
+
+export const LIMITS = { name: 60, summary: 200, storyLines: 20, storyLine: 2000, levels: 100 } as const;
+
+/** campaign.json text as the editor's object; fields that are missing or the wrong type get their defaults. Undefined when the text is not a JSON object. */
+export function parseCampaignText(text: string): CampaignJson | undefined {
+  let json: unknown;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+  if (!json || typeof json !== 'object' || Array.isArray(json)) return undefined;
+  const o = json as Record<string, unknown>;
+  const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((s): s is string => typeof s === 'string') : []);
+  return {
+    ...o,
+    name: typeof o.name === 'string' ? o.name : '',
+    summary: typeof o.summary === 'string' ? o.summary : '',
+    order: typeof o.order === 'number' && Number.isFinite(o.order) ? o.order : 100,
+    story: strings(o.story),
+    maps: strings(o.maps).filter((m) => CAMPAIGN_ID.test(m)),
+  };
+}
+
+/** What would stop the server taking this campaign.json; empty when fine. `existing` are the level ids that have files. */
+export function campaignProblems(c: CampaignJson, existing: readonly string[]): string[] {
+  const out: string[] = [];
+  if (!c.name.trim()) out.push('Give the campaign a name.');
+  else if (c.name.length > LIMITS.name) out.push(`The name is longer than ${LIMITS.name} characters.`);
+  if (c.summary.length > LIMITS.summary) out.push(`The summary is longer than ${LIMITS.summary} characters.`);
+  if (c.story.length > LIMITS.storyLines || c.story.some((l) => l.length > LIMITS.storyLine)) out.push(`The intro is limited to ${LIMITS.storyLines} paragraphs of ${LIMITS.storyLine} characters.`);
+  if (c.maps.length > LIMITS.levels) out.push(`A campaign holds at most ${LIMITS.levels} levels.`);
+  if (new Set(c.maps).size !== c.maps.length) out.push('A level is listed twice.');
+  for (const m of c.maps) if (!existing.includes(m)) out.push(`"${m}" is listed but has no file.`);
+  return out;
+}
+
+/** The text to send for a campaign (two-space JSON, as the files are kept). */
+export const campaignText = (c: CampaignJson): string => JSON.stringify(c, null, 2);
+
+/** `maps` with the level at `from` moved to `to` (clamped); the same array when nothing moves. */
+export function moveLevel(maps: readonly string[], from: number, to: number): string[] {
+  const list = [...maps];
+  if (from < 0 || from >= list.length) return list;
+  const target = Math.max(0, Math.min(list.length - 1, to));
+  if (target === from) return list;
+  const [item] = list.splice(from, 1);
+  list.splice(target, 0, item);
+  return list;
+}
+
+/** `maps` without `level` (unlisting it; its file stays). */
+export const unlistLevel = (maps: readonly string[], level: string): string[] => maps.filter((m) => m !== level);
+
+/** `maps` with `level` added at the end when it is not there. */
+export const listLevel = (maps: readonly string[], level: string): string[] => (maps.includes(level) ? [...maps] : [...maps, level]);
+
+/** An unused level id for a new level in a campaign: `01-name`, numbered after the levels already there. */
+export function nextLevelId(baseName: string, existing: readonly string[]): string {
+  const slug = baseName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30).replace(/-+$/, '') || 'level';
+  let n = existing.length + 1;
+  for (;;) {
+    const id = `${String(n).padStart(2, '0')}-${slug}`;
+    if (!existing.includes(id)) return id;
+    n++;
+  }
+}

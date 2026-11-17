@@ -248,7 +248,7 @@ describe('dev level endpoint safety', () => {
   });
 
   it('answers 405 for a known path with the wrong method and 404 for other dev paths', async () => {
-    expect((await send('DELETE', '/dev/levels/alpha/one')).status).toBe(405);
+    expect((await send('PATCH', '/dev/levels/alpha/one')).status).toBe(405);
     expect((await send('POST', '/dev/levels')).status).toBe(405);
     expect((await send('GET', '/dev/other')).status).toBe(404);
     expect((await send('GET', '/dev/levels/alpha')).status).toBe(404);

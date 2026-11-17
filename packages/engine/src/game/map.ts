@@ -25,7 +25,7 @@ export interface MapDefinition {
   readonly outposts?: number;
   /** Water, lava, voids and rivers added after the rock (see `LiquidSpec`). Absent: dry land, as every older map. */
   readonly liquids?: LiquidSpec;
-  /** Hand-made terrain (a campaign level drawn in Tiled): `Terrain.encode()` form, width x height digits. Replaces generation. */
+  /** Hand-made terrain (a campaign level drawn in the level editor): `Terrain.encode()` form, width x height digits. Replaces generation. */
   readonly terrain?: string;
   /** Limits on the weather, wind and sunlight (a campaign level's `climate`). Absent: the natural sky. */
   readonly climate?: Climate;

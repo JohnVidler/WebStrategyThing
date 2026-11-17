@@ -191,4 +191,37 @@ export class DevServerStore implements LevelStore {
     if (status === 409) throw new Error(`A campaign "${id}" already exists.`);
     if (status !== 201) throw this.failure(status, json);
   }
+
+  /** campaign.json as stored, with the hash to send back with an edit. */
+  async readCampaign(id: string): Promise<{ text: string; hash: string }> {
+    if (!isLevelId(id)) throw new Error('A campaign id uses letters, digits, - and _ (up to 40).');
+    const { status, json } = await this.call('GET', `/dev/campaigns/${id}`);
+    if (status !== 200 || typeof json.text !== 'string' || typeof json.hash !== 'string') throw this.failure(status, json);
+    return { text: json.text, hash: json.hash };
+  }
+
+  /** Writes campaign.json (`text`) if it is still the version with `baseHash`; resolves to the new hash. A stale hash rejects with a `SaveConflict`. */
+  async writeCampaign(id: string, text: string, baseHash: string): Promise<string> {
+    return this.campaignEdit('PUT', `/dev/campaigns/${id}`, { text, baseHash });
+  }
+
+  /** Puts the listed levels in a new order (the same levels, as the server checks). */
+  async reorderLevels(id: string, maps: readonly string[], baseHash: string): Promise<string> {
+    return this.campaignEdit('POST', `/dev/campaigns/${id}/reorder`, { maps, baseHash });
+  }
+
+  private async campaignEdit(method: string, path: string, body: unknown): Promise<string> {
+    const { status, json } = await this.call(method, path, body);
+    if (status === 409) throw new SaveConflict('campaign.json changed on the server since it was opened.', typeof json.currentHash === 'string' ? json.currentHash : null);
+    if (status !== 200 || typeof json.hash !== 'string') throw this.failure(status, json);
+    return json.hash;
+  }
+
+  /** Removes a level file that campaign.json no longer lists (the server refuses while it is listed). */
+  async removeLevel(campaign: string, level: string): Promise<void> {
+    if (!isLevelId(campaign) || !isLevelId(level)) throw new Error('Not a valid campaign or level id.');
+    const { status, json } = await this.call('DELETE', `/dev/levels/${campaign}/${level}`, { confirm: `${campaign}/${level}` });
+    if (status !== 200) throw this.failure(status, json);
+    this.hashes.delete(`${campaign}/${level}`);
+  }
 }

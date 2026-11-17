@@ -21,10 +21,37 @@
 .le-tabs button[aria-selected='true'] { color: var(--text); border-bottom: 2px solid var(--accent) !important; border-radius: 0; }
 .le-tabs button.le-soon { opacity: 0.7; }
 
-.le-body { position: relative; flex: 1; min-height: 0; display: grid; grid-template-columns: 236px minmax(0, 1fr) 272px; }
+.le-body { position: relative; flex: 1; min-height: 0; display: grid; grid-template-columns: 56px minmax(0, 1fr) 272px; }
 .le-side { overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 14px; background: rgb(22 27 34 / 0.78); backdrop-filter: blur(4px); }
 .le-side.left { border-right: 1px solid var(--line); }
 .le-side.right { border-left: 1px solid var(--line); }
+.le-rail { overflow-y: auto; display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 6px 4px; border-right: 1px solid var(--line); background: rgb(22 27 34 / 0.9); }
+#level-editor .le-rail button { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 0; font-size: 9px; line-height: 1.1; }
+.le-rail button b { font-size: 16px; }
+.le-rail button small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+#level-editor .le-rail button[aria-expanded='true'] { border-color: var(--accent); background: rgb(78 161 255 / 0.18); }
+#level-editor .le-rail button:focus-visible, #level-editor .le-fly button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.le-rail-cur { margin-top: auto; padding: 4px 2px; text-align: center; font-size: 9px; color: var(--muted); overflow-wrap: anywhere; }
+/* The flyout overlaps the map from the rail's edge (it is a sibling of the map, so pointer events on it never reach the map). */
+.le-fly { position: absolute; left: 56px; top: 0; bottom: 0; width: min(360px, calc(100% - 56px)); z-index: 4; display: flex; flex-direction: column; background: rgb(22 27 34 / 0.97); border-right: 1px solid var(--line); box-shadow: 6px 0 24px rgb(0 0 0 / 0.4); }
+.le-fly[hidden] { display: none; }
+.le-fly-head { flex: none; display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-bottom: 1px solid var(--line); }
+.le-fly-head h3 { flex: 1; margin: 0; }
+.le-fly-body { flex: 1; min-height: 0; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 14px; }
+/* Only the open section's items, plus the options that belong with it; a search shows matches from every section. */
+.le-fly-body:not(.finding) .le-sect:not(.cur) { display: none; }
+.le-fly:not([data-open='terrain']) .le-section.le-brush { display: none; }
+.le-fly[data-open='terrain'] .le-section.le-owner, .le-fly[data-open='markup'] .le-section.le-owner { display: none; }
+.le-fly-body .le-grid { grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); }
+.le-fly-body .le-sect > summary { pointer-events: none; }
+.le-fly-body .le-sect > summary::before { content: ''; margin: 0; }
+@media (max-width: 700px) {
+  .le-fly { width: calc(100% - 56px); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .le-fly:not([hidden]) { animation: le-fly-in 120ms ease-out; }
+  @keyframes le-fly-in { from { transform: translateX(-12px); opacity: 0; } }
+}
 .le-section { display: flex; flex-direction: column; gap: 6px; }
 .le-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .le-row > label { display: flex; align-items: center; gap: 4px; }
@@ -187,3 +214,14 @@
 .le-dual input[type='range']::-moz-range-thumb { pointer-events: auto; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--accent, #58a6ff); background: var(--panel, #161b22); cursor: pointer; }
 .le-dual input[type='range']:disabled::-webkit-slider-thumb { cursor: default; opacity: 0.5; }
 .le-dual input[type='range']:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--text); }
+
+/* Campaign pane (dev only; a layer over the editor, no animation of its own) */
+.le-modal > .le-camp { width: min(760px, 94%); max-height: 90%; overflow-y: auto; box-sizing: border-box; }
+.le-camp h3, .le-camp h4 { margin: 0; }
+.le-camp-levels { margin: 6px 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.le-camp-levels li { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; }
+.le-camp-levels li.unlisted { opacity: 0.7; border-style: dashed; }
+.le-camp-name { flex: 1 1 auto; min-width: 0; }
+.le-camp-name small { color: var(--muted); }
+.le-modal > .le-brief-edit { width: min(640px, 94%); max-height: 90%; overflow-y: auto; box-sizing: border-box; }
+.le-bp-preview { max-height: 200px; }

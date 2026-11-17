@@ -38,7 +38,7 @@ Levels can also be saved from the level editor of a dev build (`npm run dev`, se
 
 To change a level, edit the file: move a `field` object, or add a `unit` object of a computer or scripted faction (a `Laser Turret` for owner 2, say), and start a new match; the folder is re-read on every request, so no restart is needed. A level that does not parse is skipped with a `[campaign]` warning in the server log, and anything inside it that cannot be placed (a unit on rock, say) is reported and left out.
 
-The files were converted from the older map format (a layout and a seed, with the opposing base made at load) by `scripts/migrate-levels.mjs`. Files in the older format are no longer read, and the Tiled kit in `editor/` still writes it, so its output has to be converted first (`npx tsx scripts/migrate-levels.mjs`, which only touches files that are still in the old format).
+The files were converted from the older map format (a layout and a seed, with the opposing base made at load) by `scripts/migrate-levels.mjs`. Files in the older format are no longer read, so any hand-kept old-format file has to be converted first (`npx tsx scripts/migrate-levels.mjs`, which only touches files that are still in the old format). Levels are authored in the built-in level editor (`?editor`, dev builds only); the old Tiled kit was removed on 2026-11-17.
 
 The levels are also offered as multiplayer maps (behind an alpha option); there only the terrain and weather of a level are used, and the room places its own bases, fields and scenery as for any map.
 

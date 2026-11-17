@@ -25,8 +25,9 @@ Implementation started 2026-11-16. One coordinating session hands each work pack
 | M3d | Pause while designing | done 2026-11-17 (server test passes; browser check in TODO.md) |
 | M7a | In-match objectives panel (`missionState`), Dev Options Mission tab | **done in code 2026-11-16** (objectives panel top left of the playfield, Dev Options Mission tab, trigger names sent to dev servers only; unit and server tests; not seen in a browser, see TODO.md; `client/src/objectives.ts`, `objectivesPanel.ts`, `main.ts`, `style.css`, `devTools.ts`, small edits to `match.ts` / `protocol.ts`) |
 | M7b | Cutscenes and cues: `cutscene`, `say`, `camera`, skip, scene pause (engine, server and client) | **vertical slice done in code 2026-11-17** (`cutscene` / `endCutscene`, `say`, `camera`, `fade`, scene clock, skip, scene pause, `cue` messages, `skipScene`, dialogue box, bars, fade, camera cues, Dev Options Skip and End; headless, server and logic tests pass; **never seen in a browser**, see TODO.md). Left: overlays (ping, highlight, arrow), effect and sound cues, follow-unit and path cameras, title cards |
-| Next up | In order: M3b; M3c; M3d; M8 | not started |
-| M8 | Campaign pane, storyline rebuilt, Tiled deleted | not started |
+| UI-1 | Left pane as a section rail with overlapping flyout panels (user request 2026-11-17; see the UI-1 section) | done in code, not seen in a browser (checks in `TODO.md`); right-pane treatment undecided |
+| Next up | In order: M8 (campaign pane and Tiled removal in progress), UI-1, rebuild First Steps | not started |
+| M8 | Campaign pane, storyline rebuilt, Tiled deleted | **campaign pane done in code 2026-11-17 (dev endpoints, pane, briefing dialog; tested logic, never seen in a browser); storyline rebuild, Tiled deletion and end-of-campaign screen not done** |
 
 **Visibility:** dev builds only (`__WST_DEV_TOOLS__`, `devMode()` in `campaignMenu.ts`), like Campaigns today. No changelog entries until it goes live (`STYLE.md`, "Unfinished features"). The design still allows releasing it to players later.
 
@@ -41,7 +42,7 @@ Implementation started 2026-11-16. One coordinating session hands each work pack
 | Have | Where | What it means for the editor |
 |---|---|---|
 | Campaign folders and level JSON (briefing, `map` layout/seed or drawn `terrain`, `climate`, `victory: eliminate`, reserved `triggers`) | `campaigns/`, `server/src/campaign.ts` | The format to replace with a versioned one, with a migration |
-| Tiled kit | `editor/` | Rock digits only: no liquids, no objects. Never used for a real map; to be deleted (decision 5) |
+| Tiled kit | `editor/` | Rock digits only: no liquids, no objects. Never used for a real map; deleted 2026-11-17 (decision 5) |
 | `createMatch(seed, MapDefinition, scenario)` | `engine/src/game/map.ts` | Places corner fields, centre fields, wanderers, outposts and features from the RNG. A level needs exact placement |
 | Engine-level dev helpers: `devSpawn`, `devRemove`, `devPaintTerrain`, `devGive`, `devFire`, `devHeal`, `devFinishSites` | `engine/src/game/dev.ts` | Most world actions the editor and the triggers need already exist as engine functions |
 | Flow language: IR, text form, graph view, compiler, checker, VM | `engine/src/flow/`, `client/src/flow/` | The VM and compiler already take a host (`runFlow<Ctx>(fs, api, ctx, …)`, `FlowHost`). Events and blocks do not: `EVENT_BY_NAME` is used at about ten call sites in `check.ts`, `compile.ts`, `config.ts` and `text.ts`, and `BLOCKS` / `BLOCK_BY_NAME` (`flow/blocks.ts`) are a global, unit-only table |
@@ -201,6 +202,18 @@ Asked for by the user 2026-11-16. The level format already stores these (`climat
 
 **Done when:** a level saved with one allowed sky and fog off plays that way from the Campaigns menu; a level set to start at night with the cycle stopped stays dark on client and server alike; the daylight, wind and sunlight ranges hold in a headless test over a full day; the unit cap refuses the next unit; each victory preset can be chosen and wins the level as described; tests cover the pure edits and the round trip.
 
+### UI-1: Editor left pane as a slim section rail with flyout panels (user, 2026-11-17; done in code, not seen in a browser)
+
+The left pane (about 236 px) is too thin for the palette: tiles and tool options get cramped. Replace it with a narrow **rail of section buttons** and an **overlapping panel** over the main area that holds the real items. To do:
+
+- [x] A fixed rail (about 48 px) down the left edge: one icon button per section (Terrain, Resources, Features, Units, Buildings, Markup, plus the owner strip and layer ticks if they fit), with a tooltip, an active state and a keyboard order. Clicking a button opens that section's panel; clicking it again, pressing Esc or clicking the map closes it. The rail also shows the current tool and item.
+- [x] The **flyout panel** overlaps the map from the rail, wide enough for a grid of tiles with labels (about 360 px, scrolling inside), so the pane that takes space from the map is only the rail. It keeps the search box, the section's items and tool options (brush size, feather, mirror, kind) in one place. A **pin** keeps it open while painting; unpinned, it closes after an item is picked so the map is clear.
+- [x] Moving the pointer over the panel must not paint or select on the map beneath it; map drags that start outside it keep working. Panning and zoom keys still work while it is open.
+- [x] Reuse the palette section data API (`setPaletteItems`, `addPaletteSection`, `onPaletteChange`) so level classes keep working; remember the last open section and pin state in `localStorage`.
+- [ ] Same treatment for the **right pane** if it feels cramped after this (inspector, factions, problems); decide once the rail is seen in a browser.
+- [x] Small-window behaviour: at narrow widths the panel covers the map fully with a close button. Respect Reduce motion (no slide; appear in place) and focus rings per `STYLE.md`; update its Level editor section.
+- [x] Tests for the pure parts (which section is open, pin, close rules); browser checks added to `TODO.md`.
+
 ### M3b: Embedded designs and part limits
 
 - [x] (**done in code, not seen in a browser**) **Level classes** (`classes`): the Level rules tab lists them; New and Edit open the existing Designer on a level class, saved into the document. Each says which factions own it, whether the player may produce it, and whether it is `required` (always available to the player in this level; see M3c). Once defined, it appears in the palette.
@@ -339,9 +352,9 @@ Today there is one saved set (`wst-designs` in `localStorage`): every match rest
 
 ### M8: Campaign authoring and removing Tiled
 
-- [ ] Campaign pane: create a campaign, order its levels, edit `campaign.json`, briefing editor with preview.
+- [x] Campaign pane: create a campaign, order its levels, edit `campaign.json`, briefing editor with preview (done in code 2026-11-17).
 - [ ] Rebuild the storyline levels in the editor and record every gap found.
-- [ ] **Delete `editor/`** and its scripts (decision 5), and update `campaigns/README.md`, `docs/game.md`, `docs/server.md`, `STYLE.md`, `TODO.md` (the Tiled check under "Campaign flow") and `PLAN.md`. No importer.
+- [x] **Delete `editor/`** and its scripts (decision 5), and update `campaigns/README.md`, `docs/game.md`, `docs/server.md`, `STYLE.md`, `TODO.md` (the Tiled check under "Campaign flow") and `PLAN.md`. No importer.
 - [ ] End-of-campaign screen, campaign music and briefing images (`PLAN.md` Campaigns item 5).
 
 ### Later (out of scope)

@@ -231,6 +231,7 @@ export function sectionsHtml(isOn: (i: PaletteItem) => boolean, extras: Readonly
 function applyFind(host: HTMLElement): void {
   const text = findText.trim().toLowerCase();
   let shown = 0;
+  host.classList.toggle('finding', !!text);
   host.querySelectorAll<HTMLDetailsElement>('details.le-sect').forEach((d) => {
     let any = false;
     d.querySelectorAll<HTMLElement>('.le-item').forEach((b) => {

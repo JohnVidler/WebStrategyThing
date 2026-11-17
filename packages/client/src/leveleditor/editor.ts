@@ -9,6 +9,7 @@ import { DevServerStore, isLevelId, levelIdFromName, SaveConflict, splitRef, val
 import { clearDraft, draftChoice, loadDraft, loadDraftBase, saveDraft } from './draft';
 import { feedLevel } from './feed';
 import { onPaletteChange, PALETTE, sectionsHtml, wirePalette, type PaletteItem } from './palette';
+import { afterEscape, afterMapPress, afterPick, clampRail, parseRail, RAIL_STORAGE_KEY, serialiseRail, togglePin, toggleSection, type RailState } from './rail';
 import { setClassIconSource } from './paletteIcons';
 import { drawFactions, drawOwnerStrip, drawSelection, type Host } from './inspector';
 import { ObjectTools } from './objectTools';
@@ -21,6 +22,7 @@ import { mountStrings } from './stringsPage';
 import { mountTriggers, type TriggersHandle } from './triggersPage';
 import type { PageHandle } from './pageKit';
 import { ClassDesigner } from './classDesigner';
+import { openCampaignPane } from './campaignPane';
 import { drawRulesTab, syncClassPalette, type RulesHost } from './rulesTab';
 import { playBriefing, type BriefingPlayback } from '../briefingPlayer';
 import { richStoryEditor } from './storyEditor';
@@ -95,12 +97,17 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
       <button id="le-save" class="primary" title="Save into the campaigns folder (Ctrl+S)">Save</button>
       <button id="le-saveas" title="Save under a new campaign and level id (Ctrl+Shift+S)">Save as…</button>
       <button id="le-newcampaign" title="Make a new campaign folder">New campaign…</button>
+      <button id="le-campaigns" title="Edit campaigns: details, level order, briefings">Campaigns…</button>
       <button id="le-open" title="Open a level file from disk">Open file</button>
       <button id="le-download" title="Download the level as a file">Download</button>
       <input id="le-file" type="file" accept=".json,application/json" hidden />
     </header>
     <div class="le-body" id="le-body">
-      <aside class="le-side left" id="le-palette" aria-label="Palette"></aside>
+      <nav class="le-rail" id="le-rail" aria-label="Palette sections"></nav>
+      <div class="le-fly" id="le-fly" role="region" aria-label="Palette" hidden>
+        <div class="le-fly-head"><h3 id="le-fly-title"></h3><button id="le-fly-pin" aria-pressed="false" title="Keep the panel open while you paint or place">Pin</button><button id="le-fly-close" aria-label="Close the panel" title="Close the panel (Esc)">Close</button></div>
+        <div class="le-fly-body" id="le-palette"></div>
+      </div>
       <div class="le-map" id="le-map"><div class="le-status" id="le-status"></div></div>
       <aside class="le-side right" id="le-inspector" aria-label="Inspector"></aside>
       <div class="le-page" id="le-page" hidden></div>
@@ -246,6 +253,55 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
 
   // --- palette (left) --------------------------------------------------------------------
   const palette = q('le-palette');
+  const fly = q('le-fly');
+  const rail = q('le-rail');
+  // The rail of section buttons and the panel that opens beside it; the rules are in `rail.ts`.
+  const railIds = (): string[] => PALETTE.map((s) => s.id);
+  const remembered = parseRail(((): string | null => { try { return localStorage.getItem(RAIL_STORAGE_KEY); } catch { return null; } })(), railIds());
+  let railState: RailState = { open: remembered.last, pinned: remembered.pinned };
+  let lastSection: string | undefined = remembered.last;
+  const setRail = (next: RailState): void => {
+    railState = clampRail(next, railIds());
+    if (railState.open) lastSection = railState.open;
+    try { localStorage.setItem(RAIL_STORAGE_KEY, serialiseRail(railState, lastSection)); } catch { /* not kept; fine */ }
+    drawRail();
+  };
+  const drawRail = (): void => {
+    const open = railState.open;
+    rail.innerHTML = PALETTE.map((s) => `<button data-rail="${esc(s.id)}" aria-expanded="${open === s.id}" aria-controls="le-fly" title="${esc(s.label)}"><b aria-hidden="true">${esc(s.label.slice(0, 1))}</b><small>${esc(s.label)}</small></button>`).join('') + `<div class="le-rail-cur" id="le-cur" aria-live="polite"></div>`;
+    rail.querySelectorAll<HTMLButtonElement>('[data-rail]').forEach((b) => (b.onclick = () => setRail(toggleSection(railState, b.dataset.rail!))));
+    fly.hidden = !open;
+    fly.dataset.open = open ?? '';
+    q('le-fly-title').textContent = PALETTE.find((s) => s.id === open)?.label ?? '';
+    const pin = q('le-fly-pin');
+    pin.setAttribute('aria-pressed', String(railState.pinned));
+    pin.title = railState.pinned ? 'Pinned: stays open while you paint or place (click to unpin)' : 'Keep the panel open while you paint or place';
+    palette.querySelectorAll<HTMLElement>('details.le-sect').forEach((d) => d.classList.toggle('cur', d.dataset.section === open));
+    syncCurrent();
+  };
+  /** The rail shows what is picked now, so the map stays clear with the panel closed. */
+  const syncCurrent = (): void => {
+    const cur = rail.querySelector<HTMLElement>('#le-cur');
+    if (!cur) return;
+    const item = tools.mode === 'terrain' ? kind : PALETTE.flatMap((s) => s.items).find((i) => itemOn(i));
+    cur.textContent = item ? item.label : '';
+    cur.title = tools.mode === 'terrain' ? `${TOOLS.find((t) => t.id === tool)?.label ?? ''}: ${kind.label}` : (item?.title ?? '');
+  };
+  q('le-fly-pin').onclick = () => setRail(togglePin(railState));
+  q('le-fly-close').onclick = () => setRail(afterEscape(railState));
+  // Clicking the map closes an unpinned panel; the panel is not inside the map element, so nothing under it is ever painted or selected through it.
+  mapHost.addEventListener('pointerdown', () => railState.open && !railState.pinned && setRail(afterMapPress(railState)));
+  // Escape closes the panel first (before the map's own Escape handling), unless a dialog is up or the search box has text to clear.
+  window.addEventListener(
+    'keydown',
+    (ev) => {
+      if (ev.key !== 'Escape' || !railState.open || root.querySelector('.le-modal')) return;
+      if ((ev.target as HTMLElement | null)?.id === 'le-find' && (ev.target as HTMLInputElement).value) return;
+      ev.stopPropagation();
+      setRail(afterEscape(railState));
+    },
+    true,
+  );
   /** Is a palette item the chosen one? */
   const itemOn = (i: PaletteItem): boolean => (i.place ? tools.mode === 'place' && tools.placing?.name === i.place.name && tools.placing.type === i.place.type : i.mode ? tools.mode === i.mode : tools.mode === 'terrain' && i.id === kind.id);
   const setOwner = (slot: number): void => {
@@ -256,15 +312,16 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
   };
   const buildPalette = (): void => {
     palette.innerHTML = `
-      <section class="le-section"><h3>Tools</h3>
+      <section class="le-section le-brush"><h3>Tools</h3>
         <div class="le-row le-tools">${TOOLS.map((t) => `<button data-tool="${t.id}" title="${esc(t.title)}" aria-pressed="${tools.mode === 'terrain' && t.id === tool}">${t.label}</button>`).join('')}</div>
         <div class="le-row"><label>Size <input id="le-size" type="range" min="1" max="${MAX_BRUSH + 1}" value="${size}" /></label><span id="le-size-n" class="muted">${size}</span></div>
         <div class="le-row"><label title="Rings of fall-off at the edge of the brush: the chosen height in the middle, stepping down to 1 at the rim. Never lowers rock that is already higher.">Feather <input id="le-feather" type="range" min="0" max="${MAX_BRUSH}" value="${feather}" /></label><span id="le-feather-n" class="muted">${feather}</span></div>
         <div class="le-row"><label>Mirror <select id="le-mirror"><option value="off">Off</option><option value="2way">2-way (left/right)</option><option value="4way">4-way</option></select></label></div>
       </section>
-      <section class="le-section"><h3>Owner</h3><div class="le-owners" id="le-owners"></div></section>
+      <section class="le-section le-owner"><h3>Owner</h3><div class="le-owners" id="le-owners"></div></section>
       ${sectionsHtml(itemOn, { markup: `<div class="le-row le-layers">${(['objects', 'regions', 'markers', 'paths'] as const).map((l) => `<label><input type="checkbox" data-layer="${l}"${tools.layers[l] ? ' checked' : ''} /> ${l}</label>`).join('')}</div>` })}`;
     wirePalette(palette);
+    drawRail();
     drawOwnerStrip(palette.querySelector<HTMLElement>('#le-owners')!, session.doc, tools.owner, setOwner);
     palette.querySelectorAll<HTMLInputElement>('[data-layer]').forEach((c) => (c.onchange = () => {
       tools.layers[c.dataset.layer as keyof typeof tools.layers] = c.checked;
@@ -287,6 +344,7 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
           picking = undefined;
           syncPalette();
           drawInspector();
+          setRail(afterPick(railState));
         }),
     );
     const sizeInput = palette.querySelector<HTMLInputElement>('#le-size')!;
@@ -310,6 +368,7 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
   const syncPalette = (): void => {
     palette.querySelectorAll<HTMLButtonElement>('[data-tool]').forEach((b) => b.setAttribute('aria-pressed', String(tools.mode === 'terrain' && b.dataset.tool === tool)));
     palette.querySelectorAll<HTMLButtonElement>('[data-item]').forEach((b) => b.setAttribute('aria-pressed', String(itemOn(PALETTE.flatMap((s) => s.items).find((i) => i.id === b.dataset.item)!))));
+    syncCurrent();
     overlayDirty = true;
   };
   const selectTool = (t: TerrainToolId): void => {
@@ -773,6 +832,28 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
   q('le-saveas').onclick = () => void saveAsServer();
   q('le-server-open').onclick = () => void openServerList();
   q('le-newcampaign').onclick = () => void newCampaign();
+  q('le-campaigns').onclick = () =>
+    void openCampaignPane(
+      {
+        root,
+        server,
+        ask,
+        notice,
+        newCampaign,
+        soundTags: () => sound.tags(),
+        openLevel: async (ref) => {
+          if (!(await canDiscard())) return false;
+          try {
+            await openFromServer(ref);
+            return true;
+          } catch (err) {
+            notice(messageOf(err));
+            return false;
+          }
+        },
+      },
+      serverId ? splitRef(serverId)?.campaign : undefined,
+    );
 
   q('le-new').onclick = async () => {
     if (!(await canDiscard())) return;
