@@ -198,7 +198,6 @@ const joinCampaign = (apiBase: string, campaign: string, level: string, index: n
 
 /** "?campaign=id&level=n" opens that level's briefing (where "Continue" after a won mission lands). */
 const campaignTarget = (): { campaign: string; level: number; end?: boolean } | undefined => {
-  if (!devMode()) return undefined;
   const params = new URLSearchParams(location.search);
   const campaign = params.get('campaign');
   return campaign ? { campaign, level: Number(params.get('level') ?? 0) || 0, ...(params.get('end') === '1' && { end: true }) } : undefined;
@@ -511,7 +510,7 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
       <div class="menu-columns">
       <div class="menu-main">
         <section class="menu-panel"><nav class="menu-buttons" aria-label="Play">
-          ${devMode() ? '<button data-go="campaigns" data-sound="menu.click"><b>Campaigns</b><small>Story missions and the tutorial</small></button>' : ''}
+          <button data-go="campaigns" data-sound="menu.click"><b>Campaigns</b><small>Story missions and the tutorial</small></button>
           ${devMode() ? '<button id="menu-level-editor" data-sound="menu.click"><b>Level editor</b><small>Build and edit campaign levels (developer builds)</small></button>' : ''}
           <button data-go="solo" data-sound="menu.click"><b>Single Player</b><small>You against a bot that sends waves of units</small></button>
           <div class="menu-anchor"><button data-go="multi" data-sound="menu.click"><b>Multiplayer</b><small>Free-for-all, or co-op against bots</small></button>
