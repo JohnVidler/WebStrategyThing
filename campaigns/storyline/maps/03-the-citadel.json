@@ -8,14 +8,16 @@
       "title": "Chapter 3: The Citadel",
       "story": [
         "At the centre of the network stands the Citadel: walls, four gates and the fragment that started it all.",
-        "End it here, or the partitions will never open."
+        "[say Echo]Two things hold the Citadel up: its guard at the gates, and the fragment in the far corner that feeds it. Break one and the other weakens.",
+        "[say]End it here, or the partitions will never open."
       ],
       "objectives": [
-        "Breach the Citadel",
-        "Destroy every enemy unit and building"
+        "Breach the Citadel: destroy its core",
+        "Destroy the fragment's forces"
       ],
       "tips": [
-        "Four gates means four places to defend, and four ways in."
+        "Four gates means four places to defend, and four ways in.",
+        "The core is guarded by turrets at every gate: bring something that outranges them."
       ]
     }
   },
@@ -316,7 +318,7 @@
     {
       "slot": 1,
       "name": "You",
-      "colour": 5153279,
+      "colour": 5154815,
       "kind": "player",
       "team": 0,
       "matter": 0,
@@ -328,7 +330,7 @@
     },
     {
       "slot": 2,
-      "name": "Opposition",
+      "name": "The Fragment",
       "colour": 16739163,
       "kind": "bot",
       "team": 0,
@@ -343,6 +345,17 @@
           "x": 87,
           "y": 71
         }
+      }
+    },
+    {
+      "slot": 3,
+      "name": "Citadel Guard",
+      "colour": 16765514,
+      "kind": "scripted",
+      "team": 0,
+      "matter": 0,
+      "start": {
+        "type": "none"
       }
     }
   ],
@@ -714,7 +727,8 @@
       "x": 87,
       "y": 71,
       "hp": 100,
-      "energy": 100
+      "energy": 100,
+      "name": "Fragment_HQ"
     },
     {
       "type": "unit",
@@ -814,12 +828,208 @@
       "y": 71,
       "hp": 100,
       "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 3,
+      "class": "HQ",
+      "x": 46,
+      "y": 22,
+      "hp": 100,
+      "energy": 100,
+      "name": "Citadel_Core"
+    },
+    {
+      "type": "unit",
+      "owner": 3,
+      "class": "Laser Turret",
+      "x": 45,
+      "y": 13,
+      "hp": 100,
+      "energy": 100,
+      "name": "Gate_North_One"
+    },
+    {
+      "type": "unit",
+      "owner": 3,
+      "class": "Laser Turret",
+      "x": 57,
+      "y": 14,
+      "hp": 100,
+      "energy": 100,
+      "name": "Gate_North_Two"
+    },
+    {
+      "type": "unit",
+      "owner": 3,
+      "class": "Laser Turret",
+      "x": 45,
+      "y": 64,
+      "hp": 100,
+      "energy": 100,
+      "name": "Gate_South_One"
+    },
+    {
+      "type": "unit",
+      "owner": 3,
+      "class": "Laser Turret",
+      "x": 46,
+      "y": 58,
+      "hp": 100,
+      "energy": 100,
+      "name": "Gate_South_Two"
+    },
+    {
+      "type": "unit",
+      "owner": 3,
+      "class": "Laser Turret",
+      "x": 28,
+      "y": 38,
+      "hp": 100,
+      "energy": 100,
+      "name": "Gate_West_One"
+    },
+    {
+      "type": "unit",
+      "owner": 3,
+      "class": "Laser Turret",
+      "x": 25,
+      "y": 46,
+      "hp": 100,
+      "energy": 100,
+      "name": "Gate_West_Two"
+    },
+    {
+      "type": "unit",
+      "owner": 3,
+      "class": "Laser Turret",
+      "x": 65,
+      "y": 38,
+      "hp": 100,
+      "energy": 100,
+      "name": "Gate_East_One"
+    },
+    {
+      "type": "unit",
+      "owner": 3,
+      "class": "Laser Turret",
+      "x": 67,
+      "y": 46,
+      "hp": 100,
+      "energy": 100,
+      "name": "Gate_East_Two"
     }
   ],
-  "regions": [],
-  "markers": [],
+  "regions": [
+    {
+      "name": "Gate_North",
+      "x": 42,
+      "y": 12,
+      "w": 13,
+      "h": 9
+    },
+    {
+      "name": "Gate_South",
+      "x": 42,
+      "y": 59,
+      "w": 13,
+      "h": 9
+    },
+    {
+      "name": "Gate_West",
+      "x": 24,
+      "y": 34,
+      "w": 10,
+      "h": 12
+    },
+    {
+      "name": "Gate_East",
+      "x": 62,
+      "y": 34,
+      "w": 10,
+      "h": 12
+    },
+    {
+      "name": "Court",
+      "x": 41,
+      "y": 17,
+      "w": 14,
+      "h": 14
+    },
+    {
+      "name": "Fragment_Base",
+      "x": 76,
+      "y": 60,
+      "w": 18,
+      "h": 18
+    }
+  ],
+  "markers": [
+    {
+      "name": "Drop",
+      "x": 6,
+      "y": 6
+    },
+    {
+      "name": "Citadel",
+      "x": 46,
+      "y": 22
+    },
+    {
+      "name": "Gate_North",
+      "x": 48,
+      "y": 15
+    },
+    {
+      "name": "Gate_South",
+      "x": 48,
+      "y": 64
+    },
+    {
+      "name": "Raid_Gate",
+      "x": 70,
+      "y": 62
+    }
+  ],
   "paths": [],
-  "classes": [],
+  "classes": [
+    {
+      "name": "Citadel Sentry",
+      "parts": [
+        "chassis.medium",
+        "cpu.basic",
+        "motor.small",
+        "sensor.short",
+        "gun.light",
+        "armor.plate"
+      ],
+      "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"TakeOrders\",\"note\":\"Follows MOVE / ATTACK / STOP / CHARGE orders. Its sensor sweeps every 5 ticks and it shoots the nearest\\nenemy in range without chasing it. ATTACK without a target (the Attack button on open ground) is an\\nattack-move. The \\\"Hold fire\\\" button toggles shooting at things that wander into range.\",\"settings\":{\"types\":[1,5,6],\"urgent\":1}},{\"id\":\"n2\",\"block\":\"RechargeWhenLow\",\"settings\":{\"below\":25}},{\"id\":\"n3\",\"block\":\"ReviveFlatUnits\",\"settings\":{}},{\"id\":\"n4\",\"block\":\"EngageEnemies\",\"settings\":{\"holdFireKey\":\"F\",\"interval\":5,\"watch\":[1]}}],\"handlers\":[],\"vars\":[]}",
+      "owners": [
+        3
+      ],
+      "playerMay": false,
+      "required": false,
+      "lock": "both"
+    },
+    {
+      "name": "Fragment Raider",
+      "parts": [
+        "chassis.medium",
+        "cpu.basic",
+        "motor.small",
+        "sensor.short",
+        "gun.light",
+        "armor.plate"
+      ],
+      "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"TakeOrders\",\"note\":\"Follows MOVE / ATTACK / STOP / CHARGE orders. Its sensor sweeps every 5 ticks and it shoots the nearest\\nenemy in range without chasing it. ATTACK without a target (the Attack button on open ground) is an\\nattack-move. The \\\"Hold fire\\\" button toggles shooting at things that wander into range.\",\"settings\":{\"types\":[1,5,6],\"urgent\":1}},{\"id\":\"n2\",\"block\":\"RechargeWhenLow\",\"settings\":{\"below\":25}},{\"id\":\"n3\",\"block\":\"ReviveFlatUnits\",\"settings\":{}},{\"id\":\"n4\",\"block\":\"EngageEnemies\",\"settings\":{\"holdFireKey\":\"F\",\"interval\":5,\"watch\":[1]}}],\"handlers\":[],\"vars\":[]}",
+      "owners": [
+        2
+      ],
+      "playerMay": false,
+      "required": false,
+      "lock": "both"
+    }
+  ],
   "climate": {
     "skies": [
       "rain",
@@ -832,11 +1042,123 @@
   },
   "fog": true,
   "victory": {
-    "type": "eliminate"
+    "type": "script"
   },
   "defeat": {
     "type": "eliminate"
   },
-  "triggers": [],
-  "strings": {}
+  "triggers": {
+    "script": "// The Citadel: a guard faction at four gates and a core at the heart, the fragment in the far corner, and a closing choice.\nlet core = 0;\nlet breached = 0;\nlet finished = 0;\n\non(Start, () => {\n  next(END);\n  aiOff(F_THE_FRAGMENT);\n});\n\non(Landed, { faction: F_YOU }, () => {\n  comms(S_BRIEFING, BOTTOM);\n  objective(O_CORE, SHOWN);\n  objective(O_FRAGMENT, SHOWN);\n  poi(MK_CITADEL);\n  after(600, 1);\n  after(2400, 2);\n});\n\non(Timer, { ids: [1] }, () => {\n  hint(S_GATES);\n  highlight(R_GATE_NORTH);\n  highlight(R_GATE_SOUTH);\n  highlight(R_GATE_WEST);\n  highlight(R_GATE_EAST);\n});\n\non(Timer, { ids: [2] }, () => {\n  clearOverlay(ANY);\n  aiOn(F_THE_FRAGMENT);\n  spawn(C_FRAGMENT_RAIDER, F_THE_FRAGMENT, MK_RAID_GATE, 4);\n  aiAttack(F_THE_FRAGMENT, MK_DROP);\n  comms(S_RAID, BOTTOM);\n});\n\non(Entered, { region: R_COURT, faction: F_YOU }, () => {\n  if (breached === 0) {\n    breached = 1;\n    comms(S_BREACH, BOTTOM);\n    sound(SND_BEACON);\n  }\n});\n\non(Destroyed, { faction: F_YOU, class: C_HQ }, () => {\n  lose();\n});\n\non(Destroyed, { unit: U_CITADEL_CORE }, () => {\n  core = 1;\n  objective(O_CORE, DONE);\n  effect(FX_EXPLOSION, MK_CITADEL, 6);\n  sound(SND_RUMBLE);\n  hint(S_CORE_DOWN);\n});\n\non(Destroyed, { faction: F_THE_FRAGMENT }, () => {\n  if (finished === 0 && core === 1 && count(F_THE_FRAGMENT, ANY, ANY) === 0) {\n    finished = 1;\n    objective(O_FRAGMENT, DONE);\n    ask(S_PROMPT, S_OPT_OPEN, S_OPT_SEAL);\n  }\n});\n\non(Destroyed, { unit: U_CITADEL_CORE }, () => {\n  if (core === 1 && finished === 0 && count(F_THE_FRAGMENT, ANY, ANY) === 0) {\n    finished = 1;\n    objective(O_FRAGMENT, DONE);\n    ask(S_PROMPT, S_OPT_OPEN, S_OPT_SEAL);\n  }\n});\n\non(PlayerChoice, { choice: 1 }, () => {\n  cutscene(RUNNING);\n  say(S_OPEN);\n  endCutscene();\n  win();\n});\n\non(PlayerChoice, { choice: 2 }, () => {\n  cutscene(RUNNING);\n  say(S_SEAL);\n  endCutscene();\n  win();\n});\n",
+    "triggers": [
+      {
+        "name": "start",
+        "enabled": true,
+        "once": true
+      },
+      {
+        "name": "landed",
+        "enabled": true,
+        "once": true
+      },
+      {
+        "name": "gates_note",
+        "enabled": true,
+        "once": true
+      },
+      {
+        "name": "raid",
+        "enabled": true,
+        "once": true
+      },
+      {
+        "name": "breached",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "hq_lost",
+        "enabled": true,
+        "once": true
+      },
+      {
+        "name": "core_down",
+        "enabled": true,
+        "once": true
+      },
+      {
+        "name": "fragment_down",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "core_last",
+        "enabled": true,
+        "once": true
+      },
+      {
+        "name": "open_it",
+        "enabled": true,
+        "once": true
+      },
+      {
+        "name": "seal_it",
+        "enabled": true,
+        "once": true
+      }
+    ],
+    "objectives": [
+      {
+        "key": "core",
+        "text": "Breach the Citadel: destroy its core",
+        "state": "hidden"
+      },
+      {
+        "key": "fragment",
+        "text": "Destroy the fragment's forces",
+        "state": "hidden"
+      }
+    ]
+  },
+  "strings": {
+    "briefing": {
+      "speaker": "Echo",
+      "text": "This is the last of it, Commander: the Citadel core at the centre, and the fragment in the far corner. Four gates, four ways in."
+    },
+    "gates": {
+      "speaker": "Echo",
+      "text": "Every gate is covered by a turret pair. Whichever you choose, they get the first shot."
+    },
+    "raid": {
+      "speaker": "Echo",
+      "text": "The fragment is sending everything it has: the raiders are heading for your drop site."
+    },
+    "breach": {
+      "speaker": "Echo",
+      "text": "You are inside the walls. The core is in the courtyard."
+    },
+    "core_down": {
+      "speaker": "Echo",
+      "text": "The Citadel core is silent. Now finish the fragment."
+    },
+    "prompt": {
+      "speaker": "Echo",
+      "text": "It is over, Commander. The network is yours to set: open the partitions, or seal them for safety?"
+    },
+    "opt_open": {
+      "speaker": "",
+      "text": "Open the partitions"
+    },
+    "opt_seal": {
+      "speaker": "",
+      "text": "Seal them"
+    },
+    "open": {
+      "speaker": "Echo",
+      "text": "Open, then. Everything the fragments hoarded will flow again. It will be loud for a while."
+    },
+    "seal": {
+      "speaker": "Echo",
+      "text": "Sealed. Quiet, and safe, and each fragment on its own. Perhaps that is wiser."
+    }
+  }
 }

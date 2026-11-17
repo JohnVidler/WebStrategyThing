@@ -1,0 +1,394 @@
+{
+  "format": "wst-level",
+  "version": 2,
+  "seed": 311,
+  "meta": {
+    "name": "The Dead Relay",
+    "briefing": {
+      "title": "Bonus: The Dead Relay",
+      "story": [
+        "The relay you found was never dead. It has been waiting for a stronger signal, and the fragment can hear it too.",
+        "[say Echo]Give me four minutes of power and I can finish the upload. Do not let the pylon fall. They will come at night, from the south east."
+      ],
+      "objectives": [
+        "Keep the relay pylon standing for four minutes"
+      ],
+      "tips": [
+        "The pylon is close to your base: turrets near it will see the raiders first.",
+        "It is night: sensors reach less far. A long sensor on a scout pays off."
+      ]
+    }
+  },
+  "terrain": {
+    "width": 48,
+    "height": 48,
+    "rows": [
+      "000000000000000000000000000000000000000000000000",
+      "000000000000000000000000000000000000000000000000",
+      "000000000000000000000000000000000000000000000000",
+      "000000000000000000000000000000000000000000000000",
+      "000000000000000000000000000000000000000000000000",
+      "000000000000000000000000000000000000000000000000",
+      "000000000000000000000022200000000000000000000000",
+      "000000000000000000000022200000000000000000000000",
+      "000000000000000000000022200000000000000000000000",
+      "000000000000000000000022200000000000000000000000",
+      "000000000000000000000022200000000000000000000000",
+      "000000000000000000000022200000000000000000000000",
+      "000000000000000000000022200000000000000000000000",
+      "000000000000000000000022200000000000000000000000",
+      "000000000000000000000022200000000000000000000000",
+      "000000000000000000000022200000000000000000000000",
+      "000000000000000000000022200000000000000000000000",
+      "000000000000000000000022200000000000000000000000",
+      "000000000000000000000022200000000000000000000000",
+      "000000000000000000000022200000000000000000000000",
+      "000000000000000000000000000000000000000000000000",
+      "000000000000000000000000000000000000000000000000",
+      "000000000000000000000000000000000000000000000000",
+      "000000000000000000000000000000000000000000000000",
+      "000000000000000000000000000000333000000000000000",
+      "000000000000000000000000000000333000000000000000",
+      "000000000000000000000000000000333000000000000000",
+      "000000000000000000000000000000333000000000000000",
+      "000000000000000000000000000000333000000000000000",
+      "000000000000000000000000000000333000000000000000",
+      "000000000022222222222222000000333000000000000000",
+      "000000000022222222222222000000333000000000000000",
+      "000000000022222222222222000000333000000000000000",
+      "000000000000000000000000000000333000000000000000",
+      "000000000000000000000000000000333000000000000000",
+      "000000000000000000000000000000333000000000000000",
+      "000000000000000000000000000000000000000000000000",
+      "000000000000000000000000000000000000000000000000",
+      "000000000000000000000000000000000000000000000000",
+      "000000000000000000000000000000000000000000000000",
+      "000000000000000000000000000000000000000000000000",
+      "000000000000000000000000000000000000000000000000",
+      "000000000000000000000000000000000000000000000000",
+      "000000000000000000000000000000000000000000000000",
+      "000000000000000000000000000000000000000000000000",
+      "000000000000000000000000000000000000000000000000",
+      "000000000000000000000000000000000000000000000000",
+      "000000000000000000000000000000000000000000000000"
+    ]
+  },
+  "features": [
+    {
+      "kind": "vent",
+      "x": 12,
+      "y": 20
+    },
+    {
+      "kind": "ruin",
+      "x": 36,
+      "y": 12
+    }
+  ],
+  "factions": [
+    {
+      "slot": 1,
+      "name": "You",
+      "colour": 5154815,
+      "kind": "player",
+      "team": 0,
+      "matter": 0,
+      "start": {
+        "type": "drop",
+        "x": 6,
+        "y": 6
+      }
+    },
+    {
+      "slot": 2,
+      "name": "Static Swarm",
+      "colour": 12615935,
+      "kind": "bot",
+      "team": 0,
+      "matter": 200,
+      "start": {
+        "type": "none"
+      },
+      "bot": {
+        "skill": 1,
+        "pace": 2,
+        "home": {
+          "x": 40,
+          "y": 40
+        }
+      }
+    }
+  ],
+  "objects": [
+    {
+      "type": "field",
+      "x": 11,
+      "y": 9,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 12,
+      "y": 9,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 10,
+      "y": 11,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 11,
+      "y": 11,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 12,
+      "y": 12,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 20,
+      "y": 24,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 21,
+      "y": 24,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 21,
+      "y": 25,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 36,
+      "y": 6,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 37,
+      "y": 7,
+      "amount": 3000
+    },
+    {
+      "type": "unit",
+      "owner": 0,
+      "class": "Wanderer",
+      "x": 28,
+      "y": 22,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 0,
+      "class": "Wanderer",
+      "x": 18,
+      "y": 38,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 1,
+      "class": "Power Pylon",
+      "x": 16,
+      "y": 15,
+      "hp": 100,
+      "energy": 100,
+      "name": "Relay_Core"
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "HQ",
+      "x": 40,
+      "y": 40,
+      "hp": 100,
+      "energy": 100,
+      "name": "Swarm_HQ"
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Laser Turret",
+      "x": 36,
+      "y": 36,
+      "hp": 100,
+      "energy": 100,
+      "name": "Swarm_Turret_One"
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Laser Turret",
+      "x": 42,
+      "y": 34,
+      "hp": 100,
+      "energy": 100,
+      "name": "Swarm_Turret_Two"
+    }
+  ],
+  "regions": [
+    {
+      "name": "Relay_Yard",
+      "x": 12,
+      "y": 11,
+      "w": 10,
+      "h": 10
+    },
+    {
+      "name": "Swarm_Camp",
+      "x": 33,
+      "y": 33,
+      "w": 12,
+      "h": 12
+    }
+  ],
+  "markers": [
+    {
+      "name": "Drop",
+      "x": 6,
+      "y": 6
+    },
+    {
+      "name": "Relay",
+      "x": 16,
+      "y": 15
+    },
+    {
+      "name": "Swarm_Gate",
+      "x": 34,
+      "y": 30
+    }
+  ],
+  "paths": [],
+  "classes": [
+    {
+      "name": "Static Drone",
+      "parts": [
+        "chassis.light",
+        "cpu.basic",
+        "motor.small",
+        "sensor.short",
+        "gun.light"
+      ],
+      "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"TakeOrders\",\"note\":\"Follows MOVE / ATTACK / STOP / CHARGE orders. Its sensor sweeps every 5 ticks and it shoots the nearest\\nenemy in range without chasing it. ATTACK without a target (the Attack button on open ground) is an\\nattack-move. The \\\"Hold fire\\\" button toggles shooting at things that wander into range.\",\"settings\":{\"types\":[1,5,6],\"urgent\":1}},{\"id\":\"n2\",\"block\":\"RechargeWhenLow\",\"settings\":{\"below\":25}},{\"id\":\"n3\",\"block\":\"ReviveFlatUnits\",\"settings\":{}},{\"id\":\"n4\",\"block\":\"EngageEnemies\",\"settings\":{\"holdFireKey\":\"F\",\"interval\":5,\"watch\":[1]}}],\"handlers\":[],\"vars\":[]}",
+      "owners": [
+        2
+      ],
+      "playerMay": false,
+      "required": false,
+      "lock": "both"
+    }
+  ],
+  "climate": {
+    "skies": [
+      "dry",
+      "mist"
+    ],
+    "startTime": 84,
+    "dayCycle": false,
+    "lightMin": 0,
+    "lightMax": 30
+  },
+  "fog": true,
+  "victory": {
+    "type": "survive",
+    "seconds": 240
+  },
+  "defeat": {
+    "type": "destroy-named",
+    "names": [
+      "Relay_Core"
+    ]
+  },
+  "triggers": {
+    "script": "// The Dead Relay: the presets decide the level (survive four minutes to win, the relay pylon falling loses). The script sends\n// three scripted waves, warns, and speaks.\non(Start, () => {\n  aiOff(F_STATIC_SWARM);\n});\n\non(Landed, { faction: F_YOU }, () => {\n  comms(S_BRIEFING, BOTTOM);\n  objective(O_HOLD, SHOWN);\n  arrow(U_RELAY_CORE);\n  highlight(R_RELAY_YARD);\n  after(600, 1);\n  after(1000, 2);\n  after(1500, 3);\n  after(1800, 4);\n});\n\non(Timer, { ids: [1] }, () => {\n  clearOverlay(ANY);\n  aiOn(F_STATIC_SWARM);\n  spawn(C_STATIC_DRONE, F_STATIC_SWARM, MK_SWARM_GATE, 3);\n  aiAttack(F_STATIC_SWARM, MK_RELAY);\n  comms(S_WAVE1, BOTTOM);\n  sound(SND_ALARM);\n});\n\non(Timer, { ids: [2] }, () => {\n  spawn(C_STATIC_DRONE, F_STATIC_SWARM, MK_SWARM_GATE, 4);\n  aiAttack(F_STATIC_SWARM, MK_RELAY);\n  comms(S_WAVE2, BOTTOM);\n});\n\non(Timer, { ids: [3] }, () => {\n  spawn(C_STATIC_DRONE, F_STATIC_SWARM, MK_SWARM_GATE, 5);\n  aiAttack(F_STATIC_SWARM, MK_RELAY);\n  comms(S_WAVE3, BOTTOM);\n});\n\non(Timer, { ids: [4] }, () => {\n  hint(S_ONE_MINUTE);\n});\n\non(Destroyed, { unit: U_RELAY_CORE }, () => {\n  objective(O_HOLD, FAILED);\n});\n\non(Every, { ticks: 50 }, () => {\n  if (time() >= 2390) {\n    objective(O_HOLD, DONE);\n    comms(S_DONE, BOTTOM);\n    disable(T_UPLOAD);\n  }\n});\n",
+    "triggers": [
+      {
+        "name": "start",
+        "enabled": true,
+        "once": true
+      },
+      {
+        "name": "landed",
+        "enabled": true,
+        "once": true
+      },
+      {
+        "name": "wave_one",
+        "enabled": true,
+        "once": true
+      },
+      {
+        "name": "wave_two",
+        "enabled": true,
+        "once": true
+      },
+      {
+        "name": "wave_three",
+        "enabled": true,
+        "once": true
+      },
+      {
+        "name": "one_minute",
+        "enabled": true,
+        "once": true
+      },
+      {
+        "name": "relay_lost",
+        "enabled": true,
+        "once": true
+      },
+      {
+        "name": "upload",
+        "enabled": true,
+        "once": false
+      }
+    ],
+    "objectives": [
+      {
+        "key": "hold",
+        "text": "Keep the relay pylon standing for four minutes",
+        "state": "hidden"
+      }
+    ]
+  },
+  "strings": {
+    "briefing": {
+      "speaker": "Echo",
+      "text": "Four minutes of power, Commander. Keep the relay pylon standing and I will do the rest."
+    },
+    "wave1": {
+      "speaker": "Echo",
+      "text": "First wave, south east, and it is dark. Lights are on your side of the hill."
+    },
+    "wave2": {
+      "speaker": "Echo",
+      "text": "Bigger this time. Pull your turrets in around the pylon."
+    },
+    "wave3": {
+      "speaker": "Echo",
+      "text": "The last wave. Hold on."
+    },
+    "one_minute": {
+      "speaker": "Echo",
+      "text": "One minute of upload left."
+    },
+    "done": {
+      "speaker": "Echo",
+      "text": "Upload complete. I know where the fragment keeps its signal now: the long ridge, east of here."
+    }
+  }
+}
