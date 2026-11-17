@@ -215,11 +215,13 @@ export async function showCampaigns(host: CampaignHost, target?: { campaign: str
       `${head(`← ${c.name}`, b.title)}
        <section class="campaign-panel"><div class="briefing">
          <p class="muted">${esc(c.name)} · Level ${index + 1} of ${c.levels.length} · ${esc(level.name)} · ${level.width} × ${level.height}</p>
-         ${level.image ? `<img class="briefing-image" alt="" src="${esc(campaignImageUrl(host.apiBase, c.id, level.image))}" onerror="this.remove()">` : ''}
-         <div class="campaign-story briefing-text" id="camp-story" title="Click to skip the typing"></div>
-         <div id="camp-after" hidden>${section('Objectives', b.objectives)}${section('Tips', b.tips)}</div>
-         <div class="camp-designs" id="camp-designs"></div>
-         ${devMode() ? '<div id="camp-dev"></div>' : ''}
+         <div class="briefing-scroll">
+           ${level.image ? `<img class="briefing-image" alt="" src="${esc(campaignImageUrl(host.apiBase, c.id, level.image))}" onerror="this.remove()">` : ''}
+           <div class="campaign-story briefing-text" id="camp-story" title="Click to skip the typing"></div>
+           <div id="camp-after" hidden>${section('Objectives', b.objectives)}${section('Tips', b.tips)}</div>
+           <div class="camp-designs" id="camp-designs"></div>
+           ${devMode() ? '<div id="camp-dev"></div>' : ''}
+         </div>
          <button id="camp-begin" class="primary" data-sound="ui.confirm">Begin mission</button>
        </div></section>`,
       dir,

@@ -1168,6 +1168,10 @@ html[data-reduce-motion] .menu-online-dot { animation: none; }
 #camp-story, .le-preview { white-space: normal; }
 .le-preview { margin-top: 8px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; min-height: 3em; }
 #camp-story { cursor: pointer; min-height: 3em; }
+/* The briefing panel is a fixed size however long the text is: the story scrolls inside it and Begin mission stays in view. */
+.briefing { display: flex; flex-direction: column; height: min(560px, 68vh); }
+.briefing-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-right: 6px; }
+.briefing #camp-begin { flex: 0 0 auto; align-self: flex-start; }
 .briefing h3, #lobby-view > h3 { margin: 16px 0 4px; }
 .briefing ul { margin: 0 0 8px; padding-left: 20px; }
 .briefing li { margin-bottom: 4px; }
