@@ -6,9 +6,15 @@
 # Other lines starting with # and blank lines are ignored.
 
 ## 2026-11-17
-### Design in peace, and a crusted-over look for lava
-In Single Player and campaign levels the game now waits while the Designer is open, so you can build and reprogram units without the clock running. Deep lava also wears a cooled, cracked crust: ragged dark plates with glowing seams, thickest in the deepest pools and absent in the shallows.
+### Mechs on the march, and designing in peace
+Walkers now stride on a few heavy mechanical legs and leave footprints and the occasional thump behind them. In Single Player and campaign levels the game also waits while the Designer is open, so you can build and reprogram units without the clock running. Deep lava wears a cooled, cracked crust too, with glowing seams in the deepest pools.
+
+Walking is now properly slower than driving: climbing rock is what legs are for, so keep wheels for open ground. This applies to every walker, so check any designs built around legs: they move at roughly half the speed they did relative to wheeled units.
 - The game pauses while the Designer is open in Single Player and campaigns, and carries on when you close it. Multiplayer matches keep running as before.
+- Walkers have two to six big, armoured mechanical legs with knee joints, pistons and broad feet, instead of a crowd of thin ones; bigger hulls get more of them.
+- Every step leaves a footprint in the ground that fades away, staying darker and longer in the rain.
+- Heavy steps now sometimes land with a ring across the ground and a puff of dust, more often on bigger walkers.
+- Walkers are slower on open ground than before, so wheels remain the way to cross it quickly.
 - Deeper lava is covered in rocky crust plates with glowing cracks between them.
 - Where lava meets water, fresh dark rock now forms along the line, with jagged chunks and a few glowing cracks.
 

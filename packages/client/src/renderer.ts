@@ -47,7 +47,7 @@ import {
   type TickInfo,
 } from '@wst/engine';
 import { AlphaFilter, Application, Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
-import { DRONE_NOZZLE, buildingHalf, dishAnchor, drawDish, drawLook, drawRotor, drawTurretSprite, drawWall, factoryAnchor, GAIT_FRAMES, gaitLength, headlampsOf, isWall, lookOf, turretAnchors, WALL_E, WALL_N, WALL_NE, WALL_NW, WALL_S, WALL_SE, WALL_SW, WALL_W, windAnchor, type Lamp, type Look } from './art';
+import { DRONE_NOZZLE, buildingHalf, dishAnchor, drawDish, drawLook, drawRotor, drawTurretSprite, drawWall, factoryAnchor, FOOTFALL_AT, GAIT_FRAMES, gaitLength, legFeet, headlampsOf, isWall, lookOf, turretAnchors, WALL_E, WALL_N, WALL_NE, WALL_NW, WALL_S, WALL_SE, WALL_SW, WALL_W, windAnchor, type Lamp, type Look } from './art';
 import { contourSegments } from './contours';
 import { buildLiquids, type Liquids, type Loop } from './liquids';
 import { DEBRIS_VARIANTS, debrisStage, drawDebris } from './debris';
@@ -65,6 +65,7 @@ import { burstSparks, drawSparks, expireSparks, type Spark } from './sparks';
 import { drawIonHold, drawRailBeam, drawRailCharge, drawSmokeCloud, RAIL_BEAM_MS, SMOKE_SWELL_MS } from './weaponFx';
 import type { Hotspot } from './combatFocus';
 import { MUD_COLOUR, MUD_PER_TILE, MudTracks, TRACK_MIN_WET } from './mudTracks';
+import { Footsteps, impactChance } from './footsteps';
 import { kickOf, kickOffset, NO_KICK, type Kick } from './recoil';
 import { buildField, CrystalDust, DUST_PER_TILE, dustMask, FIELD_SKIRT, glowPoints, scatterShards, type CrystalField, type Shards } from './crystalField';
 import { DAMAGE_SMOKE_BELOW, drawDamage, drawFire, drawFireball, MAX_TONGUES, fireStrength, flicker, FIRE_LIGHT, FIRE_YELLOW, LOB_HEIGHT, lobHeight } from './flames';
@@ -430,6 +431,8 @@ export class Renderer {
   private readonly crystalDust = new CrystalDust();
   /** Rain: muddy tracks that ground vehicles leave (`trackLayer`, flat on the ground), the mud they throw up, and per entity the mud puffs owed. */
   private readonly mudTracks = new MudTracks();
+  /** Walkers: footprints in the ground and the rings and dust of a hard step (see `footsteps.ts`). */
+  private readonly footsteps = new Footsteps();
   private readonly mudDust = new CrystalDust(MUD_COLOUR);
   /** Heavy guns: the barrel kicks back (`recoils`, per firing entity, with where each turret sprite is mounted) and the biggest throw dust (`gunDust`). See `recoil.ts`. */
   private readonly recoils = new Map<number, { born: number; kick: Kick }>();
@@ -578,7 +581,7 @@ export class Renderer {
   /** Entities known not to have a radar, so they are not checked every frame. */
   private readonly noDish = new Set<number>();
   /** Walking units: how far through the gait cycle they are (cycles), where they were last frame, and when they last moved. */
-  private readonly gaits = new Map<number, { look: Look; bp: Blueprint; owner: number; phase: number; x: number; y: number; movedAt: number; poses: (Texture | undefined)[] }>();
+  private readonly gaits = new Map<number, { look: Look; bp: Blueprint; owner: number; phase: number; x: number; y: number; movedAt: number; poses: (Texture | undefined)[]; feet: { x: number; y: number; group: 0 | 1 }[] }>();
   /** Entities known not to walk, so they are not checked every frame. */
   private readonly noGait = new Set<number>();
   /** Gun turrets that swing to face their target, as child sprites of the hull (or building). */
@@ -724,6 +727,7 @@ export class Renderer {
   configure(tickRate: number): void {
     this.tickMs = 1000 / tickRate;
     this.mudTracks.clear();
+    this.footsteps.clear();
     this.laidOutFor = '';
     this.geometryFor = '';
     this.resetView();
@@ -2078,7 +2082,7 @@ export class Renderer {
         this.noGait.add(e);
         return;
       }
-      w = { look, bp, owner: unit.f.owner[e], phase: 0, x: this.tileX(e), y: this.tileY(e), movedAt: -Infinity, poses: [] };
+      w = { look, bp, owner: unit.f.owner[e], phase: 0, x: this.tileX(e), y: this.tileY(e), movedAt: -Infinity, poses: [], feet: legFeet(look, TEX) };
       this.gaits.set(e, w);
     }
     const x = this.tileX(e), y = this.tileY(e);
@@ -2086,8 +2090,12 @@ export class Renderer {
     w.x = x;
     w.y = y;
     if (d > 1e-4) {
-      w.phase = (w.phase + d / gaitLength(w.look)) % 1;
+      const before = w.phase;
+      const step = d / gaitLength(w.look);
+      w.phase = (w.phase + step) % 1;
       w.movedAt = now;
+      // A jump (teleport, drop-in) is not a stride; and nothing is seen under fog.
+      if (d < 1 && s.visible) this.footfalls(e, s, w, before, step, now);
     }
     // Standing still (for a moment): the rest pose, kept at the end of the list. Poses are looked up
     // once each, so a walking sprite allocates nothing per frame.
@@ -2096,6 +2104,34 @@ export class Renderer {
       ? this.unitTexture(w.bp, w.owner)
       : this.texture(`bp:${w.bp.id}:gait${pose}`, (g) => drawLook(g, w!.look, ownerColour(w!.owner), TEX, false, (pose / GAIT_FRAMES) * Math.PI * 2)));
     if (s.texture !== tex) s.texture = tex;
+  }
+
+  /**
+   * Puts down the feet that land as the gait moves from `before` on by `step` cycles: each leaves a print, and now and
+   * then one lands hard (a ring across the ground and a puff or two of dust, bigger for a bigger hull). Feet over
+   * liquid leave nothing. Dust and rings are motion, so not with Reduce motion; prints are marks and stay.
+   */
+  private footfalls(e: number, s: Sprite, w: { look: Look; feet: { x: number; y: number; group: 0 | 1 }[] }, before: number, step: number, now: number): void {
+    const t = this.state.terrain;
+    const cos = Math.cos(s.rotation), sin = Math.sin(s.rotation);
+    const x0 = this.tileX(e), y0 = this.tileY(e);
+    const size = w.look.size;
+    const hw = w.look.radius * 0.2 * (size >= 4 ? 1.1 : 1), hl = hw * 1.3;
+    const still = reduceMotion();
+    for (let g = 0; g < 2; g++) {
+      const u = (FOOTFALL_AT[g] - before + 1) % 1;
+      if (u <= 0 || u > step) continue;
+      for (const f of w.feet) {
+        if (f.group !== g) continue;
+        const fx = x0 + (f.x * cos - f.y * sin) / TEX, fy = y0 + (f.x * sin + f.y * cos) / TEX;
+        const tx = Math.floor(fx), ty = Math.floor(fy);
+        if (tx < 0 || ty < 0 || tx >= t.width || ty >= t.height || t.depth[ty * t.width + tx] > 0) continue;
+        this.footsteps.print(fx, fy, s.rotation + Math.PI / 2, hw, hl, this.state.weather.wetness, now);
+        if (still || Math.random() >= impactChance(size)) continue;
+        this.footsteps.impact(fx, fy, w.look.radius * (0.7 + 0.15 * size), now);
+        for (let i = 0; i < 1 + (size >= 3 ? 1 : 0); i++) this.gunDust.puff(fx, fy, now, Math.random(), Math.random(), w.look.radius * (1 + 0.2 * size));
+      }
+    }
   }
 
   /**
@@ -2387,6 +2423,7 @@ export class Renderer {
   private drawMudTracks(now: number): void {
     const g = this.trackLayer.clear();
     this.mudTracks.draw(g, now, this.state.weather.wetness, this.offX, this.offY, this.scale, this.app.screen.width, this.app.screen.height);
+    this.footsteps.draw(g, now, this.offX, this.offY, this.scale, this.app.screen.width, this.app.screen.height);
   }
 
   /** Keeps the drop shadow under a sprite: the same art in black, nudged away from the light; bigger things cast longer shadows. */
