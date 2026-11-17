@@ -714,6 +714,10 @@ export function harvestSystem(sim: Simulation): void {
     res.f.amount[t] -= take;
     cargo.markChanged(e);
     res.markChanged(t);
+    if (take > 0) {
+      const o = sim.unit.f.owner[e];
+      sim.harvested[o] = (sim.harvested[o] ?? 0) + take;
+    }
     if (take > 0 && sim.tick % 2 === 0) sim.emit(SimEvent.Harvest, e, t);
     if (res.f.amount[t] === 0 && !sim.resourcePatch.has(t)) sim.destroyEntity(t);
   }

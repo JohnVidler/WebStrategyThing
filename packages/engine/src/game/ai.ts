@@ -178,6 +178,11 @@ export class AiPlayer implements BotController {
     this.forced = { x, y };
   }
 
+  /** A mission holds the attack waves back until this tick (a later call never brings it earlier). */
+  holdAttacks(until: number): void {
+    this.noAttackUntil = Math.max(this.noAttackUntil, until);
+  }
+
   /** Call once per tick, before Simulation.step(). */
   step(): void {
     if (!this.active) return;

@@ -1224,3 +1224,122 @@ describe('follow (camera cue onto a unit)', () => {
     expect(t.d.activeCues()).toEqual([]);
   });
 });
+
+describe('gaps found while rebuilding the tutorial levels', () => {
+  const OBJ = [{ key: 'a', text: 'A', state: 'hidden' as const }, { key: 'b', text: 'B', state: 'shown' as const }];
+
+  it('objectiveState reads an objective back as HIDDEN, SHOWN, DONE or FAILED, and -1 for none', () => {
+    const t = start(
+      'let s0 = 9;\nlet s1 = 9;\nlet s2 = 9;\nlet bad = 9;\n' +
+        'on(Start, () => {\n  s0 = objectiveState(O_A);\n  s1 = objectiveState(O_B);\n  objective(O_A, DONE);\n  s2 = objectiveState(O_A);\n  bad = objectiveState(99);\n});',
+      T1,
+      OBJ,
+    );
+    t.run(2);
+    expect([t.v('s0'), t.v('s1'), t.v('s2'), t.v('bad')]).toEqual([0, 1, 2, -1]);
+    expect(t.d.objectiveState(1)).toBe(1);
+  });
+
+  it('spawn into a group returns handles the script can order, hold, count and remove, capped at 32 live units', () => {
+    const t = start(
+      'let made = 0;\nlet size = 0;\nlet ordered = 0;\nlet held = 0;\nlet there = 0;\nlet gone = 0;\nlet rest = 0;\nlet capped = 0;\n' +
+        'on(Start, () => {\n  const m = spawn(C_SCOUT, F_RAIDERS, MK_GATE_MK, 3, 1);\n  made = m;\n  size = groupSize(1);\n' +
+        '  const o = orderGroup(1, MOVE, MK_RALLY);\n  ordered = o;\n  const h = holdGroup(1, ON);\n  held = h;\n' +
+        '  there = groupIn(1, R_GATE);\n' +
+        '  spawn(C_SCOUT, F_RAIDERS, MK_GATE_MK, 16, 2);\n  spawn(C_SCOUT, F_RAIDERS, MK_GATE_MK, 16, 2);\n  const c = spawn(C_SCOUT, F_RAIDERS, MK_GATE_MK, 16, 2);\n  capped = c;\n' +
+        '  const r = removeGroup(1);\n  gone = r;\n  rest = groupSize(1);\n});',
+      T1,
+    );
+    t.run(2);
+    expect(t.d.problems).toEqual([]);
+    expect([t.v('made'), t.v('size'), t.v('ordered'), t.v('held'), t.v('there')]).toEqual([3, 3, 3, 3, 3]);
+    expect(t.v('capped')).toBe(0);
+    expect(t.v('gone')).toBe(3);
+    expect(t.v('rest')).toBe(0);
+    expect(t.d.groupSize(2)).toBe(32);
+    // An old call without a group still makes anonymous units; a group number out of range makes none.
+    expect(t.d.spawn(t.d.names.classes.indexOf('Scout'), 2, 0, 2)).toBe(2);
+    expect(t.d.spawn(t.d.names.classes.indexOf('Scout'), 2, 0, 2, 9)).toBe(0);
+  });
+
+  it('a group forgets units that died', () => {
+    const t = start('on(Start, () => {\n  spawn(C_SCOUT, F_RAIDERS, MK_GATE_MK, 4, 3);\n});', T1);
+    t.run(2);
+    expect(t.d.groupSize(3)).toBe(4);
+    const g = t.sim.unit.dense.filter((e) => t.sim.unit.f.owner[e] === 2 && !t.sim.isSite(e) && t.sim.pos.f.x[e] > 15 * TILE && t.sim.pos.f.x[e] < 25 * TILE && t.sim.pos.f.y[e] > 12 * TILE && t.sim.pos.f.y[e] < 18 * TILE);
+    t.sim.destroyEntity(g[0]);
+    t.run(1);
+    expect(t.d.groupSize(3)).toBe(3);
+  });
+
+  it('Built takes a region: only a building finished inside it fires', () => {
+    const regions = [{ name: 'Gate', x: 18, y: 14, w: 6, h: 4 }, { name: 'Yard', x: 8, y: 18, w: 8, h: 6 }];
+    const t = start(
+      'let yard = 0;\nlet gate = 0;\nlet any = 0;\n' +
+        'on(Built, { faction: F_YOU, region: R_YARD }, () => {\n  yard = yard + 1;\n});\n' +
+        'on(Built, { faction: F_YOU, region: R_GATE }, () => {\n  gate = gate + 1;\n});\n' +
+        'on(Built, { faction: F_YOU }, () => {\n  any = any + 1;\n});',
+      [{ name: 'a' }, { name: 'b' }, { name: 'c' }],
+      [],
+      { regions },
+    );
+    t.run(2);
+    devFinishSites(t.sim, 1);
+    t.run(2);
+    expect([t.v('yard'), t.v('gate'), t.v('any')]).toEqual([1, 0, 1]);
+  });
+
+  it('Held HARVESTED counts matter taken from fields, not what is in the silos', () => {
+    const t = start(
+      'let got = 0;\nlet rich = 0;\n' +
+        'on(Start, () => {\n  field(MK_RALLY, 3000);\n  spawn(C_HARVESTER, F_YOU, MK_RALLY, 1);\n});\n' +
+        'on(Held, { faction: F_YOU, what: HARVESTED, atLeast: 30 }, () => {\n  got = got + 1;\n});\n' +
+        'on(Held, { faction: F_YOU, what: MATTER, atLeast: 30 }, () => {\n  rich = rich + 1;\n});',
+      [{ name: 'a' }, { name: 'b' }, { name: 'c' }],
+    );
+    t.run(300);
+    expect(t.sim.harvested[1]).toBeGreaterThan(30);
+    expect(t.v('got')).toBe(1);
+    // Spending does not lower HARVESTED; it only ever fires again after dropping below.
+    t.sim.harvested[1] = 5;
+    t.run(12);
+    t.sim.harvested[1] = 500;
+    t.run(12);
+    expect(t.v('got')).toBe(2);
+  });
+
+  it('timeLeft and clockLeft follow a survive rule (defeat first), and are -1 without one', () => {
+    const t = start('let left = 0;\non(Every, { ticks: 5 }, () => {\n  left = timeLeft();\n});', T1, [], { defeat: { type: 'survive', seconds: 20 } });
+    t.run(31);
+    expect(t.v('left')).toBeGreaterThan(0);
+    expect(t.v('left')).toBeLessThanOrEqual(170);
+    expect(t.d.clockLeft()).toMatchObject({ limit: true });
+    const win = start('', T1, [], { victory: { type: 'survive', seconds: 5 } });
+    win.run(60);
+    expect(win.d.clockLeft()).toEqual({ ticks: 0, limit: false });
+    const none = start('let left = 7;\non(Start, () => {\n  left = timeLeft();\n});', T1);
+    none.run(2);
+    expect(none.v('left')).toBe(-1);
+    expect(none.d.clockLeft()).toBeUndefined();
+  });
+
+  it('aiNoAttack reaches a registered AI, and answers 0 for a faction with none', () => {
+    const t = start('let r = 0;\nlet none = 0;\non(Start, () => {\n  const a = aiNoAttack(F_RAIDERS, 600);\n  const b = aiNoAttack(F_YOU, 600);\n  r = a;\n  none = b;\n});', T1);
+    const bot = adoptAi(t.sim, t.build.owners.get(2)!, { home: { x: 30, y: 20 }, enemies: [{ x: 8, y: 8 }] }).bot;
+    t.d.registerAi(2, bot);
+    t.run(2);
+    expect([t.v('r'), t.v('none')]).toEqual([1, 0]);
+  });
+
+  it('U_HQ and U_BUILDER exist as constants unless the level named an object that way', () => {
+    const t = start('', T1);
+    expect(t.d.names.constants.has('U_HQ')).toBe(true);
+    expect(t.d.names.constants.has('U_BUILDER')).toBe(true);
+    expect(t.d.alive(t.d.names.hq)).toBe(0);
+    const own = start('', T1, [], {
+      objects: [{ type: 'unit', owner: 1, class: 'Scout', x: 6, y: 6, hp: 100, energy: 100, name: 'HQ' }],
+    });
+    expect(own.d.names.hq).toBe(-1);
+    expect(own.d.names.constants.get('U_HQ')).toBe(0);
+  });
+});

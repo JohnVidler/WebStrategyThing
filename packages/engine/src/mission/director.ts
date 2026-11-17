@@ -5,7 +5,7 @@ import { createFlow, enqueue, raise, resumeBlocked, runFlow, Fault, FAULT_NAMES,
 import type { HostApi } from '../flow/host';
 import { parseText } from '../flow/text';
 import type { Blueprint } from '../game/blueprint';
-import { DRONE_PRESETS, NEUTRAL_CLASS, STARTER_CLASSES, type ClassTemplate } from '../game/content';
+import { BUILDER_CLASS, DRONE_PRESETS, HQ_CLASS, NEUTRAL_CLASS, SCOUT_CLASS, STARTER_CLASSES, type ClassTemplate } from '../game/content';
 import { devFire, devGive, devPaintTerrain, devSpawn } from '../game/dev';
 import { scheduleDropAt, type DropPlan } from '../game/drop';
 import { TaskType } from '../game/tasks';
@@ -42,6 +42,11 @@ export const MISSION_LIMITS = {
   heldInterval: 10,
   heldHandlers: 8,
   spawnCount: 16,
+  /** Spawn groups (numbered from 1) and the live units one may hold. */
+  groups: 8,
+  groupSize: 32,
+  /** The longest `aiNoAttack` hold, in ticks. */
+  aiHold: 36_000,
   timers: 16,
   log: 200,
   history: 256,
@@ -86,6 +91,8 @@ export interface AiControl {
   active: boolean;
   setPace(pace: number): void;
   attackAt(x: number, y: number): void;
+  /** No attack wave leaves before this tick (it never brings one closer). */
+  holdAttacks(until: number): void;
 }
 
 export type MissionOutcome = 'none' | 'won' | 'lost';
@@ -165,6 +172,10 @@ export class MissionDirector implements MissionCalls {
   private readonly blast = new Int32Array(MISSION_LIMITS.explodeUnits);
   private blastLen = 0;
   private readonly blastFn = (e: number): void => this.blastVisit(e);
+  /** Spawn groups by number (1 to `groups`): the handles of the units `spawn(..., group)` made. Dead ones are pruned when the group is used. */
+  private readonly groups: number[][] = [];
+  /** The human's owner id while U_HQ and U_BUILDER are still to be bound (-1: nothing to do). */
+  private starterOwner = -1;
   private readonly objectHandles: number[] = [];
   private readonly nameOf = new Map<number, number>();
   private readonly classIndex = new Map<string, number>();
@@ -208,6 +219,9 @@ export class MissionDirector implements MissionCalls {
   private f1 = 0;
   private f2 = 0;
   private f3 = 0;
+  /** Tile of the building a Built event is about. */
+  private bx = 0;
+  private by = 0;
   /** Objectives that became DONE and choices the player made, raised at the next step. */
   private readonly doneQueue: number[] = [];
   private readonly choiceQueue: number[] = [];
@@ -261,6 +275,8 @@ export class MissionDirector implements MissionCalls {
       this.objectHandles.push(e === undefined ? -1 : this.sim.world.handle(e));
       if (e !== undefined) this.nameOf.set(e, i);
     });
+    const human = doc.factions.find((f) => f.kind === 'player');
+    if (human && (this.names.hq >= 0 || this.names.builder >= 0)) this.starterOwner = build.owners.get(human.slot) ?? -1;
 
     let program: FlowProgram | undefined;
     if (this.mission.script.trim()) {
@@ -342,6 +358,7 @@ export class MissionDirector implements MissionCalls {
       this.scanRegions(tick);
       this.raiseDeaths();
       this.raiseBuilt();
+      if (this.starterOwner >= 0) this.bindStarters();
       this.raiseLanded();
       this.raiseProduced();
       this.raiseDamaged();
@@ -414,7 +431,7 @@ export class MissionDirector implements MissionCalls {
         ok = (s[0] < 0 || s[0] === this.f0) && (s[1] < 0 || s[1] === this.f1) && (s[2] < 0 || s[2] === this.f2);
         break;
       case MissionEvent.Built:
-        ok = (s[0] < 0 || s[0] === this.f1) && (s[1] < 0 || s[1] === this.f2) && (s[2] !== 0 || this.f3 === 0);
+        ok = (s[0] < 0 || s[0] === this.f1) && (s[1] < 0 || s[1] === this.f2) && (s[2] !== 0 || this.f3 === 0) && (s[3] < 0 || this.inside(s[3], this.bx, this.by));
         break;
       case MissionEvent.Landed:
         ok = s[0] < 0 || s[0] === this.f0;
@@ -554,8 +571,39 @@ export class MissionDirector implements MissionCalls {
       const slot = this.slotOf.get(b[i + 1]) ?? -1;
       this.f1 = this.classIndex.get(this.sim.blueprints.get(b[i + 2])?.name ?? '') ?? -2;
       this.f2 = slot;
+      const e = b[i];
+      this.bx = this.sim.unit.has(e) ? this.sim.tileX(this.sim.pos.f.x[e]) : -1;
+      this.by = this.sim.unit.has(e) ? this.sim.tileY(this.sim.pos.f.y[e]) : -1;
       this.raiseEvent(MissionEvent.Built, slot, 0, 0, 0);
     }
+  }
+
+  /**
+   * Gives U_HQ and U_BUILDER to the human's headquarters and Builder. With a drop it waits for the pod to land (the
+   * Builder walks out of it a few ticks later); with a ready-made base one look is enough. Runs only while something
+   * is unbound, so it costs nothing afterwards.
+   */
+  private bindStarters(): void {
+    const sim = this.sim;
+    const plan = sim.drops.find((d) => d.owner === this.starterOwner);
+    if (plan && !plan.landed) return;
+    const names = this.names;
+    const wantHq = names.hq >= 0 && this.objectHandles[names.hq] < 0;
+    const wantBuilder = names.builder >= 0 && this.objectHandles[names.builder] < 0;
+    if (wantHq || wantBuilder) {
+      for (const e of sim.unit.dense) {
+        if (sim.unit.f.owner[e] !== this.starterOwner || sim.isSite(e)) continue;
+        const name = sim.blueprintOf(e)?.name;
+        if (wantHq && name === HQ_CLASS.name && this.objectHandles[names.hq] < 0) this.bind(names.hq, e);
+        else if (wantBuilder && name === BUILDER_CLASS.name && this.objectHandles[names.builder] < 0) this.bind(names.builder, e);
+      }
+    }
+    if (!plan || plan.deployed) this.starterOwner = -1;
+  }
+
+  private bind(object: number, e: number): void {
+    this.objectHandles[object] = this.sim.world.handle(e);
+    this.nameOf.set(e, object);
   }
 
   /** Raises Landed once for each drop whose pod has come down. */
@@ -607,7 +655,7 @@ export class MissionDirector implements MissionCalls {
       const s = this.settings[h]; // faction, what, atLeast, class
       const owner = this.owners.get(s[0]);
       if (owner === undefined) continue;
-      const value = s[1] === 0 ? this.sim.pool(owner) : this.countUnits(owner, s[3], -1);
+      const value = s[1] === 0 ? this.sim.pool(owner) : s[1] === 2 ? (this.sim.harvested[owner] ?? 0) : this.countUnits(owner, s[3], -1);
       const reached = value >= s[2] ? 1 : 0;
       if (reached === 1 && this.heldActive[h] === 0) this.fireHandler(h);
       this.heldActive[h] = reached;
@@ -713,22 +761,90 @@ export class MissionDirector implements MissionCalls {
     return bp;
   }
 
-  spawn(cls: number, faction: number, marker: number, count: number): number {
+  spawn(cls: number, faction: number, marker: number, count: number, group = 0): number {
     const owner = this.ownerOf(faction);
     const name = this.names.classes[cls];
     const m = this.marker(marker);
     if (owner < 0 || name === undefined || !m) return 0;
+    let list: number[] | undefined;
+    let n = Math.max(0, Math.min(MISSION_LIMITS.spawnCount, count));
+    if (group !== 0) {
+      list = this.liveGroup(group);
+      if (!list) {
+        this.note(`spawn: no group number ${group} (1 to ${MISSION_LIMITS.groups})`);
+        return 0;
+      }
+      n = Math.min(n, MISSION_LIMITS.groupSize - list.length);
+      if (n < count && n < MISSION_LIMITS.spawnCount) this.note(`spawn: group ${group} holds at most ${MISSION_LIMITS.groupSize}; made ${n}`);
+    }
     try {
       if (!this.classFor(owner, name)) {
         this.note(`spawn: faction ${faction} has no class ${name}`);
         return 0;
       }
-      const made = devSpawn(this.sim, owner, name, m.x, m.y, Math.max(0, Math.min(MISSION_LIMITS.spawnCount, count)));
+      const made = devSpawn(this.sim, owner, name, m.x, m.y, n);
+      if (list && made) for (const e of made.entities) list.push(this.sim.world.handle(e));
       return made?.entities.length ?? 0;
     } catch (err) {
       this.note(`spawn failed: ${err instanceof Error ? err.message : String(err)}`);
       return 0;
     }
+  }
+
+  /** The live handles of a spawn group (1 to `groups`), dead ones pruned in place; undefined for a number out of range. */
+  private liveGroup(group: number): number[] | undefined {
+    if (!Number.isInteger(group) || group < 1 || group > MISSION_LIMITS.groups) return undefined;
+    const list = (this.groups[group] ??= []);
+    let k = 0;
+    for (let i = 0; i < list.length; i++) if (this.sim.world.resolve(list[i]) >= 0) list[k++] = list[i];
+    list.length = k;
+    return list;
+  }
+
+  orderGroup(group: number, type: number, marker: number): number {
+    const list = this.liveGroup(group);
+    const m = this.marker(marker);
+    if (!list || !m) return 0;
+    let ok = 0;
+    for (const h of list) ok += this.orderEntity(this.sim.world.resolve(h), type, m);
+    return ok;
+  }
+
+  holdGroup(group: number, on: number): number {
+    const list = this.liveGroup(group);
+    if (!list) return 0;
+    let n = 0;
+    for (const h of list) n += this.holdEntity(this.sim.world.resolve(h), on);
+    return n;
+  }
+
+  removeGroup(group: number): number {
+    const list = this.liveGroup(group);
+    if (!list) return 0;
+    const n = list.length;
+    for (const h of list) {
+      const e = this.sim.world.resolve(h);
+      if (e < 0) continue;
+      this.nameOf.delete(e);
+      this.sim.destroyEntity(e);
+    }
+    list.length = 0;
+    return n;
+  }
+
+  groupSize(group: number): number {
+    return this.liveGroup(group)?.length ?? 0;
+  }
+
+  groupIn(group: number, region: number): number {
+    const list = this.liveGroup(group);
+    if (!list) return 0;
+    let n = 0;
+    for (const h of list) {
+      const e = this.sim.world.resolve(h);
+      if (e >= 0 && this.inside(region, this.sim.tileX(this.sim.pos.f.x[e]), this.sim.tileY(this.sim.pos.f.y[e]))) n++;
+    }
+    return n;
   }
 
   remove(obj: number): number {
@@ -762,7 +878,13 @@ export class MissionDirector implements MissionCalls {
     const e = this.entityOf(obj);
     const m = this.marker(marker);
     if (e < 0 || !m) return 0;
+    return this.orderEntity(e, type, m);
+  }
+
+  private orderEntity(e: number, type: number, m: { x: number; y: number }): number {
+    if (e < 0 || !this.sim.unit.has(e)) return 0;
     try {
+      if (!this.sim.blueprintOf(e)?.program && !this.sim.stats(e).structure) this.note(`order: ${this.sim.blueprintOf(e)?.name ?? 'the unit'} has no program, so it will not act on the order`);
       return this.sim.issueCommand(this.sim.unit.f.owner[e], e, type, m.x, m.y, -1, false) ? 1 : 0;
     } catch (err) {
       this.note(`order refused: ${err instanceof Error ? err.message : String(err)}`);
@@ -809,7 +931,10 @@ export class MissionDirector implements MissionCalls {
   }
 
   hold(obj: number, on: number): number {
-    const e = this.entityOf(obj);
+    return this.holdEntity(this.entityOf(obj), on);
+  }
+
+  private holdEntity(e: number, on: number): number {
     if (e < 0 || !this.sim.unit.has(e)) return 0;
     this.sim.stunUntil[e] = on ? HOLD_UNTIL : 0;
     if (on) this.sim.halt(e);
@@ -875,6 +1000,22 @@ export class MissionDirector implements MissionCalls {
 
   time(): number {
     return this.sim.tick;
+  }
+
+  objectiveState(obj: number): number {
+    const o = this.objectives[obj];
+    return o ? OBJECTIVE_STATES.indexOf(o.state) : -1;
+  }
+
+  /** The level's `survive` clock: the ticks left and whether running out loses (the defeat rule; else the victory rule). Undefined: no such rule. */
+  clockLeft(): { ticks: number; limit: boolean } | undefined {
+    const { victory, defeat } = this.doc;
+    const rule = defeat.type === 'survive' ? defeat : victory.type === 'survive' ? victory : undefined;
+    return rule ? { ticks: Math.max(0, rule.seconds * 10 - this.sim.tick), limit: rule === defeat } : undefined;
+  }
+
+  timeLeft(): number {
+    return this.clockLeft()?.ticks ?? -1;
   }
 
   // --- mission flow -------------------------------------------------------------------------------
@@ -1159,6 +1300,34 @@ export class MissionDirector implements MissionCalls {
    * The dev tool: follows the finished unit nearest to a spot (tile coordinates, within 4 tiles), starting a running scene if none is on (end it with
    * the scene End control). Waits for nothing. Returns false when no unit is near.
    */
+  /**
+   * The dev tool for spawn groups: `spawn` makes four Scouts for a faction slot at a tile into the group, `order` sends the group
+   * to attack-move to a tile, `hold` and `release` freeze and free it, `remove` takes it out. Returns how many units it reached.
+   */
+  devGroup(action: 'spawn' | 'order' | 'hold' | 'release' | 'remove', group: number, slot: number, tx: number, ty: number): number {
+    switch (action) {
+      case 'spawn': {
+        const owner = this.ownerOf(slot);
+        const list = this.liveGroup(group);
+        if (owner < 0 || !list || !this.classFor(owner, SCOUT_CLASS.name)) return 0;
+        const made = devSpawn(this.sim, owner, SCOUT_CLASS.name, tx, ty, Math.min(4, MISSION_LIMITS.groupSize - list.length));
+        if (made) for (const e of made.entities) list.push(this.sim.world.handle(e));
+        return made?.entities.length ?? 0;
+      }
+      case 'order': {
+        const list = this.liveGroup(group);
+        let ok = 0;
+        if (list) for (const h of list) ok += this.orderEntity(this.sim.world.resolve(h), TaskType.Attack, { x: tx, y: ty });
+        return ok;
+      }
+      case 'hold':
+      case 'release':
+        return this.holdGroup(group, action === 'hold' ? 1 : 0);
+      default:
+        return this.removeGroup(group);
+    }
+  }
+
   devFollow(tx: number, ty: number, zoom: number, ticks: number): boolean {
     const sim = this.sim;
     let best = -1;
@@ -1452,6 +1621,13 @@ export class MissionDirector implements MissionCalls {
     const ai = this.ai.get(faction);
     if (!ai || percent < 25 || percent > 400) return 0;
     ai.setPace(percent / 100);
+    return 1;
+  }
+
+  aiNoAttack(faction: number, ticks: number): number {
+    const ai = this.ai.get(faction);
+    if (!ai) return 0;
+    ai.holdAttacks(this.sim.tick + Math.max(0, Math.min(MISSION_LIMITS.aiHold, ticks)));
     return 1;
   }
 

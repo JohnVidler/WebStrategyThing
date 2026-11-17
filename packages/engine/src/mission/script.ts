@@ -119,6 +119,9 @@ export interface MissionNames {
   readonly objects: readonly string[];
   readonly classes: readonly string[];
   readonly strings: readonly string[];
+  /** The place of the player's headquarters and Builder in `objects` (-1: the level's own object took the constant). */
+  readonly hq: number;
+  readonly builder: number;
 }
 
 export function levelNames(doc: LevelDoc, mission: MissionScript, base: ReadonlyMap<string, number>, campaignLevels: readonly string[] = []): MissionNames {
@@ -140,6 +143,20 @@ export function levelNames(doc: LevelDoc, mission: MissionScript, base: Readonly
   const objects: string[] = [];
   for (const o of doc.objects) if (o.type === 'unit' && o.name !== undefined) objects.push(o.name);
   objects.forEach((n, i) => add('U_', n, i, 'object'));
+  // The player's own headquarters and Builder (from a drop pod, or the ready-made base) are named for the script as
+  // U_HQ and U_BUILDER, unless the level already has an object by that constant. They have no name in the file.
+  let hq = -1;
+  let builder = -1;
+  if (!constants.has('U_HQ')) {
+    hq = objects.length;
+    objects.push('');
+    constants.set('U_HQ', hq);
+  }
+  if (!constants.has('U_BUILDER')) {
+    builder = objects.length;
+    objects.push('');
+    constants.set('U_BUILDER', builder);
+  }
   for (const f of doc.factions) add('F_', f.name, f.slot, 'faction');
   mission.triggers.forEach((t, i) => add('T_', t.name, i, 'trigger'));
   const classes: string[] = [];
@@ -150,5 +167,5 @@ export function levelNames(doc: LevelDoc, mission: MissionScript, base: Readonly
   mission.objectives.forEach((d, i) => add('O_', d.key, i, 'objective'));
   // The campaign's levels (campaign.json `maps`), for `next(L_X)`; the value is the level's place in that list.
   campaignLevels.forEach((id, i) => add('L_', id, i, 'campaign level'));
-  return { constants, problems, regions: doc.regions.map((r) => r.name), markers: doc.markers.map((m) => m.name), paths: doc.paths.map((p) => p.name), objects, classes, strings };
+  return { constants, problems, regions: doc.regions.map((r) => r.name), markers: doc.markers.map((m) => m.name), paths: doc.paths.map((p) => p.name), objects, classes, strings, hq, builder };
 }

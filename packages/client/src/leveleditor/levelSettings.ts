@@ -224,7 +224,17 @@ export function setConditionName(doc: LevelDoc, key: ConditionKey, name: string,
 export function setConditionRegion(doc: LevelDoc, key: ConditionKey, region: string): LevelDoc {
   const c = doc[key];
   if (c.type !== 'reach-region' || c.region === region || !doc.regions.some((r) => r.name === region)) return doc;
-  return { ...doc, [key]: { type: 'reach-region', region } };
+  return { ...doc, [key]: { ...c, region } };
+}
+
+/** Reach a region: seconds it must be held without a break (0: getting in is enough; at most 3600). */
+export function setConditionHold(doc: LevelDoc, key: ConditionKey, seconds: number): LevelDoc {
+  const c = doc[key];
+  if (c.type !== 'reach-region') return doc;
+  const hold = clamp(seconds, 0, 3600);
+  if ((c.hold ?? 0) === hold) return doc;
+  const { hold: _old, ...rest } = c;
+  return { ...doc, [key]: hold ? { ...rest, hold } : rest };
 }
 
 /** Renamed regions and objects (`[prefix, from, to]` as in `rename.ts`) carried into the victory and defeat presets. */
@@ -237,7 +247,7 @@ export function renameInConditions(doc: LevelDoc, changes: readonly (readonly [s
       if (names.some((n, i) => n !== c.names[i])) out = { ...out, [key]: { type: 'destroy-named', names } };
     } else if (c.type === 'reach-region') {
       const to = changes.find(([p, from]) => p === 'R_' && from === c.region)?.[2];
-      if (to !== undefined) out = { ...out, [key]: { type: 'reach-region', region: to } };
+      if (to !== undefined) out = { ...out, [key]: { ...c, region: to } };
     }
   }
   return out;

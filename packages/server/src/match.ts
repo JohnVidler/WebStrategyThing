@@ -180,6 +180,8 @@ export class Match {
   private lastScoreboard = '';
   /** The mission's objective list as last sent (`MissionDirector.revision`). */
   private missionRevision = 0;
+  /** The whole seconds of the `survive` clock as last sent (-1: the level has none), so the panel ticks down once a second. */
+  private clockSent = -1;
   /** Mission log entries already sent to the clients (dev tools only). */
   private missionLogSent = 0;
   /** Game tick to fast-forward to (the editor's play-test); 0 when not. */
@@ -674,7 +676,10 @@ export class Match {
       director.weatherChanged = false;
       this.broadcast({ t: 'weather', sun: this.sim.devSun, wind: this.sim.devWind, sky: this.sim.devSky, intensity: this.sim.weather.intensity, change: -1 });
     }
-    if (director.revision !== this.missionRevision || director.sceneRevision !== this.sceneRevision) {
+    const clock = director.clockLeft();
+    const clockSecond = clock && clock.ticks > 0 ? Math.ceil(clock.ticks / TICK_RATE) : clock ? 0 : -1;
+    if (director.revision !== this.missionRevision || director.sceneRevision !== this.sceneRevision || clockSecond !== this.clockSent) {
+      this.clockSent = clockSecond;
       this.missionRevision = director.revision;
       this.sceneRevision = director.sceneRevision;
       this.broadcast(this.missionMessage(director));
@@ -696,7 +701,9 @@ export class Match {
 
   private missionMessage(director: MissionDirector): ServerMessage {
     const objectives = director.objectives.map((o) => ({ key: o.key, text: o.text, state: o.state }));
+    const left = director.clockLeft();
     const scene = {
+      ...(left ? { clock: { seconds: Math.ceil(left.ticks / TICK_RATE), limit: left.limit } } : {}),
       ...(director.scene ? { scene: director.scene, ...(director.skipping ? { skipping: true } : {}) } : {}),
       ...(director.pois.length ? { pois: director.pois.map((p) => ({ id: p.id, x: p.x, y: p.y })) } : {}),
       ...(director.overlays.length ? { overlays: director.overlays.map((o) => ({ id: o.id, x: o.x, y: o.y, w: o.w, h: o.h, unit: o.unit })) } : {}),
@@ -1434,8 +1441,19 @@ export class Match {
           note('This match has no mission script (only campaign levels do).', false);
           return;
         }
-        const done = cmd.action === 'attack' ? director.aiAttackAt(cmd.slot, cmd.x, cmd.y) : cmd.action === 'on' ? director.aiOn(cmd.slot) === 1 : director.aiOff(cmd.slot) === 1;
+        const done =
+          cmd.action === 'attack' ? director.aiAttackAt(cmd.slot, cmd.x, cmd.y) : cmd.action === 'quiet' ? director.aiNoAttack(cmd.slot, cmd.ticks) === 1 : cmd.action === 'on' ? director.aiOn(cmd.slot) === 1 : director.aiOff(cmd.slot) === 1;
         note(done ? `AI of faction ${cmd.slot}: ${cmd.action}.` : `Faction ${cmd.slot} has no computer player.`, done);
+        return;
+      }
+      case 'missionGroup': {
+        const director = this.levelRoom?.director;
+        if (!director) {
+          note('This match has no mission script (only campaign levels do).', false);
+          return;
+        }
+        const n = director.devGroup(cmd.action, cmd.group, cmd.slot, cmd.x, cmd.y);
+        note(n > 0 ? `Group ${cmd.group}: ${cmd.action}, ${n} unit${n === 1 ? '' : 's'}.` : `Group ${cmd.group}: ${cmd.action} reached no unit (is the group empty, or the faction slot wrong?).`, n > 0);
         return;
       }
       case 'missionNext': {

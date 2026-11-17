@@ -1,5 +1,5 @@
 import type { Blueprint } from '../game/blueprint';
-import { DRONE_PRESETS, NEUTRAL_CLASS, STARTER_CLASSES, type ClassTemplate } from '../game/content';
+import { DRONE_PRESETS, NEUTRAL_CLASS, programFromText, STARTER_CLASSES, type ClassTemplate } from '../game/content';
 import { FEATURES } from '../game/features';
 import { defineClass, setUpPlayer, type Corner } from '../game/map';
 import type { Climate } from '../game/power';
@@ -131,7 +131,8 @@ export function createLevelMatch(doc: LevelDoc, options: LevelBuildOptions = {})
         classes.set(key(owner, c.name), bp);
         if (c.program) {
           try {
-            sim.setProgram(bp.id, c.program);
+            // The stored form is JSON; a program written as text (`on(Idle, ...)`) is read as text and stored the same way.
+            sim.setProgram(bp.id, c.program.trimStart().startsWith('{') ? c.program : programFromText(c.name, c.program));
           } catch (err) {
             problems.push(`The program of class "${c.name}" does not compile (${err instanceof Error ? err.message : String(err)}); it has none.`);
           }

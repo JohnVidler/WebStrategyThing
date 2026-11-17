@@ -186,7 +186,8 @@ export type LevelCondition =
   | { type: 'eliminate' }
   | { type: 'survive'; seconds: number }
   | { type: 'destroy-named'; names: string[] }
-  | { type: 'reach-region'; region: string }
+  /** `hold`: seconds (1 to 3600) the region must be held without a break; left out, getting in is enough. */
+  | { type: 'reach-region'; region: string; hold?: number }
   | { type: 'script' };
 
 export interface LevelString {

@@ -573,6 +573,38 @@ describe('mission developer commands (campaign levels)', () => {
     }
   });
 
+  it('spawn groups: make, order, hold, release and remove them from the Mission tab, and validate the command', () => {
+    const { match, run, last } = mission('script');
+    const scouts = () => match.sim.unit.dense.filter((e) => match.sim.unit.f.owner[e] === 2 && match.sim.blueprintOf(e)?.name === 'Scout');
+    run({ kind: 'missionGroup', action: 'spawn', group: 1, slot: 2, x: 20, y: 20 });
+    expect(last('devNote')).toMatchObject({ ok: true });
+    expect(scouts()).toHaveLength(4);
+    run({ kind: 'missionGroup', action: 'order', group: 1, slot: 2, x: 30, y: 30 });
+    expect(last('devNote')).toMatchObject({ ok: true });
+    run({ kind: 'missionGroup', action: 'hold', group: 1, slot: 2, x: 0, y: 0 });
+    expect(match.sim.stunUntil[scouts()[0]]).toBeGreaterThan(match.sim.tick);
+    run({ kind: 'missionGroup', action: 'release', group: 1, slot: 2, x: 0, y: 0 });
+    expect(match.sim.stunUntil[scouts()[0]]).toBe(0);
+    run({ kind: 'missionGroup', action: 'remove', group: 1, slot: 2, x: 0, y: 0 });
+    expect(scouts()).toHaveLength(0);
+    run({ kind: 'missionGroup', action: 'remove', group: 1, slot: 2, x: 0, y: 0 });
+    expect(last('devNote')).toMatchObject({ ok: false });
+    expect(parseClientMessage({ t: 'dev', cmd: { kind: 'missionGroup', action: 'spawn', group: 8, slot: 2, x: 1, y: 1 } })).not.toBeNull();
+    for (const cmd of [{ kind: 'missionGroup', action: 'spawn', group: 0, slot: 2, x: 1, y: 1 }, { kind: 'missionGroup', action: 'spawn', group: 9, slot: 2, x: 1, y: 1 }, { kind: 'missionGroup', action: 'nuke', group: 1, slot: 2, x: 1, y: 1 }, { kind: 'missionGroup', action: 'spawn', group: 1, slot: 2, x: -1, y: 1 }, { kind: 'missionGroup', action: 'spawn', group: 1, slot: 0, x: 1, y: 1 }]) {
+      expect(parseClientMessage({ t: 'dev', cmd }), JSON.stringify(cmd)).toBeNull();
+    }
+  });
+
+  it('hold a computer faction\'s attacks back from the Mission tab, and validate the length', () => {
+    const { run, last } = mission('script');
+    run({ kind: 'missionAi', slot: 2, action: 'quiet', ticks: 600 });
+    expect(last('devNote')).toMatchObject({ ok: false }); // a scripted faction has no AI
+    expect(parseClientMessage({ t: 'dev', cmd: { kind: 'missionAi', slot: 2, action: 'quiet', ticks: 600 } })).not.toBeNull();
+    for (const cmd of [{ kind: 'missionAi', slot: 2, action: 'quiet', ticks: -1 }, { kind: 'missionAi', slot: 2, action: 'quiet', ticks: 36001 }, { kind: 'missionAi', slot: 2, action: 'quiet' }]) {
+      expect(parseClientMessage({ t: 'dev', cmd }), JSON.stringify(cmd)).toBeNull();
+    }
+  });
+
   it('set the level the campaign goes to (Next level row), refuse others, and report it with the win', () => {
     const inCampaign = () => {
       const parsed = readLevel('c', 'one', levelDoc('script'))!;

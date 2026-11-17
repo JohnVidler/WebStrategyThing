@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyStarterLimits, BlueprintError, CommandError, createLevelMatch, loadDesignsInto, parseLevel, setUpPlayer, STARTER_CLASSES, toInfo, type LevelDoc } from '../src';
+import { applyStarterLimits, BlueprintError, CommandError, createLevelMatch, loadDesignsInto, parseLevel, programFromText, setUpPlayer, STARTER_CLASSES, toInfo, type LevelDoc } from '../src';
 
 const rows = Array.from({ length: 32 }, () => '0'.repeat(32));
 const LIGHT = ['chassis.light', 'cpu.basic', 'motor.small', 'sensor.short', 'gun.light'];
@@ -44,6 +44,23 @@ describe('level classes', () => {
   it('are exempt from the part limits (a medium chassis under a light-only limit)', () => {
     const { sim } = createLevelMatch(doc());
     expect(sim.blueprints.find(1, 'Hero')).toBeDefined();
+  });
+});
+
+describe('level class programs', () => {
+  it('may be written as text (stored as JSON) or already stored, and a bad one is reported and skipped', () => {
+    const text = 'let n = 0;\non(Free, () => {\n  n = n + 1;\n});';
+    const classes = [
+      { name: 'Texty', parts: LIGHT, owners: [1], playerMay: true, lock: 'none', program: text },
+      { name: 'Stored', parts: LIGHT, owners: [1], playerMay: true, lock: 'none', program: programFromText('s', text) },
+      { name: 'Broken', parts: LIGHT, owners: [1], playerMay: true, lock: 'none', program: 'on(Nonsense, () => {' },
+    ];
+    const { sim, problems } = createLevelMatch(doc({ classes }));
+    expect(sim.blueprints.find(1, 'Texty')!.program).not.toBeNull();
+    expect(sim.blueprints.find(1, 'Stored')!.program).not.toBeNull();
+    expect(sim.blueprints.find(1, 'Broken')!.program).toBeNull();
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatch(/Broken/);
   });
 });
 

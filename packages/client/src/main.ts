@@ -463,7 +463,7 @@ async function main(): Promise<void> {
         break;
       }
       case 'missionState':
-        objectives.update(msg.objectives);
+        objectives.update(msg.objectives, msg.clock);
         state.pois = readPois(msg.pois);
         state.overlays = readOverlays(msg.overlays);
         scene.update(msg);
