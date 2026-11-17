@@ -81,12 +81,11 @@ export function readLevel(campaign: string, id: string, json: Record<string, unk
   }
   const doc = parsed.doc;
   if (!doc.meta.briefing.story.length) warn(`${where}: briefing.story is empty.`);
-  if (doc.victory.type !== 'eliminate') warn(`${where}: victory type "${doc.victory.type}" is not supported yet; using "eliminate".`);
   const { title, story, objectives, tips } = doc.meta.briefing;
   const briefing: Briefing = { title, story, objectives, tips };
   const map = mapOf(campaign, id, doc);
   return {
-    info: { id, name: doc.meta.name, description: doc.meta.description ?? '', briefing, width: map.width, height: map.height, layout: map.layout },
+    info: { id, name: doc.meta.name, description: doc.meta.description ?? '', briefing, width: map.width, height: map.height, layout: map.layout, ...(doc.limits && { limits: doc.limits }) },
     level: { doc, map, seed: doc.seed, victory: 'eliminate', triggers: doc.triggers },
   };
 }

@@ -76,6 +76,15 @@ export interface Climate {
   readonly windMax?: number;
   readonly solarMin?: number;
   readonly solarMax?: number;
+  /** Time of day the level opens at, in ticks into the day (0: sunrise; see `DAY_LENGTH`). Default 0. */
+  readonly startTick?: number;
+  /** The day and night cycle stands still at `startTick` instead of running. Default false (it runs). */
+  readonly fixedDay?: boolean;
+  /** The weather the level opens with (until its first spell ends, the normal spells follow). Absent: as the seed says. */
+  readonly startSky?: Sky;
+  /** Held range of the daylight itself (the light and night sight, 0..100), separate from `solarMin` / `solarMax`. */
+  readonly lightMin?: number;
+  readonly lightMax?: number;
 }
 
 /** What a slot of SKY_SLOT_TICKS ticks holds: dry for most, else one kind of weather (or one of `skies`, when a level lists them). */
@@ -163,6 +172,25 @@ export class Weather {
     this.tick = -1; // recompute
   }
 
+  /** The weather a slot holds: the level's opening sky for the first spell (and, so that it opens already in it, the one before), else the seed's choice. */
+  private slotSky(seed: number, slot: number, skies?: readonly Sky[]): Sky {
+    const open = this.climate.startSky;
+    return open !== undefined && slot <= 0 ? open : skyOfSlot(seed, slot, skies);
+  }
+
+  /** The tick to read the day from: the match tick moved to the level's start time, or held there when the cycle is stopped. */
+  dayTick(tick: number): number {
+    const start = this.climate.startTick ?? 0;
+    return this.climate.fixedDay ? start : tick + start;
+  }
+
+  /** Sunlight 0..100 at a match tick: the day cycle as the level runs it, held to its light range. Pure in the tick and the climate. */
+  sunAt(tick: number): number {
+    const c = this.climate;
+    const sun = daylight(this.dayTick(tick));
+    return c.lightMin === undefined && c.lightMax === undefined ? sun : Math.min(Math.max(sun, c.lightMin ?? 0), c.lightMax ?? 100);
+  }
+
   /** How wet the air is, percent: the share of rain and storm in the mix. Fires burn out faster the wetter it is. */
   get wetness(): number {
     return this.mix[Sky.Rain] + this.mix[Sky.Storm];
@@ -181,10 +209,10 @@ export class Weather {
       const slot = Math.floor(tick / len);
       const f = tick - slot * len;
       const skies = this.climate.skies;
-      const cur = skyOfSlot(seed, slot, skies);
+      const cur = this.slotSky(seed, slot, skies);
       const ramp = this.changeTicks >= 0 ? this.changeTicks : skyRampTicks(seed, slot, len);
       const a = f + 1 >= ramp ? 100 : Math.floor(((f + 1) * 100) / ramp);
-      t[skyOfSlot(seed, slot - 1, skies)] += 100 - a;
+      t[this.slotSky(seed, slot - 1, skies)] += 100 - a;
       t[cur] += a;
     }
     const since = tick - this.changedAt;

@@ -61,6 +61,7 @@ function ordered(doc: LevelDoc): unknown {
         ...(doc.limits.starters && { starters: doc.limits.starters }),
       },
     }),
+    ...(doc.unitCap !== undefined && { unitCap: doc.unitCap }),
     ...(doc.climate && {
       climate: {
         ...(doc.climate.skies && { skies: doc.climate.skies }),
@@ -69,6 +70,11 @@ function ordered(doc: LevelDoc): unknown {
         ...(doc.climate.windMax !== undefined && { windMax: doc.climate.windMax }),
         ...(doc.climate.solarMin !== undefined && { solarMin: doc.climate.solarMin }),
         ...(doc.climate.solarMax !== undefined && { solarMax: doc.climate.solarMax }),
+        ...(doc.climate.startTime !== undefined && { startTime: doc.climate.startTime }),
+        ...(doc.climate.dayCycle === false && { dayCycle: false }),
+        ...(doc.climate.startSky !== undefined && { startSky: doc.climate.startSky }),
+        ...(doc.climate.lightMin !== undefined && { lightMin: doc.climate.lightMin }),
+        ...(doc.climate.lightMax !== undefined && { lightMax: doc.climate.lightMax }),
       },
     }),
     fog: doc.fog,

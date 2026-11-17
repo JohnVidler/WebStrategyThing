@@ -167,6 +167,15 @@ export interface LevelClimate {
   windMax?: number;
   solarMin?: number;
   solarMax?: number;
+  /** Seconds into the day cycle the level opens at, 0 to 119 (0 sunrise, 42 midday, 84 dusk, then night). Default 0. */
+  startTime?: number;
+  /** `false`: the day and night cycle stands still at `startTime`. Written only when false (the cycle runs by default). */
+  dayCycle?: boolean;
+  /** The weather the level opens with (a name as in `skies`); the usual spells follow it. */
+  startSky?: string;
+  /** Held range of the daylight itself (what is seen, night sight), 0 to 100. Not the solar range. */
+  lightMin?: number;
+  lightMax?: number;
 }
 
 export type LevelCondition =
@@ -196,6 +205,8 @@ export interface LevelDoc {
   paths: LevelPath[];
   classes: LevelClass[];
   limits?: LevelLimits;
+  /** Most units the player may own, 1 to the game's own limit. Absent: the game's limit. */
+  unitCap?: number;
   climate?: LevelClimate;
   /** Fog of war (and vision-limited building). */
   fog: boolean;

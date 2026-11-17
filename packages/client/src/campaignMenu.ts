@@ -1,12 +1,56 @@
 /** The Campaigns screens of the main menu: campaign list, a campaign's levels, and the briefing shown before each level. */
-import type { CampaignInfo } from '@wst/engine';
-import { completedLevels, unlockedLevels } from './campaignProgress';
+import type { CampaignInfo, CampaignLevelInfo } from '@wst/engine';
+import { completedLevels, resetCampaign, unlockedLevels } from './campaignProgress';
+import { clearStore, campaignStore, storedEntries } from './designStores';
+import { dialog } from './designs';
 import { playBriefing, type BriefingPlayback } from './briefingPlayer';
 import { createRoom, roomUrl } from './roomApi';
 import { revealScreen, swapContent } from './transition';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const paragraphs = (lines: readonly string[]) => lines.map((l) => `<p>${esc(l)}</p>`).join('');
+
+/** How many designs the player has saved for a campaign. */
+const campaignDesigns = (campaign: string): number => storedEntries(campaignStore(campaign)).filter((e) => !e.levelClass).length;
+
+/** The briefing's "how do you start" choice (EDITOR_PLAN decision 15): the campaign's own designs, or designs brought from the library. */
+async function showDesignChoice(box: HTMLElement, campaign: string, limits: CampaignLevelInfo['limits']): Promise<void> {
+  const { pickFromLibrary } = await import('./designStoresUi');
+  const store = campaignStore(campaign);
+  const draw = () => {
+    const n = campaignDesigns(campaign);
+    box.innerHTML = `<h3>Your designs</h3>
+      <label><input type="radio" name="camp-start" value="own"${n ? '' : ' checked'}> <b>Use the campaign’s designs</b> <small class="muted">${n ? `and the ${n} you have saved for this campaign` : 'you start with the units this mission provides'}</small></label>
+      <label><input type="radio" name="camp-start" value="library"${n ? ' checked' : ''}> <b>Bring designs from my library…</b> <small class="muted">copies them into this campaign; your library keeps its own</small></label>`;
+    box.querySelector<HTMLInputElement>('input[value="library"]')!.onclick = async () => {
+      const pick = await pickFromLibrary(limits, storedEntries(store));
+      if (pick?.names.length) {
+        const { copyBetween, LIBRARY_STORE } = await import('./designStores');
+        const out = copyBetween(LIBRARY_STORE, store, pick.names, { deck: true, replace: pick.replace });
+        if (!out.result.ok) await dialog('Designs not saved', `<p>${out.result.message}</p>`, [{ label: 'OK', value: 'ok', kind: 'primary' }]);
+      }
+      draw();
+    };
+  };
+  draw();
+}
+
+/** Reset progress for a campaign, offering to clear the designs saved for it too (never the library). True when it went ahead. */
+async function resetProgress(c: CampaignInfo): Promise<boolean> {
+  const n = campaignDesigns(c.id);
+  const { value, form } = await dialog(
+    `Reset progress in ${c.name}?`,
+    `<p>You will start again from the first level.</p>${n ? `<label><input type="checkbox" id="camp-clear-designs"> Also clear my ${n} design(s) saved for this campaign <small class="muted">(your library is not touched)</small></label>` : ''}`,
+    [
+      { label: 'Cancel', value: 'cancel' },
+      { label: 'Reset progress', value: 'reset', kind: 'danger' },
+    ],
+  );
+  if (value !== 'reset') return false;
+  resetCampaign(c.id);
+  if (form.querySelector<HTMLInputElement>('#camp-clear-designs')?.checked) clearStore(campaignStore(c.id));
+  return true;
+}
 
 export interface CampaignHost {
   /** The element the screens are drawn into. */
@@ -108,12 +152,15 @@ export async function showCampaigns(host: CampaignHost, target?: { campaign: str
        <section class="campaign-panel">
        <div class="campaign-story">${paragraphs(c.story)}</div>
        <button id="camp-continue" class="primary" data-sound="ui.confirm">${finished ? 'Replay from the last level' : done ? `Continue: ${esc(c.levels[next].name)}` : 'Start campaign'}</button>
-       <h3>Levels</h3><ol class="campaign-levels">${rows}</ol></section>`,
+       <h3>Levels</h3><ol class="campaign-levels">${rows}</ol>
+       ${done > 0 || campaignDesigns(c.id) > 0 ? '<p><button id="camp-reset" class="link" data-sound="menu.click">Reset progress…</button></p>' : ''}</section>`,
       dir,
       () => {
         view.querySelector<HTMLButtonElement>('#camp-back')!.onclick = () => list(-1);
         view.querySelector<HTMLButtonElement>('#camp-continue')!.onclick = () => briefing(c, next, 1);
         view.querySelectorAll<HTMLButtonElement>('.campaign-levels button[data-i]').forEach((b) => (b.onclick = () => briefing(c, Number(b.dataset.i), 1)));
+        const reset = view.querySelector<HTMLButtonElement>('#camp-reset');
+        if (reset) reset.onclick = () => void resetProgress(c).then((did) => did && overview(c, -1));
         view.querySelectorAll<HTMLButtonElement>('.campaign-levels button[data-edit]').forEach((b) => (b.onclick = () => (location.href = `${location.pathname}?${new URLSearchParams({ editor: `${c.id}/${b.dataset.edit}` })}`)));
       },
     );
@@ -129,6 +176,7 @@ export async function showCampaigns(host: CampaignHost, target?: { campaign: str
          <p class="muted">${esc(c.name)} · Level ${index + 1} of ${c.levels.length} · ${esc(level.name)} · ${level.width} × ${level.height}</p>
          <div class="campaign-story briefing-text" id="camp-story" title="Click to skip the typing"></div>
          <div id="camp-after" hidden>${section('Objectives', b.objectives)}${section('Tips', b.tips)}</div>
+         <div class="camp-designs" id="camp-designs"></div>
          <button id="camp-begin" class="primary" data-sound="ui.confirm">Begin mission</button>
        </div></section>`,
       dir,
@@ -139,6 +187,7 @@ export async function showCampaigns(host: CampaignHost, target?: { campaign: str
         view.querySelector<HTMLButtonElement>('#camp-back')!.onclick = () => (playing?.stop(), overview(c, -1));
         view.querySelector<HTMLButtonElement>('#camp-begin')!.onclick = () => (playing?.stop(), host.play(c.id, level.id, index));
         story.onclick = () => playing?.skip();
+        void showDesignChoice(view.querySelector<HTMLElement>('#camp-designs')!, c.id, level.limits);
         playing = playBriefing(story, b.story, { onDone: () => (after.hidden = false) });
       },
     );

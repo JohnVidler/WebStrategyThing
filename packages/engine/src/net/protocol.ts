@@ -88,6 +88,8 @@ export type ServerMessage =
       seed: number;
       /** The level's limits on weather, wind and sunlight (campaign missions); the client applies them to its own weather. */
       climate?: Climate;
+      /** The most units the player may own, when the level sets it below the game's own limit. */
+      unitCap?: number;
       /** The level's part limits for the player (campaign missions): the Designer offers only these. A kind left out has no limit. */
       limits?: { chassis?: string[]; modules?: string[] };
       /** Terrain.encode(): one character per cell, row-major: '0' open ground, '1'-'9' rock height, 'a'-'i' liquid depth 1-9. */
@@ -154,6 +156,8 @@ export type ServerMessage =
   | { t: 'terrainPatch'; cells: number[] }
   /** The outcome of a developer command: shown in the Dev Options menu. */
   | { t: 'devNote'; text: string; ok: boolean }
+  /** The level's climate (time of day, light range, weather limits) and unit cap changed while the match runs (a developer command); the client applies both. */
+  | { t: 'settings'; climate: Climate; unitCap: number }
   /** Dev tools: sunlight and wind are fixed at these levels the sky forced to a `Sky` (-1: natural), all weather scaled to `intensity` 0..100, and changes taking `change` seconds (-1: natural). Sent to everyone when they change, and on joining. */
   | { t: 'weather'; sun: number; wind: number; sky: number; intensity: number; change: number }
   /** A campaign level's mission objectives and their states (`hidden`, `shown`, `done`, `failed`). Sent to the player when any changes, and on joining a level that has objectives. `triggers` (the trigger names) goes only to a server started with dev tools, for the Dev Options Mission tab. */

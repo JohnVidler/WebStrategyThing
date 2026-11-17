@@ -6,14 +6,14 @@ import {
   defaultDesigns,
   loadDesignsInto,
   MAX_CLASSES_PER_PLAYER,
-  parseDesignFile,
   resolveDesigns,
   type DesignEntry,
 } from '@wst/engine';
 import { Application } from 'pixi.js';
 import { renderClassImage } from './artstudio';
 import type { Designer } from './designer';
-import { DesignStore, readStorage, snapshotDesigns, writeStorage } from './designs';
+import { DesignStore } from './designs';
+import { LIBRARY_STORE, readStoreFile } from './designStores';
 import { ownerColour } from './renderer';
 import { ClientState } from './state';
 
@@ -36,13 +36,8 @@ export class LocalDesigns {
 
   /** The designs saved in this browser; classes whose defaults changed since keep the player's version. */
   private saved(): DesignEntry[] | undefined {
-    const text = readStorage();
-    if (!text) return undefined;
-    try {
-      return resolveDesigns(classifyDesigns(parseDesignFile(JSON.parse(text))), () => true);
-    } catch {
-      return undefined;
-    }
+    const file = readStoreFile(LIBRARY_STORE);
+    return file && resolveDesigns(classifyDesigns(file), () => true);
   }
 
   private apply(entries: readonly DesignEntry[]): void {
@@ -85,10 +80,11 @@ export class LocalDesigns {
       this.files.onLoaded({ t: 'designsLoaded', reason: msg.reason, defined: report.defined, updated: report.updated, retired: report.retired, errors: report.errors });
     },
     notify: (text, ok) => this.designer?.showResult(text, ok),
-  });
+  }, LIBRARY_STORE, { wholeStore: true });
 
+  /** Saves the library: this designer holds all of it, so being here says nothing about the deck. */
   private save(): void {
-    writeStorage(JSON.stringify(snapshotDesigns(this.state)));
+    this.files.saveNow();
   }
 
   /** Called when the designer is closed, whether by its own controls or by `close()`. */
@@ -137,7 +133,7 @@ export class LocalDesigns {
           this.designer?.updateClasses();
           this.save();
         },
-        designFiles: { download: () => this.files.download(), upload: (file) => void this.files.upload(file), reset: () => void this.files.reset() },
+        designFiles: { download: () => this.files.download(), upload: (file) => void this.files.upload(file), reset: () => void this.files.reset(), deck: () => void import('./designStoresUi').then((m) => m.openDeckPanel()) },
         preview: (parts, pxPerTile, rival, fit) => renderClassImage(studio.renderer, parts, ownerColour(rival ? ME + 1 : ME), fit ? (w, h) => fit / Math.max(w, h, 1) : () => pxPerTile / 32),
         iconFor: (blueprint) => {
           const bp = this.state.blueprints.get(blueprint)!;

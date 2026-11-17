@@ -36,3 +36,14 @@ export function completeLevel(campaign: string, index: number): void {
     // Not persisted; the player just loses their place next visit.
   }
 }
+
+/** Forgets how far the player got in a campaign, so it starts again from the first level. Designs are separate: see `clearStore`. */
+export function resetCampaign(campaign: string): void {
+  const saved = load();
+  delete saved[campaign];
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+  } catch {
+    // Not persisted; the old progress comes back next visit.
+  }
+}

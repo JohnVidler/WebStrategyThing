@@ -1,0 +1,798 @@
+{
+ "format": "wst-designs",
+ "version": 2,
+ "build": "f3b1314d",
+ "savedAt": "2026-10-20T12:00:00.000Z",
+ "game": "abc1234",
+ "classes": [
+  {
+   "name": "HQ",
+   "parts": [
+    "frame.large",
+    "cpu.fast",
+    "mem.small",
+    "sensor.long",
+    "factory.light",
+    "factory.medium",
+    "silo",
+    "silo",
+    "solar.panel",
+    "solar.panel",
+    "battery.cell"
+   ],
+   "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"RallyPoint\",\"note\":\"Headquarters: produces units and stores harvested resources in its silos.\\nRight-clicking with the HQ selected sets the rally point; harvesters that are produced or dock here\\nare sent to a random nearby field.\",\"settings\":{}},{\"id\":\"n2\",\"block\":\"DispatchHarvesters\",\"settings\":{\"fieldsToChooseFrom\":4,\"minMatter\":10}}],\"handlers\":[],\"vars\":[]}",
+   "retired": false,
+   "base": "f6ab6019"
+  },
+  {
+   "name": "Light Factory",
+   "parts": [
+    "frame.small",
+    "cpu.basic",
+    "factory.micro",
+    "factory.light",
+    "battery.cell"
+   ],
+   "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"RallyPoint\",\"note\":\"Produces units and sends each new one to the rally point (right-click with the building selected).\",\"settings\":{}}],\"handlers\":[],\"vars\":[]}",
+   "retired": false,
+   "base": "6f194e93"
+  },
+  {
+   "name": "Vehicle Factory",
+   "parts": [
+    "frame.medium",
+    "cpu.basic",
+    "factory.medium",
+    "battery.cell"
+   ],
+   "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"RallyPoint\",\"note\":\"Produces units and sends each new one to the rally point (right-click with the building selected).\",\"settings\":{}}],\"handlers\":[],\"vars\":[]}",
+   "retired": false,
+   "base": "8cddb6d6"
+  },
+  {
+   "name": "Heavy Factory",
+   "parts": [
+    "frame.large",
+    "cpu.basic",
+    "factory.heavy",
+    "battery.bank"
+   ],
+   "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"RallyPoint\",\"note\":\"Produces units and sends each new one to the rally point (right-click with the building selected).\",\"settings\":{}}],\"handlers\":[],\"vars\":[]}",
+   "retired": false,
+   "base": "fd758692"
+  },
+  {
+   "name": "Titan Works",
+   "parts": [
+    "frame.large",
+    "cpu.basic",
+    "factory.super",
+    "factory.colossal",
+    "battery.bank"
+   ],
+   "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"RallyPoint\",\"note\":\"Produces units and sends each new one to the rally point (right-click with the building selected).\",\"settings\":{}}],\"handlers\":[],\"vars\":[]}",
+   "retired": false,
+   "base": "c13ff2aa"
+  },
+  {
+   "name": "Charging Pad",
+   "parts": [
+    "frame.small",
+    "charger.pad",
+    "battery.cell"
+   ],
+   "program": "",
+   "retired": false,
+   "base": "9e68b22b"
+  },
+  {
+   "name": "Solar Array",
+   "parts": [
+    "frame.medium",
+    "solar.panel",
+    "solar.panel",
+    "solar.panel",
+    "solar.panel",
+    "solar.panel",
+    "solar.panel",
+    "solar.panel",
+    "solar.panel"
+   ],
+   "program": "",
+   "retired": false,
+   "base": "8ff5fc43"
+  },
+  {
+   "name": "Wind Turbine",
+   "parts": [
+    "frame.small",
+    "wind.turbine",
+    "wind.turbine"
+   ],
+   "program": "",
+   "retired": false,
+   "base": "41ad258d"
+  },
+  {
+   "name": "Steam Plant",
+   "parts": [
+    "frame.small",
+    "steam.turbine"
+   ],
+   "program": "",
+   "retired": false,
+   "base": "c19207ce"
+  },
+  {
+   "name": "Small Energy Storage",
+   "parts": [
+    "frame.small",
+    "cpu.basic",
+    "battery.bank",
+    "battery.bank"
+   ],
+   "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"StorageController\",\"settings\":{\"interval\":4}}],\"handlers\":[],\"vars\":[]}",
+   "retired": false,
+   "base": "0ef13341"
+  },
+  {
+   "name": "Energy Storage",
+   "parts": [
+    "frame.medium",
+    "cpu.basic",
+    "battery.bank",
+    "battery.bank",
+    "battery.bank",
+    "battery.bank",
+    "battery.bank",
+    "battery.bank",
+    "battery.bank",
+    "battery.bank"
+   ],
+   "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"StorageController\",\"settings\":{\"interval\":4}}],\"handlers\":[],\"vars\":[]}",
+   "retired": false,
+   "base": "ff80499b"
+  },
+  {
+   "name": "Power Pylon",
+   "parts": [
+    "frame.small",
+    "antenna.large"
+   ],
+   "program": "",
+   "retired": false,
+   "base": "8ac6e591"
+  },
+  {
+   "name": "Resource Silo",
+   "parts": [
+    "frame.medium",
+    "cpu.basic",
+    "mem.small",
+    "silo",
+    "silo",
+    "silo",
+    "silo",
+    "silo",
+    "silo"
+   ],
+   "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"DispatchHarvesters\",\"note\":\"Resource Silo: send visiting harvesters to a random nearby field.\",\"settings\":{}}],\"handlers\":[],\"vars\":[]}",
+   "retired": false,
+   "base": "c58fa7a7"
+  },
+  {
+   "name": "Construction Tower",
+   "parts": [
+    "frame.small",
+    "cpu.basic",
+    "build.crane",
+    "repair.beam",
+    "battery.cell"
+   ],
+   "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"MaintainNearby\",\"note\":\"Construction tower: builds any own site within 4 tiles of its edge, paid from the common pool, so it\\nmust be linked by the power grid to a silo. With nothing to build it mends the nearest damaged own\\nunit or building in reach. While it has nothing to do, it looks again every 10 ticks.\",\"settings\":{\"interval\":10}}],\"handlers\":[],\"vars\":[]}",
+   "retired": false,
+   "base": "d7c52b74"
+  },
+  {
+   "name": "Laser Turret",
+   "parts": [
+    "frame.small",
+    "cpu.basic",
+    "sensor.long",
+    "laser.beam",
+    "battery.bank"
+   ],
+   "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"EngageEnemies\",\"note\":\"Laser turret: shoots the nearest enemy its sensor finds. Each shot costs a lot of energy, so it must be\\nlinked to a power network (or it runs on its battery bank).\",\"settings\":{\"holdFireKey\":\"\",\"interval\":3,\"orders\":0,\"watch\":[1]}}],\"handlers\":[],\"vars\":[]}",
+   "retired": false,
+   "base": "7d17cb62"
+  },
+  {
+   "name": "Radar Tower",
+   "parts": [
+    "frame.small",
+    "cpu.basic",
+    "radar.pulse",
+    "battery.bank"
+   ],
+   "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"RadarPing\",\"note\":\"Radar tower: pings the map as soon as its radar has rested, as long as the radar module is switched on\\nand the tower holds more than half its energy. 500 energy buys a 20-tile pulse.\",\"settings\":{\"energy\":500}}],\"handlers\":[],\"vars\":[]}",
+   "retired": false,
+   "base": "6c0c8707"
+  },
+  {
+   "name": "Spotlight Tower",
+   "parts": [
+    "frame.small",
+    "cpu.basic",
+    "sensor.long",
+    "light.spot",
+    "battery.bank"
+   ],
+   "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"Spotlight\",\"note\":\"Spotlight tower: a narrow beam lights up whatever it falls on, 20 tiles out at the 5 energy a tick it starts with\\n(4 tiles for every point, up to 10; set it with config.lightPower). It follows the nearest enemy its sensor finds and\\notherwise pans left and right across the way out from home (away from your own units and buildings), lighting the\\nedge of the fog and turning back rather than shining on your own units. The light costs its power every tick, so link\\nit to a power network (or it runs on its battery bank). The slider in the side panel sets the power.\",\"settings\":{\"interval\":3,\"sweep\":6}}],\"handlers\":[],\"vars\":[]}",
+   "retired": false,
+   "base": "403b781a"
+  },
+  {
+   "name": "Harvester",
+   "parts": [
+    "chassis.light",
+    "cpu.basic",
+    "motor.small",
+    "cargo.bay",
+    "battery.cell"
+   ],
+   "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"TakeOrders\",\"note\":\"Harvester: the engine walks, gathers and unloads; the program only decides what comes next.\",\"settings\":{\"types\":[1,5,6],\"urgent\":1}},{\"id\":\"n2\",\"block\":\"RechargeWhenLow\",\"settings\":{\"below\":25}},{\"id\":\"n3\",\"block\":\"ReviveFlatUnits\",\"settings\":{}},{\"id\":\"n4\",\"block\":\"HarvestLoop\",\"settings\":{\"fieldsToChooseFrom\":4,\"minMatter\":10}}],\"handlers\":[],\"vars\":[]}",
+   "retired": false,
+   "base": "46f78c86"
+  },
+  {
+   "name": "Builder",
+   "parts": [
+    "chassis.medium",
+    "cpu.basic",
+    "motor.large",
+    "build.arm",
+    "cargo.bay",
+    "battery.cell"
+   ],
+   "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"TakeOrders\",\"note\":\"Builder: works BUILD orders. Sites linked to a silo by the power grid draw from the common pool;\\nremote sites need resources carried to them.\",\"settings\":{\"types\":[1,5,6],\"urgent\":1}},{\"id\":\"n2\",\"block\":\"RechargeWhenLow\",\"settings\":{\"below\":30}},{\"id\":\"n3\",\"block\":\"ReviveFlatUnits\",\"settings\":{}},{\"id\":\"n4\",\"block\":\"BuildJobs\",\"settings\":{\"interval\":20}}],\"handlers\":[],\"vars\":[]}",
+   "retired": false,
+   "base": "3e9afc07"
+  },
+  {
+   "name": "Repair Drone",
+   "parts": [
+    "chassis.medium",
+    "cpu.basic",
+    "motor.small",
+    "cargo.bay",
+    "repair.beam",
+    "battery.cell"
+   ],
+   "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"TakeOrders\",\"note\":\"Repair drone: mends own units and buildings. Repairs cost energy and matter (more for armour); the\\nmatter is carried in the cargo bay and fetched from the nearest stocked silo. REPAIR orders are worked\\nfirst; when free it picks the nearest damaged own unit or building itself.\",\"settings\":{\"types\":[1,5,6],\"urgent\":1}},{\"id\":\"n2\",\"block\":\"RechargeWhenLow\",\"settings\":{\"below\":25}},{\"id\":\"n3\",\"block\":\"ReviveFlatUnits\",\"settings\":{}},{\"id\":\"n4\",\"block\":\"RepairJobs\",\"settings\":{\"interval\":20}}],\"handlers\":[],\"vars\":[]}",
+   "retired": false,
+   "base": "0c9397ab"
+  },
+  {
+   "name": "Scout",
+   "parts": [
+    "chassis.light",
+    "cpu.basic",
+    "motor.small",
+    "sensor.short",
+    "gun.light"
+   ],
+   "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"TakeOrders\",\"note\":\"Follows MOVE / ATTACK / STOP / CHARGE orders. Its sensor sweeps every 5 ticks and it shoots the nearest\\nenemy in range without chasing it. ATTACK without a target (the Attack button on open ground) is an\\nattack-move. The \\\"Hold fire\\\" button toggles shooting at things that wander into range.\",\"settings\":{\"types\":[1,5,6],\"urgent\":1}},{\"id\":\"n2\",\"block\":\"RechargeWhenLow\",\"settings\":{\"below\":25}},{\"id\":\"n3\",\"block\":\"ReviveFlatUnits\",\"settings\":{}},{\"id\":\"n4\",\"block\":\"EngageEnemies\",\"settings\":{\"holdFireKey\":\"F\",\"interval\":5,\"watch\":[1]}}],\"handlers\":[],\"vars\":[]}",
+   "retired": false,
+   "base": "4c56cf0e"
+  },
+  {
+   "name": "Hawk",
+   "parts": [
+    "chassis.light",
+    "cpu.basic",
+    "rotor",
+    "sensor.short",
+    "gun.light"
+   ],
+   "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"TakeOrders\",\"note\":\"Follows MOVE / ATTACK / STOP / CHARGE orders. Its sensor sweeps every 5 ticks and it shoots the nearest\\nenemy in range without chasing it. ATTACK without a target (the Attack button on open ground) is an\\nattack-move. The \\\"Hold fire\\\" button toggles shooting at things that wander into range.\",\"settings\":{\"types\":[1,5,6],\"urgent\":1}},{\"id\":\"n2\",\"block\":\"RechargeWhenLow\",\"settings\":{\"below\":25}},{\"id\":\"n3\",\"block\":\"ReviveFlatUnits\",\"settings\":{}},{\"id\":\"n4\",\"block\":\"EngageEnemies\",\"settings\":{\"holdFireKey\":\"F\",\"interval\":5,\"watch\":[1]}}],\"handlers\":[],\"vars\":[]}",
+   "retired": false,
+   "base": "39e93922"
+  },
+  {
+   "name": "Tank",
+   "parts": [
+    "chassis.medium",
+    "cpu.basic",
+    "motor.large",
+    "sensor.short",
+    "gun.cannon",
+    "cargo.bay",
+    "battery.cell"
+   ],
+   "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"TakeOrders\",\"note\":\"Follows MOVE / ATTACK / STOP / CHARGE orders. Its sensor sweeps every 5 ticks and it shoots the nearest\\nenemy in range without chasing it. ATTACK without a target (the Attack button on open ground) is an\\nattack-move. The \\\"Hold fire\\\" button toggles shooting at things that wander into range.\",\"settings\":{\"types\":[1,5,6],\"urgent\":1}},{\"id\":\"n2\",\"block\":\"RechargeWhenLow\",\"settings\":{\"below\":25}},{\"id\":\"n3\",\"block\":\"ReviveFlatUnits\",\"settings\":{}},{\"id\":\"n4\",\"block\":\"EngageEnemies\",\"settings\":{\"holdFireKey\":\"F\",\"interval\":5,\"watch\":[1]}},{\"id\":\"n5\",\"block\":\"Resupply\",\"settings\":{\"below\":6}}],\"handlers\":[],\"vars\":[]}",
+   "retired": false,
+   "base": "8f73ffb0"
+  },
+  {
+   "name": "Flamer",
+   "parts": [
+    "chassis.medium",
+    "cpu.basic",
+    "motor.large",
+    "sensor.short",
+    "flame.projector",
+    "cargo.bay",
+    "battery.cell"
+   ],
+   "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"TakeOrders\",\"note\":\"Flamer: follows MOVE / ATTACK / STOP / CHARGE orders and burns the nearest enemy its sensor finds. Fire burns\\nfriend and foe alike, so it will not open fire while another of its own stands within 3 tiles of the target.\\nThe fuel tank makes it fragile, and when it dies it throws fire all round: keep it away from your own army.\",\"settings\":{\"types\":[1,5,6],\"urgent\":1}},{\"id\":\"n2\",\"block\":\"RechargeWhenLow\",\"settings\":{\"below\":25}},{\"id\":\"n3\",\"block\":\"ReviveFlatUnits\",\"settings\":{}},{\"id\":\"n4\",\"block\":\"EngageEnemies\",\"settings\":{\"holdFireKey\":\"F\",\"interval\":5,\"spareAllies\":3,\"watch\":[1]}},{\"id\":\"n5\",\"block\":\"Resupply\",\"settings\":{\"below\":6}}],\"handlers\":[],\"vars\":[]}",
+   "retired": false,
+   "base": "525deb79"
+  },
+  {
+   "name": "Lancer",
+   "parts": [
+    "chassis.medium",
+    "cpu.basic",
+    "motor.small",
+    "sensor.short",
+    "laser.beam",
+    "battery.cell",
+    "battery.cell"
+   ],
+   "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"TakeOrders\",\"note\":\"Follows MOVE / ATTACK / STOP / CHARGE orders. Its sensor sweeps every 5 ticks and it shoots the nearest\\nenemy in range without chasing it. ATTACK without a target (the Attack button on open ground) is an\\nattack-move. The \\\"Hold fire\\\" button toggles shooting at things that wander into range.\",\"settings\":{\"types\":[1,5,6],\"urgent\":1}},{\"id\":\"n2\",\"block\":\"RechargeWhenLow\",\"settings\":{\"below\":25}},{\"id\":\"n3\",\"block\":\"ReviveFlatUnits\",\"settings\":{}},{\"id\":\"n4\",\"block\":\"EngageEnemies\",\"settings\":{\"holdFireKey\":\"F\",\"interval\":5,\"watch\":[1]}}],\"handlers\":[],\"vars\":[]}",
+   "retired": false,
+   "base": "9b12f6b9"
+  },
+  {
+   "name": "Stormer",
+   "parts": [
+    "chassis.light",
+    "cpu.basic",
+    "motor.small",
+    "sensor.short",
+    "tesla.coil"
+   ],
+   "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"TakeOrders\",\"note\":\"Follows MOVE / ATTACK / STOP / CHARGE orders. Its sensor sweeps every 5 ticks and it shoots the nearest\\nenemy in range without chasing it. ATTACK without a target (the Attack button on open ground) is an\\nattack-move. The \\\"Hold fire\\\" button toggles shooting at things that wander into range.\",\"settings\":{\"types\":[1,5,6],\"urgent\":1}},{\"id\":\"n2\",\"block\":\"RechargeWhenLow\",\"settings\":{\"below\":25}},{\"id\":\"n3\",\"block\":\"ReviveFlatUnits\",\"settings\":{}},{\"id\":\"n4\",\"block\":\"EngageEnemies\",\"settings\":{\"holdFireKey\":\"F\",\"interval\":5,\"watch\":[1]}}],\"handlers\":[],\"vars\":[]}",
+   "retired": false,
+   "base": "42be165c"
+  },
+  {
+   "name": "Rocket Truck",
+   "parts": [
+    "chassis.medium",
+    "cpu.basic",
+    "motor.small",
+    "sensor.long",
+    "missile.medium",
+    "cargo.bay",
+    "cargo.bay"
+   ],
+   "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"TakeOrders\",\"note\":\"Follows MOVE / ATTACK / STOP / CHARGE orders. Its sensor sweeps every 5 ticks and it shoots the nearest\\nenemy in range without chasing it. ATTACK without a target (the Attack button on open ground) is an\\nattack-move. The \\\"Hold fire\\\" button toggles shooting at things that wander into range.\",\"settings\":{\"types\":[1,5,6],\"urgent\":1}},{\"id\":\"n2\",\"block\":\"RechargeWhenLow\",\"settings\":{\"below\":25}},{\"id\":\"n3\",\"block\":\"ReviveFlatUnits\",\"settings\":{}},{\"id\":\"n4\",\"block\":\"EngageEnemies\",\"settings\":{\"holdFireKey\":\"F\",\"interval\":5,\"watch\":[1]}},{\"id\":\"n5\",\"block\":\"Resupply\",\"settings\":{\"below\":12}}],\"handlers\":[],\"vars\":[]}",
+   "retired": false,
+   "base": "3ffeb1c4"
+  },
+  {
+   "name": "Rocket Artillery",
+   "parts": [
+    "chassis.long.medium",
+    "cpu.basic",
+    "motor.large",
+    "sensor.long",
+    "missile.huge",
+    "cargo.bay",
+    "cargo.bay",
+    "cargo.bay",
+    "battery.cell",
+    "battery.cell"
+   ],
+   "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"TakeOrders\",\"note\":\"Follows MOVE / ATTACK / STOP / CHARGE orders. Its sensor sweeps every 5 ticks and it shoots the nearest\\nenemy in range without chasing it. ATTACK without a target (the Attack button on open ground) is an\\nattack-move. The \\\"Hold fire\\\" button toggles shooting at things that wander into range.\",\"settings\":{\"types\":[1,5,6],\"urgent\":1}},{\"id\":\"n2\",\"block\":\"RechargeWhenLow\",\"settings\":{\"below\":25}},{\"id\":\"n3\",\"block\":\"ReviveFlatUnits\",\"settings\":{}},{\"id\":\"n4\",\"block\":\"EngageEnemies\",\"settings\":{\"holdFireKey\":\"F\",\"interval\":5,\"watch\":[1]}},{\"id\":\"n5\",\"block\":\"Resupply\",\"settings\":{\"below\":60}}],\"handlers\":[],\"vars\":[]}",
+   "retired": false,
+   "base": "442238e3"
+  },
+  {
+   "name": "Mortar Truck",
+   "parts": [
+    "chassis.medium",
+    "cpu.basic",
+    "motor.small",
+    "sensor.short",
+    "mortar.lob",
+    "cargo.bay",
+    "battery.cell"
+   ],
+   "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"TakeOrders\",\"note\":\"Follows MOVE / ATTACK / STOP / CHARGE orders. Its sensor sweeps every 5 ticks and it shoots the nearest\\nenemy in range without chasing it. ATTACK without a target (the Attack button on open ground) is an\\nattack-move. The \\\"Hold fire\\\" button toggles shooting at things that wander into range.\",\"settings\":{\"types\":[1,5,6],\"urgent\":1}},{\"id\":\"n2\",\"block\":\"RechargeWhenLow\",\"settings\":{\"below\":25}},{\"id\":\"n3\",\"block\":\"ReviveFlatUnits\",\"settings\":{}},{\"id\":\"n4\",\"block\":\"EngageEnemies\",\"settings\":{\"holdFireKey\":\"F\",\"interval\":5,\"watch\":[1]}},{\"id\":\"n5\",\"block\":\"Resupply\",\"settings\":{\"below\":8}}],\"handlers\":[],\"vars\":[]}",
+   "retired": false,
+   "base": "a99ef9a1"
+  },
+  {
+   "name": "Howitzer",
+   "parts": [
+    "chassis.superheavy",
+    "cpu.basic",
+    "motor.huge",
+    "sensor.long",
+    "howitzer.lob",
+    "armor.heavy",
+    "cargo.hold",
+    "battery.large",
+    "battery.large"
+   ],
+   "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"TakeOrders\",\"note\":\"Follows MOVE / ATTACK / STOP / CHARGE orders. Its sensor sweeps every 5 ticks and it shoots the nearest\\nenemy in range without chasing it. ATTACK without a target (the Attack button on open ground) is an\\nattack-move. The \\\"Hold fire\\\" button toggles shooting at things that wander into range.\",\"settings\":{\"types\":[1,5,6],\"urgent\":1}},{\"id\":\"n2\",\"block\":\"RechargeWhenLow\",\"settings\":{\"below\":25}},{\"id\":\"n3\",\"block\":\"ReviveFlatUnits\",\"settings\":{}},{\"id\":\"n4\",\"block\":\"EngageEnemies\",\"settings\":{\"holdFireKey\":\"F\",\"interval\":5,\"watch\":[1]}},{\"id\":\"n5\",\"block\":\"Resupply\",\"settings\":{\"below\":30}}],\"handlers\":[],\"vars\":[]}",
+   "retired": false,
+   "base": "c98229f4"
+  },
+  {
+   "name": "Mortar Tower",
+   "parts": [
+    "frame.medium",
+    "cpu.basic",
+    "sensor.long",
+    "mortar.lob",
+    "silo",
+    "battery.bank"
+   ],
+   "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"EngageEnemies\",\"note\":\"Mortar tower: lobs shells over rock and shields at whatever your side can see, up to 32 tiles away. Give it an\\nAttack order on a target a scout, tower or radar shows you; on its own it only shoots what its sensor finds.\\nEach shot needs 4 matter from its silo and 40 energy, so link it to a power network and stock the silo.\",\"settings\":{\"holdFireKey\":\"F\",\"interval\":5,\"watch\":[1]}}],\"handlers\":[],\"vars\":[]}",
+   "retired": false,
+   "base": "82e48634"
+  },
+  {
+   "name": "Dart",
+   "parts": [
+    "chassis.light",
+    "cpu.basic",
+    "motor.turbo",
+    "sensor.short",
+    "gun.light"
+   ],
+   "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"TakeOrders\",\"note\":\"Follows MOVE / ATTACK / STOP / CHARGE orders. Its sensor sweeps every 5 ticks and it shoots the nearest\\nenemy in range without chasing it. ATTACK without a target (the Attack button on open ground) is an\\nattack-move. The \\\"Hold fire\\\" button toggles shooting at things that wander into range.\",\"settings\":{\"types\":[1,5,6],\"urgent\":1}},{\"id\":\"n2\",\"block\":\"RechargeWhenLow\",\"settings\":{\"below\":25}},{\"id\":\"n3\",\"block\":\"ReviveFlatUnits\",\"settings\":{}},{\"id\":\"n4\",\"block\":\"EngageEnemies\",\"settings\":{\"holdFireKey\":\"F\",\"interval\":5,\"watch\":[1]}}],\"handlers\":[],\"vars\":[]}",
+   "retired": false,
+   "base": "84204145"
+  },
+  {
+   "name": "Pathfinder",
+   "parts": [
+    "chassis.light",
+    "cpu.basic",
+    "motor.turbo",
+    "sensor.long"
+   ],
+   "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"TakeOrders\",\"note\":\"Pathfinder: a fast scout with no weapon. It goes where it is told; its long sensor shows the map as it passes.\",\"settings\":{\"types\":[1,5,6],\"urgent\":1}},{\"id\":\"n2\",\"block\":\"RechargeWhenLow\",\"settings\":{\"below\":25}}],\"handlers\":[],\"vars\":[]}",
+   "retired": false,
+   "base": "d0cf37a4"
+  },
+  {
+   "name": "Flak Truck",
+   "parts": [
+    "chassis.medium",
+    "cpu.basic",
+    "motor.small",
+    "sensor.short",
+    "flak.cannon",
+    "battery.cell"
+   ],
+   "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"TakeOrders\",\"note\":\"Flak: shoots incoming missiles and enemy aircraft (its burst is harmless to ground units and buildings). Follows MOVE / ATTACK / STOP / CHARGE orders.\",\"settings\":{\"types\":[1,5,6],\"urgent\":1}},{\"id\":\"n2\",\"block\":\"RechargeWhenLow\",\"settings\":{\"below\":25}},{\"id\":\"n3\",\"block\":\"ReviveFlatUnits\",\"settings\":{}},{\"id\":\"n4\",\"block\":\"EngageEnemies\",\"settings\":{\"holdFireKey\":\"F\",\"interval\":2,\"watch\":[6]}}],\"handlers\":[],\"vars\":[]}",
+   "retired": false,
+   "base": "b18fe41e"
+  },
+  {
+   "name": "Flak Turret",
+   "parts": [
+    "frame.small",
+    "cpu.basic",
+    "sensor.short",
+    "flak.cannon",
+    "battery.bank"
+   ],
+   "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"EngageEnemies\",\"note\":\"Flak turret: bursts any incoming enemy missile or aircraft its sensor finds. Each shot costs a little energy,\\nso link it to a power network (or it runs on its battery bank).\",\"settings\":{\"holdFireKey\":\"\",\"interval\":2,\"orders\":0,\"watch\":[6]}}],\"handlers\":[],\"vars\":[]}",
+   "retired": false,
+   "base": "c54b69f8"
+  },
+  {
+   "name": "Smoke Screen",
+   "parts": [
+    "chassis.medium",
+    "cpu.basic",
+    "motor.small",
+    "sensor.short",
+    "gun.light",
+    "smoke.launcher",
+    "battery.cell"
+   ],
+   "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"TakeOrders\",\"note\":\"Follows MOVE / ATTACK / STOP / CHARGE orders. Its sensor sweeps every 5 ticks and it shoots the nearest\\nenemy in range without chasing it. ATTACK without a target (the Attack button on open ground) is an\\nattack-move. The \\\"Hold fire\\\" button toggles shooting at things that wander into range.\",\"settings\":{\"types\":[1,5,6],\"urgent\":1}},{\"id\":\"n2\",\"block\":\"RechargeWhenLow\",\"settings\":{\"below\":25}},{\"id\":\"n3\",\"block\":\"ReviveFlatUnits\",\"settings\":{}},{\"id\":\"n4\",\"block\":\"EngageEnemies\",\"settings\":{\"holdFireKey\":\"F\",\"interval\":5,\"watch\":[1]}},{\"id\":\"n5\",\"block\":\"SmokeScreen\",\"note\":\"When hit it throws smoke towards whoever hurt it, blinding their sensors for 15 seconds.\",\"settings\":{\"minAmount\":5}}],\"handlers\":[],\"vars\":[]}",
+   "retired": false,
+   "base": "2323ab6b"
+  },
+  {
+   "name": "Guardian",
+   "parts": [
+    "chassis.medium",
+    "cpu.basic",
+    "motor.small",
+    "sensor.short",
+    "gun.light",
+    "defence.point",
+    "battery.cell"
+   ],
+   "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"TakeOrders\",\"note\":\"Follows MOVE / ATTACK / STOP / CHARGE orders. Its sensor sweeps every 5 ticks and it shoots the nearest\\nenemy in range without chasing it. ATTACK without a target (the Attack button on open ground) is an\\nattack-move. The \\\"Hold fire\\\" button toggles shooting at things that wander into range.\",\"settings\":{\"types\":[1,5,6],\"urgent\":1}},{\"id\":\"n2\",\"block\":\"RechargeWhenLow\",\"settings\":{\"below\":25}},{\"id\":\"n3\",\"block\":\"ReviveFlatUnits\",\"settings\":{}},{\"id\":\"n4\",\"block\":\"EngageEnemies\",\"settings\":{\"holdFireKey\":\"F\",\"interval\":5,\"watch\":[1]}}],\"handlers\":[],\"vars\":[]}",
+   "retired": false,
+   "base": "b5388394"
+  },
+  {
+   "name": "Disruptor",
+   "parts": [
+    "chassis.medium",
+    "cpu.basic",
+    "motor.small",
+    "sensor.short",
+    "ion.gun",
+    "battery.cell",
+    "battery.cell"
+   ],
+   "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"TakeOrders\",\"note\":\"Disruptor: holds down one module of the nearest enemy (a random one; use config.aim(M_WEAPON) to choose) for 6 seconds.\\n350 energy a shot, so it empties its batteries in a few shots: pair it with a charging pad.\",\"settings\":{\"types\":[1,5,6],\"urgent\":1}},{\"id\":\"n2\",\"block\":\"RechargeWhenLow\",\"settings\":{\"below\":25}},{\"id\":\"n3\",\"block\":\"ReviveFlatUnits\",\"settings\":{}},{\"id\":\"n4\",\"block\":\"EngageEnemies\",\"settings\":{\"holdFireKey\":\"F\",\"interval\":5,\"watch\":[1]}}],\"handlers\":[],\"vars\":[]}",
+   "retired": false,
+   "base": "950e87b0"
+  },
+  {
+   "name": "Longbow",
+   "parts": [
+    "chassis.heavy",
+    "cpu.basic",
+    "motor.large",
+    "sensor.long",
+    "rail.gun",
+    "battery.large",
+    "battery.large"
+   ],
+   "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"TakeOrders\",\"note\":\"Follows MOVE / ATTACK / STOP / CHARGE orders. Its sensor sweeps every 5 ticks and it shoots the nearest\\nenemy in range without chasing it. ATTACK without a target (the Attack button on open ground) is an\\nattack-move. The \\\"Hold fire\\\" button toggles shooting at things that wander into range.\",\"settings\":{\"types\":[1,5,6],\"urgent\":1}},{\"id\":\"n2\",\"block\":\"RechargeWhenLow\",\"settings\":{\"below\":25}},{\"id\":\"n3\",\"block\":\"ReviveFlatUnits\",\"settings\":{}},{\"id\":\"n4\",\"block\":\"EngageEnemies\",\"settings\":{\"holdFireKey\":\"F\",\"interval\":5,\"watch\":[1]}}],\"handlers\":[],\"vars\":[]}",
+   "retired": false,
+   "base": "d4f6af59"
+  },
+  {
+   "name": "Hive",
+   "parts": [
+    "chassis.heavy",
+    "cpu.basic",
+    "motor.large",
+    "sensor.long",
+    "hangar.bay",
+    "cargo.hold",
+    "battery.large"
+   ],
+   "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"TakeOrders\",\"note\":\"Hive: a drone carrier. Its bay builds Wasps from the matter in its cargo hold and the energy in its batteries,\\nlaunches them when its sensor finds an enemy, and calls them home when the enemy has gone.\",\"settings\":{\"types\":[1,5,6],\"urgent\":1}},{\"id\":\"n2\",\"block\":\"RechargeWhenLow\",\"settings\":{\"below\":25}},{\"id\":\"n3\",\"block\":\"ReviveFlatUnits\",\"settings\":{}},{\"id\":\"n4\",\"block\":\"DroneBay\",\"settings\":{\"class\":\"Wasp\",\"interval\":5}},{\"id\":\"n5\",\"block\":\"Resupply\",\"settings\":{\"below\":80}}],\"handlers\":[],\"vars\":[]}",
+   "retired": false,
+   "base": "ca578124"
+  },
+  {
+   "name": "Point Defence Tower",
+   "parts": [
+    "frame.small",
+    "defence.point",
+    "defence.point",
+    "battery.bank"
+   ],
+   "program": "",
+   "retired": false,
+   "base": "9b5e6b1e"
+  },
+  {
+   "name": "Rail Tower",
+   "parts": [
+    "frame.small",
+    "cpu.basic",
+    "sensor.long",
+    "rail.gun",
+    "battery.bank",
+    "battery.bank"
+   ],
+   "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"EngageEnemies\",\"note\":\"Rail tower: when its sensor finds an enemy it charges for 5 seconds (in plain sight), then fires a piercing line\\nalong it. A charge spoils if the tower takes a beating, is stunned, or loses its target. Each shot costs 400\\nenergy, taken when the charge starts, so link it to a power network (or it runs on its battery banks).\",\"settings\":{\"holdFireKey\":\"\",\"interval\":5,\"orders\":0,\"watch\":[1]}}],\"handlers\":[],\"vars\":[]}",
+   "retired": false,
+   "base": "9b4577b7"
+  },
+  {
+   "name": "Ion Tower",
+   "parts": [
+    "frame.small",
+    "cpu.basic",
+    "sensor.long",
+    "ion.gun",
+    "battery.bank",
+    "battery.bank"
+   ],
+   "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"EngageEnemies\",\"note\":\"Ion tower: holds one module of the nearest enemy its sensor finds down for 6 seconds (a random one; use\\nconfig.aim(M_WEAPON) to choose). 350 energy a shot, so link it to a power network.\",\"settings\":{\"holdFireKey\":\"\",\"interval\":5,\"orders\":0,\"watch\":[1]}}],\"handlers\":[],\"vars\":[]}",
+   "retired": false,
+   "base": "e350d3ce"
+  },
+  {
+   "name": "Smoke Tower",
+   "parts": [
+    "frame.small",
+    "cpu.basic",
+    "sensor.long",
+    "smoke.launcher",
+    "battery.bank"
+   ],
+   "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"SmokeScreen\",\"note\":\"Smoke tower: when it is hit it throws a volley of smoke towards whoever hurt it (or the nearest enemy its\\nsensor finds), hiding the area from their sensors for 15 seconds. It rests 30 seconds between volleys.\",\"settings\":{\"minAmount\":5}}],\"handlers\":[],\"vars\":[]}",
+   "retired": false,
+   "base": "35768616"
+  },
+  {
+   "name": "Shield Tower",
+   "parts": [
+    "frame.small",
+    "cpu.basic",
+    "sensor.long",
+    "shield.emitter",
+    "battery.bank",
+    "battery.bank"
+   ],
+   "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"ShieldGuard\",\"note\":\"Shield tower: points its energy shield at the nearest incoming shell or missile, else at the nearest enemy\\nits sensor finds. The shield costs power every tick, so link it to a power network (or it runs on its battery banks).\",\"settings\":{\"interval\":3}}],\"handlers\":[],\"vars\":[]}",
+   "retired": false,
+   "base": "a2545363"
+  },
+  {
+   "name": "Aegis",
+   "parts": [
+    "chassis.medium",
+    "cpu.basic",
+    "motor.large",
+    "sensor.short",
+    "shield.emitter",
+    "battery.cell",
+    "battery.cell"
+   ],
+   "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"TakeOrders\",\"note\":\"Aegis: an escort with an energy shield. ShieldGuard points the shield at the nearest incoming shell or missile,\\nelse the nearest enemy; write your own handler with config.shieldAngle(degrees), shieldArc and shieldRange to do it differently.\\nThe shield drains the battery every tick, so it recharges when low like any other unit.\",\"settings\":{\"types\":[1,5,6],\"urgent\":1}},{\"id\":\"n2\",\"block\":\"RechargeWhenLow\",\"settings\":{\"below\":30}},{\"id\":\"n3\",\"block\":\"ReviveFlatUnits\",\"settings\":{}},{\"id\":\"n4\",\"block\":\"ShieldGuard\",\"settings\":{\"interval\":3}}],\"handlers\":[],\"vars\":[]}",
+   "retired": false,
+   "base": "6ffecb5f"
+  },
+  {
+   "name": "Mite",
+   "parts": [
+    "chassis.micro",
+    "cpu.basic",
+    "motor.turbo",
+    "sensor.short"
+   ],
+   "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"TakeOrders\",\"note\":\"Mite: a cheap, very fast spotter with a short sensor and no weapon. It goes where it is told.\",\"settings\":{\"types\":[1,5,6],\"urgent\":1}},{\"id\":\"n2\",\"block\":\"RechargeWhenLow\",\"settings\":{\"below\":25}}],\"handlers\":[],\"vars\":[]}",
+   "retired": false,
+   "base": "928439b0"
+  },
+  {
+   "name": "Strider",
+   "parts": [
+    "chassis.light",
+    "cpu.basic",
+    "legs.light",
+    "sensor.short",
+    "gun.light"
+   ],
+   "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"TakeOrders\",\"note\":\"Follows MOVE / ATTACK / STOP / CHARGE orders. Its sensor sweeps every 5 ticks and it shoots the nearest\\nenemy in range without chasing it. ATTACK without a target (the Attack button on open ground) is an\\nattack-move. The \\\"Hold fire\\\" button toggles shooting at things that wander into range.\",\"settings\":{\"types\":[1,5,6],\"urgent\":1}},{\"id\":\"n2\",\"block\":\"RechargeWhenLow\",\"settings\":{\"below\":25}},{\"id\":\"n3\",\"block\":\"ReviveFlatUnits\",\"settings\":{}},{\"id\":\"n4\",\"block\":\"EngageEnemies\",\"settings\":{\"holdFireKey\":\"F\",\"interval\":5,\"watch\":[1]}}],\"handlers\":[],\"vars\":[]}",
+   "retired": false,
+   "base": "7696581f"
+  },
+  {
+   "name": "Walker",
+   "parts": [
+    "chassis.medium",
+    "cpu.basic",
+    "legs.heavy",
+    "sensor.short",
+    "gun.cannon",
+    "cargo.bay"
+   ],
+   "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"TakeOrders\",\"note\":\"Follows MOVE / ATTACK / STOP / CHARGE orders. Its sensor sweeps every 5 ticks and it shoots the nearest\\nenemy in range without chasing it. ATTACK without a target (the Attack button on open ground) is an\\nattack-move. The \\\"Hold fire\\\" button toggles shooting at things that wander into range.\",\"settings\":{\"types\":[1,5,6],\"urgent\":1}},{\"id\":\"n2\",\"block\":\"RechargeWhenLow\",\"settings\":{\"below\":25}},{\"id\":\"n3\",\"block\":\"ReviveFlatUnits\",\"settings\":{}},{\"id\":\"n4\",\"block\":\"EngageEnemies\",\"settings\":{\"holdFireKey\":\"F\",\"interval\":5,\"watch\":[1]}},{\"id\":\"n5\",\"block\":\"Resupply\",\"settings\":{\"below\":6}}],\"handlers\":[],\"vars\":[]}",
+   "retired": false,
+   "base": "d7d10ea9"
+  },
+  {
+   "name": "Juggernaut",
+   "parts": [
+    "chassis.superheavy",
+    "cpu.basic",
+    "motor.huge",
+    "sensor.long",
+    "cannon.siege",
+    "armor.heavy",
+    "armor.heavy",
+    "cargo.hold",
+    "battery.large"
+   ],
+   "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"TakeOrders\",\"note\":\"Follows MOVE / ATTACK / STOP / CHARGE orders. Its sensor sweeps every 5 ticks and it shoots the nearest\\nenemy in range without chasing it. ATTACK without a target (the Attack button on open ground) is an\\nattack-move. The \\\"Hold fire\\\" button toggles shooting at things that wander into range.\",\"settings\":{\"types\":[1,5,6],\"urgent\":1}},{\"id\":\"n2\",\"block\":\"RechargeWhenLow\",\"settings\":{\"below\":25}},{\"id\":\"n3\",\"block\":\"ReviveFlatUnits\",\"settings\":{}},{\"id\":\"n4\",\"block\":\"EngageEnemies\",\"settings\":{\"holdFireKey\":\"F\",\"interval\":5,\"watch\":[1]}},{\"id\":\"n5\",\"block\":\"Resupply\",\"settings\":{\"below\":16}}],\"handlers\":[],\"vars\":[]}",
+   "retired": false,
+   "base": "94cc9fcb"
+  },
+  {
+   "name": "Colossus",
+   "parts": [
+    "chassis.colossus",
+    "cpu.fast",
+    "legs.colossus",
+    "sensor.long",
+    "gun.rotary",
+    "armor.heavy",
+    "armor.heavy",
+    "battery.large",
+    "battery.large"
+   ],
+   "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"TakeOrders\",\"note\":\"Follows MOVE / ATTACK / STOP / CHARGE orders. Its sensor sweeps every 5 ticks and it shoots the nearest\\nenemy in range without chasing it. ATTACK without a target (the Attack button on open ground) is an\\nattack-move. The \\\"Hold fire\\\" button toggles shooting at things that wander into range.\",\"settings\":{\"types\":[1,5,6],\"urgent\":1}},{\"id\":\"n2\",\"block\":\"RechargeWhenLow\",\"settings\":{\"below\":25}},{\"id\":\"n3\",\"block\":\"ReviveFlatUnits\",\"settings\":{}},{\"id\":\"n4\",\"block\":\"EngageEnemies\",\"settings\":{\"holdFireKey\":\"F\",\"interval\":5,\"watch\":[1]}}],\"handlers\":[],\"vars\":[]}",
+   "retired": false,
+   "base": "959e00c6"
+  },
+  {
+   "name": "Skimmer",
+   "parts": [
+    "chassis.light",
+    "cpu.basic",
+    "motor.hover",
+    "sensor.short",
+    "gun.light"
+   ],
+   "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"TakeOrders\",\"note\":\"Follows MOVE / ATTACK / STOP / CHARGE orders. Its sensor sweeps every 5 ticks and it shoots the nearest\\nenemy in range without chasing it. ATTACK without a target (the Attack button on open ground) is an\\nattack-move. The \\\"Hold fire\\\" button toggles shooting at things that wander into range.\",\"settings\":{\"types\":[1,5,6],\"urgent\":1}},{\"id\":\"n2\",\"block\":\"RechargeWhenLow\",\"settings\":{\"below\":25}},{\"id\":\"n3\",\"block\":\"ReviveFlatUnits\",\"settings\":{}},{\"id\":\"n4\",\"block\":\"EngageEnemies\",\"settings\":{\"holdFireKey\":\"F\",\"interval\":5,\"watch\":[1]}},{\"id\":\"n5\",\"block\":\"LeaveLava\",\"settings\":{\"interval\":10}}],\"handlers\":[],\"vars\":[]}",
+   "retired": false,
+   "base": "9197c5b0"
+  },
+  {
+   "name": "Amphibian",
+   "parts": [
+    "chassis.medium",
+    "cpu.basic",
+    "motor.amphibious",
+    "sensor.short",
+    "gun.cannon",
+    "cargo.bay",
+    "battery.cell"
+   ],
+   "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"TakeOrders\",\"note\":\"Follows MOVE / ATTACK / STOP / CHARGE orders. Its sensor sweeps every 5 ticks and it shoots the nearest\\nenemy in range without chasing it. ATTACK without a target (the Attack button on open ground) is an\\nattack-move. The \\\"Hold fire\\\" button toggles shooting at things that wander into range.\",\"settings\":{\"types\":[1,5,6],\"urgent\":1}},{\"id\":\"n2\",\"block\":\"RechargeWhenLow\",\"settings\":{\"below\":25}},{\"id\":\"n3\",\"block\":\"ReviveFlatUnits\",\"settings\":{}},{\"id\":\"n4\",\"block\":\"EngageEnemies\",\"settings\":{\"holdFireKey\":\"F\",\"interval\":5,\"watch\":[1]}},{\"id\":\"n5\",\"block\":\"Resupply\",\"settings\":{\"below\":6}}],\"handlers\":[],\"vars\":[]}",
+   "retired": false,
+   "base": "4d1f9540"
+  },
+  {
+   "name": "Wader",
+   "parts": [
+    "chassis.light",
+    "cpu.basic",
+    "motor.amphibious",
+    "cargo.bay",
+    "battery.cell"
+   ],
+   "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"TakeOrders\",\"note\":\"Harvester: the engine walks, gathers and unloads; the program only decides what comes next.\",\"settings\":{\"types\":[1,5,6],\"urgent\":1}},{\"id\":\"n2\",\"block\":\"RechargeWhenLow\",\"settings\":{\"below\":25}},{\"id\":\"n3\",\"block\":\"ReviveFlatUnits\",\"settings\":{}},{\"id\":\"n4\",\"block\":\"HarvestLoop\",\"settings\":{\"fieldsToChooseFrom\":4,\"minMatter\":10}}],\"handlers\":[],\"vars\":[]}",
+   "retired": false,
+   "base": "8575e450"
+  },
+  {
+   "name": "Wasp",
+   "parts": [
+    "chassis.drone",
+    "rotor",
+    "gun.light",
+    "battery.cell",
+    "battery.cell"
+   ],
+   "program": "",
+   "retired": false,
+   "base": "87814fe5"
+  },
+  {
+   "name": "Raider",
+   "parts": [
+    "chassis.light",
+    "cpu.basic",
+    "motor.small",
+    "sensor.short",
+    "gun.light"
+   ],
+   "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"TakeOrders\",\"note\":\"Follows MOVE / ATTACK / STOP / CHARGE orders. Its sensor sweeps every 5 ticks and it shoots the nearest\\nenemy in range without chasing it. ATTACK without a target (the Attack button on open ground) is an\\nattack-move. The \\\"Hold fire\\\" button toggles shooting at things that wander into range.\",\"settings\":{\"types\":[1,5,6],\"urgent\":1}},{\"id\":\"n2\",\"block\":\"RechargeWhenLow\",\"settings\":{\"below\":25}},{\"id\":\"n3\",\"block\":\"ReviveFlatUnits\",\"settings\":{}},{\"id\":\"n4\",\"block\":\"EngageEnemies\",\"settings\":{\"holdFireKey\":\"F\",\"interval\":5,\"watch\":[1]}}],\"handlers\":[],\"vars\":[]}",
+   "retired": false,
+   "base": null
+  },
+  {
+   "name": "Old idea",
+   "parts": [
+    "chassis.light",
+    "cpu.basic"
+   ],
+   "program": "",
+   "retired": true,
+   "base": null
+  }
+ ]
+}

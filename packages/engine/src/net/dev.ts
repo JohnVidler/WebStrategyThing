@@ -47,6 +47,8 @@ export type DevCommand =
   | { kind: 'pause'; mode: 'off' | 'dev' | 'disconnect' }
   /** Fix sunlight and wind at a level 0..100 for everyone, or -1 for the natural cycle; `sky` forces a `Sky` (0 dry, 1 rain, 2 storm, 3 heatwave, 4 dust, 5 mist), or -1 for natural; `intensity` 0..100 scales how strong all weather is (-1: full); `change` is how many seconds a change of weather takes, 0..120 (-1: the natural 15 to 45 s). */
   | { kind: 'weather'; sun: number; wind: number; sky: number; intensity: number; change: number }
+  /** The level's own tunables, live: `time` is the second of the day cycle to jump to (0 sunrise, up to 119), or -1 for the natural start; `cycle` false holds the clock still; `lightMin` / `lightMax` hold the daylight itself to a range 0..100 (0 and 100: no limit); `unitCap` is the most units a player may own, 1..256. Sent to every client as `settings`. */
+  | { kind: 'levelSettings'; time: number; cycle: boolean; lightMin: number; lightMax: number; unitCap: number }
   /** End the match now with the given outcome, for the sender's side. */
   | { kind: 'end'; outcome: DevOutcome }
   /** The sender is out: shows the defeat choice (spectate or leave) without ending the match. */
@@ -122,6 +124,10 @@ export function parseDevCommand(raw: unknown): DevCommand | null {
       return m.mode === 'off' || m.mode === 'dev' || m.mode === 'disconnect' ? { kind: 'pause', mode: m.mode } : null;
     case 'weather':
       return inRange(m.sun, -1, 100) && inRange(m.wind, -1, 100) && inRange(m.sky, -1, 5) && inRange(m.intensity, -1, 100) && inRange(m.change, -1, 120) ? { kind: 'weather', sun: m.sun, wind: m.wind, sky: m.sky, intensity: m.intensity, change: m.change } : null;
+    case 'levelSettings':
+      return inRange(m.time, -1, 119) && typeof m.cycle === 'boolean' && inRange(m.lightMin, 0, 100) && inRange(m.lightMax, 0, 100) && inRange(m.unitCap, 1, 256)
+        ? { kind: 'levelSettings', time: m.time, cycle: m.cycle, lightMin: m.lightMin, lightMax: m.lightMax, unitCap: m.unitCap }
+        : null;
     case 'end':
       return typeof m.outcome === 'string' && (DEV_OUTCOMES as readonly string[]).includes(m.outcome) ? { kind: 'end', outcome: m.outcome as DevOutcome } : null;
     case 'defeat':

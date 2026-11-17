@@ -5,7 +5,7 @@
  * main.ts imports this behind `__WST_DEV_TOOLS__`, so any other build neither contains nor loads it. The server
  * obeys it only when started with WST_DEV_TOOLS=1 (npm run dev does that); otherwise it answers that the tools are off.
  */
-import { DEV_TEMPLATES, NEUTRAL, Sky, type ClientMessage, type DevCommand, type DevOutcome, type ScoreEntry } from '@wst/engine';
+import { DEV_TEMPLATES, MAX_UNITS_PER_PLAYER, NEUTRAL, Sky, type ClientMessage, type DevCommand, type DevOutcome, type ScoreEntry } from '@wst/engine';
 import { barrage, EFFECT_GROUPS, spawnAll, type EffectOptions, type EffectSinks } from './devEffects';
 import { ownerColour } from './renderer';
 import { showToast, type ToastKind } from './toast';
@@ -97,7 +97,7 @@ export class DevTools {
       make('div', { className: 'dev-row dev-targetbar' }, make('span', { textContent: 'Target:' }), this.targetOut, pick, centre),
       this.tabs([
         { id: 'world', label: 'World', title: 'Fog, pausing and the connection', sections: [this.worldSection()] },
-        { id: 'weather', label: 'Weather', title: 'Sunlight, wind, rain and storms', sections: [this.weatherSection()] },
+        { id: 'weather', label: 'Weather', title: 'Sunlight, wind, rain and storms', sections: [this.weatherSection(), this.levelSettingsSection()] },
         { id: 'spawn', label: 'Spawn', title: 'Units, buildings, matter and fire', sections: [this.spawnSection(), this.dropSection(), this.matterSection(), this.fireSection()] },
         { id: 'terrain', label: 'Terrain', title: 'Paint water, lava, voids, rock and dry ground', sections: [this.terrainSection()] },
         { id: 'combat', label: 'Combat', title: 'Hurt or destroy the selected units and buildings', sections: [this.damageSection(), this.weaponsSection()] },
@@ -529,6 +529,30 @@ export class DevTools {
           apply();
         }, 'Let daylight, wind and the weather follow their normal course again'),
       ),
+    );
+  }
+
+  /** The level's own tunables, as a level can set them: time of day, a stopped clock, a held light range and the unit cap. */
+  private levelSettingsSection(): HTMLElement {
+    const time = this.number(-1, -1, 119, 1);
+    const cycle = make('input', { type: 'checkbox', checked: true });
+    const lightMin = this.number(0, 0, 100, 1);
+    const lightMax = this.number(100, 0, 100, 1);
+    const cap = this.number(MAX_UNITS_PER_PLAYER, 1, MAX_UNITS_PER_PLAYER, 1);
+    const apply = () =>
+      this.run({
+        kind: 'levelSettings',
+        time: Math.max(-1, Math.min(119, Math.round(Number(time.value) || 0))),
+        cycle: cycle.checked,
+        lightMin: Math.max(0, Math.min(100, Math.round(Number(lightMin.value) || 0))),
+        lightMax: Math.max(0, Math.min(100, Math.round(Number(lightMax.value) || 0))),
+        unitCap: Math.max(1, Math.min(MAX_UNITS_PER_PLAYER, Math.round(Number(cap.value) || 1))),
+      });
+    return this.section(
+      'Level settings',
+      this.row(this.labelled('Time of day (s; 0 sunrise, 42 midday, 84 dusk; -1 natural)', time), make('label', { className: 'dev-check' }, cycle, 'Day cycle runs')),
+      this.row(this.labelled('Light min', lightMin), this.labelled('Light max', lightMax), this.labelled('Unit cap', cap)),
+      this.row(this.button('Apply', apply, 'Jump the clock, hold the light to a range and set the unit cap, for everyone in the room')),
     );
   }
 

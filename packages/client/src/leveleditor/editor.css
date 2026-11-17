@@ -169,3 +169,21 @@
 .le-s-text { width: 100%; box-sizing: border-box; resize: vertical; font: inherit; }
 .le-badge { padding: 0 6px; border-radius: 8px; font-size: 10px; border: 1px solid var(--line); }
 .le-badge.warn { color: #e3b341; border-color: #e3b341; }
+
+/* Level settings (Level rules tab): sliders with two ends, and weighted sky rows. */
+.le-rules h4 { margin: 10px 0 2px; font-size: 13px; }
+.le-rlabel { min-width: 150px; }
+.le-weights { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 4px 14px; }
+.le-weight { display: flex; align-items: center; gap: 6px; }
+.le-weight output { min-width: 3.2em; color: var(--muted); font-size: 12px; }
+.le-range output { min-width: 5em; color: var(--muted); font-size: 12px; }
+.le-dual { position: relative; display: inline-block; width: 200px; height: 22px; }
+.le-dual::before { content: ''; position: absolute; left: 0; right: 0; top: 9px; height: 4px; border-radius: 2px; background: var(--line); }
+.le-dual::after { content: ''; position: absolute; top: 9px; height: 4px; border-radius: 2px; background: var(--accent, #58a6ff); left: var(--lo); right: calc(100% - var(--hi)); }
+.le-dual input[type='range'] { position: absolute; left: 0; top: 0; width: 100%; height: 22px; margin: 0; background: none; pointer-events: none; appearance: none; -webkit-appearance: none; z-index: 1; }
+.le-dual input[type='range']::-webkit-slider-runnable-track { background: none; }
+.le-dual input[type='range']::-moz-range-track { background: none; }
+.le-dual input[type='range']::-webkit-slider-thumb { pointer-events: auto; appearance: none; -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--accent, #58a6ff); background: var(--panel, #161b22); cursor: pointer; }
+.le-dual input[type='range']::-moz-range-thumb { pointer-events: auto; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--accent, #58a6ff); background: var(--panel, #161b22); cursor: pointer; }
+.le-dual input[type='range']:disabled::-webkit-slider-thumb { cursor: default; opacity: 0.5; }
+.le-dual input[type='range']:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--text); }

@@ -7,12 +7,12 @@ import {
   compileUnitProgram,
   Construction,
   Drone,
-  daylight,
   Feature,
   FEATURES,
   FeatureKind,
   featureTile,
   GAME_COMPONENTS,
+  MAX_UNITS_PER_PLAYER,
   gap,
   Health,
   Modules,
@@ -258,6 +258,14 @@ export class ClientState {
   /** The weather (as the server's): the natural mix for the tick, unless the dev tools forced or scaled it (`setSky`). */
   private readonly skies = new Weather();
 
+  /** Most units this player may own: the game's limit, or lower when the level says so (`welcome`, `settings`). */
+  unitCap: number = MAX_UNITS_PER_PLAYER;
+
+  /** The tick to read the time of day from (the level's start time, or held when its day cycle is stopped). */
+  get dayTick(): number {
+    return this.skies.dayTick(this.tick);
+  }
+
   /** The level's limits on weather, wind and sunlight (campaign missions); none for ordinary matches. */
   setClimate(climate?: Climate): void {
     this.skies.setClimate(climate);
@@ -280,7 +288,7 @@ export class ClientState {
   }
 
   get daylight(): number {
-    return this.devSun >= 0 ? this.devSun : daylight(this.tick);
+    return this.devSun >= 0 ? this.devSun : this.skies.sunAt(this.tick);
   }
 
   /** Wind 0..100, lifted to the weather's floor and held to its ceiling (as `Simulation.windNow`). */
@@ -290,7 +298,7 @@ export class ClientState {
 
   /** Sunlight that solar panels get: daylight scaled and capped by the weather (as `Simulation.solarNow`; above 100 in a heatwave). */
   get solar(): number {
-    return this.devSun >= 0 ? this.devSun : this.weather.solar(daylight(this.tick));
+    return this.devSun >= 0 ? this.devSun : this.weather.solar(this.skies.sunAt(this.tick));
   }
 
   /** The `Sky` with the most weight now (Dry if none), and how strongly the weather is felt 0..100. */

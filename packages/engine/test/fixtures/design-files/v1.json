@@ -1,0 +1,11 @@
+{
+  "format": "wst-designs",
+  "version": 1,
+  "build": "9c1e5a02",
+  "savedAt": "2026-09-30T18:20:00.000Z",
+  "classes": [
+    { "name": "Scout", "parts": ["chassis.light", "cpu.basic", "motor.small", "sensor.short", "gun.light"], "program": "var t = 0\nt = taskType(0)\nsleep(5)", "retired": false, "base": "00000000" },
+    { "name": "Raider", "parts": ["chassis.light", "cpu.basic", "motor.small", "sensor.short", "gun.light"], "program": "sleep(3)", "retired": false },
+    { "name": "Pad", "parts": ["frame.small", "charger.pad"], "program": "", "retired": true }
+  ]
+}

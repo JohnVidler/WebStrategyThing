@@ -5,7 +5,6 @@ import {
   buildEnergyCost,
   DEFAULT_BOT_LEVEL,
   MAX_LOBBY_TEAM,
-  MAX_UNITS_PER_PLAYER,
   Caps,
   type ProgramControl,
   Construction,
@@ -537,7 +536,7 @@ export class Ui {
     const rows = [
       { key: 'matter', icon: '◆', label: 'Matter', colour: '#7ee0b5', value: pool, max: poolCapacity },
       { key: 'energy', icon: 'ϟ', label: 'Energy', colour: '#f5c542', value: energy, max: energyMax },
-      { key: 'units', icon: '▲', label: 'Units', colour: '#7eb6ff', value: this.state.ownUnitCount(), max: MAX_UNITS_PER_PLAYER },
+      { key: 'units', icon: '▲', label: 'Units', colour: '#7eb6ff', value: this.state.ownUnitCount(), max: this.state.unitCap },
     ].filter((r) => r.max > 0 || r.key !== 'units'); // Matter and Energy always show: they hold the drop-downs
     this.resourceBars.hidden = false;
     const tiles = rows.map((r) => {
@@ -564,7 +563,7 @@ export class Ui {
     if (unitsDrop) {
       const classes = [...unitCounts].map(([bp, n]) => ({ bp, n, name: this.state.blueprints.get(bp)?.name ?? 'Unit' })).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
       const out: HTMLElement[] = [
-        this.tileIn(unitsDrop, 'head', { cls: 'env-plain env-grid-head', icon: '▲', value: String(this.state.ownUnitCount()), label: `Units / ${MAX_UNITS_PER_PLAYER}`, pct: 0, title: 'Your units, by class' }),
+        this.tileIn(unitsDrop, 'head', { cls: 'env-plain env-grid-head', icon: '▲', value: String(this.state.ownUnitCount()), label: `Units / ${this.state.unitCap}`, pct: 0, title: 'Your units, by class' }),
       ];
       for (const c of classes) {
         const row = this.tileIn(unitsDrop, `class:${c.bp}`, { cls: 'env-plain env-sub env-click', icon: '', value: String(c.n), label: c.name, pct: 0, title: `${c.n} × ${c.name}. Click to select them all (Shift adds to your selection).` });
@@ -695,7 +694,7 @@ export class Ui {
     });
     if (grids.length === 0) env.push(this.tileIn(drop, 'none', { cls: 'env-plain env-sub', icon: '', value: '', label: 'No generators or batteries yet', pct: 0, title: 'Build solar panels, wind turbines, steam turbines on a vent, or batteries' }));
     if (unlinked > 0) env.push(this.tileIn(drop, 'unlinked', { cls: 'env-plain env-sub', icon: '', value: '', label: `${unlinked} building${unlinked === 1 ? '' : 's'} on a grid with no generator or battery`, pct: 0, title: 'Link them to a grid with a generator by building closer or adding a power pylon' }));
-    env.push(this.tileIn(drop, 'world', { cls: 'env-plain env-grid-head', icon: '◍', value: '', label: 'World', extra: `${timeOfDay(this.state.tick, daySun, this.state.devSun >= 0)} · ${weatherOf(air, sky)}`, pct: 0, title: `The conditions your generators follow: ${timeOfDay(this.state.tick, daySun, this.state.devSun >= 0).toLowerCase()}, ${weatherOf(air, sky).toLowerCase()}` }));
+    env.push(this.tileIn(drop, 'world', { cls: 'env-plain env-grid-head', icon: '◍', value: '', label: 'World', extra: `${timeOfDay(this.state.dayTick, daySun, this.state.devSun >= 0)} · ${weatherOf(air, sky)}`, pct: 0, title: `The conditions your generators follow: ${timeOfDay(this.state.dayTick, daySun, this.state.devSun >= 0).toLowerCase()}, ${weatherOf(air, sky).toLowerCase()}` }));
     if (sky !== Sky.Dry) {
       const strength = this.state.skyStrength;
       const look = skyLook(sky);

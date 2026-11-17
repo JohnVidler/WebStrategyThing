@@ -14,7 +14,9 @@ import {
   type DropPlan,
   type LevelBuild,
   type LevelDoc,
+  type LevelCondition,
   type LevelFaction,
+  TICK_RATE,
 } from '@wst/engine';
 
 /*
@@ -40,6 +42,8 @@ export interface LevelRoom {
   readonly opponents: readonly LevelOpponent[];
   /** Runs the level's triggers; `Match` steps it once per tick, after the world and before the changes are committed. */
   readonly director: MissionDirector;
+  /** Handles of the placed objects the victory and defeat presets name (`destroy-named`), by name; only those that were built. */
+  readonly named: ReadonlyMap<string, number>;
 }
 
 /** Slot to owner id: the player is owner 1, the others take 2, 3, ... in the order of the level's list (slot 0 stays the neutral owner 0). */
@@ -61,7 +65,15 @@ export function buildLevelRoom(doc: LevelDoc): LevelRoom {
   const opponents = doc.factions.filter((f) => f.kind === 'bot' || f.kind === 'scripted').map((faction) => ({ owner: build.owners.get(faction.slot)!, faction }));
   const director = new MissionDirector(doc, build);
   for (const p of director.problems) console.warn(`[campaign] ${doc.meta.name}: mission: ${p}`);
-  return { build, doc, human, opponents, director };
+  const named = new Map<string, number>();
+  for (const c of [doc.victory, doc.defeat]) {
+    if (c.type !== 'destroy-named') continue;
+    for (const n of c.names) {
+      const e = build.named.get(n);
+      if (e !== undefined) named.set(n, build.sim.world.handle(e));
+    }
+  }
+  return { build, doc, human, opponents, director, named };
 }
 
 /**
@@ -147,21 +159,97 @@ export interface LevelSide {
   readonly eliminated: boolean;
 }
 
+/** Is every object that `c` names (and that was built) gone? False when it names none that exist. */
+function namedGone(room: LevelRoom, c: Extract<LevelCondition, { type: 'destroy-named' }>): boolean {
+  let any = false;
+  for (const n of c.names) {
+    const h = room.named.get(n);
+    if (h === undefined) continue;
+    any = true;
+    if (room.build.sim.world.resolve(h) >= 0) return false;
+  }
+  return any;
+}
+
+/** Does a mobile unit of an owner that `pick` accepts stand in the region? A scan of the units, run a few times a second. */
+function regionHas(room: LevelRoom, name: string, pick: (owner: number) => boolean): boolean {
+  const r = room.doc.regions.find((q) => q.name === name);
+  if (!r) return false;
+  const sim = room.build.sim;
+  const { dense } = sim.unit;
+  for (let i = 0; i < dense.length; i++) {
+    const e = dense[i];
+    if (!pick(sim.unit.f.owner[e]) || sim.isSite(e) || sim.stats(e).structure) continue;
+    const tx = sim.tileX(sim.pos.f.x[e]);
+    const ty = sim.tileY(sim.pos.f.y[e]);
+    if (tx >= r.x && ty >= r.y && tx < r.x + r.w && ty < r.y + r.h) return true;
+  }
+  return false;
+}
+
 /**
- * Victory is "eliminate". The human wins when every `bot` and `scripted` faction that started with forces has none
- * left (an opponent allied with the human, or one that never had forces, is not counted; neutral factions never are);
- * the human loses when they have none left, and the opposition that still stands wins. Nothing happens until the
- * human and at least one opponent have had forces.
+ * The level's own victory and defeat presets (`victory`, `defeat`), checked on the scoreboard's beat. A loss is checked
+ * first, so a level that is lost and won on the same beat is lost.
+ *
+ * | preset | victory | defeat |
+ * |---|---|---|
+ * | `eliminate` | every opposing faction that had forces has none left | the human has none left |
+ * | `survive` | the human is still in the match after `seconds` | `seconds` pass (a time limit) |
+ * | `destroy-named` | every named object is gone | every named object is gone (something to protect) |
+ * | `reach-region` | a mobile unit of the human is in the region | a mobile unit of an opposing faction is |
+ * | `script` | only `win()` | only `lose()` |
+ *
+ * Nothing happens until the human has had forces. The elimination loss does not apply when the victory preset is
+ * `script` (the mission alone ends such a level), and the other presets decide as above whatever the other one is.
+ * The opposing factions are the `bot` and `scripted` ones that are not allied with the human. Winners are the human,
+ * or, for a loss, the opposition (those still standing when the human was eliminated).
  */
 export function levelOutcome(room: LevelRoom, sides: readonly LevelSide[], allied: (a: number, b: number) => boolean): { winners: number[] } | undefined {
   const byId = new Map(sides.map((s) => [s.id, s]));
   const human = byId.get(HUMAN_OWNER);
-  const enemies = room.opponents.filter((o) => !allied(HUMAN_OWNER, o.owner)).flatMap((o) => (byId.get(o.owner)?.hadForces ? [byId.get(o.owner)!] : []));
-  if (!human?.hadForces || !enemies.length) return undefined;
-  if (human.eliminated) {
+  if (!human?.hadForces) return undefined;
+  const { victory, defeat } = room.doc;
+  const sim = room.build.sim;
+  const hostile = room.opponents.filter((o) => !allied(HUMAN_OWNER, o.owner));
+  const enemies = hostile.flatMap((o) => (byId.get(o.owner)?.hadForces ? [byId.get(o.owner)!] : []));
+  const opposition = (): number[] => {
     const standing = enemies.filter((e) => !e.eliminated);
-    return { winners: (standing.length ? standing : enemies).map((e) => e.id) };
+    return (standing.length ? standing : enemies.length ? enemies : hostile.map((o) => ({ id: o.owner }))).map((e) => e.id);
+  };
+  const seconds = (c: LevelCondition): number => (c.type === 'survive' ? c.seconds * TICK_RATE : Infinity);
+  const isHostile = (owner: number): boolean => hostile.some((o) => o.owner === owner);
+
+  // Defeat.
+  switch (defeat.type) {
+    case 'eliminate':
+      // As the level was always played: needs an opponent that has had forces to lose to.
+      if (victory.type !== 'script' && human.eliminated && (victory.type !== 'eliminate' || enemies.length)) return { winners: opposition() };
+      break;
+    case 'survive':
+      if (sim.tick >= seconds(defeat)) return { winners: opposition() };
+      break;
+    case 'destroy-named':
+      if (namedGone(room, defeat)) return { winners: opposition() };
+      break;
+    case 'reach-region':
+      if (regionHas(room, defeat.region, isHostile)) return { winners: opposition() };
+      break;
+    default:
+      break;
   }
-  if (enemies.every((e) => e.eliminated)) return { winners: [HUMAN_OWNER] };
-  return undefined;
+  if (human.eliminated) return undefined;
+
+  // Victory.
+  switch (victory.type) {
+    case 'eliminate':
+      return enemies.length && enemies.every((e) => e.eliminated) ? { winners: [HUMAN_OWNER] } : undefined;
+    case 'survive':
+      return sim.tick >= seconds(victory) ? { winners: [HUMAN_OWNER] } : undefined;
+    case 'destroy-named':
+      return namedGone(room, victory) ? { winners: [HUMAN_OWNER] } : undefined;
+    case 'reach-region':
+      return regionHas(room, victory.region, (o) => o === HUMAN_OWNER) ? { winners: [HUMAN_OWNER] } : undefined;
+    default:
+      return undefined;
+  }
 }

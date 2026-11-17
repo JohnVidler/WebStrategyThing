@@ -429,6 +429,23 @@ button.danger { border-color: var(--bad); background: #3a1d1d; }
 .design-choices td { padding: 6px 4px; border-top: 1px solid var(--line); vertical-align: top; }
 .design-choices .choices { white-space: nowrap; }
 .design-choices label { display: block; }
+/* Library, deck and campaign designs (designStoresUi.ts). */
+.modal.wide { width: min(760px, calc(100vw - 32px)); }
+.deck-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.deck-col { display: flex; flex-direction: column; gap: 6px; min-height: 160px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; }
+.deck-col h3 { margin: 0; font-size: 13px; }
+.deck-list { display: flex; flex-direction: column; gap: 2px; max-height: 42vh; overflow-y: auto; flex: 1; }
+.deck-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 3px 6px; border-radius: 4px; cursor: pointer; }
+.deck-row:hover { background: rgb(255 255 255 / 0.05); }
+.deck-row.retired { opacity: 0.6; }
+.deck-row input { margin-right: 6px; }
+.deck-row > span { flex: 1; }
+.deck-ok { color: #7ee0b5; }
+.deck-no { color: var(--bad); }
+.deck-empty { padding: 8px 6px; }
+.camp-designs { margin-top: 12px; }
+.camp-designs label { display: block; }
+@media (max-width: 640px) { .deck-cols { grid-template-columns: 1fr; } }
 
 /* Selection resources: label, sparkline of the last ~30 s, current amount. */
 .resource-list { display: flex; flex-direction: column; gap: 3px; font-size: 12px; font-variant-numeric: tabular-nums; }

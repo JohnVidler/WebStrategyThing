@@ -38,7 +38,8 @@ The code lives in `packages/engine/src/level/`:
 | `regions` / `markers` / `paths` | arrays | `[]` | up to 128 / 256 / 64 |
 | `classes` | array | `[]` | up to 64 |
 | `limits` | object | absent: no limit | The player's part limits |
-| `climate` | object | absent: natural sky | Weather limits |
+| `unitCap` | integer 1 to 256 | absent: the game's limit (256) | Most units the player may own at once (buildings and drones do not count). A value at the limit is stored as absent |
+| `climate` | object | absent: natural sky | Weather limits, the time of day and the light range |
 | `fog` | boolean | `true` | Fog of war (and building only within sight) |
 | `victory` | condition | `{ "type": "eliminate" }` | |
 | `defeat` | condition | `{ "type": "eliminate" }` | |
@@ -102,19 +103,28 @@ Designs that belong to the level: `{ name, parts[], program, owners[], playerMay
 
 ### climate
 
-As in v1 (`campaigns/README.md`): `skies[]` (`dry`, `clear`, `rain`, `storm`, `heat`, `heatwave`, `dust`, `mist`), `spellSeconds` (10 to 1800), `windMin` / `windMax` / `solarMin` / `solarMax` (0 to 100; a reversed pair is swapped). Any part may be left out.
+As in v1 (`campaigns/README.md`): `skies[]` (`dry`, `clear`, `rain`, `storm`, `heat`, `heatwave`, `dust`, `mist`; **repeat a name to make it likelier**, which is how the editor's weights are stored), `spellSeconds` (10 to 1800), `windMin` / `windMax` / `solarMin` / `solarMax` (0 to 100; a reversed pair is swapped). Any part may be left out. Written in this order, with the settings below after `solarMax`.
+
+| Field | Default | Meaning |
+|---|---|---|
+| `startTime` | `0` | Seconds into the day and night cycle (0 to 119, `DAY_LENGTH` is 120 s) the level opens at: 0 sunrise, 42 midday, 84 dusk, then night until 120 |
+| `dayCycle` | `true` | `false`: the cycle stands still at `startTime` for the whole level (written only when false) |
+| `startSky` | the seed decides | The weather the level opens with, a name as in `skies`. It is already in place on the first tick (no slide in), holds for the first spell (`spellSeconds`), and the usual spells follow |
+| `lightMin` / `lightMax` | 0 / 100 | Holds the daylight itself (what the player sees, and the sight units have by night) to a range, 0 to 100; a reversed pair is swapped. Separate from `solarMin` / `solarMax`, which only limit what solar panels receive (though panels start from the held daylight, so a level held in dusk gives them dusk) |
+
+The game and the client compute all of this from the seed, the tick and the climate alone (`Weather.sunAt`, `Weather.dayTick`, `Weather.update`: no random numbers drawn from the simulation), so the climate that reaches the client in `welcome` (and in `settings` when a developer command changes it) gives the same sun, wind and sky on both sides.
 
 ### victory and defeat
 
-| `type` | Extra fields | Meaning |
-|---|---|---|
-| `eliminate` | | Victory: destroy every enemy. Defeat: lose everything |
-| `survive` | `seconds` (1 to 86400) | Last that long |
-| `destroy-named` | `names[]` of objects | Victory or defeat when those objects are destroyed. Unknown names are dropped |
-| `reach-region` | `region` | A player unit reaches that region |
-| `script` | | Decided by triggers only |
+| `type` | Extra fields | Victory | Defeat |
+|---|---|---|---|
+| `eliminate` | | Destroy every opposing faction (the `bot` and `scripted` ones not allied with the player) | The player loses all their units and buildings |
+| `survive` | `seconds` (1 to 86400) | Still in the match after that long | A time limit: that long has passed |
+| `destroy-named` | `names[]` of objects | Every named object is gone. Unknown names are dropped | Every named object is gone (something to protect) |
+| `reach-region` | `region` | A mobile unit of the player stands in the region | A mobile unit of an opposing faction does |
+| `script` | | Only `win()` | Only `lose()` |
 
-A condition that refers to something that does not exist, or has no usable fields, becomes `eliminate` with a warning.
+A condition that refers to something that does not exist, or has no usable fields, becomes `eliminate` with a warning. The server checks the presets on the scoreboard's beat (twice a second) once the player has had forces; a loss is checked before a win. The `eliminate` loss does not apply when the victory is `script` (only the mission ends such a level, apart from a defeat rule that names something else). A `destroy-named` rule counts only objects that were built; if none was, it never fires. `win()` and `lose()` end the level whatever the presets say.
 
 ### triggers
 
@@ -162,7 +172,7 @@ All are exported as `LEVEL_CAPS` in `parse.ts`; input over a cap is trimmed with
 - **Order of work** (so the result is the same every time): terrain, climate, teams, features in listed order, resource fields, the level's classes (in listed order, for each owner in listed order), the starter base of each computer or scripted faction with a `base` start (in faction order), then placed units and buildings in listed order, then starting matter.
 - **Classes.** A faction's starter classes are defined when something of theirs needs one (a placed unit, or a base start, which defines the whole set). The player's whole starter set is defined by the caller's start. `setUpPlayer`, `scheduleDrop` and `adoptAi` keep a class the owner already has (by name) rather than defining a second one, so a caller may apply a start to an owner who already has a placed starter-class unit.
 - **Problems** (an object that does not fit, a class that will not build, a program that does not compile) are listed in `problems`; the rest is built. Units are placed at the centre of their tile; if the tile does not fit the hull the unit is moved to the nearest one and a problem is reported.
-- `fog` sets `Simulation.requirePlacementVision`; `climate` sets the weather limits; `team` sets the allies.
+- `fog` sets `Simulation.requirePlacementVision`; `climate` sets the weather limits, the start time and the light range (`climateOf`); `unitCap` sets `Simulation.unitCap` (the server refuses a produce order once the player owns that many units); `team` sets the allies.
 - Nothing is stepped: the simulation is at tick 0.
 
 ## How v1 maps onto v2

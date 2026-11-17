@@ -31,6 +31,7 @@ export class Designer implements DesignerModel {
   private readonly createBtn: HTMLButtonElement;
   private readonly uploadBtn: HTMLButtonElement;
   private readonly copyBtn: HTMLButtonElement;
+  private readonly toLibraryBtn: HTMLButtonElement;
   private readonly retireBtn: HTMLButtonElement;
   private readonly tabButtons: HTMLButtonElement[];
   private readonly classChip: HTMLButtonElement;
@@ -88,6 +89,7 @@ export class Designer implements DesignerModel {
         <div class="designer-right">
           <span class="designer-paused" data-role="paused" role="status" hidden>Game paused while you design</span>
           <span data-role="meta"></span>
+          <button data-role="campaign" class="designer-campaign" title="Designs saved for this campaign, and bringing designs from your library" hidden>Campaign designs…</button>
           <span class="designer-music"></span>
           <details class="designer-files" data-role="files" hidden>
             <summary title="Download, upload or reset your saved designs">Files</summary>
@@ -95,6 +97,7 @@ export class Designer implements DesignerModel {
               <button data-role="download" data-sound="ui.design_download" title="Save your unit and building designs and their scripts as a JSON file">⬇ Download designs</button>
               <button data-role="upload-designs" title="Load designs from a JSON file (asks first)">⬆ Upload designs</button>
               <button data-role="reset-designs" title="Put every default class back and retire your own (asks first)">Reset to defaults…</button>
+              <button data-role="deck" title="See your library and choose which designs go into your deck for multiplayer" hidden>Library and deck…</button>
             </div>
             <input data-role="designs-file" type="file" accept=".json,application/json" hidden>
           </details>
@@ -106,6 +109,7 @@ export class Designer implements DesignerModel {
         <div data-role="status" class="status" role="status"></div>
         <button data-role="retire" title="Retired classes can't be produced or placed; units already built carry on">Retire class</button>
         <button data-role="copy">Copy as new design</button>
+        <button data-role="to-library" title="Save a copy of this class in your library, for multiplayer and other campaigns" hidden>Save to my library</button>
         <button data-role="upload" class="primary" data-sound="ui.confirm">Upload program</button>
         <button data-role="create" class="primary" data-sound="ui.confirm">Create class</button>
       </div>`;
@@ -140,11 +144,24 @@ export class Designer implements DesignerModel {
       q<HTMLButtonElement>('download').onclick = () => (this.filesMenu.open = false, files.download());
       q<HTMLButtonElement>('upload-designs').onclick = () => (this.filesMenu.open = false, input.click());
       q<HTMLButtonElement>('reset-designs').onclick = () => (this.filesMenu.open = false, files.reset());
+      if (files.deck) {
+        const deck = q<HTMLButtonElement>('deck');
+        deck.hidden = false;
+        deck.onclick = () => (this.filesMenu.open = false, files.deck!());
+      }
       input.onchange = () => {
         const file = input.files?.[0];
         input.value = '';
         if (file) files.upload(file);
       };
+    }
+    const campaign = actions.campaign;
+    this.toLibraryBtn = q('to-library');
+    if (campaign) {
+      const panel = q<HTMLButtonElement>('campaign');
+      panel.hidden = false;
+      panel.onclick = () => campaign.openPanel();
+      this.toLibraryBtn.onclick = () => this.selected >= 0 && campaign.saveToLibrary(this.selected);
     }
     this.createBtn.onclick = () => this.create();
     // The diff is part of the Code tab, so uploading from the Design tab switches there first.
@@ -317,6 +334,7 @@ export class Designer implements DesignerModel {
     this.createBtn.hidden = !editable;
     this.uploadBtn.hidden = editable || scriptLocked;
     this.copyBtn.hidden = editable;
+    this.toLibraryBtn.hidden = editable || !this.actions.campaign || bp?.barred === true;
     this.retireBtn.hidden = editable || designLocked || bp?.required === true || bp?.barred === true;
     this.retireBtn.textContent = bp?.retired ? 'Restore class' : 'Retire class';
     this.applyScriptLock(scriptLocked ? bp : undefined);

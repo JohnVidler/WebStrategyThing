@@ -3,7 +3,7 @@ import { DRONE_PRESETS, NEUTRAL_CLASS, STARTER_CLASSES, type ClassTemplate } fro
 import { FEATURES } from '../game/features';
 import { defineClass, setUpPlayer, type Corner } from '../game/map';
 import type { Climate } from '../game/power';
-import { TILE } from '../game/rules';
+import { DAY_LENGTH, TILE } from '../game/rules';
 import { Simulation } from '../game/simulation';
 import { Terrain } from '../game/terrain';
 import { TICK_RATE } from '../net/protocol';
@@ -49,6 +49,11 @@ export const climateOf = (c: LevelClimate): Climate => ({
   ...(c.windMax !== undefined && { windMax: c.windMax }),
   ...(c.solarMin !== undefined && { solarMin: c.solarMin }),
   ...(c.solarMax !== undefined && { solarMax: c.solarMax }),
+  ...(c.startTime !== undefined && { startTick: Math.min(DAY_LENGTH - 1, Math.round(c.startTime * TICK_RATE)) }),
+  ...(c.dayCycle === false && { fixedDay: true }),
+  ...(c.startSky !== undefined && SKY_BY_NAME[c.startSky] !== undefined && { startSky: SKY_BY_NAME[c.startSky] }),
+  ...(c.lightMin !== undefined && { lightMin: c.lightMin }),
+  ...(c.lightMax !== undefined && { lightMax: c.lightMax }),
 });
 
 const BUILT_IN: readonly ClassTemplate[] = [...STARTER_CLASSES, ...DRONE_PRESETS, NEUTRAL_CLASS];
@@ -71,6 +76,7 @@ export function createLevelMatch(doc: LevelDoc, options: LevelBuildOptions = {})
   const terrain = Terrain.decode(width, height, doc.terrain.rows.join(''));
   const sim = new Simulation({ width, height, seed: options.seed ?? doc.seed }, terrain);
   if (doc.climate) sim.weather.setClimate(climateOf(doc.climate));
+  if (doc.unitCap !== undefined) sim.unitCap = doc.unitCap;
   sim.requirePlacementVision = doc.fog;
 
   // Owners.

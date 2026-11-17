@@ -69,6 +69,40 @@ describe('developer commands', () => {
     expect(socket.messages.filter((m) => m.t === 'weather')).toHaveLength(4);
   });
 
+  it('set the level settings (time of day, clock, light range, unit cap), tell clients, and tell late joiners', () => {
+    const { match, socket, run, last } = startMatch(true);
+    run({ kind: 'levelSettings', time: 100, cycle: false, lightMin: 10, lightMax: 80, unitCap: 5 });
+    expect(match.sim.unitCap).toBe(5);
+    expect(match.sim.sunNow()).toBe(10); // night, held up to the light minimum
+    ticks(match, 50);
+    expect(match.sim.sunNow()).toBe(10); // the clock stands still
+    expect(last('settings')).toMatchObject({ unitCap: 5, climate: { startTick: 1000, fixedDay: true, lightMin: 10, lightMax: 80 } });
+    run({ kind: 'levelSettings', time: 42, cycle: true, lightMin: 0, lightMax: 100, unitCap: 256 });
+    expect(match.sim.sunNow()).toBeGreaterThan(50); // the afternoon; the range is off
+    expect(last('settings')).toMatchObject({ unitCap: 256 });
+    expect(socket.messages.filter((m) => m.t === 'settings')).toHaveLength(2);
+    run({ kind: 'levelSettings', time: -1, cycle: true, lightMin: 0, lightMax: 100, unitCap: 256 });
+    expect(match.sim.weather.climate).toEqual({});
+  });
+
+  it('tell a player who joins later about the level settings', () => {
+    const match = new Match({ mode: 'coop', mapId: 'small-basin', devTools: true });
+    const host = new FakeSocket();
+    match.join(asSocket(host));
+    match.receive(asSocket(host), { t: 'startGame' });
+    match.receive(asSocket(host), { t: 'dev', cmd: { kind: 'levelSettings', time: 100, cycle: false, lightMin: 0, lightMax: 100, unitCap: 9 } });
+    ticks(match, 2);
+    const late = new FakeSocket();
+    match.join(asSocket(late));
+    expect(late.messages.find((m) => m.t === 'welcome')).toMatchObject({ unitCap: 9, climate: { startTick: 1000, fixedDay: true } });
+  });
+
+  it('refuse malformed level settings', () => {
+    expect(parseClientMessage(JSON.stringify({ t: 'dev', cmd: { kind: 'levelSettings', time: 500, cycle: true, lightMin: 0, lightMax: 100, unitCap: 5 } }))).toBeNull();
+    expect(parseClientMessage(JSON.stringify({ t: 'dev', cmd: { kind: 'levelSettings', time: 5, cycle: 'yes', lightMin: 0, lightMax: 100, unitCap: 5 } }))).toBeNull();
+    expect(parseClientMessage(JSON.stringify({ t: 'dev', cmd: { kind: 'levelSettings', time: 5, cycle: true, lightMin: 0, lightMax: 100, unitCap: 0 } }))).toBeNull();
+  });
+
   it('tell a player who joins later about fixed sunlight and wind', () => {
     const match = new Match({ mode: 'coop', mapId: 'small-basin', devTools: true });
     const host = new FakeSocket();

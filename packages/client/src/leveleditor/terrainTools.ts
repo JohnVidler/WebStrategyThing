@@ -34,23 +34,48 @@ export const brushRadius = (size: number): number => Math.max(0, Math.min(MAX_BR
 /** True if (dx, dy) from the brush centre is inside the brush of radius `r`. */
 export const inDisc = (dx: number, dy: number, r: number): boolean => dx * dx + dy * dy <= r * r + r;
 
-/** Sets one cell if it differs, recording the change. */
-function put(grid: Int8Array, w: number, h: number, x: number, y: number, e: number, out: number[]): void {
+/** Distance from the centre to the rim of a brush of radius `r` (the farthest the disc rule reaches). */
+const rimOf = (r: number): number => Math.sqrt(r * r + r);
+
+/** Radius of the full-height middle of a brush of radius `r` with `feather` rings of fall-off (0 = no feathering: all of it). */
+export function featherCore(r: number, feather: number): number {
+  return feather > 0 ? Math.max(0, rimOf(r) - feather) : Infinity;
+}
+
+/** True if (dx, dy) is in the full-height middle of the feathered brush (the rest of the disc is the feathered rim). */
+export const inFeatherCore = (dx: number, dy: number, core: number): boolean => dx * dx + dy * dy <= core * core;
+
+/**
+ * What a feathered brush paints at (dx, dy): `e` in the middle, stepping down to 1 (rock) or -1 (liquid) at the rim. Ground
+ * (0) is never feathered.
+ */
+export function featheredElevation(dx: number, dy: number, r: number, core: number, e: number): number {
+  if (e === 0 || core === Infinity) return e;
+  const d = Math.sqrt(dx * dx + dy * dy);
+  if (d <= core) return e;
+  const t = Math.min(1, (d - core) / Math.max(0.5, rimOf(r) - 0.5 - core));
+  const edge = e > 0 ? 1 : -1;
+  return Math.round(e + (edge - e) * t);
+}
+
+/** Sets one cell if it differs, recording the change. With `soft`, rock or liquid already past `e` (higher, or deeper) stays. */
+function put(grid: Int8Array, w: number, h: number, x: number, y: number, e: number, out: number[], soft = false): void {
   if (x < 0 || y < 0 || x >= w || y >= h) return;
   const i = y * w + x;
   if (grid[i] === e) return;
+  if (soft && ((e > 0 && grid[i] > e) || (e < 0 && grid[i] < e))) return;
   grid[i] = e;
   out.push(i, e);
 }
 
 /** Sets a cell and its mirror images. */
-function putMirrored(grid: Int8Array, w: number, h: number, x: number, y: number, e: number, mirror: MirrorMode, out: number[]): void {
-  put(grid, w, h, x, y, e, out);
+function putMirrored(grid: Int8Array, w: number, h: number, x: number, y: number, e: number, mirror: MirrorMode, out: number[], soft = false): void {
+  put(grid, w, h, x, y, e, out, soft);
   if (mirror === 'off') return;
-  put(grid, w, h, w - 1 - x, y, e, out);
+  put(grid, w, h, w - 1 - x, y, e, out, soft);
   if (mirror === '4way') {
-    put(grid, w, h, x, h - 1 - y, e, out);
-    put(grid, w, h, w - 1 - x, h - 1 - y, e, out);
+    put(grid, w, h, x, h - 1 - y, e, out, soft);
+    put(grid, w, h, w - 1 - x, h - 1 - y, e, out, soft);
   }
 }
 
@@ -70,15 +95,21 @@ export function mirrorPoints(x: number, y: number, w: number, h: number, mirror:
   return into.length / 2;
 }
 
-/** Paints a disc (brush) at (cx, cy). */
-export function paintDisc(grid: Int8Array, w: number, h: number, cx: number, cy: number, r: number, e: number, mirror: MirrorMode, out: number[]): void {
-  for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) if (inDisc(x - cx, y - cy, r)) putMirrored(grid, w, h, x, y, e, mirror, out);
+/**
+ * Paints a disc (brush) at (cx, cy). With `feather` rings (see `featherCore`) the height falls away from `e` in the middle to 1
+ * (liquid: -1) at the rim, and a feathered dab never lowers rock (or shallows liquid) already past what it would paint there.
+ */
+export function paintDisc(grid: Int8Array, w: number, h: number, cx: number, cy: number, r: number, e: number, mirror: MirrorMode, out: number[], feather = 0): void {
+  const soft = feather > 0 && e !== 0;
+  const core = soft ? featherCore(r, feather) : Infinity;
+  for (let y = cy - r; y <= cy + r; y++)
+    for (let x = cx - r; x <= cx + r; x++) if (inDisc(x - cx, y - cy, r)) putMirrored(grid, w, h, x, y, soft ? featheredElevation(x - cx, y - cy, r, core, e) : e, mirror, out, soft);
 }
 
 /** Paints discs along the line from (x0, y0) to (x1, y1), so a fast drag leaves no gaps. */
-export function paintLine(grid: Int8Array, w: number, h: number, x0: number, y0: number, x1: number, y1: number, r: number, e: number, mirror: MirrorMode, out: number[]): void {
+export function paintLine(grid: Int8Array, w: number, h: number, x0: number, y0: number, x1: number, y1: number, r: number, e: number, mirror: MirrorMode, out: number[], feather = 0): void {
   const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
-  for (let s = 0; s <= steps; s++) paintDisc(grid, w, h, Math.round(x0 + ((x1 - x0) * s) / steps), Math.round(y0 + ((y1 - y0) * s) / steps), r, e, mirror, out);
+  for (let s = 0; s <= steps; s++) paintDisc(grid, w, h, Math.round(x0 + ((x1 - x0) * s) / steps), Math.round(y0 + ((y1 - y0) * s) / steps), r, e, mirror, out, feather);
 }
 
 /** Fills the rectangle with corners (x0, y0) and (x1, y1), inclusive, in any order. */

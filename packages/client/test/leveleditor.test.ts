@@ -7,7 +7,7 @@ import { levelProblems, unreachableGround } from '../src/leveleditor/problems';
 import { linesOf, paragraphsOf, EditorSession, withBriefing } from '../src/leveleditor/session';
 import { FileStore, fileNameOf } from '../src/leveleditor/store';
 import { TerrainStroke, type TerrainBrush } from '../src/leveleditor/strokes';
-import { ANCHORS, fillFrom, generateLevel, mirrorPoints, paintDisc, paintLine, paintRect, resizeLevel } from '../src/leveleditor/terrainTools';
+import { ANCHORS, featherCore, fillFrom, generateLevel, mirrorPoints, paintDisc, paintLine, paintRect, resizeLevel } from '../src/leveleditor/terrainTools';
 import { PALETTE } from '../src/leveleditor/palette';
 
 const at = (doc: LevelDoc, x: number, y: number): number => gridOf(doc)[y * doc.terrain.width + x];
@@ -291,5 +291,75 @@ describe('files and briefing', () => {
     expect(PALETTE.slice(1).every((s) => s.items.length > 0)).toBe(true);
     // fillFrom is exported for the fill tool
     expect(typeof fillFrom).toBe('function');
+  });
+});
+
+describe('brush feathering', () => {
+  const fb = (elevation: number, size: number, feather: number, mirror: TerrainBrush['mirror'] = 'off'): TerrainBrush => ({ tool: 'brush', elevation, size, mirror, feather });
+
+  it('falls from the chosen height in the middle to 1 at the rim', () => {
+    const doc = stroke(newLevel(32, 32), fb(8, 9, 4), [[16, 16]]);
+    expect(at(doc, 16, 16)).toBe(8);
+    expect(at(doc, 24, 16)).toBe(1); // r = 8, on the axis at the rim
+    expect(at(doc, 16, 8)).toBe(1);
+    let last = 9;
+    for (let x = 16; x <= 24; x++) {
+      expect(at(doc, x, 16)).toBeLessThanOrEqual(last); // never rises outwards
+      last = at(doc, x, 16);
+    }
+    expect(at(doc, 25, 16)).toBe(0);
+  });
+
+  it('feather 0 or a missing feather keeps the hard edge', () => {
+    const hard = stroke(newLevel(24, 24), brush('brush', 6, 5), [[10, 10]]);
+    expect(gridOf(stroke(newLevel(24, 24), fb(6, 5, 0), [[10, 10]]))).toEqual(gridOf(hard));
+    expect(at(hard, 14, 10)).toBe(6);
+  });
+
+  it('feathers liquid depth, deepest in the middle, to -1 at the rim', () => {
+    const doc = stroke(newLevel(32, 32), fb(-4, 7, 4), [[16, 16]]);
+    expect(at(doc, 16, 16)).toBe(-4);
+    expect(at(doc, 22, 16)).toBe(-1);
+  });
+
+  it('never lowers rock that is already higher, and overlapping dabs build up', () => {
+    let doc = stroke(newLevel(32, 32), brush('rect', 9), [[10, 10], [12, 12]]);
+    doc = stroke(doc, fb(5, 7, 3), [[11, 11]]);
+    expect(at(doc, 11, 11)).toBe(9);
+    expect(at(doc, 10, 10)).toBe(9);
+    const a = stroke(newLevel(32, 32), fb(6, 5, 3), [[10, 10]]);
+    const b = stroke(a, fb(6, 5, 3), [[13, 10]]);
+    for (let i = 0; i < gridOf(a).length; i++) expect(gridOf(b)[i]).toBeGreaterThanOrEqual(gridOf(a)[i]);
+  });
+
+  it('a drag never lowers the cells an earlier dab built', () => {
+    const doc = stroke(newLevel(40, 16), fb(7, 5, 3), [[5, 8], [30, 8]]);
+    expect(at(doc, 5, 8)).toBe(7);
+    expect(at(doc, 30, 8)).toBe(7);
+    expect(at(doc, 18, 8)).toBe(7);
+  });
+
+  it('the eraser and ground are not feathered', () => {
+    const rock = stroke(newLevel(24, 24), brush('rect', 4), [[2, 2], [12, 12]]);
+    const erased = stroke(rock, { tool: 'eraser', elevation: 0, size: 5, mirror: 'off', feather: 3 }, [[7, 7]]);
+    expect(at(erased, 7, 7)).toBe(0);
+    expect(at(erased, 9, 7)).toBe(0);
+  });
+
+  it('mirrors and undoes like any stroke', () => {
+    const base = newLevel(24, 24);
+    const doc = stroke(base, fb(6, 5, 3, '2way'), [[4, 3]]);
+    for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) expect(at(doc, 23 - x, y)).toBe(at(doc, x, y));
+    expect(at(doc, 4, 3)).toBe(6);
+    const s = new EditorSession(base);
+    s.commit(doc);
+    s.undo();
+    expect(sameTerrain(s.doc, base)).toBe(true);
+  });
+
+  it('the middle radius shrinks as feather grows', () => {
+    expect(featherCore(8, 0)).toBe(Infinity);
+    expect(featherCore(8, 3)).toBeGreaterThan(featherCore(8, 5));
+    expect(featherCore(2, 20)).toBe(0);
   });
 });

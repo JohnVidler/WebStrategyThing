@@ -275,6 +275,7 @@ export const MANUAL: ManualPage[] = [
       <p>Every module costs energy to use and adds mass. The <a href="#/parts">Parts catalogue</a> has the numbers.</p>
       <h2>Keeping your designs</h2>
       <p>Your classes are saved in your browser and come back next time. <b>Download</b> and <b>Upload</b> keep copies as a file; <b>Reset to defaults</b> restores the starters.
+      <b>Library and deck:</b> everything you have saved is your <i>library</i>. Your <i>deck</i> is the part of it that goes into multiplayer and skirmish matches. In the main-menu Designer, open <b>Files</b> then <b>Library and deck</b> to move designs between the two (buttons, dragging, or tick several first). A design left out of the deck is kept, and a default unit can be left out too. Designs you make in a match join the deck.
       When the game is updated and a default class has changed, you are asked whether to <b>merge</b> the new defaults with your edits, <b>replace</b> them, or keep your own.</p>
       ${tryIt('Make a fast scout: <i>Light chassis + CPU + small motor + short sensor</i>. Then a <i>Long medium chassis</i> with a large motor, a long sensor, a huge missile launcher and cargo bays: that is a Rocket Artillery.')}`,
   },

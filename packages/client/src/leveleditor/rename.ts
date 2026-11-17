@@ -1,3 +1,4 @@
+import { renameInConditions } from './levelSettings';
 import { mangle, readMissionScript, writeMissionScript, type LevelDoc } from '@wst/engine';
 
 /**
@@ -61,9 +62,10 @@ export function followRenames(before: LevelDoc, after: LevelDoc): LevelDoc {
   if (before === after) return after;
   const changes = renamesBetween(before, after);
   if (changes.length === 0) return after;
-  const { mission } = readMissionScript(after.triggers);
+  const named = renameInConditions(after, changes); // the victory and defeat presets follow too
+  const { mission } = readMissionScript(named.triggers);
   const script = renameInScript(mission.script, changes);
-  return script === mission.script ? after : { ...after, triggers: writeMissionScript({ ...mission, script }) };
+  return script === mission.script ? named : { ...named, triggers: writeMissionScript({ ...mission, script }) };
 }
 
 /** Renames a string's key (keeping its place in the list) and every `S_` use of it in the script. */

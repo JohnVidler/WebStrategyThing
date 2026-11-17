@@ -27,7 +27,7 @@ import { richStoryEditor } from './storyEditor';
 import { EditorSession, linesOf, paragraphsOf, textOfLines, textOfParagraphs, withBriefing } from './session';
 import { browserFileHost, FileStore } from './store';
 import { TerrainStroke, type TerrainBrush, type TerrainToolId } from './strokes';
-import { ANCHORS, generateLevel, inDisc, LAYOUTS, LIQUID_PRESETS, MAX_BRUSH, brushRadius, mirrorPoints, resizeLevel, type Anchor, type MirrorMode } from './terrainTools';
+import { ANCHORS, generateLevel, inDisc, LAYOUTS, LIQUID_PRESETS, MAX_BRUSH, brushRadius, featherCore, inFeatherCore, mirrorPoints, resizeLevel, type Anchor, type MirrorMode } from './terrainTools';
 
 /**
  * The level editor's page (dev builds only; reached by `?editor`, see `main.ts`). Thin DOM over the tested modules: `session.ts`
@@ -123,6 +123,7 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
   let kind: PaletteItem = PALETTE[0].items[3]; // rock 3
   let size = 3;
   let mirror: MirrorMode = 'off';
+  let feather = 0;
   let stroke: TerrainStroke | null = null;
   const tools = new ObjectTools();
   tools.mode = 'terrain';
@@ -258,6 +259,7 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
       <section class="le-section"><h3>Tools</h3>
         <div class="le-row le-tools">${TOOLS.map((t) => `<button data-tool="${t.id}" title="${esc(t.title)}" aria-pressed="${tools.mode === 'terrain' && t.id === tool}">${t.label}</button>`).join('')}</div>
         <div class="le-row"><label>Size <input id="le-size" type="range" min="1" max="${MAX_BRUSH + 1}" value="${size}" /></label><span id="le-size-n" class="muted">${size}</span></div>
+        <div class="le-row"><label title="Rings of fall-off at the edge of the brush: the chosen height in the middle, stepping down to 1 at the rim. Never lowers rock that is already higher.">Feather <input id="le-feather" type="range" min="0" max="${MAX_BRUSH}" value="${feather}" /></label><span id="le-feather-n" class="muted">${feather}</span></div>
         <div class="le-row"><label>Mirror <select id="le-mirror"><option value="off">Off</option><option value="2way">2-way (left/right)</option><option value="4way">4-way</option></select></label></div>
       </section>
       <section class="le-section"><h3>Owner</h3><div class="le-owners" id="le-owners"></div></section>
@@ -291,6 +293,12 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
     sizeInput.oninput = () => {
       size = Number(sizeInput.value);
       palette.querySelector('#le-size-n')!.textContent = String(size);
+      overlayDirty = true;
+    };
+    const featherInput = palette.querySelector<HTMLInputElement>('#le-feather')!;
+    featherInput.oninput = () => {
+      feather = Number(featherInput.value);
+      palette.querySelector('#le-feather-n')!.textContent = String(feather);
       overlayDirty = true;
     };
     const mirrorSel = palette.querySelector<HTMLSelectElement>('#le-mirror')!;
@@ -846,7 +854,7 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
     return { x: Math.floor(p.x), y: Math.floor(p.y) };
   };
   const inMap = (x: number, y: number) => x >= 0 && y >= 0 && x < state.terrain.width && y < state.terrain.height;
-  const brushNow = (): TerrainBrush => ({ tool, elevation: kind.elevation ?? 0, size, mirror });
+  const brushNow = (): TerrainBrush => ({ tool, elevation: kind.elevation ?? 0, size, mirror, feather });
 
   const cancelStroke = (): void => {
     stroke = null;
@@ -1165,6 +1173,7 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
   };
   const last = { ox: NaN, oy: NaN, s: NaN, w: 0, h: 0 };
   const rects: number[] = [];
+  const rimRects: number[] = []; // the feathered rim of the brush outline (x, y, 1, 1 ...)
   const draw = (): void => {
     raf = requestAnimationFrame(draw);
     if (!octx) return;
@@ -1205,6 +1214,7 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
     if (tab !== 'map' || !hover || (!stroke && !inMap(hover.x, hover.y))) return;
     if (tools.mode !== 'terrain') return drawGhost(o, s);
     rects.length = 0;
+    rimRects.length = 0;
     const pts: number[] = [];
     if (tool === 'rect' && stroke?.anchor) {
       const a = stroke.anchor;
@@ -1218,8 +1228,16 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
     } else {
       const r = tool === 'fill' || tool === 'rect' ? 0 : brushRadius(size);
       const n = mirrorPoints(hover.x, hover.y, mw, mh, mirror, pts);
-      for (let p = 0; p < n; p++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (inDisc(dx, dy, r)) rects.push(pts[2 * p] + dx, pts[2 * p + 1] + dy, 1, 1);
+      const core = tool === 'brush' && feather > 0 ? featherCore(r, feather) : Infinity;
+      for (let p = 0; p < n; p++)
+        for (let dy = -r; dy <= r; dy++)
+          for (let dx = -r; dx <= r; dx++) {
+            if (!inDisc(dx, dy, r)) continue;
+            (inFeatherCore(dx, dy, core) ? rects : rimRects).push(pts[2 * p] + dx, pts[2 * p + 1] + dy, 1, 1);
+          }
     }
+    octx.fillStyle = 'rgba(78,161,255,0.12)'; // the feathered rim is fainter than the full-height middle
+    for (let i = 0; i < rimRects.length; i += 4) octx.fillRect(o.x + rimRects[i] * s, o.y + rimRects[i + 1] * s, s, s);
     octx.fillStyle = 'rgba(78,161,255,0.28)';
     octx.strokeStyle = 'rgba(78,161,255,0.9)';
     octx.lineWidth = 1;

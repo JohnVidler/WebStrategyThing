@@ -63,9 +63,9 @@ import { ionSystem } from './ion';
 import { addHangar, hangarSystem, type Bay } from './hangar';
 import { PARTS, SWITCHABLE, TILE } from './parts';
 import { findPath, searchWork } from './path';
-import { daylight, emptyNetwork, powerLinks, powerNetworks, powerTopology, wind, Weather, type PowerNetwork, type PowerNode } from './power';
+import { emptyNetwork, powerLinks, powerNetworks, powerTopology, wind, Weather, type PowerNetwork, type PowerNode } from './power';
 import { dropSystem, type DropPlan } from './drop';
-import { LOB_RADAR_TICKS, factoryCanBuild, FACTORY_TIER_NAMES, FLAME_VULNERABILITY, BASE_LINK_RANGE, BUILD_RANGE, BUILDING_BUILD_RANGE, BUILDING_TRANSFER_RANGE, DEMOLISH_REFUND, DOCK_RANGE, FLY_LOITER_RADIUS, HARVEST_RANGE, MAX_PRODUCTION_QUEUE, MAX_SITES_PER_PLAYER, MOONLIGHT, PLAN_WORK_PER_TICK, RADAR_COOLDOWN_TICKS, RADAR_ENERGY_PER_TILE, SITE_START_HP, STARTING_SHOTS, UNIT_TRANSFER_RANGE } from './rules';
+import { LOB_RADAR_TICKS, factoryCanBuild, FACTORY_TIER_NAMES, FLAME_VULNERABILITY, BASE_LINK_RANGE, BUILD_RANGE, BUILDING_BUILD_RANGE, BUILDING_TRANSFER_RANGE, DEMOLISH_REFUND, DOCK_RANGE, FLY_LOITER_RADIUS, HARVEST_RANGE, MAX_PRODUCTION_QUEUE, MAX_SITES_PER_PLAYER, MAX_UNITS_PER_PLAYER, MOONLIGHT, PLAN_WORK_PER_TICK, RADAR_COOLDOWN_TICKS, RADAR_ENERGY_PER_TILE, SITE_START_HP, STARTING_SHOTS, UNIT_TRANSFER_RANGE } from './rules';
 import { SpatialGrid } from './spatial';
 import { inSight, viewersOf, VisionGrid } from './vision';
 import {
@@ -372,6 +372,8 @@ export class Simulation {
   /** Dev tools only: a fixed sunlight / wind level 0..100 for testing, or -1 for the natural cycle (see `sunNow`, `windNow`). */
   devSun = -1;
   devWind = -1;
+  /** Most units one player may own (buildings and drones do not count); a level may set it lower (`unitCap`). */
+  unitCap: number = MAX_UNITS_PER_PLAYER;
   /** The weather (`Sky` mix and its effects); the dev tools can force a kind and scale it (`weather.setDev`). Read it through `weatherNow()`. */
   readonly weather = new Weather();
   /** Dev tools only: the forced `Sky`, or -1 for the natural weather. */
@@ -380,7 +382,7 @@ export class Simulation {
   }
   /** Sunlight 0..100 now: the natural cycle, unless the dev tools fixed it. */
   sunNow(): number {
-    return this.devSun >= 0 ? this.devSun : daylight(this.tick);
+    return this.devSun >= 0 ? this.devSun : this.weather.sunAt(this.tick);
   }
 
   /**

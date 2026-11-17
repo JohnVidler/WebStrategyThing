@@ -3,6 +3,7 @@ import { applyTick, DEFAULT_MAP_ID, MAX_TERRAIN_PATCH_CELLS, MAX_UNITS_PER_PLAYE
 import { Connection } from './connection';
 import { ConnectingScreen, STAGE } from './connecting';
 import { DesignStore } from './designs';
+import { campaignStore, LIBRARY_STORE } from './designStores';
 import { GameSounds } from './gameSounds';
 import type { Designer } from './designer';
 import type { DevTools } from './devTools';
@@ -111,7 +112,7 @@ async function main(): Promise<void> {
     produce: (building, blueprint, count) => {
       for (let i = 0; i < count; i++) send({ t: 'produce', building, blueprint });
       // The server refuses a unit past the cap; say so straight away.
-      if (state.ownUnitCount() >= MAX_UNITS_PER_PLAYER) {
+      if (state.ownUnitCount() >= state.unitCap) {
         playSound('produce.rejected');
         playSound('alert.unit_cap');
       } else {
@@ -143,8 +144,8 @@ async function main(): Promise<void> {
     requestCpuProfile: (unit) => send({ t: 'cpuProfile', unit }),
   });
   // Designs and scripts persist in this browser and can be downloaded, uploaded or reset.
-  // A campaign match holds only the classes its level allows, so it never writes over the saved set (EDITOR_PLAN Challenge 15).
-  const designs = new DesignStore(state, { send, notify: (text, ok) => ui.showResult(text, ok) }, mode !== 'campaign');
+  // A campaign match keeps its designs in the campaign's own store, never in the library (EDITOR_PLAN M3c); the editor's play-test saves nothing.
+  const designs = new DesignStore(state, { send, notify: (text, ok) => ui.showResult(text, ok) }, mode === 'campaign' ? campaignStore(campaignId) : LIBRARY_STORE, { autosave: !(mode === 'campaign' && campaignId === 'test') });
   const fileInput = document.getElementById('designs-file') as HTMLInputElement;
   document.getElementById('designs-download')!.onclick = () => designs.download();
   document.getElementById('designs-upload')!.onclick = () => fileInput.click();
@@ -186,6 +187,24 @@ async function main(): Promise<void> {
           retireClass: (blueprint, retired) => send({ t: 'retireClass', blueprint, retired }),
           preview: (parts, pxPerTile, rival, fit) => renderer.previewImage(parts, pxPerTile, rival ? (state.myId === 1 ? 2 : 1) : state.myId, fit),
           iconFor: (blueprint) => renderer.iconFor(state.blueprints.get(blueprint)!),
+          // Campaign missions: designs are saved for the campaign; the player may copy one to the library or bring some from it (M3c).
+          ...(mode === 'campaign' && {
+            campaign: {
+              saveToLibrary: (blueprint: number) =>
+                void import('./designStoresUi').then(async (m) => {
+                  const r = await m.saveToLibrary(designs, blueprint);
+                  ui.showResult(r.text, r.ok);
+                }),
+              openPanel: () =>
+                void import('./designStoresUi').then((m) =>
+                  m.openCampaignDesigns(
+                    designs,
+                    () => state.blueprints.ownedBy(state.myId).filter((b) => !b.barred).map((b) => ({ id: b.id, name: b.name, level: b.origin === 'level' })),
+                    () => state.partLimits && { chassis: state.partLimits.chassis, modules: state.partLimits.modules },
+                  ),
+                ),
+            },
+          }),
         })),
     );
     const d = await loading;
@@ -286,6 +305,7 @@ async function main(): Promise<void> {
         hideDropIntro();
         state.seed = msg.seed;
         state.setClimate(msg.climate);
+        state.unitCap = msg.unitCap ?? MAX_UNITS_PER_PLAYER;
         state.partLimits = msg.limits && { ...(msg.limits.chassis && { chassis: new Set(msg.limits.chassis) }), ...(msg.limits.modules && { modules: new Set(msg.limits.modules) }) };
         state.tickRate = msg.tickRate;
         state.terrain = Terrain.decode(msg.width, msg.height, msg.terrain);
@@ -384,6 +404,10 @@ async function main(): Promise<void> {
         break;
       case 'designsLoaded':
         designs.onLoaded(msg);
+        break;
+      case 'settings':
+        state.setClimate(msg.climate);
+        state.unitCap = msg.unitCap;
         break;
       case 'weather':
         state.devSun = msg.sun;

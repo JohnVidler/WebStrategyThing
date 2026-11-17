@@ -11,7 +11,9 @@ export interface DesignerActions {
   preview(parts: readonly string[], pxPerTile: number, rival?: boolean, fit?: number): Promise<string>;
   iconFor(blueprint: number): Promise<string>;
   /** When given, the designer shows buttons to download, upload and reset the saved set of classes (the offline designer; in a match they live on the menu). */
-  designFiles?: { download(): void; upload(file: File): void; reset(): void };
+  designFiles?: { download(): void; upload(file: File): void; reset(): void; /** Opens the library and deck panel (the offline designer). */ deck?(): void };
+  /** In a campaign mission: the Designer offers "Save to my library" for the open class and a Campaign designs panel (M3c). */
+  campaign?: { saveToLibrary(blueprint: number): void; openPanel(): void };
 }
 
 /** False when the level's part limits forbid this part for the player (always true outside a limited mission). */

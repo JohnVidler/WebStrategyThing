@@ -36,7 +36,7 @@ describe('design files', () => {
       ],
     };
     const file = parseDesignFile(old);
-    expect(file.version).toBe(2);
+    expect(file.version).toBe(3); // parsed files are always the current version
     expect(file.migrated).toEqual(['Scout', 'Mine']);
     expect(file.classes[0].program).toBe(SCOUT_CLASS.program);
     expect(file.classes[1].program).toBe(NEW_CLASS_PROGRAM);

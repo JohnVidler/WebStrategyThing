@@ -6,10 +6,13 @@
 # Other lines starting with # and blank lines are ignored.
 
 ## 2026-11-17
-### Mechs on the march, and designing in peace
-Walkers now stride on a few heavy mechanical legs and leave footprints and the occasional thump behind them. In Single Player and campaign levels the game also waits while the Designer is open, so you can build and reprogram units without the clock running. Deep lava wears a cooled, cracked crust too, with glowing seams in the deepest pools.
+### A deck for your designs, mechs on the march, and designing in peace
+Your designs now live in a library, and you choose which of them go into your deck: the part of the library taken into multiplayer and Single Player skirmish matches. Open the Designer from the main menu, then Files and Library and deck, to see both side by side and move designs across with the buttons, by dragging, or several at once. Every design you already have starts in your deck, so matches play exactly as they did until you decide otherwise. Walkers also stride on a few heavy mechanical legs and leave footprints and the occasional thump behind them, and in Single Player and campaign levels the game waits while the Designer is open, so you can build and reprogram units without the clock running. Deep lava wears a cooled, cracked crust too, with glowing seams in the deepest pools.
 
-Walking is now properly slower than driving: climbing rock is what legs are for, so keep wheels for open ground. This applies to every walker, so check any designs built around legs: they move at roughly half the speed they did relative to wheeled units.
+Walking is now properly slower than driving: climbing rock is what legs are for, so keep wheels for open ground. This applies to every walker, so check any designs built around legs: they move at roughly half the speed they did relative to wheeled units. Downloaded design files now remember your deck; older files still load, with everything in the deck.
+- New library and deck: the main-menu Designer shows every design you own beside the deck that goes into matches, with buttons, drag and drop, and several-at-once moving. A design left out of the deck is kept in your library, and even a default unit can be left out of your matches.
+- Designs you make or change during a match are saved to your library and join your deck, and designs the match did not load are never lost.
+- Download designs now includes your whole library and deck choices; older design files still upload as before.
 - The game pauses while the Designer is open in Single Player and campaigns, and carries on when you close it. Multiplayer matches keep running as before.
 - Walkers have two to six big, armoured mechanical legs with knee joints, pistons and broad feet, instead of a crowd of thin ones; bigger hulls get more of them.
 - Every step leaves a footprint in the ground that fades away, staying darker and longer in the rain.

@@ -3,8 +3,8 @@ import { DEFAULT_BOT_LEVEL, parseBotLevel } from '../game/difficulty';
 import { FEATURES, FeatureKind } from '../game/features';
 import { PARTS } from '../game/parts';
 import { Sky } from '../game/power';
-import { MAX_LIQUID_DEPTH, MAX_TERRAIN_HEIGHT, RESOURCE_PATCH_AMOUNT } from '../game/rules';
-import { LIMITS } from '../net/protocol';
+import { DAY_LENGTH, MAX_LIQUID_DEPTH, MAX_UNITS_PER_PLAYER, MAX_TERRAIN_HEIGHT, RESOURCE_PATCH_AMOUNT } from '../game/rules';
+import { LIMITS, TICK_RATE } from '../net/protocol';
 import {
   FACTION_KINDS,
   FEATURE_NAMES,
@@ -202,6 +202,14 @@ function read(json: unknown, warnings: string[], errors: string[]): LevelDoc | u
 
   const limits = readLimits(root.limits, warnings);
   const climate = readClimate(root.climate, warnings);
+  let unitCap: number | undefined;
+  if (root.unitCap !== undefined) {
+    if (isNum(root.unitCap)) {
+      unitCap = whole(root.unitCap, 1, MAX_UNITS_PER_PLAYER, MAX_UNITS_PER_PLAYER);
+      if (unitCap !== root.unitCap) warnings.push(`unitCap must be 1 to ${MAX_UNITS_PER_PLAYER}; using ${unitCap}.`);
+      if (unitCap === MAX_UNITS_PER_PLAYER) unitCap = undefined;
+    } else warnings.push('unitCap must be a number; ignoring it.');
+  }
   const objectNames = new Map<string, string>();
   for (const o of objects) if (o.type === 'unit' && o.name) objectNames.set(o.name.toLowerCase(), o.name);
   const victory = readCondition('victory', root.victory, objectNames, regions, warnings);
@@ -230,6 +238,7 @@ function read(json: unknown, warnings: string[], errors: string[]): LevelDoc | u
     paths,
     classes,
     ...(limits && { limits }),
+    ...(unitCap !== undefined && { unitCap }),
     ...(climate && { climate }),
     fog: root.fog === undefined ? true : root.fog === true,
     victory,
@@ -498,7 +507,26 @@ function readClimate(v: unknown, warnings: string[]): LevelClimate | undefined {
     if (isNum(c[key])) out[key] = whole(c[key], 0, 100, 0);
     else warnings.push(`climate.${key} must be a number; ignoring it.`);
   }
-  for (const [lo, hi] of [['windMin', 'windMax'], ['solarMin', 'solarMax']] as const) {
+  for (const key of ['lightMin', 'lightMax'] as const) {
+    if (c[key] === undefined) continue;
+    if (isNum(c[key])) out[key] = whole(c[key], 0, 100, 0);
+    else warnings.push(`climate.${key} must be a number; ignoring it.`);
+  }
+  if (c.startTime !== undefined) {
+    if (isNum(c.startTime)) out.startTime = whole(c.startTime, 0, DAY_LENGTH / TICK_RATE - 1, 0);
+    else warnings.push('climate.startTime must be a number of seconds; ignoring it.');
+  }
+  if (c.dayCycle !== undefined) {
+    if (typeof c.dayCycle === 'boolean') {
+      if (!c.dayCycle) out.dayCycle = false;
+    } else warnings.push('climate.dayCycle must be true or false; ignoring it.');
+  }
+  if (c.startSky !== undefined) {
+    const name = typeof c.startSky === 'string' ? c.startSky.toLowerCase() : '';
+    if (name in SKY_NAMES) out.startSky = name;
+    else warnings.push(`climate.startSky must be one of ${Object.keys(SKY_NAMES).join(', ')}; ignoring it.`);
+  }
+  for (const [lo, hi] of [['windMin', 'windMax'], ['solarMin', 'solarMax'], ['lightMin', 'lightMax']] as const) {
     if (out[lo] !== undefined && out[hi] !== undefined && out[lo]! > out[hi]!) {
       warnings.push(`climate.${lo} is above ${hi}; swapping them.`);
       [out[lo], out[hi]] = [out[hi], out[lo]];

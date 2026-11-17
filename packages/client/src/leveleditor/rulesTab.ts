@@ -3,10 +3,11 @@ import { ClassDesigner, type ClassDesignerHost } from './classDesigner';
 import { footOfParts } from './footprint';
 import { editClass, limitWarnings, LOCKS, mergeDesigns, paletteClasses, partsOf, playerSlot, setAllowed, setAllowedMany, setLimited, starterNames, type LimitKey } from './levelRules';
 import { setPaletteItems } from './palette';
+import { settingsHtml, wireSettings } from './settingsPanel';
 
 /**
  * The Level rules tab (EDITOR_PLAN.md, M3b): the level's own classes and the player's part limits, as DOM over the pure edits in
- * `levelRules.ts`. Weather and the other rules are not built yet. The classes also go into the Object palette (`syncClassPalette`).
+ * `levelRules.ts`, then the Level settings group (`settingsPanel.ts`, M3e). The classes also go into the Object palette (`syncClassPalette`).
  */
 
 export interface RulesHost extends Omit<ClassDesignerHost, 'onChange'> {
@@ -104,10 +105,10 @@ export function drawRulesTab(page: HTMLElement, h: RulesHost, designer: ClassDes
     <div class="le-limit"><label class="le-inline"><input type="checkbox" data-limited="starters"${starters ? ' checked' : ''} /> Limit the starter classes the player begins with</label>
       ${starters ? `<div class="le-checks">${starterNames().map((n) => `<label class="le-inline"><input type="checkbox" data-part="starters:${esc(n)}"${starters.includes(n) ? ' checked' : ''} /> ${esc(n)}</label>`).join('')}</div><p class="muted">Starters left unticked cannot be produced or built; what the start places stays.</p>` : '<span class="muted"> No limit: the player has every starter class.</span>'}</div>
     ${warnings.length ? `<div class="le-warnings">${warnings.map((w) => `<p class="bad">${esc(w)}</p>`).join('')}</div>` : ''}
-    <h3>Weather and other rules</h3>
-    <p class="muted">Not built yet.</p>
+    ${settingsHtml(doc)}
   </div>`;
 
+  wireSettings(page, h, redraw);
   const all = <T extends HTMLElement>(sel: string): T[] => [...page.querySelectorAll<T>(sel)];
   const hostFor = (focus?: string): void => {
     designer.onClose = () => redraw();

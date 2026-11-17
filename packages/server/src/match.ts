@@ -58,7 +58,7 @@ import {
   type ObjectiveState,
 } from '@wst/engine';
 import { WebSocket } from 'ws';
-import { buildLevelRoom, endsByScript, HUMAN_OWNER, levelOutcome, missionResult, setUpHuman, setUpOpponent, type LevelRoom } from './levelMatch';
+import { buildLevelRoom, HUMAN_OWNER, levelOutcome, missionResult, setUpHuman, setUpOpponent, type LevelRoom } from './levelMatch';
 import { payloadBytes, traffic } from './traffic';
 
 /** How long a disconnected player's base is kept for them to come back to. */
@@ -437,7 +437,8 @@ export class Match {
       width,
       height,
       seed,
-      ...(this.map.climate && { climate: this.map.climate }),
+      ...(Object.keys(this.sim.weather.climate).length > 0 && { climate: this.sim.weather.climate }),
+      ...(this.sim.unitCap < MAX_UNITS_PER_PLAYER && { unitCap: this.sim.unitCap }),
       ...(this.levelRoom?.doc.limits && (this.levelRoom.doc.limits.chassis || this.levelRoom.doc.limits.modules) && { limits: { ...(this.levelRoom.doc.limits.chassis && { chassis: this.levelRoom.doc.limits.chassis }), ...(this.levelRoom.doc.limits.modules && { modules: this.levelRoom.doc.limits.modules }) } }),
       terrain: this.sim.terrain.encode(),
       fog: this.fog && !player.spectating,
@@ -847,9 +848,9 @@ export class Match {
     if (this.over || this.sim.tick === 0) return;
     // The mission is asked first: win() and lose() end a level whatever its victory preset says; the `script` preset ends only that way.
     const missionEnd = this.levelRoom ? missionResult(this.levelRoom) : undefined;
-    if (!missionEnd && this.fielded.size < 2) return;
+    if (!missionEnd && !this.levelRoom && this.fielded.size < 2) return;
     if (this.levelRoom) {
-      const result = missionEnd ?? (endsByScript(this.levelRoom) ? undefined : levelOutcome(this.levelRoom, sides.map((s) => ({ id: s.e.id, hadForces: s.p.hadForces, eliminated: s.e.eliminated })), (a, b) => this.sim.allied(a, b)));
+      const result = missionEnd ?? (levelOutcome(this.levelRoom, sides.map((s) => ({ id: s.e.id, hadForces: s.p.hadForces, eliminated: s.e.eliminated })), (a, b) => this.sim.allied(a, b)));
       if (!result) return;
       this.over = true;
       const standings = sides.map((s) => s.e).sort((a, b) => Number(a.eliminated) - Number(b.eliminated) || b.score - a.score);
@@ -1160,7 +1161,7 @@ export class Match {
       }
       case 'produce': {
         const owned = this.sim.unit.dense.filter((e) => this.sim.unit.f.owner[e] === player.id && !this.sim.stats(e).structure && !this.sim.drone.has(e)).length;
-        if (owned >= MAX_UNITS_PER_PLAYER) throw new CommandError(`Unit cap (${MAX_UNITS_PER_PLAYER}) reached`);
+        if (owned >= this.sim.unitCap) throw new CommandError(`Unit cap (${this.sim.unitCap}) reached`);
         this.sim.enqueueProduction(player.id, msg.building, msg.blueprint);
         return;
       }
@@ -1331,6 +1332,21 @@ export class Match {
         this.broadcast({ t: 'weather', sun: cmd.sun, wind: cmd.wind, sky: cmd.sky, intensity: this.sim.weather.intensity, change: cmd.change });
         note(`Sunlight ${cmd.sun < 0 ? 'natural' : cmd.sun}, wind ${cmd.wind < 0 ? 'natural' : cmd.wind}, sky ${['dry', 'rain', 'storm', 'heatwave', 'dust', 'mist'][cmd.sky] ?? 'natural'}, intensity ${this.sim.weather.intensity}, changes ${cmd.change < 0 ? 'natural' : `${cmd.change}s`}.`);
         return;
+      case 'levelSettings': {
+        const { startTick: _t, fixedDay: _f, lightMin: _a, lightMax: _b, ...rest } = this.sim.weather.climate;
+        const climate = {
+          ...rest,
+          ...(cmd.time >= 0 && { startTick: cmd.time * TICK_RATE }),
+          ...(!cmd.cycle && { fixedDay: true }),
+          ...(cmd.lightMin > 0 && { lightMin: Math.min(cmd.lightMin, cmd.lightMax) }),
+          ...(cmd.lightMax < 100 && { lightMax: Math.max(cmd.lightMin, cmd.lightMax) }),
+        };
+        this.sim.weather.setClimate(climate);
+        this.sim.unitCap = cmd.unitCap;
+        this.broadcast({ t: 'settings', climate, unitCap: cmd.unitCap });
+        note(`Time ${cmd.time < 0 ? 'natural' : `${cmd.time}s`}, day cycle ${cmd.cycle ? 'running' : 'stopped'}, light ${cmd.lightMin}..${cmd.lightMax}, unit cap ${cmd.unitCap}.`);
+        return;
+      }
       case 'pause':
         this.devPause = cmd.mode;
         note(cmd.mode === 'off' ? 'Simulation running.' : 'Simulation stopped.');

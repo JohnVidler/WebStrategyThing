@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { loadDesignsInto, BlueprintRegistry } from '@wst/engine';
 import { DesignStore, snapshotDesigns } from '../src/designs';
+import { campaignStore, LIBRARY_STORE } from '../src/designStores';
 import { partAllowed } from '../src/designer/shared';
 import { ClientState } from '../src/state';
 
@@ -30,27 +31,25 @@ describe('level classes and the saved designs', () => {
     expect(hero.retired).toBe(false);
   });
 
-  it('a campaign match never writes the saved set', () => {
+  it('a campaign match writes only its campaign store, never the library', () => {
     vi.useFakeTimers();
     const written: string[] = [];
     const store = new Map<string, string>();
-    vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => (written.push(k), store.set(k, v)) });
+    vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => (written.push(k), store.set(k, v)), removeItem: (k: string) => store.delete(k) });
     const state = stateWithLevelClass();
-    state.programs.set(0, '');
-    for (const autosave of [false, true]) {
-      written.length = 0;
-      const designs = new DesignStore(state, { send: () => undefined, notify: () => undefined }, autosave);
-      designs.onLoaded({ t: 'designsLoaded', reason: 'session', defined: 0, updated: 0, retired: 0, errors: [] });
-      vi.advanceTimersByTime(2000);
-      expect(written.includes('wst-designs')).toBe(autosave);
-    }
+    state.programs.set(0, 'changed program');
+    const designs = new DesignStore(state, { send: () => undefined, notify: () => undefined }, campaignStore('tutorial'));
+    designs.onLoaded({ t: 'designsLoaded', reason: 'session', defined: 0, updated: 0, retired: 0, errors: [] });
+    vi.advanceTimersByTime(2000);
+    expect(written).toEqual(['wst-campaign-designs-tutorial']);
+    expect(written.includes(LIBRARY_STORE.key)).toBe(false);
     vi.unstubAllGlobals();
     vi.useRealTimers();
   });
 
   it('reports a design the mission does not allow as not available, not as a problem', () => {
     const notes: { text: string; ok: boolean }[] = [];
-    const designs = new DesignStore(stateWithLevelClass(), { send: () => undefined, notify: (text, ok) => notes.push({ text, ok }) }, false);
+    const designs = new DesignStore(stateWithLevelClass(), { send: () => undefined, notify: (text, ok) => notes.push({ text, ok }) }, campaignStore('x'));
     designs.onLoaded({ t: 'designsLoaded', reason: 'session', defined: 1, updated: 0, retired: 0, errors: ['Big: Not available in this mission: Heavy chassis'] });
     expect(notes[0].ok).toBe(true);
     expect(notes[0].text).toContain('not available in this mission: Big');

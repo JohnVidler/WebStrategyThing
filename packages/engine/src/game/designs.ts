@@ -8,28 +8,40 @@ import { DRONE_PRESETS, NEW_CLASS_PROGRAM, STARTER_CLASSES, type ClassTemplate }
  * designs in the browser between sessions and to download/upload them.
  *
  *   {
- *     "format": "wst-designs", "version": 1,
+ *     "format": "wst-designs", "version": 3,
  *     "build": "<fingerprint of the default classes this was saved against>",
  *     "savedAt": "2026-10-13T20:00:00.000Z",
  *     "classes": [
  *       { "name": "Scout", "parts": ["chassis.light", ...], "program": "...",
- *         "retired": false, "base": "<hash of the default 'Scout' when saved>" }
+ *         "retired": false, "deck": true, "base": "<hash of the default 'Scout' when saved>" }
  *     ]
  *   }
+ *
+ * Version 3 adds `deck`: the saved set is the player's library, and `deck` says whether a design is
+ * taken into multiplayer and skirmish matches (absent or true: in the deck; false: kept, but not sent).
+ * Files of versions 1 and 2 have no deck flag, so every design in them is in the deck. A campaign's own
+ * store is the same format; there `levelClass` marks the player's version of a mission's class.
  *
  * `base` lets a later build tell "the player changed this default" apart from
  * "the default itself changed upstream since this was saved".
  */
 
 export const DESIGN_FORMAT = 'wst-designs';
-export const DESIGN_VERSION = 2;
+export const DESIGN_VERSION = 3;
+/** Most designs a match is sent at once (the protocol limit). */
 export const MAX_DESIGNS = 80;
+/** Most designs a stored file (library, campaign store or download) may hold: the library keeps retired and out-of-deck designs too. */
+export const MAX_STORED_DESIGNS = 240;
 
 export interface DesignEntry {
   readonly name: string;
   readonly parts: readonly string[];
   readonly program: string;
   readonly retired?: boolean;
+  /** False when the design is kept in the library but not taken into matches. Absent means in the deck. */
+  readonly deck?: boolean;
+  /** Campaign stores only: the player's version (program) of a class the mission gave them, applied when the name and parts match. */
+  readonly levelClass?: boolean;
   /** For classes named like a default: hash of that default when the file was saved. */
   readonly base?: string | null;
 }
@@ -74,7 +86,8 @@ export function defaultHash(name: string): string | undefined {
 /** Fingerprint of the whole default set: changes whenever any default design changes. */
 export const DESIGNS_BUILD = fnv([...STARTER_CLASSES, ...DRONE_PRESETS].map((c) => `${c.name}:${designHash(c.parts, c.program)}`).join('|'));
 
-export function makeDesignFile(classes: readonly Omit<DesignEntry, 'base'>[], game = ''): DesignFile {
+/** `base` is recorded from the current defaults unless the entry already carries one (an entry that was not touched keeps what it was saved against). */
+export function makeDesignFile(classes: readonly DesignEntry[], game = ''): DesignFile {
   return {
     format: DESIGN_FORMAT,
     version: DESIGN_VERSION,
@@ -86,7 +99,9 @@ export function makeDesignFile(classes: readonly Omit<DesignEntry, 'base'>[], ga
       parts: [...c.parts],
       program: c.program,
       retired: c.retired === true,
-      base: defaultHash(c.name) ?? null,
+      deck: c.deck !== false,
+      ...(c.levelClass === true && { levelClass: true }),
+      base: c.base !== undefined ? c.base : (defaultHash(c.name) ?? null),
     })),
   };
 }
@@ -101,7 +116,7 @@ export function parseDesignFile(raw: unknown): DesignFile {
   const f = raw as Partial<DesignFile> | null;
   if (typeof f !== 'object' || f === null || f.format !== DESIGN_FORMAT) throw new DesignFileError('Not a WebStrategyThing design file');
   if (typeof f.version !== 'number' || f.version > DESIGN_VERSION) throw new DesignFileError(`Unsupported design file version ${String(f.version)}`);
-  if (!Array.isArray(f.classes) || f.classes.length > MAX_DESIGNS) throw new DesignFileError(`A design file holds 0-${MAX_DESIGNS} classes`);
+  if (!Array.isArray(f.classes) || f.classes.length > MAX_STORED_DESIGNS) throw new DesignFileError(`A design file holds 0-${MAX_STORED_DESIGNS} classes`);
   const migrated: string[] = [];
   const classes = f.classes.map((c: Partial<DesignEntry>, i: number) => {
     if (typeof c?.name !== 'string' || !c.name.trim() || c.name.length > 24) throw new DesignFileError(`Class ${i + 1}: bad name`);
@@ -119,6 +134,9 @@ export function parseDesignFile(raw: unknown): DesignFile {
       parts: [...c.parts],
       program,
       retired: c.retired === true,
+      // Files before version 3 have no deck: everything in them is in it, so matches behave as before.
+      deck: f.version! < 3 ? true : c.deck !== false,
+      ...(f.version! >= 3 && c.levelClass === true && { levelClass: true }),
       base: typeof c.base === 'string' ? c.base : null,
     };
   });
@@ -157,7 +175,7 @@ export function classifyDesigns(file: DesignFile): ClassifiedDesign[] {
   return file.classes.map((entry) => {
     const template = DEFAULT_DESIGNS.get(entry.name);
     const fallback = template
-      ? { name: template.name, parts: [...template.parts], program: template.program, retired: entry.retired }
+      ? { name: template.name, parts: [...template.parts], program: template.program, retired: entry.retired, deck: entry.deck }
       : undefined;
     try {
       const stats = deriveStats(entry.parts);
@@ -195,6 +213,69 @@ export function resolveDesigns(classified: readonly ClassifiedDesign[], keepMine
     } else {
       out.push(c.entry);
     }
+  }
+  return out;
+}
+
+/**
+ * The entries a match is sent when the player joins: the deck only. `loadDesignsInto` retires own classes
+ * the set does not mention but spares defaults it does not mention (a default new in this build), so a
+ * default taken out of the deck is sent as its current default, retired: left out on purpose. A custom
+ * design out of the deck is simply not sent. Entries are kept in order; `levelClass` entries are not
+ * classes of their own and are never sent here.
+ */
+export function entriesForMatch(entries: readonly DesignEntry[]): DesignEntry[] {
+  const out: DesignEntry[] = [];
+  for (const e of entries) {
+    if (e.levelClass) continue;
+    if (e.deck !== false) {
+      out.push(e);
+      continue;
+    }
+    const template = DEFAULT_DESIGNS.get(e.name);
+    if (template) out.push({ name: template.name, parts: [...template.parts], program: template.program, retired: true, deck: false });
+  }
+  return out;
+}
+
+const sameEntry = (a: DesignEntry, b: DesignEntry): boolean =>
+  designHash(a.parts, a.program) === designHash(b.parts, b.program) && (a.retired === true) === (b.retired === true);
+
+/**
+ * Folds what a match holds back into a stored set, by name. Nothing the match did not load is dropped
+ * (the match holds less than the library: the deck only, or a mission's allowed classes). For a name both
+ * have: an active class in the match is the player's current version and joins the deck; a retired one
+ * updates a design that is in the deck, but never one the player left out on purpose (the match only
+ * holds that as a retired default). A name the set lacks is added to the deck.
+ * Entries of the stored set the match did not touch are returned as they were (their `base` too).
+ * With `keepDeck` (the menu Designer, which holds the whole library, so being active there says nothing
+ * about the deck) every entry keeps its stored deck flag and a new name joins the deck.
+ */
+export function mergeDesigns(stored: readonly DesignEntry[], fromMatch: readonly DesignEntry[], keepDeck = false): DesignEntry[] {
+  const out = stored.map((e) => ({ ...e }));
+  const index = new Map<string, number>();
+  out.forEach((e, i) => {
+    if (!e.levelClass) index.set(e.name, i);
+  });
+  for (const m of fromMatch) {
+    const i = index.get(m.name);
+    if (i === undefined) {
+      index.set(m.name, out.length);
+      out.push({ ...m, deck: true, base: undefined });
+      continue;
+    }
+    const old = out[i];
+    if (keepDeck) {
+      if (!sameEntry(old, m)) out[i] = { name: m.name, parts: [...m.parts], program: m.program, retired: m.retired === true, deck: old.deck !== false, base: undefined };
+      continue;
+    }
+    const same = sameEntry(old, m);
+    if (old.deck === false) {
+      if (m.retired === true) continue; // held only as a retired default: left out on purpose
+    } else if (same) {
+      continue;
+    }
+    out[i] = { name: m.name, parts: [...m.parts], program: m.program, retired: m.retired === true, deck: true, base: undefined };
   }
   return out;
 }
