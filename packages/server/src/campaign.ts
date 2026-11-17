@@ -1,6 +1,7 @@
-import { readdir, readFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
-import { CAMPAIGN_ID, climateOf, parseLevel, type Briefing, type CampaignInfo, type CampaignLevelInfo, type LevelDoc, type MapDefinition } from '@wst/engine';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { readdir, readFile, realpath, stat } from 'node:fs/promises';
+import { resolve, sep } from 'node:path';
+import { CAMPAIGN_ID, cleanImageName, climateOf, mergeLimits, parseCampaignMedia, parseLevel, readLimits, type Briefing, type CampaignInfo, type CampaignLevelInfo, type LevelDoc, type LevelLimits, type MapDefinition } from '@wst/engine';
 
 /** Where the campaign folders live (see campaigns/README.md for the file formats). */
 export const CAMPAIGNS_DIR = resolve(process.env.CAMPAIGNS_DIR ?? resolve(import.meta.dirname, '../../../campaigns'));
@@ -71,7 +72,7 @@ function mapOf(campaign: string, id: string, doc: LevelDoc): MapDefinition {
 }
 
 /** One level file (the parsed JSON of a `wst-level` document), or undefined (with a warning) when it cannot be used. */
-export function readLevel(campaign: string, id: string, json: Record<string, unknown>): { info: CampaignLevelInfo; level: CampaignLevel } | undefined {
+export function readLevel(campaign: string, id: string, json: Record<string, unknown>, defaults?: LevelLimits): { info: CampaignLevelInfo; level: CampaignLevel } | undefined {
   const where = `${campaign}/maps/${id}.json`;
   const parsed = parseLevel(json);
   for (const w of parsed.warnings) warn(`${where}: ${w}`);
@@ -80,6 +81,8 @@ export function readLevel(campaign: string, id: string, json: Record<string, unk
     return undefined;
   }
   const doc = parsed.doc;
+  const limits = mergeLimits(defaults, doc.limits);
+  if (limits) doc.limits = limits;
   if (!doc.meta.briefing.story.length) warn(`${where}: briefing.story is empty.`);
   const { title, story, objectives, tips } = doc.meta.briefing;
   const briefing: Briefing = { title, story, objectives, tips };
@@ -108,16 +111,20 @@ export async function loadCampaigns(dir = CAMPAIGNS_DIR): Promise<LoadedCampaign
     const json = await readJson(resolve(dir, id, 'campaign.json'));
     if (!json) continue;
     const list: CampaignLevelInfo[] = [];
+    const limitWarnings: string[] = [];
+    const defaults = readLimits(json.limits, limitWarnings);
+    for (const w of limitWarnings) warn(`${id}/campaign.json: ${w}`);
+    const media = parseCampaignMedia(json);
     for (const levelId of Array.isArray(json.maps) ? json.maps.map(text) : []) {
       if (!CAMPAIGN_ID.test(levelId) || levels.has(`${id}/${levelId}`)) {
         warn(`${id}: map "${levelId}" is skipped (bad or repeated id).`);
         continue;
       }
       const file = await readJson(resolve(dir, id, 'maps', `${levelId}.json`));
-      const parsed = file && readLevel(id, levelId, file);
+      const parsed = file && readLevel(id, levelId, file, defaults);
       if (!parsed) continue;
       levels.set(`${id}/${levelId}`, parsed.level);
-      list.push(parsed.info);
+      list.push({ ...parsed.info, ...media.levels[levelId] });
     }
     if (!list.length) {
       warn(`${id}: no usable maps, so the campaign is skipped.`);
@@ -125,7 +132,7 @@ export async function loadCampaigns(dir = CAMPAIGNS_DIR): Promise<LoadedCampaign
     }
     found.push({
       order: clamp(json.order, -1e6, 1e6, 100),
-      info: { id, name: text(json.name) || id, summary: text(json.summary), story: lines(json.story), levels: list },
+      info: { id, name: text(json.name) || id, summary: text(json.summary), story: lines(json.story), ...(defaults && { limits: defaults }), ...(media.epilogue.length && { epilogue: media.epilogue }), ...(media.music && { music: media.music }), levels: list },
     });
   }
   found.sort((a, b) => a.order - b.order || a.info.name.localeCompare(b.info.name));
@@ -152,4 +159,25 @@ export function campaignMap(mapId: string): { map: MapDefinition; seed: number }
   if (!found) return undefined;
   const name = cache.info.find((c) => c.id === campaign)?.name ?? campaign;
   return { map: { ...found.map, name: `${name}/${found.map.name}` }, seed: found.seed };
+}
+
+const IMAGE_TYPES: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' };
+/** Largest briefing image served. */
+export const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
+
+/** Serves `<campaign>/images/<name>` (a briefing picture). Names are checked against the image pattern and the real path must stay inside the images folder. */
+export async function sendCampaignImage(req: IncomingMessage, res: ServerResponse, campaign: string, name: string, dir = CAMPAIGNS_DIR): Promise<void> {
+  const clean = cleanImageName(name);
+  if (!clean || !CAMPAIGN_ID.test(campaign)) return void res.writeHead(404).end();
+  try {
+    const folder = await realpath(resolve(dir, campaign, 'images'));
+    const path = await realpath(resolve(folder, clean));
+    const size = (await stat(path)).size;
+    if (!path.startsWith(folder + sep) || size > MAX_IMAGE_BYTES) return void res.writeHead(404).end();
+    res.writeHead(200, { 'content-type': IMAGE_TYPES[clean.slice(clean.lastIndexOf('.') + 1).toLowerCase()], 'content-length': size, 'cache-control': 'no-cache' });
+    if (req.method === 'HEAD') return void res.end();
+    res.end(await readFile(path));
+  } catch {
+    res.writeHead(404).end();
+  }
 }

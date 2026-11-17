@@ -1,9 +1,10 @@
 import { PARTS, type LevelDoc } from '@wst/engine';
 import { ClassDesigner, type ClassDesignerHost } from './classDesigner';
+import { countCapsHtml, wireCountCaps } from './countCaps';
 import { footOfParts } from './footprint';
 import { editClass, limitWarnings, LOCKS, mergeDesigns, paletteClasses, partsOf, playerSlot, setAllowed, setAllowedMany, setLimited, starterNames, type LimitKey } from './levelRules';
 import { setPaletteItems } from './palette';
-import { settingsHtml, wireSettings } from './settingsPanel';
+import { settingsHtml, wireSettings, type SettingsHost } from './settingsPanel';
 
 /**
  * The Level rules tab (EDITOR_PLAN.md, M3b): the level's own classes and the player's part limits, as DOM over the pure edits in
@@ -14,6 +15,7 @@ export interface RulesHost extends Omit<ClassDesignerHost, 'onChange'> {
   doc(): LevelDoc;
   commit(doc: LevelDoc): void;
   say(text: string): void;
+  skyPreview?: SettingsHost['skyPreview'];
 }
 
 const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -102,13 +104,15 @@ export function drawRulesTab(page: HTMLElement, h: RulesHost, designer: ClassDes
     <p class="muted">What the player may use in designs they make during this level. Starter classes and the level's own classes are not affected. Nothing ticked is the same as forbidding the whole group.</p>
     ${limitBlock('chassis', 'chassis')}
     ${limitBlock('modules', 'modules')}
+    ${countCapsHtml(doc)}
     <div class="le-limit"><label class="le-inline"><input type="checkbox" data-limited="starters"${starters ? ' checked' : ''} /> Limit the starter classes the player begins with</label>
       ${starters ? `<div class="le-checks">${starterNames().map((n) => `<label class="le-inline"><input type="checkbox" data-part="starters:${esc(n)}"${starters.includes(n) ? ' checked' : ''} /> ${esc(n)}</label>`).join('')}</div><p class="muted">Starters left unticked cannot be produced or built; what the start places stays.</p>` : '<span class="muted"> No limit: the player has every starter class.</span>'}</div>
     ${warnings.length ? `<div class="le-warnings">${warnings.map((w) => `<p class="bad">${esc(w)}</p>`).join('')}</div>` : ''}
-    ${settingsHtml(doc)}
+    ${settingsHtml(doc, h.skyPreview?.get())}
   </div>`;
 
   wireSettings(page, h, redraw);
+  wireCountCaps(page, h.doc, commit);
   const all = <T extends HTMLElement>(sel: string): T[] => [...page.querySelectorAll<T>(sel)];
   const hostFor = (focus?: string): void => {
     designer.onClose = () => redraw();

@@ -259,3 +259,41 @@ describe('picking from the map', () => {
     expect(referencedItems(d, 'let x = 1;')).toEqual([]);
   });
 });
+
+describe('one trigger at a time', () => {
+  it('shows the variables as a read-only prelude and merges the handler back in place', async () => {
+    const { triggerView, mergeHandler } = await import('../src/leveleditor/triggerEdit');
+    const v = triggerView(SCRIPT, 1)!;
+    expect(v.prelude).toBe('let seen = 0;\n\n');
+    expect(v.handler.startsWith('on(Entered')).toBe(true);
+    expect(v.text).toBe(v.prelude + v.handler);
+    expect(triggerView(SCRIPT, 2)).toBeUndefined();
+    // An unchanged view gives the same script back; an edited handler changes only that trigger.
+    expect(mergeHandler(SCRIPT, 1, v, v.text)).toEqual({ script: SCRIPT });
+    const edited = v.text.replace('seen + 1', 'seen + 2');
+    const r = mergeHandler(SCRIPT, 1, v, edited) as { script: string };
+    expect(r.script).toBe(SCRIPT.replace('seen + 1', 'seen + 2'));
+    // Editing the prelude, deleting the handler's start, or typing a second trigger is refused.
+    expect('error' in mergeHandler(SCRIPT, 1, v, edited.replace('let seen = 0', 'let seen = 5'))).toBe(true);
+    expect('error' in mergeHandler(SCRIPT, 1, v, v.prelude + 'poi(MK_RELAY);')).toBe(true);
+    expect('error' in mergeHandler(SCRIPT, 1, v, v.text + '\non(Start, () => {});')).toBe(true);
+    // A half-typed trigger (no closing yet) is still one trigger, so typing is not interrupted.
+    expect('script' in mergeHandler(SCRIPT, 0, triggerView(SCRIPT, 0)!, triggerView(SCRIPT, 0)!.prelude + 'on(Start, () => {\n  say(')).toBe(true);
+    // No variables: no prelude.
+    expect(triggerView('on(Start, () => {\n});', 0)!.prelude).toBe('');
+  });
+});
+
+describe('string portraits', () => {
+  it('sets, keeps and clears a portrait id; a bad id is not stored', () => {
+    let doc = addString(newLevel(40, 40), 'hello', 'Ana', 'Hi');
+    doc = setString(doc, 'hello', { portrait: 'ana.happy' });
+    expect(doc.strings.hello.portrait).toBe('ana.happy');
+    expect(stringRows(doc)[0].portrait).toBe('ana.happy');
+    expect(setString(doc, 'hello', { text: 'Hello' }).strings.hello.portrait).toBe('ana.happy'); // other edits keep it
+    expect(setString(doc, 'hello', { portrait: 'bad id' }).strings.hello.portrait).toBeUndefined(); // the page refuses it first; the rule never stores one
+    expect(setString(doc, 'hello', { portrait: '' }).strings.hello.portrait).toBeUndefined();
+    const back = parseLevel(JSON.parse(serialiseLevel(doc))).doc!;
+    expect(back.strings.hello.portrait).toBe('ana.happy');
+  });
+});

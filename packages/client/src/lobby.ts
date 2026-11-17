@@ -197,11 +197,11 @@ const joinCampaign = (apiBase: string, campaign: string, level: string, index: n
 };
 
 /** "?campaign=id&level=n" opens that level's briefing (where "Continue" after a won mission lands). */
-const campaignTarget = (): { campaign: string; level: number } | undefined => {
+const campaignTarget = (): { campaign: string; level: number; end?: boolean } | undefined => {
   if (!devMode()) return undefined;
   const params = new URLSearchParams(location.search);
   const campaign = params.get('campaign');
-  return campaign ? { campaign, level: Number(params.get('level') ?? 0) || 0 } : undefined;
+  return campaign ? { campaign, level: Number(params.get('level') ?? 0) || 0, ...(params.get('end') === '1' && { end: true }) } : undefined;
 };
 
 type View = 'main' | 'multi' | 'solo' | 'credits' | 'options' | 'campaigns' | 'news';

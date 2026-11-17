@@ -1,5 +1,7 @@
 import {
   BlueprintError,
+  CUE_EFFECTS,
+  CUE_SOUNDS,
   pickBotName,
   CommandError,
   cpuProfile,
@@ -446,15 +448,16 @@ export class Match {
       height,
       seed,
       ...(Object.keys(this.sim.weather.climate).length > 0 && { climate: this.sim.weather.climate }),
+      ...(this.levelRoom && { colours: Object.fromEntries(this.levelRoom.doc.factions.map((f) => [this.levelRoom!.build.owners.get(f.slot) ?? f.slot, f.colour])) }),
       ...(this.sim.unitCap < MAX_UNITS_PER_PLAYER && { unitCap: this.sim.unitCap }),
-      ...(this.levelRoom?.doc.limits && (this.levelRoom.doc.limits.chassis || this.levelRoom.doc.limits.modules) && { limits: { ...(this.levelRoom.doc.limits.chassis && { chassis: this.levelRoom.doc.limits.chassis }), ...(this.levelRoom.doc.limits.modules && { modules: this.levelRoom.doc.limits.modules }) } }),
+      ...(this.levelRoom?.doc.limits && (this.levelRoom.doc.limits.chassis || this.levelRoom.doc.limits.modules || this.levelRoom.doc.limits.counts || this.levelRoom.doc.limits.designs !== undefined) && { limits: { ...(this.levelRoom.doc.limits.chassis && { chassis: this.levelRoom.doc.limits.chassis }), ...(this.levelRoom.doc.limits.modules && { modules: this.levelRoom.doc.limits.modules }), ...(this.levelRoom.doc.limits.counts && { counts: this.levelRoom.doc.limits.counts }), ...(this.levelRoom.doc.limits.designs !== undefined && { designs: this.levelRoom.doc.limits.designs }) } }),
       terrain: this.sim.terrain.encode(),
       fog: this.fog && !player.spectating,
       lobby: !this.started,
       spectating: player.spectating,
     });
     if (!this.started) this.send(player, this.lobbyMessage());
-    if (this.levelRoom && (this.levelRoom.director.objectives.length || this.levelRoom.director.scene || this.levelRoom.director.pois.length || (this.devTools && this.levelRoom.director.triggers.length))) {
+    if (this.levelRoom && (this.levelRoom.director.objectives.length || this.levelRoom.director.scene || this.levelRoom.director.pois.length || this.levelRoom.director.overlays.length || (this.devTools && this.levelRoom.director.triggers.length))) {
       // Whole, so a refresh in the middle of a scene recovers it: the scene, then what is on show in it.
       this.send(player, this.missionMessage(this.levelRoom.director));
       for (const cue of this.levelRoom.director.activeCues()) this.send(player, { t: 'cue', cue });
@@ -695,6 +698,7 @@ export class Match {
     const scene = {
       ...(director.scene ? { scene: director.scene, ...(director.skipping ? { skipping: true } : {}) } : {}),
       ...(director.pois.length ? { pois: director.pois.map((p) => ({ id: p.id, x: p.x, y: p.y })) } : {}),
+      ...(director.overlays.length ? { overlays: director.overlays.map((o) => ({ id: o.id, x: o.x, y: o.y, w: o.w, h: o.h, unit: o.unit })) } : {}),
     };
     // Trigger names are for the Dev Options Mission tab: only a server started with dev tools sends them.
     return this.devTools ? { t: 'missionState', objectives, triggers: director.triggers.map((t) => t.name), ...scene } : { t: 'missionState', objectives, ...scene };
@@ -1444,6 +1448,33 @@ export class Match {
           const id = director.addPoiAt(cmd.x, cmd.y);
           note(id ? 'Point of interest placed.' : 'Too many points of interest (16).', id > 0);
         }
+        return;
+      }
+      case 'missionOverlay': {
+        const director = this.levelRoom?.director;
+        if (!director) {
+          note('This match has no mission script (only campaign levels do).', false);
+          return;
+        }
+        if (cmd.action === 'clear') {
+          const n = director.clearOverlay(-1);
+          note(`Cleared ${n} overlay${n === 1 ? '' : 's'}.`);
+        } else {
+          const id = director.addOverlayAt(cmd.action, cmd.x, cmd.y);
+          note(id ? 'Overlay placed.' : 'Too many overlays (8).', id > 0);
+        }
+        return;
+      }
+      case 'missionCue': {
+        const director = this.levelRoom?.director;
+        if (!director) {
+          note('This match has no mission script (only campaign levels do).', false);
+          return;
+        }
+        if (cmd.cue === 'effect') director.devCue({ kind: 'effect', id: 0, ticks: 0, effect: CUE_EFFECTS[cmd.effect], x: cmd.x, y: cmd.y, size: 3 });
+        else if (cmd.cue === 'sound') director.devCue({ kind: 'sound', id: 0, ticks: 0, tag: CUE_SOUNDS[cmd.sound] });
+        else director.devCue({ kind: 'music', id: 0, ticks: 0, track: cmd.track });
+        note('Cue sent.');
         return;
       }
       case 'missionFire':

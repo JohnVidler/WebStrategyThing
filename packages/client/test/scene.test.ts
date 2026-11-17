@@ -35,3 +35,23 @@ describe('cutscene logic', () => {
     expect(sceneOf({ scene: 'running', skipping: true })).toEqual({ mode: 'running', skipping: true });
   });
 });
+
+import { choiceKey, hintMs } from '../src/scene';
+
+describe('hint and choice logic', () => {
+  it('maps digit keys to the buttons that exist, and nothing else', () => {
+    expect(choiceKey('1', 2)).toBe(1);
+    expect(choiceKey('2', 2)).toBe(2);
+    expect(choiceKey('3', 2)).toBe(0);
+    expect(choiceKey('0', 4)).toBe(0);
+    expect(choiceKey('a', 4)).toBe(0);
+    expect(choiceKey('Enter', 4)).toBe(0);
+    expect(choiceKey('4', 4)).toBe(4);
+  });
+
+  it('a hint lasts its server length in milliseconds, and a few seconds when it has none', () => {
+    expect(hintMs(30, 10)).toBe(3000);
+    expect(hintMs(0, 10)).toBe(4000);
+    expect(hintMs(30, 0)).toBe(4000);
+  });
+});

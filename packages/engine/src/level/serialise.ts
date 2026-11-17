@@ -59,6 +59,8 @@ function ordered(doc: LevelDoc): unknown {
         ...(doc.limits.chassis && { chassis: doc.limits.chassis }),
         ...(doc.limits.modules && { modules: doc.limits.modules }),
         ...(doc.limits.starters && { starters: doc.limits.starters }),
+        ...(doc.limits.counts && { counts: doc.limits.counts }),
+        ...(doc.limits.designs !== undefined && { designs: doc.limits.designs }),
       },
     }),
     ...(doc.unitCap !== undefined && { unitCap: doc.unitCap }),
@@ -81,7 +83,7 @@ function ordered(doc: LevelDoc): unknown {
     victory: condition(doc.victory),
     defeat: condition(doc.defeat),
     triggers: doc.triggers,
-    strings: Object.fromEntries(Object.entries(doc.strings).map(([k, s]) => [k, { speaker: s.speaker, text: s.text }])),
+    strings: Object.fromEntries(Object.entries(doc.strings).map(([k, s]) => [k, s.portrait ? { speaker: s.speaker, text: s.text, portrait: s.portrait } : { speaker: s.speaker, text: s.text }])),
   };
 }
 

@@ -61,6 +61,8 @@ export class MusicPlayer {
   private tracks: Track[] = [];
   private context: MusicContext = 'menu';
   private current: Track | undefined;
+  /** A campaign's chosen track id; it plays instead of the context's tracks while it is one the server lists. */
+  private preferred: string | undefined;
   /** Every sounding voice; the last is the newest, the others are fading out. */
   private voices: Voice[] = [];
   private readonly saved = loadSaved();
@@ -161,11 +163,26 @@ export class MusicPlayer {
     this.playNext();
   }
 
+  /** Ids of the tracks the server lists (empty until loaded). */
+  get trackIds(): string[] {
+    return this.tracks.map((t) => t.file);
+  }
+
+  /** Plays the track with this id (a campaign's or level's music) in every context until cleared; an id the server does not list is ignored. */
+  prefer(id: string | undefined): void {
+    if (id === this.preferred) return;
+    this.preferred = id;
+    if (!this.tracks.length || this.current?.file === id || (!id && this.current?.tags.includes(this.context))) return;
+    if (id && !this.tracks.some((t) => t.file === id)) return;
+    this.playNext(true);
+  }
+
   setContext(context: MusicContext): void {
     this.nudge();
     if (context === this.context) return;
     this.context = context;
     if (!this.tracks.length) return;
+    if (this.preferredTrack()) return; // a campaign track plays whatever the context
     if (this.current?.tags.includes(context)) return; // it still fits: keep it
     this.playNext();
   }
@@ -183,7 +200,13 @@ export class MusicPlayer {
     this.start(voice);
   }
 
+  private preferredTrack(): Track | undefined {
+    return this.preferred ? this.tracks.find((t) => t.file === this.preferred) : undefined;
+  }
+
   private candidates(): Track[] {
+    const chosen = this.preferredTrack();
+    if (chosen) return [chosen];
     // Fall back to idle music if nothing carries the tag (e.g. no combat tracks).
     const fit = this.tracks.filter((t) => t.tags.includes(this.context));
     return fit.length ? fit : this.tracks.filter((t) => t.tags.includes('idle'));

@@ -15,7 +15,7 @@ import { inSight, viewersOf } from '../game/vision';
 import type { Simulation } from '../game/simulation';
 import type { LevelBuild } from '../level/build';
 import type { LevelDoc } from '../level/types';
-import { CUE_LIMITS, type Cue, type SceneMode } from './cues';
+import { CUE_EFFECTS, CUE_LIMITS, CUE_SOUNDS, type Cue, type SceneMode } from './cues';
 import { MISSION_API, MissionEvent, missionHostFor, MISSION_CONSTANTS, type MissionCalls } from './host';
 import { levelNames, OBJECTIVE_STATES, readMissionScript, type MissionNames, type MissionScript, type ObjectiveState, type TriggerMeta } from './script';
 
@@ -48,6 +48,8 @@ export const MISSION_LIMITS = {
   /** Points of interest shown at once, and how often they are checked against what the player sees. */
   pois: 16,
   poiInterval: 5,
+  /** Highlights and arrows on the map at once. */
+  overlays: 8,
   /** Produced and Damaged events raised in one step (each), objective-done events waiting, and choices waiting. */
   eventsPerStep: 16,
   doneQueue: 16,
@@ -132,6 +134,8 @@ export class MissionDirector implements MissionCalls {
   skipping = false;
   /** Points of interest on the map now (tile coordinates of the centre). `revision` is bumped when the list changes, so a server resends `missionState`. */
   readonly pois: { id: number; x: number; y: number }[] = [];
+  /** Highlighted regions and arrows on units now. A region has its tile rectangle; an arrow has `unit` (the entity index the client knows it by) and, for a fixed arrow (dev tool), a spot. `revision` is bumped when the list changes. */
+  readonly overlays: { id: number; kind: 'region' | 'arrow'; x: number; y: number; w: number; h: number; unit: number; handle: number }[] = [];
   /** Whether the match has fog of war; the server keeps it current. With no fog nothing is hidden, so a point of interest is never "seen" and stays until cleared. */
   fog: boolean;
 
@@ -175,6 +179,9 @@ export class MissionDirector implements MissionCalls {
   private lastSay: { cue: Extract<Cue, { kind: 'say' }>; end: number } | undefined;
   private lastCamera: Extract<Cue, { kind: 'camera' }> | undefined;
   private fadeBlack = false;
+  /** The choice prompt on screen (a joining client gets it again) and the owners whose pod landing was already raised. */
+  private pendingChoice: Extract<Cue, { kind: 'choice' }> | undefined;
+  private readonly landedSeen: number[] = [];
   // The event being raised, for `accept`.
   private f0 = 0;
   private f1 = 0;
@@ -311,10 +318,12 @@ export class MissionDirector implements MissionCalls {
       this.scanRegions(tick);
       this.raiseDeaths();
       this.raiseBuilt();
+      this.raiseLanded();
       this.raiseProduced();
       this.raiseDamaged();
       if (tick % MISSION_LIMITS.heldInterval === 0) this.checkHeld();
       if (this.pois.length && tick % MISSION_LIMITS.poiInterval === 0) this.checkPois();
+      if (this.overlays.length && tick % MISSION_LIMITS.poiInterval === 0) this.checkOverlays();
       if (this.patrols.length && tick % MISSION_LIMITS.patrolInterval === 0) this.stepPatrols();
     }
     this.raiseQueued();
@@ -346,6 +355,10 @@ export class MissionDirector implements MissionCalls {
     if (!this.program?.byEvent[MissionEvent.PlayerChoice] || !Number.isInteger(n) || n < 1 || n > 99 || this.choiceQueue.length >= MISSION_LIMITS.choices) return false;
     this.choiceQueue.push(n);
     this.note(`the player chose ${n}`);
+    if (this.pendingChoice) {
+      this.pendingChoice = undefined;
+      this.cues.push({ kind: 'choice', id: ++this.cueSeq, ticks: 0, prompt: '', options: [] });
+    }
     return true;
   }
 
@@ -377,7 +390,10 @@ export class MissionDirector implements MissionCalls {
         ok = (s[0] < 0 || s[0] === this.f0) && (s[1] < 0 || s[1] === this.f1) && (s[2] < 0 || s[2] === this.f2);
         break;
       case MissionEvent.Built:
-        ok = (s[0] < 0 || s[0] === this.f1) && (s[1] < 0 || s[1] === this.f2);
+        ok = (s[0] < 0 || s[0] === this.f1) && (s[1] < 0 || s[1] === this.f2) && (s[2] !== 0 || this.f3 === 0);
+        break;
+      case MissionEvent.Landed:
+        ok = s[0] < 0 || s[0] === this.f0;
         break;
       case MissionEvent.Produced:
         ok = (s[0] < 0 || s[0] === this.f1) && (s[1] < 0 || s[1] === this.f2);
@@ -503,12 +519,29 @@ export class MissionDirector implements MissionCalls {
 
   private raiseBuilt(): void {
     const b = this.sim.finishedSites;
-    if (!this.program!.byEvent[MissionEvent.Built]) return;
+    const starter = this.sim.starterSites;
+    if (!this.program!.byEvent[MissionEvent.Built]) {
+      if (starter.size) for (let i = 0; i < b.length; i += 3) starter.delete(b[i]);
+      return;
+    }
     for (let i = 0; i < b.length; i += 3) {
+      this.f3 = starter.delete(b[i]) ? 1 : 0;
       const slot = this.slotOf.get(b[i + 1]) ?? -1;
       this.f1 = this.classIndex.get(this.sim.blueprints.get(b[i + 2])?.name ?? '') ?? -2;
       this.f2 = slot;
       this.raiseEvent(MissionEvent.Built, slot, 0, 0, 0);
+    }
+  }
+
+  /** Raises Landed once for each drop whose pod has come down. */
+  private raiseLanded(): void {
+    if (!this.sim.drops.length || !this.program!.byEvent[MissionEvent.Landed]) return;
+    for (const plan of this.sim.drops) {
+      if (!plan.landed || this.landedSeen.includes(plan.owner) || this.landedSeen.length >= MISSION_LIMITS.eventsPerStep * 4) continue;
+      this.landedSeen.push(plan.owner);
+      const slot = this.slotOf.get(plan.owner) ?? -1;
+      this.f0 = slot;
+      this.raiseEvent(MissionEvent.Landed, slot, 0, 0, 0);
     }
   }
 
@@ -995,6 +1028,47 @@ export class MissionDirector implements MissionCalls {
     return this.block(length);
   }
 
+  hint(str: number, ticks: number): number {
+    const key = this.names.strings[str];
+    const line = key === undefined ? undefined : this.doc.strings[key];
+    if (!line) {
+      this.note(`hint: no string number ${str}`);
+      return 0;
+    }
+    const text = line.text.slice(0, CUE_LIMITS.textLength);
+    this.note(`hint: ${text}`);
+    this.cue({ kind: 'hint', id: ++this.cueSeq, ticks: ticks > 0 ? this.cueTicks(ticks) : Math.min(CUE_LIMITS.ticks, 50 + Math.ceil(text.length * 0.7)), text });
+    return 1;
+  }
+
+  choice(prompt: number, list: readonly number[]): number {
+    const text = (n: number): string | undefined => {
+      const key = this.names.strings[n];
+      return key === undefined ? undefined : this.doc.strings[key]?.text;
+    };
+    const asked = text(prompt);
+    const options: string[] = [];
+    for (const n of list) {
+      const t = text(n);
+      if (t === undefined) {
+        this.note(`choice: no string number ${n}`);
+        return 0;
+      }
+      options.push(t.slice(0, CUE_LIMITS.choiceLabelLength));
+    }
+    if (asked === undefined || options.length < 2 || options.length > CUE_LIMITS.choiceOptions) {
+      this.note('choice: needs a prompt string and two to four option strings');
+      return 0;
+    }
+    // A prompt is a question to the player: it is shown even while a scene is being skipped, but the cue cap still holds.
+    if (this.cuesMade++ >= CUE_LIMITS.perTick) return 0;
+    const cue: Extract<Cue, { kind: 'choice' }> = { kind: 'choice', id: ++this.cueSeq, ticks: 0, prompt: asked.slice(0, CUE_LIMITS.textLength), options };
+    this.pendingChoice = cue;
+    this.cues.push(cue);
+    this.note(`choice: ${cue.prompt} (${options.join(' / ')})`);
+    return 1;
+  }
+
   // --- later world and unit calls ------------------------------------------------------------------
 
   /** Takes one of the step's heavy-call allowances; false (and one note a step) when they are used up. */
@@ -1244,6 +1318,111 @@ export class MissionDirector implements MissionCalls {
     return this.pois.some((q) => q.id === id) ? 1 : 0;
   }
 
+  // --- overlays and effect cues ---------------------------------------------------------------------
+
+  private overlaySeq = 0;
+
+  private addOverlay(o: { kind: 'region' | 'arrow'; x: number; y: number; w: number; h: number; unit: number; handle: number }): number {
+    if (this.overlays.length >= MISSION_LIMITS.overlays) {
+      this.note(`overlay: too many overlays (${MISSION_LIMITS.overlays})`);
+      return 0;
+    }
+    const id = ++this.overlaySeq;
+    this.overlays.push({ id, ...o });
+    this.revision++;
+    this.note(`overlay ${id} shown`);
+    return id;
+  }
+
+  highlight(region: number): number {
+    const r = this.doc.regions[region];
+    if (!r) {
+      this.note(`highlight: no region number ${region}`);
+      return 0;
+    }
+    return this.addOverlay({ kind: 'region', x: r.x, y: r.y, w: r.w, h: r.h, unit: -1, handle: -1 });
+  }
+
+  arrow(obj: number): number {
+    const e = this.entityOf(obj);
+    if (e < 0) {
+      this.note(`arrow: no live object number ${obj}`);
+      return 0;
+    }
+    return this.addOverlay({ kind: 'arrow', x: 0, y: 0, w: 0, h: 0, unit: e, handle: this.sim.world.handle(e) });
+  }
+
+  /** A region highlight (dev tool) or fixed arrow at a spot, in tile coordinates. */
+  addOverlayAt(kind: 'region' | 'arrow', x: number, y: number): number {
+    return kind === 'region' ? this.addOverlay({ kind, x: Math.floor(x) - 3, y: Math.floor(y) - 3, w: 6, h: 6, unit: -1, handle: -1 }) : this.addOverlay({ kind, x, y, w: 0, h: 0, unit: -1, handle: -1 });
+  }
+
+  clearOverlay(id: number): number {
+    const before = this.overlays.length;
+    if (id === -1) this.overlays.length = 0;
+    else {
+      const i = this.overlays.findIndex((q) => q.id === id);
+      if (i >= 0) this.overlays.splice(i, 1);
+    }
+    const n = before - this.overlays.length;
+    if (n) {
+      this.revision++;
+      this.note(id === -1 ? `${n} overlay${n === 1 ? '' : 's'} cleared` : `overlay ${id} cleared`);
+    }
+    return n;
+  }
+
+  /** An arrow on a unit that is gone goes with it. */
+  private checkOverlays(): void {
+    let changed = false;
+    for (let i = this.overlays.length - 1; i >= 0; i--) {
+      const o = this.overlays[i];
+      if (o.kind === 'arrow' && o.handle >= 0 && this.sim.world.resolve(o.handle) < 0) {
+        this.overlays.splice(i, 1);
+        changed = true;
+      }
+    }
+    if (changed) this.revision++;
+  }
+
+  effect(kind: number, marker: number, size: number): number {
+    const m = this.marker(marker);
+    const effect = CUE_EFFECTS[kind];
+    if (!m || !effect) {
+      this.note(`effect: ${!effect ? `no effect number ${kind}` : `no marker number ${marker}`}`);
+      return 0;
+    }
+    this.cue({ kind: 'effect', id: ++this.cueSeq, ticks: 0, effect, x: m.x + 0.5, y: m.y + 0.5, size: size > 0 ? Math.min(CUE_LIMITS.effectSizeMax, size) : 3 });
+    return 1;
+  }
+
+  sound(which: number): number {
+    const tag = CUE_SOUNDS[which];
+    if (!tag) {
+      this.note(`sound: no sound number ${which}`);
+      return 0;
+    }
+    this.cue({ kind: 'sound', id: ++this.cueSeq, ticks: 0, tag });
+    return 1;
+  }
+
+  /** `str` of -1 gives the usual music back. */
+  music(str: number): number {
+    const key = str < 0 ? '' : this.names.strings[str];
+    const track = key === undefined ? undefined : str < 0 ? '' : (this.doc.strings[key]?.text ?? '').slice(0, CUE_LIMITS.trackLength);
+    if (track === undefined) {
+      this.note(`music: no string number ${str}`);
+      return 0;
+    }
+    this.cue({ kind: 'music', id: ++this.cueSeq, ticks: 0, track });
+    return 1;
+  }
+
+  /** A cue from the dev tools (not counted against the script's per-tick cap); its id is replaced. */
+  devCue(c: Cue): void {
+    this.cues.push({ ...c, id: ++this.cueSeq });
+  }
+
   /** The tile of every point of interest in view of the player's side (its team too) now? Those are removed for good. */
   private checkPois(): void {
     if (!this.fog) return;
@@ -1275,6 +1454,7 @@ export class MissionDirector implements MissionCalls {
   /** What a client joining mid-scene needs to see what a client that watched from the start sees now (the line on show with its remaining ticks, the camera as already moved, the black screen). */
   activeCues(): Cue[] {
     const out: Cue[] = [];
+    if (this.pendingChoice) out.push(this.pendingChoice);
     if (!this.scene || this.skipping) return out;
     if (this.lastCamera) out.push({ ...this.lastCamera, ticks: 0 });
     if (this.fadeBlack) out.push({ kind: 'fade', id: this.cueSeq, ticks: 0, to: 1 });

@@ -222,3 +222,6 @@
 .le-camp-name small { color: var(--muted); }
 .le-modal > .le-brief-edit { width: min(640px, 94%); max-height: 90%; overflow-y: auto; box-sizing: border-box; }
 .le-bp-preview { max-height: 200px; }
+/* The read-only variables above a single trigger in the Triggers editor. */
+.le-trig-editor .cm-line.le-prelude { background: rgba(255, 255, 255, 0.05); opacity: 0.7; font-style: italic; }
+.le-trig-bar [data-scope]:disabled { opacity: 0.5; }

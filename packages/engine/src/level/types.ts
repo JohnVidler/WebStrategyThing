@@ -157,6 +157,10 @@ export interface LevelLimits {
   modules?: string[];
   /** Names of starter classes the player begins with. */
   starters?: string[];
+  /** Most of a part (by id) one design may carry; 0 forbids it. */
+  counts?: Record<string, number>;
+  /** Most designs of the player's own at a time. */
+  designs?: number;
 }
 
 /** Weather limits, as in the v1 file's `climate` (see `campaigns/README.md`). */
@@ -188,6 +192,8 @@ export type LevelCondition =
 export interface LevelString {
   speaker: string;
   text: string;
+  /** Optional portrait id for the speaker (letters, digits, `_`, `.`, `-`; up to 40). Stored for the dialogue box; the game does not draw it yet. */
+  portrait?: string;
 }
 
 export interface LevelDoc {

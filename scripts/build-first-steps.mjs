@@ -38,6 +38,7 @@ doc.regions = [
 doc.markers = [
   { name: 'Drop', x: 6, y: 6 },
   { name: 'Home_Field', x: 15, y: 13 },
+  { name: 'East_Field', x: 32, y: 13 },
   { name: 'Drone_Camp', x: 39, y: 37 },
 ];
 doc.paths = [];
@@ -58,16 +59,17 @@ doc.defeat = { type: 'eliminate' };
 doc.strings = {
   welcome: { speaker: 'Instructor', text: 'Welcome to the range, Commander. This is your drop site: the headquarters will come down right here.' },
   fields: { speaker: 'Instructor', text: 'Those glittering fields are matter. Send your harvesters to them, and keep the silos filling.' },
+  probe: { speaker: 'Instructor', text: 'Training drones are launching a probe at your drop site. Get some guns up!' },
   done: { speaker: 'Instructor', text: 'The range is clear. Well done, Commander: you gathered, built and fought, all in one session.' },
 };
 
-const script = `// First Steps: an opening scene, three objectives and a drone probe. The level is won by the last trigger.
-on(Start, () => {
+const script = `// First Steps: an opening scene once the pod has landed, three objectives and a drone probe. The level is won by the last trigger.
+on(Landed, { faction: F_YOU }, () => {
   cutscene();
   camera(MK_DROP, 140, 20);
   say(S_WELCOME);
-  camera(MK_HOME_FIELD, 100, 40);
-  poi(MK_HOME_FIELD);
+  camera(MK_EAST_FIELD, 100, 40);
+  poi(MK_EAST_FIELD);
   say(S_FIELDS);
   endCutscene();
   objective(O_HARVEST, SHOWN);
@@ -81,26 +83,15 @@ on(Held, { faction: F_YOU, what: MATTER, atLeast: 1200 }, () => {
   objective(O_HARVEST, DONE);
 });
 
-// Objective 2: a structure of your own. The starter base the Builder raises on landing also fires Built, so this
-// listens for the classes that base never contains (a silo or a factory). The drones send a probe twenty seconds later.
-let built = 0;
-on(Built, { faction: F_YOU, class: C_RESOURCE_SILO }, () => {
-  if (built === 0) {
-    built = 1;
-    objective(O_BUILD, DONE);
-    after(200, 1);
-  }
-});
-
-on(Built, { faction: F_YOU, class: C_LIGHT_FACTORY }, () => {
-  if (built === 0) {
-    built = 1;
-    objective(O_BUILD, DONE);
-    after(200, 1);
-  }
+// Objective 2: a structure of your own. starter: 0 leaves out the starting base the pod's Builder raises. The drones
+// send a probe twenty seconds later.
+on(Built, { faction: F_YOU, starter: 0 }, () => {
+  objective(O_BUILD, DONE);
+  after(200, 1);
 });
 
 on(Timer, { ids: [1] }, () => {
+  hint(S_PROBE);
   order(U_PROBE, ATTACK, MK_DROP);
 });
 
@@ -122,10 +113,9 @@ const first = doc.meta.briefing.objectives;
 doc.triggers = writeMissionScript({
   script,
   triggers: [
-    { name: 'intro', enabled: true, once: true },
+    { name: 'landed', enabled: true, once: true },
     { name: 'harvested', enabled: true, once: true },
-    { name: 'built_silo', enabled: true, once: false },
-    { name: 'built_factory', enabled: true, once: false },
+    { name: 'built', enabled: true, once: true },
     { name: 'probe', enabled: true, once: true },
     { name: 'drones_down', enabled: true, once: false },
   ],

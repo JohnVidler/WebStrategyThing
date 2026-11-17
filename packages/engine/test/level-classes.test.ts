@@ -120,3 +120,30 @@ describe('locks and saved designs', () => {
     expect(sim.retireClass(1, id('Free'), true).retired).toBe(true);
   });
 });
+
+describe('part count caps and the design cap', () => {
+  it('parse, validate and round trip through the serialiser', async () => {
+    const { serialiseLevel } = await import('../src');
+    const parsed = parseLevel({
+      format: 'wst-level', version: 2, meta: { name: 'Caps' }, terrain: { rows },
+      factions: [{ slot: 1, name: 'You', kind: 'player', start: { type: 'none' } }],
+      limits: { counts: { 'gun.light': 2, 'nope.x': 1, 'cpu.basic': -1 }, designs: 3.7 },
+    });
+    expect(parsed.doc!.limits).toEqual({ counts: { 'gun.light': 2 }, designs: 3 });
+    expect(parsed.warnings.length).toBeGreaterThan(0);
+    expect(parseLevel(JSON.parse(serialiseLevel(parsed.doc!))).doc!.limits).toEqual({ counts: { 'gun.light': 2 }, designs: 3 });
+  });
+
+  it('are enforced in define: too many of a part, too many designs; level and starter classes are exempt', () => {
+    const { sim } = createLevelMatch(doc({ limits: { counts: { 'gun.light': 1 }, designs: 2 } }));
+    expect(() => sim.blueprints.define(1, 'Twin', [...LIGHT, 'gun.light'])).toThrow(/at most 1 .* per design/);
+    const a = sim.blueprints.define(1, 'A', LIGHT);
+    const b = sim.blueprints.define(1, 'B', LIGHT);
+    expect(() => sim.blueprints.define(1, 'C', LIGHT)).toThrow(/at most 2 designs/);
+    expect(sim.blueprints.define(1, 'B', LIGHT).name).toBe('B'); // replacing a name does not count twice
+    a.retired = true;
+    b.retired = true;
+    expect(sim.blueprints.define(1, 'C', LIGHT).name).toBe('C');
+    expect(sim.blueprints.define(2, 'Theirs', ['chassis.medium', 'cpu.basic', 'motor.small', 'gun.light', 'gun.light']).owner).toBe(2);
+  });
+});

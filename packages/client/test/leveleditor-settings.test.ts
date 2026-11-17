@@ -197,3 +197,27 @@ describe('victory and defeat presets', () => {
     expect(settingsWarnings(setRange(doc, 'light', 40, 40)).some((w) => w.includes('held at 40'))).toBe(true);
   });
 });
+
+describe('weather preview', () => {
+  it('forces the chosen sky and light on a client state only, and holds light to the daylight range', async () => {
+    const { applyPreview, previewDaylight, NO_PREVIEW } = await import('../src/leveleditor/weatherPreview');
+    const { ClientState } = await import('../src/state');
+    const { Sky } = await import('@wst/engine');
+    const { newLevel } = await import('../src/leveleditor/doc');
+    const { setRange } = await import('../src/leveleditor/levelSettings');
+    const doc = newLevel(40, 40);
+    const state = new ClientState();
+    expect(applyPreview(state, doc, { sky: 'storm', light: 'night' }, false)).toEqual({ skipped: false });
+    expect(state.devSky).toBe(Sky.Storm);
+    expect(state.daylight).toBe(0);
+    // Reduce motion: light only, the sky stays clear.
+    applyPreview(state, doc, { sky: 'rain', light: 'dusk' }, true);
+    expect(state.devSky).not.toBe(Sky.Rain);
+    expect(state.daylight).toBe(30);
+    applyPreview(state, doc, NO_PREVIEW, false);
+    expect(state.daylight).toBe(100);
+    expect(previewDaylight(setRange(doc, 'light', 20, 60), 'night')).toBe(20);
+    expect(previewDaylight(setRange(doc, 'light', 20, 60), 'day')).toBe(60);
+    expect(doc.climate).toBeUndefined(); // nothing is saved in the level
+  });
+});

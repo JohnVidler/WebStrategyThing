@@ -1,5 +1,6 @@
 import { LEVEL_CAPS, MAX_UNITS_PER_PLAYER, type LevelDoc } from '@wst/engine';
 import { esc } from './pageKit';
+import { PREVIEW_LIGHTS, type SkyPreview } from './weatherPreview';
 import {
   CONDITION_TYPES,
   DAY_SECONDS,
@@ -42,6 +43,8 @@ export interface SettingsHost {
   doc(): LevelDoc;
   commit(doc: LevelDoc): void;
   say(text: string): void;
+  /** The map's weather preview (client side only, never saved); absent where there is no map to show it on. */
+  skyPreview?: { get(): SkyPreview; set(p: SkyPreview): void };
 }
 
 const RANGES: readonly { key: RangeKey; title: string; hint: string }[] = [
@@ -76,7 +79,7 @@ function conditionBlock(doc: LevelDoc, key: ConditionKey): string {
     <p class="muted">${esc(info[key])}</p></div>`;
 }
 
-export function settingsHtml(doc: LevelDoc): string {
+export function settingsHtml(doc: LevelDoc, preview?: SkyPreview): string {
   const natural = isNaturalSky(doc);
   const weights = skyWeights(doc);
   const startTime = startTimeOf(doc);
@@ -97,6 +100,10 @@ export function settingsHtml(doc: LevelDoc): string {
         return `<div class="le-row le-range" title="${esc(r.hint)}"><span class="le-rlabel">${r.title}</span>${dual(r.key, lo, hi, natural)}</div>`;
       })
       .join('')}
+    ${preview ? `<div class="le-row" title="Shows a sky and a time of day on the Map tab so you can see how the level will look. Only the editor's map changes: nothing is saved in the level."><span class="le-rlabel">Preview on the map</span>
+      <select id="le-pv-sky" aria-label="Preview sky"><option value="">No sky</option>${SKIES.map((k) => `<option value="${k.id}"${preview.sky === k.id ? ' selected' : ''}>${esc(k.label)}</option>`).join('')}</select>
+      <select id="le-pv-light" aria-label="Preview light">${PREVIEW_LIGHTS.map((l) => `<option value="${l.id}"${preview.light === l.id ? ' selected' : ''}>${esc(l.label)}</option>`).join('')}</select>
+      <span class="muted">Shown on the Map tab. With Reduce motion on, only the light is shown.</span></div>` : ''}
     <h4>Time of day and light</h4>
     <div class="le-row" title="Where in the day and night the level starts: the sun rises at 0, is highest at 42, sets at 84 and it is night until ${DAY_SECONDS}"><span class="le-rlabel">Starts at</span>
       <input type="range" id="le-time" min="0" max="${DAY_SECONDS - 1}" step="1" value="${startTime}" /><output id="le-time-out">${esc(timeWord(startTime))} (${startTime} s)</output>
@@ -127,6 +134,14 @@ export function wireSettings(root: HTMLElement, h: SettingsHost, redraw: () => v
   const all = <T extends HTMLElement>(sel: string): T[] => [...root.querySelectorAll<T>(sel)];
   const num = (el: HTMLInputElement, fallback: number): number => (el.value.trim() === '' || !Number.isFinite(Number(el.value)) ? fallback : Number(el.value));
 
+  const pvSky = get<HTMLSelectElement>('#le-pv-sky');
+  const pvLight = get<HTMLSelectElement>('#le-pv-light');
+  if (pvSky && pvLight && h.skyPreview) {
+    const sp = h.skyPreview;
+    const set = (): void => sp.set({ sky: pvSky.value, light: pvLight.value as SkyPreview['light'] });
+    pvSky.onchange = set;
+    pvLight.onchange = set;
+  }
   get<HTMLInputElement>('#le-natural')!.onchange = (ev) => commit(setNaturalSky(h.doc(), (ev.target as HTMLInputElement).checked));
   for (const b of all<HTMLInputElement>('[data-sky]')) {
     b.oninput = () => {

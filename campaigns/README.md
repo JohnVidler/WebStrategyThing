@@ -19,6 +19,11 @@ campaigns/
 | `summary` | One line under the name in the list |
 | `story` | Paragraphs shown on the campaign's own page |
 | `maps` | Map ids **in play order**. Levels are unlocked one after another; a missing map file is skipped with a warning |
+| `epilogue` | Optional. Up to 20 paragraphs (2000 characters each) shown on the end-of-campaign screen after the last level is won |
+| `music` | Optional. A music track id (the file name the server lists at `/api/v1/music`); plays on the campaign's screens and levels. An id the server does not list is ignored |
+| `levels` | Optional. `{ "<level id>": { "image": "cover.png", "music": "track.mp3" } }`: a briefing picture and music for one level (the level's music wins over the campaign's) |
+
+**Briefing images** are plain files in `campaigns/<campaign-id>/images/` (png, jpg or webp, at most 3 MB, no sub-folders; names use letters, digits, space, `_`, `-` and `.`). The server serves them at `/api/v1/campaigns/<id>/images/<name>` and nothing outside that folder; a name that is not a plain file name is dropped when the campaign is read. They show above the briefing text and in the editor's briefing preview. A missing file just shows no picture. All of these fields can be set in the level editor's campaign pane.
 
 ## maps/<map-id>.json
 
@@ -30,6 +35,7 @@ Each level is one **level document** (`"format": "wst-level"`, `"version": 2`): 
 | `terrain` | `width`, `height` and `rows`: one string per row, `0` open ground, `1`-`9` rock height, `a`-`i` water, lava and voids. Nothing is forced open |
 | `features`, `objects` | Steam vents and scenery; resource fields (`type: "field"`, tile and amount); units and buildings of any faction (`type: "unit"`, owner slot, class, tile) |
 | `factions` | Slot, name, `kind` (`player`, `bot`, `scripted`, `neutral`), team, starting matter and `start` (`drop`, `base` or `none`). The player's `drop` start is where the pod lands; each `bot` faction is run by the computer AI, and its `bot.home` tile tells the AI where its base is |
+| `limits` (campaign.json) | Optional part limits for every level of the campaign, same shape as a level's `limits` (see the format document); a level's own `limits` override them key by key |
 | `climate` | Optional limits on the sky: `skies` (`dry`, `rain`, `storm`, `heat`, `dust`, `mist`), `spellSeconds`, `windMin` / `windMax`, `solarMin` / `solarMax`; see the format document |
 | `victory` | `{ "type": "eliminate" }` is the only rule the server plays so far: the player wins when every `bot` and `scripted` faction that started with forces has none left (neutral factions never count), and loses when they have none themselves |
 | `triggers` | Reserved for the mission scripts: kept as written, never sent to the client, not run yet |

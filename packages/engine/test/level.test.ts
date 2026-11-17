@@ -128,6 +128,19 @@ describe('level limits', () => {
     refused({ ...good, factions: 'many' });
   });
 
+  it('keeps an optional portrait id on a string and drops a bad one with a warning', () => {
+    const base = JSON.parse(serialiseLevel(sampleDoc()));
+    base.strings = { a: { speaker: 'Ana', text: 'Hi', portrait: 'ana.happy' }, b: { speaker: 'Bo', text: 'Yo' }, c: { speaker: 'Cy', text: 'Hey', portrait: 'no spaces!' } };
+    const r = parseLevel(base);
+    expect(r.doc!.strings.a.portrait).toBe('ana.happy');
+    expect(r.doc!.strings.b).toEqual({ speaker: 'Bo', text: 'Yo' });
+    expect(r.doc!.strings.c.portrait).toBeUndefined();
+    expect(r.warnings.some((w) => w.includes('portrait'))).toBe(true);
+    const again = JSON.parse(serialiseLevel(r.doc!));
+    expect(again.strings.a).toEqual({ speaker: 'Ana', text: 'Hi', portrait: 'ana.happy' });
+    expect('portrait' in again.strings.b).toBe(false);
+  });
+
   it('trims oversized lists and strings', () => {
     const json = JSON.parse(JSON.stringify(sampleDoc()));
     json.objects = Array.from({ length: LEVEL_CAPS.objects + 500 }, (_, i) => ({ type: 'field', x: i % 40, y: (i >> 3) % 32, amount: 5 }));

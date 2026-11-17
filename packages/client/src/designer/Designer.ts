@@ -6,7 +6,7 @@ import { isShown, setShown } from '../transition';
 import { CodeTab } from './CodeTab';
 import { ClassLibrary } from './ClassLibrary';
 import { DesignTab } from './DesignTab';
-import { LOCK_BADGE, partAllowed, ProgramHistory, type DesignerActions, type DesignerModel } from './shared';
+import { capProblem, LOCK_BADGE, partAllowed, ProgramHistory, type DesignerActions, type DesignerModel } from './shared';
 
 type TabName = 'design' | 'code';
 const TAB_KEY = 'wst-designer-tab';
@@ -428,6 +428,11 @@ export class Designer implements DesignerModel {
       return;
     }
     const name = this.draftName.trim() || 'Unnamed';
+    const capped = capProblem(this.state, name, this.draft);
+    if (capped) {
+      this.showResult(`${capped}.`, false);
+      return;
+    }
     this.awaiting = { name, source, draft: this.codeTab.draft() };
     this.actions.defineClass(name, [...this.draft]);
     this.showResult(`Creating ${name}…`, true);

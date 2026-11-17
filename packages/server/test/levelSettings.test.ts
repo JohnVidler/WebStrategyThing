@@ -173,3 +173,10 @@ describe('defeat presets', () => {
     expect(r.over()?.winner).toBe(2);
   });
 });
+
+describe('faction colours', () => {
+  it('reach the client in the welcome by owner id', () => {
+    const r = play({ factions: [{ slot: 1, name: 'You', kind: 'player', colour: 0x112233, start: { type: 'base', x: 12, y: 12 }, matter: 500 }, { slot: 2, name: 'Garrison', kind: 'scripted', colour: 0xaabbcc, start: { type: 'none' } }] });
+    expect(r.socket.messages.find((m) => m.t === 'welcome')?.colours).toEqual({ 1: 0x112233, 2: 0xaabbcc });
+  });
+});

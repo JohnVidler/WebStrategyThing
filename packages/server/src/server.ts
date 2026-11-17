@@ -5,7 +5,7 @@ import { mapById, parseClientMessage, parseBotLevel, parseGameMode, parseScenari
 import { WebSocketServer, type WebSocket } from 'ws';
 import { Match } from './match';
 import { traffic } from './traffic';
-import { campaignLevel, campaignMap, refreshCampaigns } from './campaign';
+import { campaignLevel, campaignMap, refreshCampaigns, sendCampaignImage } from './campaign';
 import { devToolsEnabled } from './devTools';
 import { handleDevLevels } from './devLevels';
 import { handleDevTestLevels, parseTestOptions, startAtMarker, TEST_CAMPAIGN, testLevel } from './devTestLevels';
@@ -138,6 +138,17 @@ const http = createServer((req, res) => {
         res.end(JSON.stringify(info));
       })
       .catch(() => failed(res));
+    return;
+  }
+  const image = (req.method === 'GET' || req.method === 'HEAD') && path.startsWith(`${CAMPAIGNS_PATH}/`) ? /^\/([^/]+)\/images\/([^/]+)$/.exec(path.slice(CAMPAIGNS_PATH.length)) : null;
+  if (image) {
+    let name = '';
+    try {
+      name = decodeURIComponent(image[2]);
+    } catch {
+      // malformed escape: falls through to 404
+    }
+    void sendCampaignImage(req, res, image[1], name).catch(() => failed(res));
     return;
   }
   if ((req.method === 'GET' || req.method === 'HEAD') && path === SOUND_PATH) {

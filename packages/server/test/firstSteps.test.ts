@@ -32,13 +32,18 @@ function play() {
   const states = (): string => d.objectives.map((o) => `${o.key}:${o.state}`).join(' ');
   const owned = (owner: number): number[] => sim.unit.dense.filter((e) => sim.unit.f.owner[e] === owner);
   const world = (): string => sim.unit.dense.map((e) => `${e}:${sim.unit.f.owner[e]}:${Math.round(sim.pos.f.x[e])},${Math.round(sim.pos.f.y[e])}:${sim.health.f.hp[e]}`).join('|');
+  /** The opening scene starts when the drop pod has landed (about tick 30), not on the first step. */
+  const waitForScene = (): void => {
+    for (let i = 0; i < 100 && !d.scene; i++) run(1);
+    expect(d.scene).toBeDefined();
+  };
   /** Runs until the opening scene is over (it ends well inside a minute of scene time). */
   const runScene = (): void => {
-    if (!d.scene) run(2); // the scene starts on the mission's first step
+    waitForScene();
     for (let i = 0; i < 1500 && d.scene; i++) run(1);
     expect(d.scene).toBeUndefined();
   };
-  return { doc, room, sim, d, run, runScene, states, owned, world, drones: 2 };
+  return { doc, room, sim, d, run, runScene, waitForScene, states, owned, world, drones: 2 };
 }
 
 describe('First Steps (level file)', () => {
@@ -48,8 +53,8 @@ describe('First Steps (level file)', () => {
     expect(doc.factions[0].start).toEqual({ type: 'drop', x: 6, y: 6 });
     expect(doc.factions[1].name).toBe('Training Drones');
     expect(doc.regions.map((r) => r.name)).toEqual(['Home_Fields', 'East_Fields', 'Drone_Camp']);
-    expect(doc.markers.map((m) => m.name)).toEqual(['Drop', 'Home_Field', 'Drone_Camp']);
-    expect(Object.keys(doc.strings).sort()).toEqual(['done', 'fields', 'welcome']);
+    expect(doc.markers.map((m) => m.name)).toEqual(['Drop', 'Home_Field', 'East_Field', 'Drone_Camp']);
+    expect(Object.keys(doc.strings).sort()).toEqual(['done', 'fields', 'probe', 'welcome']);
     expect(doc.victory.type).toBe('script');
     expect(room.build.named.has('Probe')).toBe(true);
     // The drones belong to the level's own class, which the player never gets.
@@ -70,7 +75,11 @@ describe('First Steps (level file)', () => {
 
   it('the opening scene runs, pauses the world, ends, and shows the three objectives, with a ping on the first field', () => {
     const t = play();
-    t.run(2);
+    t.run(5);
+    expect(t.d.scene).toBeUndefined(); // the pod is still coming down: nothing is frozen mid-air
+    expect(t.states()).toBe('harvest:hidden build:hidden destroy:hidden');
+    t.waitForScene();
+    expect(t.sim.drops[0].landed).toBe(true);
     expect(t.d.scene).toBe('paused');
     expect(t.d.scenePaused).toBe(true);
     expect(t.states()).toBe('harvest:hidden build:hidden destroy:hidden');
@@ -84,7 +93,10 @@ describe('First Steps (level file)', () => {
     expect(lines.map((c) => (c as { speaker: string }).speaker)).toEqual(['Instructor', 'Instructor']);
     expect(t.states()).toBe('harvest:shown build:shown destroy:shown');
     expect(t.d.pois).toHaveLength(1);
-    t.run(5);
+    // The ping is on the east field, out of sight of the landing site, so it is still there once the scene is over.
+    expect(t.d.pois[0].x).toBe(32.5);
+    t.run(60);
+    expect(t.d.pois).toHaveLength(1);
     expect(t.sim.tick).toBeGreaterThan(tick); // the world moves again
   });
 
@@ -93,7 +105,7 @@ describe('First Steps (level file)', () => {
     watched.runScene();
     watched.run(40);
     const skipped = play();
-    skipped.run(3);
+    skipped.waitForScene();
     expect(skipped.d.skipScene()).toBe(true);
     skipped.runScene();
     skipped.run(40);
@@ -123,8 +135,9 @@ describe('First Steps (level file)', () => {
     devFinishSites(sim, 1);
     t.run(3);
     expect(t.states()).toBe('harvest:done build:done destroy:shown');
-    // The timer then sends the probe at the player's drop site.
+    // The timer then warns with a hint (outside any scene) and sends the probe at the player's drop site.
     t.run(260);
+    expect(d.cues.filter((c) => c.kind === 'hint')).toHaveLength(1);
     const after = Math.hypot(sim.pos.f.x[probe] - 6 * TILE, sim.pos.f.y[probe] - 6 * TILE);
     expect(after).toBeLessThan(before - TILE); // it is on its way
     // Destroy: every drone, turret and unit goes; a closing line, then the level is won.

@@ -677,6 +677,28 @@ describe('points of interest in a campaign match', () => {
     expect(poisOf(socket)).toBeUndefined();
   });
 
+  it('the Dev Options commands place and clear overlays and send effect, sound and music cues', () => {
+    const { match, socket } = level();
+    const overlays = () => socket.messages.filter((m) => m.t === 'missionState').at(-1)?.overlays as { id: number; w: number }[] | undefined;
+    match.receive(asSocket(socket), { t: 'dev', cmd: { kind: 'missionOverlay', action: 'region', x: 20, y: 20 } });
+    match.receive(asSocket(socket), { t: 'dev', cmd: { kind: 'missionOverlay', action: 'arrow', x: 30, y: 10 } });
+    ticks(match, 2);
+    expect(overlays()?.map((o) => o.w)).toEqual([6, 0]);
+    match.receive(asSocket(socket), { t: 'dev', cmd: { kind: 'missionCue', cue: 'effect', effect: 1, x: 5, y: 5 } });
+    match.receive(asSocket(socket), { t: 'dev', cmd: { kind: 'missionCue', cue: 'sound', sound: 2 } });
+    match.receive(asSocket(socket), { t: 'dev', cmd: { kind: 'missionCue', cue: 'music', track: 'x' } });
+    ticks(match, 2);
+    expect(socket.messages.filter((m) => m.t === 'cue').map((m) => (m.cue as { kind: string }).kind)).toEqual(['effect', 'sound', 'music']);
+    match.receive(asSocket(socket), { t: 'dev', cmd: { kind: 'missionOverlay', action: 'clear' } });
+    ticks(match, 2);
+    expect(overlays()).toBeUndefined();
+  });
+
+  it('refuse malformed overlay and cue commands', () => {
+    expect(parseClientMessage({ t: 'dev', cmd: { kind: 'missionOverlay', action: 'clear' } })).not.toBeNull();
+    for (const cmd of [{ kind: 'missionOverlay', action: 'zap', x: 1, y: 1 }, { kind: 'missionOverlay', action: 'arrow', x: -1, y: 1 }, { kind: 'missionCue', cue: 'effect', effect: 3, x: 1, y: 1 }, { kind: 'missionCue', cue: 'sound', sound: 4 }, { kind: 'missionCue', cue: 'music', track: 'x'.repeat(81) }, { kind: 'missionCue', cue: 'bang' }]) expect(parseClientMessage({ t: 'dev', cmd })).toBeNull();
+  });
+
   it('are validated before they reach the match', () => {
     expect(parseClientMessage({ t: 'dev', cmd: { kind: 'missionPoi', action: 'clear' } })).not.toBeNull();
     expect(parseClientMessage({ t: 'dev', cmd: { kind: 'missionPoi', action: 'add', x: 3, y: 4 } })).not.toBeNull();

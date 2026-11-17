@@ -72,7 +72,7 @@ export class DevServerStore implements LevelStore {
 
   /** `apiBase` is the server's API root (`<origin>/api/v1`). */
   constructor(
-    private readonly apiBase: string,
+    readonly apiBase: string,
     private readonly fetcher: Fetch = (input, init) => fetch(input, init),
   ) {}
 

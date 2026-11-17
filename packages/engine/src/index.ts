@@ -35,6 +35,7 @@ export * from './game/features';
 export * from './game/drop';
 export * from './game/map';
 export * from './game/campaign';
+export * from './game/campaignMedia';
 export * from './game/scenario';
 export * from './game/bot';
 export * from './game/ai';

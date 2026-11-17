@@ -1,3 +1,5 @@
+import { EditorState, StateEffect } from '@codemirror/state';
+import { Decoration, EditorView } from '@codemirror/view';
 import { MISSION_EVENTS, type LevelDoc } from '@wst/engine';
 import { createTextView, type TextView } from '../editor';
 import { FlowDocument } from '../flow/FlowDocument';
@@ -7,6 +9,7 @@ import { addObjective, addTrigger, deleteObjective, deleteTrigger, duplicateTrig
 import type { Item } from './objects';
 import { referencedItems } from './pick';
 import { esc, type PageHandle, type PageHost } from './pageKit';
+import { mergeHandler, triggerView, type TriggerView } from './triggerEdit';
 
 /**
  * The Triggers tab. Left: the list of triggers (name, event, armed at the start, once or repeat; add, duplicate, move, delete) and the
@@ -30,10 +33,16 @@ export interface TriggersHandle extends PageHandle {
 
 const COMMIT_DELAY_MS = 250;
 type Mode = 'text' | 'graph';
+/** What the script editor holds: just the selected trigger (after a read-only prelude of the script's variables), or the whole script. */
+type Scope = 'trigger' | 'whole';
 
 export function mountTriggers(host: TriggersHost): TriggersHandle {
   let selected = 0;
   let mode: Mode = 'text';
+  let scope: Scope = 'trigger';
+  /** Set while the editor holds one trigger: its read-only prelude. */
+  let tview: TriggerView | undefined;
+  let lastRefusal = '';
   let shown: LevelDoc | undefined;
   let level: LevelScript | undefined;
   let signature = '';
@@ -55,7 +64,18 @@ export function mountTriggers(host: TriggersHost): TriggersHandle {
     clearTimeout(timer);
     timer = undefined;
     if (!fdoc) return;
-    const next = setScript(host.doc(), fdoc.text);
+    let script = fdoc.text;
+    if (tview) {
+      const merged = mergeHandler(missionOf(host.doc()).script, selected, tview, fdoc.text);
+      if ('error' in merged) {
+        if (merged.error !== lastRefusal) host.notice(merged.error);
+        lastRefusal = merged.error;
+        return;
+      }
+      lastRefusal = '';
+      script = merged.script;
+    }
+    const next = setScript(host.doc(), script);
     if (next !== host.doc()) host.commit(next);
     shown = host.doc();
     drawList();
@@ -66,6 +86,38 @@ export function mountTriggers(host: TriggersHost): TriggersHandle {
   };
 
   // --- the script editor -------------------------------------------------------------------------
+
+  /** Whether the editor shows one trigger: the Text view with a trigger to show and that scope chosen (the graph is always the whole script). */
+  const scoped = (doc: LevelDoc = host.doc()): boolean => scope === 'trigger' && mode === 'text' && triggerRows(doc).length > 0;
+  /** What the editor should hold for the document as it is, and the trigger view when that is one trigger. */
+  const wanted = (doc: LevelDoc): { text: string; tv?: TriggerView } => {
+    const script = missionOf(doc).script;
+    if (scoped(doc)) {
+      const tv = triggerView(script, Math.max(0, Math.min(selected, triggerRows(doc).length - 1)));
+      if (tv) return { text: tv.text, tv };
+    }
+    return { text: script };
+  };
+
+  /** Keeps the prelude from being typed into (user edits only: the page's own reloads pass), and tints its lines. */
+  const guardPrelude = (view: EditorView): void => {
+    const user = (tr: { isUserEvent(e: string): boolean }): boolean => ['input', 'delete', 'undo', 'redo', 'move'].some((e) => tr.isUserEvent(e));
+    view.dispatch({
+      effects: StateEffect.appendConfig.of([
+        EditorState.changeFilter.of((tr) => (tr.docChanged && tview?.prelude && user(tr) ? [0, tview.prelude.length - 1] : true)),
+        EditorView.decorations.of((v) => {
+          const n = tview?.prelude.length ?? 0;
+          const lines = [];
+          for (let pos = 0; n > 0 && pos < Math.min(n, v.state.doc.length); ) {
+            const line = v.state.doc.lineAt(pos);
+            lines.push(Decoration.line({ class: 'le-prelude' }).range(line.from));
+            pos = line.to + 1;
+          }
+          return Decoration.set(lines);
+        }),
+      ]),
+    });
+  };
 
   const sigOf = (l: LevelScript): string => [...l.names.constants.keys()].join(',');
 
@@ -88,7 +140,9 @@ export function mountTriggers(host: TriggersHost): TriggersHandle {
     signature = sigOf(level);
     const current = level;
     fdoc = new FlowDocument(current.host);
-    fdoc.loadText(missionOf(doc).script);
+    const want = wanted(doc);
+    tview = want.tv;
+    fdoc.loadText(want.text);
     editorSlot.innerHTML = '';
     text = createTextView(editorSlot, fdoc, { stats: () => undefined, constants: () => current.docs });
     unsubscribe = fdoc.subscribe((c) => {
@@ -97,6 +151,7 @@ export function mountTriggers(host: TriggersHost): TriggersHandle {
     });
     // The text view loses focus when the page is left: commit then, so Save never misses the last keystrokes.
     text.view.contentDOM.addEventListener('blur', commitText);
+    guardPrelude(text.view);
     if (mode === 'graph') void showGraph();
   };
 
@@ -113,8 +168,26 @@ export function mountTriggers(host: TriggersHost): TriggersHandle {
     return graphLoading.then((g) => g.show());
   };
 
+  /** Shows which scope the editor has; the graph always holds the whole script, so the choice waits until Text is back. */
+  const syncScopeButtons = (): void => {
+    host.root.querySelectorAll<HTMLButtonElement>('[data-scope]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.scope === scope);
+      b.disabled = mode === 'graph';
+      b.title = mode === 'graph' ? 'The graph always shows the whole script' : b.dataset.scope === 'trigger' ? 'Edit only the selected trigger; the script\'s variables are shown above it, read-only' : 'Edit the whole script as one text';
+    });
+  };
+  const setScope = (next: Scope): void => {
+    commitText();
+    scope = next;
+    if ((tview !== undefined) !== scoped()) buildEditor();
+    syncScopeButtons();
+  };
+
   const setMode = (next: Mode): void => {
+    commitText();
     mode = next;
+    if ((tview !== undefined) !== scoped()) buildEditor();
+    syncScopeButtons();
     const views = q('.code-views');
     views.dataset.mode = next;
     graphSlot.hidden = next === 'text';
@@ -256,10 +329,18 @@ export function mountTriggers(host: TriggersHost): TriggersHandle {
     drawList();
     const row = triggerRows(host.doc())[index];
     host.highlight(row ? referencedItems(host.doc(), missionOf(host.doc()).script.slice(row.from, row.to)) : []);
-    if (!row || !text || !fdoc || fdoc.text !== missionOf(host.doc()).script) return;
+    if (row && text && fdoc) {
+      // Swap in the newly selected trigger when the editor shows one at a time.
+      const want = wanted(host.doc());
+      if (fdoc.text !== want.text) fdoc.loadText(want.text, {}, 'external');
+      tview = want.tv;
+    }
+    if (!row || !text || !fdoc || fdoc.text !== wanted(host.doc()).text) return;
     const view = text.view;
-    const pos = at === undefined ? undefined : Math.max(0, Math.min(view.state.doc.length, at));
-    view.dispatch({ selection: { anchor: pos ?? row.from }, scrollIntoView: true });
+    const base = tview ? tview.prelude.length : 0;
+    const from = tview ? base : row.from;
+    const pos = at === undefined ? undefined : Math.max(0, Math.min(view.state.doc.length, at - (tview ? row.from : 0) + base));
+    view.dispatch({ selection: { anchor: pos ?? from }, scrollIntoView: true });
     if (mode === 'text' && pos !== undefined) view.focus();
   };
 
@@ -277,6 +358,10 @@ export function mountTriggers(host: TriggersHost): TriggersHandle {
             <button type="button" data-mode="text" class="active" title="The script as text. Ctrl+Space completes; hover a call for its docs">Text</button>
             <button type="button" data-mode="graph" title="The script as blocks and wires">Graph</button>
           </span>
+          <span class="mode-switch" role="group" aria-label="What the editor holds">
+            <button type="button" data-scope="trigger" class="active">This trigger</button>
+            <button type="button" data-scope="whole">Whole script</button>
+          </span>
           <span class="muted le-trig-hint">Click a region, marker, path or named unit on the map to put its name at the cursor.</span>
           <a class="le-trig-docs" href="docs.html#/mission" target="_blank" rel="noopener" title="The mission script reference, in a new tab">Reference ↗</a>
           <button type="button" id="le-t-wide" aria-pressed="false" title="Use the whole window (the map is hidden)">Wide</button>
@@ -291,6 +376,7 @@ export function mountTriggers(host: TriggersHost): TriggersHandle {
     graphSlot = q('.graph-slot');
     editorSlot = q('.le-trig-editor');
     host.root.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((b) => (b.onclick = () => setMode(b.dataset.mode as Mode)));
+    host.root.querySelectorAll<HTMLButtonElement>('[data-scope]').forEach((b) => (b.onclick = () => setScope(b.dataset.scope as Scope)));
     q<HTMLButtonElement>('#le-t-wide').onclick = (ev) => {
       const on = host.root.classList.toggle('wide');
       (ev.currentTarget as HTMLElement).setAttribute('aria-pressed', String(on));
@@ -309,7 +395,6 @@ export function mountTriggers(host: TriggersHost): TriggersHandle {
     if (doc === shown || !fdoc || !level) return;
     shown = doc;
     const lvl = levelScript(doc);
-    const script = missionOf(doc).script;
     const editing = text?.view.hasFocus === true;
     if (sigOf(lvl) !== signature) {
       // A name was added, renamed or removed: the editor's host (its constants) changes with it.
@@ -317,8 +402,12 @@ export function mountTriggers(host: TriggersHost): TriggersHandle {
       const keep = selected;
       buildEditor();
       selected = keep;
-    } else if (script !== fdoc.text && !editing) {
-      fdoc.loadText(script, {}, 'external');
+    } else {
+      const want = wanted(doc);
+      if (want.text !== fdoc.text && !editing) {
+        fdoc.loadText(want.text, {}, 'external');
+        tview = want.tv;
+      }
     }
     drawList();
   };

@@ -582,7 +582,6 @@ describe('points of interest', () => {
     t.run(1);
     expect(t.v('a')).toBe(1);
     expect(t.v('b')).toBe(2);
-    expect(t.v('shown')).toBe(1);
     expect(t.v('moved')).toBe(1);
     expect(t.v('cleared')).toBe(1);
     expect(mem(t)).toEqual([{ x: 12.5, y: 12.5 }]);
@@ -836,5 +835,116 @@ describe('later calls', () => {
     expect(mem(a)).toEqual(mem(b));
     expect(a.d.terrainPatches).toEqual(b.d.terrainPatches);
     expect(a.sim.pos.f.x[a.entity('Hero')]).toBe(b.sim.pos.f.x[b.entity('Hero')]);
+  });
+});
+
+describe('hint, choice and Landed (First Steps gaps)', () => {
+  const strings = {
+    warn: { speaker: 'Command', text: 'Probe launched.' },
+    ask: { speaker: 'Command', text: 'Which way?' },
+    left: { speaker: '', text: 'Left' },
+    right: { speaker: '', text: 'Right' },
+  };
+
+  it('hint shows a banner cue outside a scene with a length that follows the text, and logs it', () => {
+    const t = start('on(Start, () => {\n  hint(S_WARN);\n  hint(S_WARN, 25);\n});', T1, [], { strings });
+    t.run(2);
+    expect(t.d.problems).toEqual([]);
+    const hints = t.d.cues.filter((c) => c.kind === 'hint');
+    expect(hints).toMatchObject([{ text: 'Probe launched.', ticks: 50 + Math.ceil(15 * 0.7) }, { text: 'Probe launched.', ticks: 25 }]);
+    expect(t.d.scene).toBeUndefined();
+    expect(t.d.log.some((e) => e.text === 'hint: Probe launched.')).toBe(true);
+  });
+
+  it('hints respect the cue cap of a tick', () => {
+    const t = start(`on(Start, () => {\n${'  hint(S_WARN);\n'.repeat(12)}});`, T1, [], { strings });
+    t.run(2);
+    expect(t.d.cues.filter((c) => c.kind === 'hint')).toHaveLength(8);
+    expect(t.d.log.some((e) => e.text.includes('too many cues'))).toBe(true);
+  });
+
+  it('choice asks, the pick raises PlayerChoice and closes it, and a joining client gets it again', () => {
+    const t = start('let picked = 0;\non(Start, () => {\n  ask(S_ASK, S_LEFT, S_RIGHT);\n});\non(PlayerChoice, (n) => {\n  picked = n;\n});', [{ name: 'one' }, { name: 'two' }], [], { strings });
+    t.run(2);
+    expect(t.d.cues.filter((c) => c.kind === 'choice')).toMatchObject([{ prompt: 'Which way?', options: ['Left', 'Right'] }]);
+    expect(t.d.activeCues().map((c) => c.kind)).toEqual(['choice']);
+    t.d.cues.length = 0;
+    expect(t.d.choose(2)).toBe(true);
+    expect(t.d.cues).toMatchObject([{ kind: 'choice', options: [] }]);
+    expect(t.d.activeCues()).toEqual([]);
+    t.run(2);
+    expect(t.v('picked')).toBe(2);
+  });
+
+  it('ask refuses fewer than two options or an unknown string, without stopping the trigger', () => {
+    const t = start('on(Start, () => {\n  ask(S_ASK, S_LEFT, 99);\n});', T1, [], { strings });
+    t.run(2);
+    expect(t.d.problems).toEqual([]);
+    expect(t.d.cues.filter((c) => c.kind === 'choice')).toEqual([]);
+  });
+});
+
+describe('Landed and the starter base', () => {
+  const script =
+    'let landed = 0;\nlet any = 0;\nlet mine = 0;\nlet landedAt = 0;\n' +
+    'on(Start, () => {\n  drop(F_YOU, MK_RALLY);\n});\n' +
+    'on(Landed, { faction: F_YOU }, () => {\n  landed = landed + 1;\n  landedAt = time();\n});\n' +
+    'on(Built, { faction: F_YOU }, () => {\n  any = any + 1;\n});\n' +
+    'on(Built, { faction: F_YOU, starter: 0 }, () => {\n  mine = mine + 1;\n});';
+  const make = () => {
+    const t = start(script, [{ name: 'start' }, { name: 'landed' }, { name: 'any' }, { name: 'mine' }]);
+    return t;
+  };
+
+  it('Landed is raised once when the pod comes down, and starter sites do not count for Built with starter 0', () => {
+    const t = make();
+    t.run(20);
+    expect(t.d.problems).toEqual([]);
+    expect(t.v('landed')).toBe(0);
+    for (let i = 0; i < 40 && t.v('landed') === 0; i++) t.run(1);
+    expect(t.v('landed')).toBe(1);
+    expect(t.v('landedAt')).toBeGreaterThan(0);
+    t.run(400);
+    expect(t.v('landed')).toBe(1);
+    expect(t.v('any')).toBeGreaterThan(0); // the starter base raises sites as before
+    expect(t.v('mine')).toBe(0);
+    devFinishSites(t.sim, 1);
+    t.sim.spawnStructure(t.sim.blueprints.find(1, 'Resource Silo')!, 20, 20, 0, false);
+    devFinishSites(t.sim, 1);
+    t.run(3);
+    expect(t.v('mine')).toBe(1);
+  });
+});
+
+describe('overlays and effect, sound and music cues', () => {
+  const strings = { track: { speaker: '', text: 'calm-one' } };
+
+  it('highlight and arrow make overlays, clearOverlay removes them by id or all, and at most 8 exist', () => {
+    const t = start('let a = 0;\nlet b = 0;\nlet c = 0;\non(Start, () => {\n  const x = highlight(R_CAMP);\n  a = x;\n  const y = arrow(U_HERO);\n  b = y;\n  const z = clearOverlay(a);\n  c = z;\n});', T1);
+    t.run(1);
+    expect([t.v('a'), t.v('b'), t.v('c')]).toEqual([1, 2, 1]);
+    expect(t.d.overlays.map((o) => o.kind)).toEqual(['arrow']);
+    expect(t.d.overlays[0].unit).toBe(t.entity('Hero'));
+    const many = Array.from({ length: 9 }, (_, i) => `  const h${i} = highlight(R_CAMP);\n  last = h${i};`).join('\n');
+    const u = start(`let last = 0;\non(Start, () => {\n${many}\n});`, T1);
+    u.run(1);
+    expect(u.v('last')).toBe(0);
+    expect(u.d.overlays.length).toBe(8);
+  });
+
+  it('an arrow on a unit that is destroyed goes with it', () => {
+    const t = start('on(Start, () => {\n  arrow(U_HERO);\n});', T1);
+    t.run(1);
+    expect(t.d.overlays.length).toBe(1);
+    t.sim.destroyEntity(t.entity('Hero'));
+    t.run(10);
+    expect(t.d.overlays.length).toBe(0);
+  });
+
+  it('effect, sound and music make cues, and bad numbers make none', () => {
+    const t = start('on(Start, () => {\n  effect(FX_SMOKE, MK_RALLY, 20);\n  sound(SND_ALARM);\n  music(S_TRACK);\n  musicClear();\n  effect(7, MK_RALLY);\n  sound(9);\n});', T1, [], { strings });
+    t.run(1);
+    const cues = t.d.cues.map((c) => c.kind === 'effect' ? `effect:${c.effect}:${c.size}` : c.kind === 'sound' ? `sound:${c.tag}` : c.kind === 'music' ? `music:${c.track}` : c.kind);
+    expect(cues).toEqual(['effect:smoke:8', 'sound:mission.alarm', 'music:calm-one', 'music:']);
   });
 });

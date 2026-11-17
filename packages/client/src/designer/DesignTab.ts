@@ -1,6 +1,6 @@
 import { DRONE_CHASSIS, DRONE_PARTS, isDroneDesign, GENERATION_SCALE, LIGHT_TILES_PER_ENERGY, STEAM_GENERATION_MULTIPLIER, PART_LIST, PARTS, TIER_NAMES, TILE, type PartDef, type PartSlot } from '@wst/engine';
 import { partIcon } from './partIcons';
-import { esc, partAllowed, type DesignerModel } from './shared';
+import { esc, partAllowed, partsLeft, type DesignerModel } from './shared';
 
 
 /** Module palette groups, in display order. Chassis are split into unit bodies and building frames. */
@@ -299,7 +299,8 @@ export class DesignTab {
         const fits = fitsOf(p);
         const row = document.createElement('button');
         row.className = 'part-row';
-        row.disabled = !editable || !fits || (!isFrame && full);
+        const left = editable ? partsLeft(this.m.state, parts, p.id) : undefined;
+        row.disabled = !editable || !fits || (!isFrame && full) || left === 0;
         const why = drone && !DRONE_PARTS.includes(p.id) ? 'Not for drones: they have no CPU or sensor' : tooSmallFor(p) ? `Needs a ${TIER_NAMES[p.minSize!]} chassis or bigger` : `Only fits ${p.structureOnly ? 'buildings' : 'units'}`;
         row.title = !fits ? why : p.description;
         const detail = [
@@ -313,7 +314,7 @@ export class DesignTab {
           p.energy ? `+${p.energy} energy` : '',
         ].filter(Boolean).join(' · ');
         // Why the button is disabled, shown on the tile itself.
-        const reason = !editable ? '' : !fits ? why : !isFrame && full ? 'No free slots' : '';
+        const reason = !editable ? '' : !fits ? why : left === 0 ? 'Mission limit reached for this design' : !isFrame && full ? 'No free slots' : left !== undefined ? `${left} more allowed in this design` : '';
         row.innerHTML = `${partIcon(p)}<span class="part-text"><b>${esc(p.name)}</b><small class="desc">${esc(p.description)}</small><small>${esc(detail)}</small>${reason ? `<small class="why-disabled">${esc(reason)}</small>` : ''}</span>`;
         row.onclick = () => (isFrame ? this.setFrame(p) : this.addPart(p));
         grid.appendChild(row);

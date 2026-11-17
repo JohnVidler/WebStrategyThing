@@ -1,6 +1,7 @@
-import { parseBriefingScript } from '@wst/engine';
+import { parseBriefingScript, type LevelMedia } from '@wst/engine';
+import { campaignImageUrl } from '../campaignEnd';
 import { playBriefing, type BriefingPlayback } from '../briefingPlayer';
-import { campaignProblems, campaignText, listLevel, LIMITS, moveLevel, nextLevelId, parseCampaignText, unlistLevel, type CampaignJson } from './campaignEdit';
+import { campaignProblems, campaignText, epilogueOf, levelMediaOf, listLevel, LIMITS, moveLevel, nextLevelId, parseCampaignText, unlistLevel, withMedia, type CampaignJson } from './campaignEdit';
 import { newLevel } from './doc';
 import { SaveConflict, type DevCampaign, type DevServerStore } from './devStore';
 import { linesOf, paragraphsOf, textOfLines, textOfParagraphs, withBriefing } from './session';
@@ -112,6 +113,11 @@ export function openCampaignPane(host: CampaignPaneHost, startAt?: string): () =
         <label class="block">Summary (menu card)<input data-f="summary" maxlength="${LIMITS.summary}" value="${esc(l.json.summary)}" /></label>
         <label class="block">Order among campaigns (lower comes first)<input data-f="order" type="number" value="${l.json.order}" /></label>
         <label class="block">Intro (paragraphs separated by a blank line)<textarea data-f="story" rows="5">${esc(textOfParagraphs(l.json.story))}</textarea></label>
+        <label class="block">Epilogue (shown after the last level; blank line = new paragraph)<textarea data-f="epilogue" rows="4">${esc(textOfParagraphs(epilogueOf(l.json)))}</textarea></label>
+        <label class="block">Campaign music (track id, optional)<input data-f="music" maxlength="100" value="${esc(typeof l.json.music === 'string' ? l.json.music : '')}" /></label>
+        <details><summary>Level images and music</summary><p class="le-hint">Images are files in <code>campaigns/${esc(l.info.id)}/images/</code> (png, jpg or webp, up to 3 MB); music is a track id.</p>${l.json.maps
+          .map((id) => `<div class="le-row"><span class="le-camp-name">${esc(id)}</span><input data-lm="${esc(id)}" data-k="image" placeholder="image.png" maxlength="100" value="${esc(levelMediaOf(l.json, id).image ?? '')}" /><input data-lm="${esc(id)}" data-k="music" placeholder="track id" maxlength="100" value="${esc(levelMediaOf(l.json, id).music ?? '')}" /></div>`)
+          .join('')}</details>
         <p class="le-badtext" data-f="problems"></p>
         <div class="le-row"><button class="primary" data-act="savemeta">Save campaign details</button></div>
       </section>
@@ -137,7 +143,17 @@ export function openCampaignPane(host: CampaignPaneHost, startAt?: string): () =
   }
 
   const read = (f: string): string => box.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[data-f="${f}"]`)!.value;
-  const draft = (): CampaignJson => ({ ...loaded!.json, name: read('name').trim(), summary: read('summary').trim(), order: Number.isFinite(Number(read('order'))) && read('order') !== '' ? Number(read('order')) : 100, story: paragraphsOf(read('story')) });
+  const draft = (): CampaignJson => {
+    const levels: Record<string, LevelMedia> = {};
+    for (const id of loaded!.json.maps) {
+      const field = (k: string): string => box.querySelector<HTMLInputElement>(`[data-lm="${id}"][data-k="${k}"]`)?.value.trim() ?? '';
+      levels[id] = { image: field('image'), music: field('music') };
+    }
+    const base = { ...loaded!.json, name: read('name').trim(), summary: read('summary').trim(), order: Number.isFinite(Number(read('order'))) && read('order') !== '' ? Number(read('order')) : 100, story: paragraphsOf(read('story')) };
+    // Entries of levels no longer listed are kept as they were.
+    const kept = Object.fromEntries(Object.keys((loaded!.json.levels as object) ?? {}).filter((id) => !(id in levels)).map((id) => [id, levelMediaOf(loaded!.json, id)]));
+    return withMedia(base, { epilogue: paragraphsOf(read('epilogue')), music: read('music').trim(), levels: { ...kept, ...levels } });
+  };
 
   function wire(): void {
     const l = loaded;
@@ -258,6 +274,16 @@ export function openCampaignPane(host: CampaignPaneHost, startAt?: string): () =
       const list = (t: string, items: string[]): string => (items.length ? `<h3>${t}</h3><ul>${items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '');
       area.hidden = false;
       after.hidden = true;
+      area.querySelector('.briefing-image')?.remove();
+      const image = loaded && levelMediaOf(loaded.json, ref.split('/')[1]).image;
+      if (image) {
+        const img = new Image();
+        img.className = 'briefing-image';
+        img.alt = '';
+        img.onerror = () => img.remove();
+        img.src = campaignImageUrl(host.server.apiBase, ref.split('/')[0], image);
+        area.prepend(img);
+      }
       stop?.stop();
       stop = playBriefing(text, paragraphsOf(f('story').value), {
         instant: false,

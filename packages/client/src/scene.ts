@@ -35,3 +35,13 @@ export interface SceneInfo {
 export function sceneOf(msg: { scene?: string; skipping?: boolean }): SceneInfo | undefined {
   return msg.scene === 'paused' || msg.scene === 'running' ? { mode: msg.scene, skipping: msg.skipping === true } : undefined;
 }
+
+/** The option a key press picks in a choice prompt of `count` buttons: the digit keys 1 to `count`; 0 for any other key. */
+export function choiceKey(key: string, count: number): number {
+  if (key.length !== 1 || key < '1' || key > '9') return 0;
+  const n = Number(key);
+  return n <= count ? n : 0;
+}
+
+/** How long a hint banner stays, in milliseconds (never 0: a hint with no length shows for a few seconds). */
+export const hintMs = (ticks: number, tickRate: number): number => cueMs(ticks, tickRate) || 4000;

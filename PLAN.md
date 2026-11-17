@@ -199,7 +199,7 @@ Tier is `size` 0 Micro, 1 Light, 2 Medium, 3 Heavy, 4 Super-heavy, 5 Colossus. `
 2. **Victory conditions beyond `eliminate`** (survive N minutes, destroy a target, reach an area).
 3. **Scripted starts**: fixed corner, starting units/buildings/resources, enemy composition and bot aggressiveness per level.
 4. **Placed objects** (start positions, resource fields, neutral units, buildings, named regions): done in the level editor.
-5. Server-side progress/accounts (today progress is per browser and any level can be started by URL); per-campaign design restrictions, music, briefing image, a "campaign complete" screen.
+5. Server-side progress/accounts (today progress is per browser and any level can be started by URL); per-campaign design restrictions. (Music, briefing image and the "campaign complete" screen were done 2026-11-17, see `campaigns/README.md`; no stats beyond the level count yet.)
 6. Campaign maps in Multiplayer: a terrain preview (send `Terrain.encode()` on `GET /api/v1/campaigns` or add a preview endpoint); whether levels balanced for one human suit four players; triggers and scripted starts do not run in rooms. When campaigns go live, drop the alpha option and the dev gating on the Campaigns button (`devMode()`).
 
 ## Credits, options, perf budgets (reference)

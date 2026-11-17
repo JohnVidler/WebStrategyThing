@@ -15,7 +15,7 @@ import { TaskType } from '../game/tasks';
  * ids are only ever read through this host's table, so they cannot be confused with the unit events.
  */
 
-export const MissionEvent = { Every: 3, Timer: 4, Start: 20, Entered: 21, Left: 22, Destroyed: 23, Built: 24, Held: 25, Produced: 26, Damaged: 27, ObjectiveDone: 28, PlayerChoice: 29 } as const;
+export const MissionEvent = { Every: 3, Timer: 4, Start: 20, Entered: 21, Left: 22, Destroyed: 23, Built: 24, Held: 25, Produced: 26, Damaged: 27, ObjectiveDone: 28, PlayerChoice: 29, Landed: 30 } as const;
 
 const int = (name: string, def: number, min: number, max: number, doc: string): ConfigField => ({ name, type: 'int', default: def, min, max, doc });
 const ints = (name: string, def: readonly number[], doc: string): ConfigField => ({ name, type: 'ints', default: def, doc });
@@ -46,8 +46,8 @@ export const MISSION_EVENTS: readonly EventDef[] = [
   },
   {
     id: MissionEvent.Built, name: 'Built', params: ['faction'], multi: true,
-    config: [which('class', 'Only this class (C_...)'), which('faction', 'Only this faction (F_...)')],
-    doc: 'A construction site was finished into a building. Buildings placed ready-made do not count.',
+    config: [which('class', 'Only this class (C_...)'), which('faction', 'Only this faction (F_...)'), int('starter', 1, 0, 1, '1: the buildings of a drop pod\'s starting base count too; 0: only buildings the player (or a script) placed')],
+    doc: 'A construction site was finished into a building. Buildings placed ready-made do not count. With `starter: 0` the starting base a drop pod\'s Builder raises does not count either.',
   },
   {
     id: MissionEvent.Held, name: 'Held', params: [], multi: true,
@@ -77,7 +77,12 @@ export const MISSION_EVENTS: readonly EventDef[] = [
   {
     id: MissionEvent.PlayerChoice, name: 'PlayerChoice', params: ['choice'], multi: true,
     config: [int('choice', -1, -1, 99, 'Only this choice number (1 to 99); -1: any')],
-    doc: 'The player made a choice, a number from 1 to 99 sent by the game\'s interface. At most 4 are taken a step.',
+    doc: 'The player made a choice, a number from 1 to 99 sent by the game\'s interface (the buttons of an `ask` prompt are 1, 2, ...). At most 4 are taken a step.',
+  },
+  {
+    id: MissionEvent.Landed, name: 'Landed', params: ['faction'], multi: true,
+    config: [which('faction', 'Only this faction (F_...); -1: any')],
+    doc: 'A faction\'s drop pod has landed and its headquarters stands (a drop start or a `drop` call). Raised once for each drop, on the first step after the landing. A level with no drop never raises it.',
   },
 ];
 
@@ -111,6 +116,13 @@ export const MISSION_CONSTANT_DOCS: readonly (readonly [string, number, string])
   ['NATURAL', -1, 'Weather: the natural cycle'],
   ['PAUSED', 0, 'Cutscene: the world stands still (the default)'],
   ['RUNNING', 1, 'Cutscene: the world keeps running'],
+  ['FX_EXPLOSION', 0, 'Effect: a fireball'],
+  ['FX_SPARKS', 1, 'Effect: a burst of sparks'],
+  ['FX_SMOKE', 2, 'Effect: a cloud of dust and smoke'],
+  ['SND_PING', 0, 'Sound: a short ping'],
+  ['SND_ALARM', 1, 'Sound: an alarm'],
+  ['SND_BEACON', 2, 'Sound: a beacon'],
+  ['SND_RUMBLE', 3, 'Sound: a distant rumble'],
 ];
 
 export const MISSION_CONSTANTS: ReadonlyMap<string, number> = new Map(MISSION_CONSTANT_DOCS.map(([n, v]) => [n, v]));
@@ -146,11 +158,19 @@ export interface MissionCalls {
   fade(to: number, ticks: number): number;
   cutscene(mode: number): number;
   endCutscene(): number;
+  hint(str: number, ticks: number): number;
+  choice(prompt: number, options: readonly number[]): number;
   poi(marker: number): number;
   poiRegion(region: number): number;
   movePoi(id: number, marker: number): number;
   clearPoi(id: number): number;
   poiShown(id: number): number;
+  highlight(region: number): number;
+  arrow(obj: number): number;
+  clearOverlay(id: number): number;
+  effect(kind: number, marker: number, size: number): number;
+  sound(which: number): number;
+  music(str: number): number;
   drop(faction: number, marker: number): number;
   terrain(marker: number, radius: number, elevation: number): number;
   explode(marker: number, radius: number, damage: number): number;
@@ -195,6 +215,10 @@ export const MISSION_API: HostApi<MissionCalls> = [
   { name: 'say', argc: 2, minArgc: 1, kind: 'action', cost: 5, blocking: true, group: 'Scenes', args: ['string', 'ticks'], doc: 'Shows a line of dialogue (a string, S_...: its speaker and text) and waits while it is up. `ticks` is how long, in server ticks (10 a second); left out or 0, the length follows the text. A player may shorten what is shown, never what the script waits.', fn: (c, a) => c.say(a[0], a[1]) },
   { name: 'camera', argc: 3, minArgc: 1, kind: 'action', cost: 5, blocking: true, group: 'Scenes', args: ['marker', 'zoom', 'ticks'], doc: 'Inside a cutscene: moves the camera to a marker over `ticks` (0: a cut) and waits that long. `zoom` is a percent (100 or 0: normal). The camera stays there until the scene ends.', fn: (c, a) => c.camera(a[0], a[1], a[2]) },
   { name: 'fade', argc: 2, minArgc: 1, kind: 'action', cost: 3, blocking: true, group: 'Scenes', args: ['to', 'ticks'], doc: 'Inside a cutscene: fades the screen to black (ON) or back from black (OFF) over `ticks`, and waits that long.', fn: (c, a) => c.fade(a[0], a[1]) },
+  { name: 'hint', argc: 2, minArgc: 1, kind: 'action', cost: 5, group: 'Scenes', args: ['string', 'ticks'], doc: 'Shows a short banner in the objectives area (a string, S_...: its text; the speaker is not shown) and writes it to the mission log. It is not part of a scene and does not wait. `ticks` is how long it stays, in server ticks (10 a second); left out or 0, the length follows the text. At most 8 cues are made in a tick.', fn: (c, a) => c.hint(a[0], a[1]) },
+  { name: 'ask', argc: 3, kind: 'action', cost: 8, group: 'Scenes', args: ['prompt', 'optionA', 'optionB'], doc: 'Asks the player to choose between two buttons: a prompt and two options, all strings (S_...) shown as their text. It does not wait: the pick comes back as the PlayerChoice event, 1 for the first button and 2 for the second. Works inside a cutscene. A new prompt replaces one still on screen. Returns 1 if it was shown. `ask3` and `ask4` take three and four options.', fn: (c, a) => c.choice(a[0], [a[1], a[2]]) },
+  { name: 'ask3', argc: 4, kind: 'action', cost: 8, group: 'Scenes', args: ['prompt', 'optionA', 'optionB', 'optionC'], doc: 'Like `ask` with three buttons.', fn: (c, a) => c.choice(a[0], [a[1], a[2], a[3]]) },
+  { name: 'ask4', argc: 5, kind: 'action', cost: 8, group: 'Scenes', args: ['prompt', 'optionA', 'optionB', 'optionC', 'optionD'], doc: 'Like `ask` with four buttons.', fn: (c, a) => c.choice(a[0], [a[1], a[2], a[3], a[4]]) },
   { name: 'cutscene', argc: 1, minArgc: 0, kind: 'action', cost: 3, group: 'Scenes', args: ['mode'], doc: 'Starts a cutscene: the screen gets bars, the interface hides and the player cannot give orders. `cutscene()` stops the world until `endCutscene()`; `cutscene(RUNNING)` lets it run (then use `hold` and `immune` for what must stand still or stay safe). A player may skip a scene: its waits end at once and its cues are not shown, but every other call still runs.', fn: (c, a) => c.cutscene(a[0]) },
   { name: 'endCutscene', argc: 0, kind: 'action', cost: 3, group: 'Scenes', args: [], doc: 'Ends the cutscene: the camera, bars and interface come back. It does not switch immunity off.', fn: (c) => c.endCutscene() },
   { name: 'poi', argc: 1, kind: 'action', cost: 4, group: 'Mission', args: ['marker'], doc: 'Marks a marker as a point of interest: a bouncing triangle that shows on the map even through the fog of war, and goes for good once the player\'s units or buildings can see the spot (with the fog switched off it stays until cleared). At most 16 at once. Returns its id (use it with `movePoi`, `clearPoi` and `poiShown`), or 0 when there are too many or the marker does not exist.', fn: (c, a) => c.poi(a[0]) },
@@ -202,6 +226,13 @@ export const MISSION_API: HostApi<MissionCalls> = [
   { name: 'movePoi', argc: 2, kind: 'action', cost: 4, group: 'Mission', args: ['id', 'marker'], doc: 'Moves a point of interest that is still shown to another marker. Returns 1 if it did.', fn: (c, a) => c.movePoi(a[0], a[1]) },
   { name: 'clearPoi', argc: 1, kind: 'action', cost: 4, group: 'Mission', args: ['id'], doc: 'Removes a point of interest by id, or every one for ANY. Returns how many were removed.', fn: (c, a) => c.clearPoi(a[0]) },
   { name: 'poiShown', argc: 1, kind: 'query', cost: 1, group: 'Queries', args: ['id'], doc: '1 if the point of interest with this id is still on the map, 0 if it was seen, cleared or never made.', fn: (c, a) => c.poiShown(a[0]) },
+  { name: 'highlight', argc: 1, kind: 'action', cost: 4, group: 'Mission', args: ['region'], doc: 'Draws a soft pulsing outline round a region on the map (above the fog), until `clearOverlay`. At most 8 overlays at once. Returns its id, or 0 when there are too many or the region does not exist.', fn: (c, a) => c.highlight(a[0]) },
+  { name: 'arrow', argc: 1, kind: 'action', cost: 4, group: 'Mission', args: ['object'], doc: 'Puts a bobbing arrow over a named unit or building while the player can see it; it goes when the object is gone or `clearOverlay` is called. Shares the 8 overlays with `highlight`. Returns its id, or 0.', fn: (c, a) => c.arrow(a[0]) },
+  { name: 'clearOverlay', argc: 1, kind: 'action', cost: 4, group: 'Mission', args: ['id'], doc: 'Removes a highlight or an arrow by id, or every one for ANY. Returns how many were removed.', fn: (c, a) => c.clearOverlay(a[0]) },
+  { name: 'effect', argc: 3, minArgc: 2, kind: 'action', cost: 6, group: 'Scenes', args: ['effect', 'marker', 'size'], doc: 'A visual-only effect at a marker: FX_EXPLOSION, FX_SPARKS or FX_SMOKE, `size` tiles across (1 to 8, default 3). Nothing is hurt. Counts towards the 8 cues a tick and is not shown to a player who skips the scene.', fn: (c, a) => c.effect(a[0], a[1], a[2]) },
+  { name: 'sound', argc: 1, kind: 'action', cost: 4, group: 'Scenes', args: ['sound'], doc: 'Plays a sound for the player: SND_PING, SND_ALARM, SND_BEACON or SND_RUMBLE. Counts towards the 8 cues a tick.', fn: (c, a) => c.sound(a[0]) },
+  { name: 'music', argc: 1, kind: 'action', cost: 4, group: 'Scenes', args: ['string'], doc: 'Plays the music track named by a string (S_...: its text is the track id) in place of the usual choice; `musicClear()` gives the usual choice back. A track the game does not have is ignored.', fn: (c, a) => c.music(a[0]) },
+  { name: 'musicClear', argc: 0, kind: 'action', cost: 4, group: 'Scenes', args: [], doc: 'Gives the usual choice of music back after `music`.', fn: (c) => c.music(-1) },
   { name: 'drop', argc: 2, kind: 'action', cost: 40, group: 'World', args: ['faction', 'marker'], doc: 'Drops a pod for a faction with its starting base round a marker (the marker is where the headquarters goes), as at the start of a match with a drop start. A faction can have one drop under way at a time. Returns 1 if it began.', fn: (c, a) => c.drop(a[0], a[1]) },
   { name: 'terrain', argc: 3, kind: 'action', cost: 40, group: 'World', args: ['marker', 'radius', 'elevation'], doc: 'Reshapes the ground within `radius` (0 to 6) tiles of a marker, except under buildings: an elevation above 0 raises rock of that height (up to 8), 0 makes dry ground, below 0 makes liquid (-1 to -2 shallow water, -3 to -5 deep, -6 to -8 lava, -9 void). Returns how many tiles changed.', fn: (c, a) => c.terrain(a[0], a[1], a[2]) },
   { name: 'explode', argc: 3, kind: 'action', cost: 40, group: 'World', args: ['marker', 'radius', 'damage'], doc: 'A blast at a marker: every unit and building within `radius` (1 to 8) tiles takes `damage` (1 to 1000) hit points, up to 128 of them. Immune factions are not hurt. Returns how many were hit.', fn: (c, a) => c.explode(a[0], a[1], a[2]) },

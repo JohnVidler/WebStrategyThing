@@ -148,7 +148,7 @@ function queueStarterBase(sim: Simulation, plan: DropPlan, builder: number): voi
     const bp = plan.classes.get(entry.cls)!;
     const [x, y] = tileOf(plan.corner, entry, bp.stats.footprint, width, height);
     try {
-      sim.placeBlueprint(plan.owner, bp.id, x, y, [builder], !first);
+      sim.starterSites.add(sim.placeBlueprint(plan.owner, bp.id, x, y, [builder], !first));
       first = false;
     } catch {
       // Ground that turned out to be blocked: that building is left for the player to place.

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { newLevel, withRows } from '../src/leveleditor/doc';
 import { ObjectTools } from '../src/leveleditor/objectTools';
-import { addField, addPlaced, addRegion, type Item } from '../src/leveleditor/objects';
+import { movePathPoint } from '../src/leveleditor/handles';
+import { addField, addPath, addPlaced, addRegion, type Item } from '../src/leveleditor/objects';
 import { PALETTE } from '../src/leveleditor/palette';
 import { placementProblems } from '../src/leveleditor/problems';
 import { scatterObjects } from '../src/leveleditor/scatter';
@@ -159,5 +160,83 @@ describe('scatter', () => {
     expect(placementProblems(a).filter((p) => p.level === 'error')).toEqual([]);
     expect(scatterObjects(doc, 7)).toEqual(a);
     expect(scatterObjects(doc, 8)).not.toEqual(a);
+  });
+});
+
+describe('nudging, region edges and path points', () => {
+  it('arrow nudges move the selection under the fit rules, and a burst is one undo step', async () => {
+    const { EditorSession } = await import('../src/leveleditor/session');
+    let doc = addPlaced(newLevel(40, 40), 1, unit.place!.name, 10, 10);
+    const t = new ObjectTools();
+    t.setDoc(doc);
+    expect(t.nudge(doc, 1, 0)).toBe(doc); // nothing selected
+    t.selection = [{ kind: 'object', i: 0 }];
+    const s = new EditorSession(doc);
+    s.commitBurst(t.nudge(s.doc, 1, 0), false);
+    s.commitBurst(t.nudge(s.doc, 5, 0), true);
+    s.commitBurst(t.nudge(s.doc, 0, 1), true);
+    expect(s.doc.objects[0]).toMatchObject({ x: 16, y: 11 });
+    expect(s.undo()).toBe(true);
+    expect(s.doc.objects[0]).toMatchObject({ x: 10, y: 10 });
+    expect(s.undo()).toBe(false);
+    // A new burst after an ordinary commit is a new step.
+    s.commit(addField(s.doc, 1, 1));
+    s.commitBurst(t.nudge(s.doc, 1, 0), true);
+    s.undo();
+    expect(s.doc.objects.length).toBe(2);
+    // Off the map: refused.
+    doc = addPlaced(newLevel(40, 40), 1, unit.place!.name, 0, 0);
+    t.setDoc(doc);
+    t.selection = [{ kind: 'object', i: 0 }];
+    expect(t.nudge(doc, -1, 0)).toBe(doc);
+  });
+
+  it('dragging a region edge or corner resizes it as one step, keeping one tile and the map', () => {
+    const doc = addRegion(newLevel(40, 40), 10, 10, 19, 19, 'R');
+    const t = new ObjectTools();
+    t.setDoc(doc);
+    t.selection = [{ kind: 'region', i: 0 }];
+    t.down(doc, 19, 15, none); // right edge
+    expect(t.drag?.t).toBe('resize');
+    t.move(25, 3); // y is untouched on an edge handle
+    const next = t.up(doc, 25, 3, none);
+    expect(next.regions[0]).toMatchObject({ x: 10, y: 10, w: 16, h: 10 });
+    t.selection = [{ kind: 'region', i: 0 }];
+    t.down(doc, 10, 10, none); // top-left corner, dragged past the opposite one
+    expect(t.up(doc, 30, 30, none).regions[0]).toMatchObject({ x: 19, y: 19, w: 1, h: 1 });
+    t.selection = [{ kind: 'region', i: 0 }];
+    t.down(doc, 19, 19, none);
+    expect(t.up(doc, 99, 99, none).regions[0]).toMatchObject({ x: 10, y: 10, w: 30, h: 30 });
+    // An interior press still moves it.
+    t.selection = [{ kind: 'region', i: 0 }];
+    t.down(doc, 14, 14, none);
+    expect(t.drag?.t).toBe('move');
+  });
+
+  it('small regions have no edge handles', () => {
+    const doc = addRegion(newLevel(40, 40), 5, 5, 6, 8, 'S');
+    const t = new ObjectTools();
+    t.setDoc(doc);
+    t.selection = [{ kind: 'region', i: 0 }];
+    t.down(doc, 5, 5, none);
+    expect(t.drag?.t).toBe('move');
+  });
+
+  it('dragging one path point moves just that point, refused off the map or onto a neighbour', () => {
+    const doc = addPath(newLevel(40, 40), [{ x: 2, y: 2 }, { x: 8, y: 2 }, { x: 8, y: 9 }], 'P');
+    const t = new ObjectTools();
+    t.setDoc(doc);
+    t.selection = [{ kind: 'path', i: 0 }];
+    t.down(doc, 8, 2, none);
+    expect(t.drag?.t).toBe('point');
+    const next = t.up(doc, 12, 5, none);
+    expect(next.paths[0].points).toEqual([{ x: 2, y: 2 }, { x: 12, y: 5 }, { x: 8, y: 9 }]);
+    t.selection = [{ kind: 'path', i: 0 }];
+    t.down(doc, 8, 2, none);
+    expect(t.up(doc, 99, 5, none)).toBe(doc);
+    t.selection = [{ kind: 'path', i: 0 }];
+    t.down(doc, 8, 2, none);
+    expect(t.up(doc, 8, 9, none)).toBe(doc);
+    expect(movePathPoint(doc, 0, 0, 0, 0).paths[0].points[0]).toEqual({ x: 0, y: 0 });
   });
 });

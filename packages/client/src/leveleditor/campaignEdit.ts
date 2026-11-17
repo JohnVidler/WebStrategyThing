@@ -1,4 +1,4 @@
-import { CAMPAIGN_ID } from '@wst/engine';
+import { CAMPAIGN_ID, cleanImageName, cleanMusicId, mediaProblems, type LevelMedia } from '@wst/engine';
 
 /**
  * Pure edits for the campaign pane (no DOM): campaign.json as the editor holds it, moving and unlisting levels,
@@ -40,6 +40,21 @@ export function parseCampaignText(text: string): CampaignJson | undefined {
   };
 }
 
+/** The optional media part of campaign.json as typed values (`epilogue`, `music`, `levels.<id>.image/music`); fields of the wrong type read as empty. */
+export const epilogueOf = (c: CampaignJson): string[] => (Array.isArray(c.epilogue) ? c.epilogue.filter((s): s is string => typeof s === 'string') : []);
+export const levelMediaOf = (c: CampaignJson, id: string): LevelMedia => {
+  const m = c.levels && typeof c.levels === 'object' ? (c.levels as Record<string, Record<string, unknown> | undefined>)[id] : undefined;
+  return { ...(typeof m?.image === 'string' && { image: m.image }), ...(typeof m?.music === 'string' && { music: m.music }) };
+};
+
+/** `c` with the epilogue, campaign music and per-level media set; empty values are removed, other fields (and other levels' entries) kept. */
+export function withMedia(c: CampaignJson, media: { epilogue: string[]; music: string; levels: Record<string, LevelMedia> }): CampaignJson {
+  const { epilogue: _e, music: _m, levels: _l, ...rest } = c;
+  const levels: Record<string, LevelMedia> = {};
+  for (const [id, m] of Object.entries(media.levels)) if (m.image || m.music) levels[id] = { ...(m.image && { image: m.image }), ...(m.music && { music: m.music }) };
+  return { ...rest, ...(media.epilogue.length && { epilogue: media.epilogue }), ...(media.music && { music: media.music }), ...(Object.keys(levels).length && { levels }) } as CampaignJson;
+}
+
 /** What would stop the server taking this campaign.json; empty when fine. `existing` are the level ids that have files. */
 export function campaignProblems(c: CampaignJson, existing: readonly string[]): string[] {
   const out: string[] = [];
@@ -47,6 +62,7 @@ export function campaignProblems(c: CampaignJson, existing: readonly string[]): 
   else if (c.name.length > LIMITS.name) out.push(`The name is longer than ${LIMITS.name} characters.`);
   if (c.summary.length > LIMITS.summary) out.push(`The summary is longer than ${LIMITS.summary} characters.`);
   if (c.story.length > LIMITS.storyLines || c.story.some((l) => l.length > LIMITS.storyLine)) out.push(`The intro is limited to ${LIMITS.storyLines} paragraphs of ${LIMITS.storyLine} characters.`);
+  out.push(...mediaProblems(c).map((p) => `${p[0].toUpperCase()}${p.slice(1)}.`));
   if (c.maps.length > LIMITS.levels) out.push(`A campaign holds at most ${LIMITS.levels} levels.`);
   if (new Set(c.maps).size !== c.maps.length) out.push('A level is listed twice.');
   for (const m of c.maps) if (!existing.includes(m)) out.push(`"${m}" is listed but has no file.`);

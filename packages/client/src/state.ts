@@ -1,5 +1,6 @@
 import { CombatLog } from './combatFocus';
 import type { DropState } from './dropPod';
+import type { OverlayInfo } from '@wst/engine';
 import type { Poi } from './poi';
 import {
   BlueprintRegistry,
@@ -97,9 +98,11 @@ export class ClientState {
   /** A mission cutscene is on (`sceneView.ts` sets it from `missionState`): orders and the interface are locked. */
   sceneOn = false;
   /** The level's part limits for the player (a campaign mission); undefined means every part. Set from `welcome`. */
-  partLimits: { readonly chassis?: ReadonlySet<string>; readonly modules?: ReadonlySet<string> } | undefined;
+  partLimits: { readonly chassis?: ReadonlySet<string>; readonly modules?: ReadonlySet<string>; readonly counts?: Readonly<Record<string, number>>; readonly designs?: number } | undefined;
   /** Points of interest the mission marked (`missionState`): drawn above the fog until the server says they are gone. */
   pois: readonly Poi[] = [];
+  /** Highlights and arrows the mission put on the map (`missionState`). */
+  overlays: readonly OverlayInfo[] = [];
   /** Own units' task queues: entity -> [type, x, y, targetEntity, ...]. */
   readonly tasks = new Map<number, number[]>();
   /** The last two CPU profile answers per own unit (cumulative counters at a server tick), so the panel can show rates. */

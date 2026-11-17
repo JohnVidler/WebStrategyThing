@@ -4,13 +4,29 @@
  * length in server ticks (10 a second): the client may shorten what it shows, but the mission never waits on a client.
  */
 
+/** Visual effects a cue can make (visual only: nothing is hurt). The numbers are the mission constants FX_EXPLOSION, FX_SPARKS and FX_SMOKE. */
+export const CUE_EFFECTS = ['explosion', 'sparks', 'smoke'] as const;
+export type CueEffect = (typeof CUE_EFFECTS)[number];
+/** Sounds a cue can play, by the constants SND_PING, SND_ALARM, SND_BEACON, SND_RUMBLE; each is a tag in `SOUND_EVENTS.md` (section 6), and a tag with no sound in the manifest plays nothing. */
+export const CUE_SOUNDS = ['mission.ping', 'mission.alarm', 'mission.beacon', 'mission.rumble'] as const;
+
 export type Cue =
   /** A line of dialogue from a speaker. */
   | { kind: 'say'; id: number; ticks: number; speaker: string; text: string }
   /** The camera moves to a spot (tile coordinates of its centre) at a zoom in percent (100 = normal) over `ticks`; 0 ticks is a cut. It stays there until the scene ends. */
   | { kind: 'camera'; id: number; ticks: number; x: number; y: number; zoom: number }
   /** The screen goes to black (`to` 1) or back from black (`to` 0) over `ticks`. */
-  | { kind: 'fade'; id: number; ticks: number; to: 0 | 1 };
+  | { kind: 'fade'; id: number; ticks: number; to: 0 | 1 }
+  /** A short banner in the objectives area (not part of a scene): a warning or a nudge, up for `ticks`. */
+  | { kind: 'hint'; id: number; ticks: number; text: string }
+  /** A visual-only effect at a spot (tile coordinates) of about `size` tiles across. */
+  | { kind: 'effect'; id: number; ticks: 0; effect: CueEffect; x: number; y: number; size: number }
+  /** A sound (a tag from `CUE_SOUNDS`), not positional. */
+  | { kind: 'sound'; id: number; ticks: 0; tag: string }
+  /** Music: play this track id (one the server lists) in place of the usual choice; an empty id gives the choice back. */
+  | { kind: 'music'; id: number; ticks: 0; track: string }
+  /** A prompt with buttons (`options`, numbered from 1 in order); the player's pick is sent back as a `choice` message. No options closes the prompt. */
+  | { kind: 'choice'; id: number; ticks: 0; prompt: string; options: string[] };
 
 /** How a scene treats the world: a paused scene stops it (the bots and the simulation are not stepped), a running one does not. */
 export type SceneMode = 'paused' | 'running';
@@ -25,6 +41,13 @@ export const CUE_LIMITS = {
   zoomMax: 800,
   textLength: 400,
   speakerLength: 48,
+  /** Buttons of a choice prompt and the length of a button's label. */
+  choiceOptions: 4,
+  choiceLabelLength: 60,
   /** A scene that has not ended after this many server ticks is ended by the director (10 minutes). */
   sceneTicks: 6000,
+  /** Effect size in tiles. */
+  effectSizeMax: 8,
+  /** Characters of a music track id. */
+  trackLength: 80,
 } as const;

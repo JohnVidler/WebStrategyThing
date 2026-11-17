@@ -1,6 +1,7 @@
 import type { FeatureName, LevelDoc, LevelPoint } from '@wst/engine';
 import { classKnown, featureSize, footOf, Occupancy, type Foot } from './footprint';
 import { addFeature, addField, addMarker, addPath, addPlaced, addRegion, boxOfItems, copyItems, deleteItems, duplicateItems, itemAt, itemsInBox, moveItems, pasteClip, sameItem, type Clip, type Item } from './objects';
+import { movePathPoint, pathPointAt, regionHandleAt, resizeRegion, type RegionHandle } from './handles';
 import type { Placing } from './palette';
 
 /**
@@ -23,7 +24,7 @@ export interface Layers {
   paths: boolean;
 }
 
-export type Drag = { t: 'box'; ax: number; ay: number } | { t: 'move'; ax: number; ay: number; dup: boolean; items: Item[] } | { t: 'region'; ax: number; ay: number };
+export type Drag = { t: 'box'; ax: number; ay: number } | { t: 'move'; ax: number; ay: number; dup: boolean; items: Item[] } | { t: 'region'; ax: number; ay: number } | { t: 'resize'; i: number; h: RegionHandle } | { t: 'point'; i: number; k: number };
 
 const KIND_UNIT = 1;
 const KIND_BUILDING = 2;
@@ -236,6 +237,20 @@ export class ObjectTools {
     this.hx = x;
     this.hy = y;
     if (this.mode === 'select') {
+      const only = this.selection.length === 1 && !mods.shift && !mods.alt ? this.selection[0] : undefined;
+      if (only?.kind === 'region' && this.layers.regions) {
+        const h = regionHandleAt(doc, only.i, x, y);
+        if (h) {
+          this.drag = { t: 'resize', i: only.i, h };
+          return doc;
+        }
+      } else if (only?.kind === 'path' && this.layers.paths) {
+        const k = pathPointAt(doc, only.i, x, y);
+        if (k >= 0) {
+          this.drag = { t: 'point', i: only.i, k };
+          return doc;
+        }
+      }
       const hit = this.visibleItem(doc, x, y);
       if (hit && mods.shift) {
         const at = this.selection.findIndex((s) => sameItem(s, hit));
@@ -293,6 +308,8 @@ export class ObjectTools {
       if (!mods.shift) this.selection = found;
       return doc;
     }
+    if (d.t === 'resize') return resizeRegion(doc, d.i, d.h, x, y);
+    if (d.t === 'point') return movePathPoint(doc, d.i, d.k, x, y);
     if (d.t === 'region') {
       const next = addRegion(doc, d.ax, d.ay, x, y);
       if (next !== doc) this.selection = [{ kind: 'region', i: next.regions.length - 1 }];
@@ -307,6 +324,25 @@ export class ObjectTools {
       return out.doc;
     }
     return moveItems(doc, d.items, dx, dy);
+  }
+
+  /** What the current handle drag would make of the document, for the overlay (the same document when it is not a handle drag or changes nothing). */
+  handlePreview(doc: LevelDoc): LevelDoc {
+    const d = this.drag;
+    if (d?.t === 'resize') return resizeRegion(doc, d.i, d.h, this.hx, this.hy);
+    if (d?.t === 'point') return movePathPoint(doc, d.i, d.k, this.hx, this.hy);
+    return doc;
+  }
+
+  /**
+   * Arrow keys: the selection moves by (dx, dy) tiles under the same fit rules as a drag. Returns the new document, or the
+   * same one when nothing is selected or the move would not fit (so a blocked key does nothing).
+   */
+  nudge(doc: LevelDoc, dx: number, dy: number): LevelDoc {
+    this.setDoc(doc);
+    if (!this.selection.length || (dx === 0 && dy === 0)) return doc;
+    this.mover.begin(doc, this.selection, false);
+    return this.mover.fits(dx, dy) ? moveItems(doc, this.selection, dx, dy) : doc;
   }
 
   /** Enter or a double-click: lays the path down. */

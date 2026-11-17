@@ -214,6 +214,10 @@ export interface DefineOptions {
 export interface PartLimits {
   readonly chassis?: ReadonlySet<string>;
   readonly modules?: ReadonlySet<string>;
+  /** Most of a part id one design may carry. */
+  readonly counts?: ReadonlyMap<string, number>;
+  /** Most distinct (live, non-level, non-starter) designs the owner may have at once. */
+  readonly designs?: number;
 }
 
 /**
@@ -577,6 +581,7 @@ export class BlueprintRegistry {
   /** Index = blueprint id (u16 on the wire). */
   private readonly list: (Blueprint | undefined)[] = [];
   private readonly limits = new Map<number, PartLimits>();
+  private readonly exemptIds = new Set<number>();
 
   get(id: number): Blueprint | undefined {
     return this.list[id];
@@ -595,9 +600,40 @@ export class BlueprintRegistry {
   }
 
   /** Sets (or with undefined clears) the parts an owner may use in designs defined from now on. */
-  setLimits(owner: number, limits: { chassis?: readonly string[]; modules?: readonly string[] } | undefined): void {
-    if (!limits || (!limits.chassis && !limits.modules)) this.limits.delete(owner);
-    else this.limits.set(owner, { ...(limits.chassis && { chassis: new Set(limits.chassis) }), ...(limits.modules && { modules: new Set(limits.modules) }) });
+  setLimits(owner: number, limits: { chassis?: readonly string[]; modules?: readonly string[]; counts?: Readonly<Record<string, number>>; designs?: number } | undefined): void {
+    const counts = limits?.counts && Object.keys(limits.counts).length ? new Map(Object.entries(limits.counts)) : undefined;
+    if (!limits || (!limits.chassis && !limits.modules && !counts && limits.designs === undefined)) this.limits.delete(owner);
+    else {
+      this.limits.set(owner, {
+        ...(limits.chassis && { chassis: new Set(limits.chassis) }),
+        ...(limits.modules && { modules: new Set(limits.modules) }),
+        ...(counts && { counts }),
+        ...(limits.designs !== undefined && { designs: limits.designs }),
+      });
+    }
+  }
+
+  /** Why the owner's limits refuse a design with these parts, or undefined: forbidden parts, too many of a part, too many designs. */
+  limitProblem(owner: number, name: string, parts: readonly string[]): string | undefined {
+    const l = this.limits.get(owner);
+    if (!l) return undefined;
+    const bad = this.forbiddenParts(owner, parts);
+    if (bad.length) return `Not available in this mission: ${bad.map((id) => PARTS[id]?.name ?? id).join(', ')}`;
+    if (l.counts) {
+      const over: string[] = [];
+      for (const [id, max] of l.counts) {
+        let n = 0;
+        for (const p of parts) if (p === id) n++;
+        if (n > max) over.push(`at most ${max} ${PARTS[id]?.name ?? id} per design`);
+      }
+      if (over.length) return `Not available in this mission: ${over.join(', ')}`;
+    }
+    if (l.designs !== undefined) {
+      let live = 0;
+      for (const b of this.list) if (b && b.owner === owner && !b.retired && !b.barred && b.origin !== 'level' && !this.exemptIds.has(b.id) && b.name !== name) live++;
+      if (live >= l.designs) return `Not available in this mission: at most ${l.designs} designs of your own at a time`;
+    }
+    return undefined;
   }
 
   limitsOf(owner: number): PartLimits | undefined {
@@ -617,14 +653,15 @@ export class BlueprintRegistry {
   /** Authority side: allocate an id. The one place part limits are enforced. */
   define(owner: number, name: string, parts: readonly string[], opts: DefineOptions = {}): Blueprint {
     if (!opts.exempt && opts.origin !== 'level') {
-      const bad = this.forbiddenParts(owner, parts);
-      if (bad.length) throw new BlueprintError(`Not available in this mission: ${bad.map((id) => PARTS[id]?.name ?? id).join(', ')}`);
+      const problem = this.limitProblem(owner, name, parts);
+      if (problem) throw new BlueprintError(problem);
     }
     const id = this.list.length;
     if (id > 0xffff) throw new BlueprintError('Blueprint limit reached');
     if (this.ownedBy(owner).length >= MAX_CLASSES_EVER_PER_PLAYER) {
       throw new BlueprintError(`At most ${MAX_CLASSES_EVER_PER_PLAYER} classes can be made in one match, counting retired ones`);
     }
+    if (opts.exempt) this.exemptIds.add(id);
     return this.register({
       id,
       owner,

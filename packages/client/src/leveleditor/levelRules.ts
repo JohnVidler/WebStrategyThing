@@ -105,7 +105,7 @@ export const partsOf = (key: LimitKey): string[] => PART_LIST.filter((p) => (p.s
 /** The names of the starter, drone and neutral-free classes the player may begin with, in catalogue order. */
 export const starterNames = (): string[] => BUILT_IN_TEMPLATES.filter((c) => c.name !== 'Wanderer').map((c) => c.name);
 
-const tidy = (l: LevelLimits): LevelLimits | undefined => (l.chassis || l.modules || l.starters ? l : undefined);
+const tidy = (l: LevelLimits): LevelLimits | undefined => (l.chassis || l.modules || l.starters || l.counts || l.designs !== undefined ? l : undefined);
 
 /** Switches a limit list on (every part ticked, so nothing changes yet) or off (no limit on that kind). */
 export function setLimited(doc: LevelDoc, key: LimitKey | 'starters', limited: boolean): LevelDoc {

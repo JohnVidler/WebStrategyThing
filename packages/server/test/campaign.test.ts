@@ -92,6 +92,19 @@ describe('campaign loading', () => {
     expect(JSON.stringify(parsed.info)).not.toContain('t1');
   });
 
+  it('campaign-wide limits sit under each level\'s own (the level overrides key by key) and reach the level info', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'wst-campaigns-'));
+    await mkdir(join(dir, 'c', 'maps'), { recursive: true });
+    await writeFile(join(dir, 'c', 'campaign.json'), JSON.stringify({ name: 'C', maps: ['one', 'two'], limits: { counts: { 'gun.light': 1 }, designs: 4, chassis: ['chassis.light'], bogus: 1 } }));
+    await writeFile(join(dir, 'c', 'maps', 'one.json'), JSON.stringify(level()));
+    await writeFile(join(dir, 'c', 'maps', 'two.json'), JSON.stringify(level({ limits: { designs: 2 } })));
+    const { info, levels } = await loadCampaigns(dir);
+    expect(info[0].limits).toEqual({ counts: { 'gun.light': 1 }, designs: 4, chassis: ['chassis.light'] });
+    expect(info[0].levels[0].limits).toEqual({ counts: { 'gun.light': 1 }, designs: 4, chassis: ['chassis.light'] });
+    expect(info[0].levels[1].limits).toEqual({ counts: { 'gun.light': 1 }, designs: 2, chassis: ['chassis.light'] });
+    expect(levels.get('c/two')!.doc.limits?.designs).toBe(2);
+  });
+
   it('a missing folder means no campaigns', async () => {
     expect((await loadCampaigns(join(tmpdir(), 'wst-does-not-exist'))).info).toEqual([]);
   });

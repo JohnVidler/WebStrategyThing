@@ -1,4 +1,4 @@
-import type { LevelDoc } from '@wst/engine';
+import { PORTRAIT_ID, type LevelDoc } from '@wst/engine';
 import { esc, type PageHandle, type PageHost } from './pageKit';
 import { addString, deleteString, keyError, MAX_SPEAKER, MAX_STRINGS, MAX_TEXT, missingKeys, renameKey, setString, stringRows } from './strings';
 
@@ -27,6 +27,7 @@ export function mountStrings(host: PageHost): PageHandle {
           <code class="muted">${esc(r.constant)}</code>
           ${r.used ? '' : '<span class="le-badge warn" title="No trigger uses this line">unused</span>'}
           <input class="le-s-speaker" value="${esc(r.speaker)}" maxlength="${MAX_SPEAKER}" list="le-s-speakers" placeholder="Speaker" aria-label="Speaker" />
+          <input class="le-s-portrait" value="${esc(r.portrait)}" maxlength="40" placeholder="Portrait id" title="Optional picture id for this speaker (letters, digits, _ . -). Saved with the level; the game does not show portraits yet." aria-label="Portrait id" spellcheck="false" />
           <button type="button" class="le-s-del" title="Delete this line" aria-label="Delete line ${esc(r.key)}">Delete</button>
         </div>
         <textarea class="le-s-text" rows="2" maxlength="${MAX_TEXT}" placeholder="What is said" aria-label="Text">${esc(r.text)}</textarea>
@@ -61,6 +62,17 @@ export function mountStrings(host: PageHost): PageHandle {
       const speaker = field<HTMLInputElement>('.le-s-speaker');
       speaker.onchange = () => {
         host.commit(setString(host.doc(), key, { speaker: speaker.value.trim() }));
+        shown = host.doc();
+      };
+      const portrait = field<HTMLInputElement>('.le-s-portrait');
+      portrait.onchange = () => {
+        const v = portrait.value.trim();
+        if (v && !PORTRAIT_ID.test(v)) {
+          host.notice('A portrait id uses letters, digits, _ . and - (up to 40).');
+          portrait.value = host.doc().strings[key]?.portrait ?? '';
+          return;
+        }
+        host.commit(setString(host.doc(), key, { portrait: v }));
         shown = host.doc();
       };
       const text = field<HTMLTextAreaElement>('.le-s-text');

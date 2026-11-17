@@ -706,6 +706,20 @@ export class DevTools {
         this.button('Place here', () => this.run({ kind: 'missionPoi', action: 'add', ...this.tile() }), 'Mark the target (or the middle of the view) as a point of interest: a bouncing triangle that goes once the spot is in sight (with fog on)'),
         this.button('Clear all', () => this.run({ kind: 'missionPoi', action: 'clear' }), 'Remove every point of interest'),
       ),
+      this.row(
+        make('span', { textContent: 'Overlay' }),
+        this.button('Highlight here', () => this.run({ kind: 'missionOverlay', action: 'region', ...this.tile() }), 'Outline a 6 by 6 region round the target (or the middle of the view)'),
+        this.button('Arrow here', () => this.run({ kind: 'missionOverlay', action: 'arrow', ...this.tile() }), 'Put a bobbing arrow over the target tile'),
+        this.button('Clear all', () => this.run({ kind: 'missionOverlay', action: 'clear' }), 'Remove every highlight and arrow'),
+      ),
+      this.row(
+        make('span', { textContent: 'Cue' }),
+        this.button('Explosion', () => this.run({ kind: 'missionCue', cue: 'effect', effect: 0, ...this.tile() }), 'A visual-only fireball at the target, as the effect call makes it'),
+        this.button('Sparks', () => this.run({ kind: 'missionCue', cue: 'effect', effect: 1, ...this.tile() }), 'A burst of sparks at the target'),
+        this.button('Smoke', () => this.run({ kind: 'missionCue', cue: 'effect', effect: 2, ...this.tile() }), 'A cloud of dust and smoke at the target'),
+        this.button('Ping', () => this.run({ kind: 'missionCue', cue: 'sound', sound: 0 }), 'Play the ping cue sound'),
+        this.button('Alarm', () => this.run({ kind: 'missionCue', cue: 'sound', sound: 1 }), 'Play the alarm cue sound'),
+      ),
     );
     this.setMission(undefined);
     return this.section('Mission', this.missionNote, this.missionBody);

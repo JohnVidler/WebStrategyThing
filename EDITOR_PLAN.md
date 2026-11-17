@@ -19,13 +19,14 @@ Implementation started 2026-11-16. One coordinating session hands each work pack
 | M4 | Play-test loop | **done in code 2026-11-17** (Test button, `server/src/devTestLevels.ts`, `?test=<id>`; server tests pass; not seen in a browser; test options and mission log not done) |
 | M5b | Mission runtime: director, triggers, objectives, win and lose | **first slice done 2026-11-16** (engine and server; headless tests; no client UI; cutscenes, cues and the Dev Options Mission tab are left; see its PROGRESS entry) |
 | M6 | Triggers tab, strings tab, client host parameters | **done in code 2026-11-17** (`leveleditor/triggersPage.ts`, `stringsPage.ts`, `missionScript.ts`, `missionCheck.ts`, `rename.ts`, `pick.ts`; client flow code takes a host; mission API pages; logic tested, UI never seen in a browser; see TODO.md. Left: portraits; the script is one editor with the selected trigger as the cursor, not one editor per trigger) |
-| M3b | Level classes, locks, part limits | **done in code 2026-11-17** (engine, server and client enforcement and tests pass; Level rules tab section, level classes in the palette and the Designer's badges, locks and limits never seen in a browser, see TODO.md; left: count caps and campaign-wide defaults, weather part of the tab; see its PROGRESS entry) |
+| M3b | Level classes, locks, part limits | **done in code 2026-11-17** (engine, server and client enforcement and tests pass; Level rules tab section, level classes in the palette and the Designer's badges, locks and limits never seen in a browser, see TODO.md; count caps and campaign-wide defaults done 2026-11-17 (UI not seen in a browser); left: weather part of the tab, campaign pane showing defaults; see its PROGRESS entry) |
 | M3e | Level settings: weather, time of day, light range, fog, seed, unit cap, victory and defeat presets | **done in code 2026-11-17** (engine format and game, server, client sync, dev command and the editor group all tested; the editor group and its dual sliders never seen in a browser, see TODO.md; left: the weather preview in the editor) |
 | M3c | Library, deck, campaign designs | **done in code 2026-11-17** (design file v3 with deck flag, library and deck panel, `DesignStore` takes a store, campaign stores with level-class versions, parking, save and move to library, briefing start choice and picker, reset offers clearing designs; engine and client tests pass; nothing seen in a browser, see TODO.md; see its PROGRESS entry) |
 | M3d | Pause while designing | done 2026-11-17 (server test passes; browser check in TODO.md) |
 | M7a | In-match objectives panel (`missionState`), Dev Options Mission tab | **done in code 2026-11-16** (objectives panel top left of the playfield, Dev Options Mission tab, trigger names sent to dev servers only; unit and server tests; not seen in a browser, see TODO.md; `client/src/objectives.ts`, `objectivesPanel.ts`, `main.ts`, `style.css`, `devTools.ts`, small edits to `match.ts` / `protocol.ts`) |
 | M7b | Cutscenes and cues: `cutscene`, `say`, `camera`, skip, scene pause (engine, server and client) | **vertical slice done in code 2026-11-17** (`cutscene` / `endCutscene`, `say`, `camera`, `fade`, scene clock, skip, scene pause, `cue` messages, `skipScene`, dialogue box, bars, fade, camera cues, Dev Options Skip and End; headless, server and logic tests pass; **never seen in a browser**, see TODO.md). Left: overlays (ping, highlight, arrow), effect and sound cues, follow-unit and path cameras, title cards |
 | UI-1 | Left pane as a section rail with overlapping flyout panels (user request 2026-11-17; see the UI-1 section) | done in code, not seen in a browser (checks in `TODO.md`); right-pane treatment undecided |
+| Mission gaps | `hint`, `ask` (client choice prompt), `Landed`, `Built starter: 0`; First Steps updated | **done in code 2026-11-17** (engine, client logic and server tests; banner and prompt never seen in a browser) |
 | Next up | Browser verification pass, M8 storyline rebuild (First Steps first), end-of-campaign screen, music and briefing images, faction colours on the map (renderer seam), M7 overlays and effect/sound cues, POI `Seen` event and edge arrow, per-trigger editors and portraits (M6), count caps and campaign-wide limits (M3b), editor weather preview, region/path dragging, right-pane treatment | see Remaining work below |
 | M8 | Campaign pane, storyline rebuilt, Tiled deleted | **campaign pane done in code 2026-11-17 (dev endpoints, pane, briefing dialog; tested logic, never seen in a browser); storyline rebuild, Tiled deletion and end-of-campaign screen not done** |
 
@@ -33,11 +34,11 @@ Implementation started 2026-11-16. One coordinating session hands each work pack
 
 - Browser verification pass of everything marked "not seen in a browser" (`TODO.md`).
 - M8: rebuild the storyline levels in the editor (First Steps first); end-of-campaign screen, campaign music and briefing images.
-- Faction colours on the map (needs an override seam in the renderer's `ownerColour`).
-- M7: map overlays, effect and sound cues, POI `Seen` event and edge arrow.
-- M6: per-trigger editors and portraits.
+- Faction colours on the map: **done in code 2026-11-17** (`setOwnerColours` seam, `welcome.colours`; not seen in a browser).
+- M7: POI `Seen` event and edge arrow (overlays and effect/sound/music cues done in code 2026-11-17).
+- M6: showing portraits in the dialogue box (the id is stored; per-trigger editor done in code 2026-11-17).
 - M3b: count caps per part kind and campaign-wide limits.
-- Editor weather preview, region and path dragging, right-pane treatment.
+- Right-pane treatment. (Weather preview done in code too.) (Arrow nudge, region and path dragging done in code 2026-11-17, not seen in a browser.)
 
 **Visibility:** dev builds only (`__WST_DEV_TOOLS__`, `devMode()` in `campaignMenu.ts`), like Campaigns today. No changelog entries until it goes live (`STYLE.md`, "Unfinished features"). The design still allows releasing it to players later.
 
@@ -201,7 +202,7 @@ Asked for by the user 2026-11-16. The level format already stores these (`climat
   - **Fog of war** on or off.
   - **Seed**, with a "new seed" button (it drives the weather order and lightning, not the terrain).
   - **Victory and defeat**: the preset and its parameter (survive: a time; destroy-named: a named object; reach-region: a region; script: left to the triggers), picked from the level's own names.
-- [ ] A weather preview in the editor **(later)**: force the chosen sky on the editor's map, as Dev Options does in a match.
+- [x] (**done in code, not seen in a browser**) A weather preview in the editor: force the chosen sky on the editor's map, as Dev Options does in a match.
 - [x] (**done: engine, server, client sync and tests; editor controls not seen in a browser**) **New settings, wanted by the user (2026-11-16)**: each needs a field in the level format (`docs/level-format.md`, parser, serialiser, tests), the game to obey it, and a control in this group:
   - **Starting time of day**, and whether the day and night cycle runs or stays fixed at that time.
   - **Starting sky**: the weather the level opens with, before the normal spells take over.
@@ -248,7 +249,7 @@ The left pane (about 236 px) is too thin for the palette: tiles and tool options
   - `snapshotDesigns` (`client/src/designs.ts`) leaves level classes out, so they never reach the player's saved designs or a download by themselves (M3c lets the player save one they were given, by choice).
   - `loadDesignsInto` never matches a saved class onto a level class and never retires one.
   - The Designer's class list marks them as belonging to the mission, with a badge for each lock (design, script, or both).
-- [x] (**done in code; count caps and campaign-wide defaults still later**) **Part limits** (`limits`): checkboxes for chassis and modules in the Level rules tab, grouped as the Designer groups them, plus the starter classes the player begins with. Count caps per part kind and campaign-wide defaults in `campaign.json` **(later)**.
+- [x] (**done in code, count caps and campaign defaults included 2026-11-17**) **Part limits** (`limits`): checkboxes for chassis and modules in the Level rules tab, grouped as the Designer groups them, plus the starter classes the player begins with. Count caps per part kind (`limits.counts`, `limits.designs`) and campaign-wide defaults (`limits` in `campaign.json`, level overrides).
   - Enforced in `BlueprintRegistry.define` with a per-owner allowed set, so every route (designer, saved session, upload) is covered by one check.
   - The in-match Designer offers only allowed parts.
   - A saved class that uses a forbidden part is listed as "not available in this mission", not as a load error.
@@ -339,7 +340,7 @@ Today there is one saved set (`wst-designs` in `localStorage`): every match rest
 - [x] **Triggers** tab: a list on the left (name, event, enabled at start, once or repeat; add, duplicate, reorder, delete) and the selected trigger's body on the right. Text view first; the graph view second, which costs little once M5a is done because both views take a host. **Done in code 2026-11-17** (both views; the script is one editor, the list's selection puts the cursor at that trigger).
 - [x] Each editor instance is created with one host and shares nothing with the other, so the unit Designer and the trigger editor cannot offer each other's names.
 - [x] Pick from the map: clicking a region, marker or object while editing inserts its constant; selecting a trigger highlights what it refers to.
-- [x] **Strings** tab: dialogue lines with a speaker, keyed; warnings for unused and missing keys. Portraits **(later)**.
+- [x] **Strings** tab: dialogue lines with a speaker, keyed; warnings for unused and missing keys. Portrait id per line stored (done in code 2026-11-17); showing it in the dialogue box **(later)**.
 - [x] Renaming a region, marker, object or string updates every trigger that uses it.
 - [x] One problems list for compiler errors and level problems.
 - [x] Mission API reference pages generated from the host's metadata, separate from the unit pages.
@@ -354,9 +355,9 @@ Today there is one saved set (`wst-designs` in `localStorage`): every match rest
 - [x] Camera cues: pan and zoom to a marker, follow a unit, using the renderer's camera easing; cuts in place of moves with Reduce motion. Player panning is off while a scene holds the camera. Camera along a path **(later)**. **Done in code 2026-11-17 for a marker** (`Renderer.sceneCamera`: smoothstep ease over the cue's length, view restored when the scene ends); follow-a-unit is left.
 - [x] Scene mode: letterbox bars, UI hidden, input locked, **Skip** on Esc. **Done in code 2026-11-17, not seen in a browser.**
 - [x] **Point of interest markers (2026-11-17, done in code, not seen in a browser)**: `poi`, `poiRegion`, `movePoi`, `clearPoi`, `poiShown` (cap 16); a bouncing triangle drawn above the fog; the server drops each one for good when the player's side first sees it (`missionState.pois`, so reconnects recover); static under Reduce motion. Left: a `Seen` event, an edge arrow for off-screen points, and an editor preview of POIs on the map **(later)**.
-- [ ] Map overlays: ping a marker, highlight a region, an arrow on a unit; drawn in the renderer's overlay layer with reused objects, never rebuilt per frame.
+- [x] Map overlays: highlight a region, an arrow on a unit (ping is the POI); drawn in the point-of-interest layer with reused objects. **Done in code 2026-11-17, not seen in a browser** (`highlight`, `arrow`, `clearOverlay`, `missionState.overlays`).
 - [x] Fade to and from black; title cards **(later)**. **Fade done in code 2026-11-17**; title cards are left.
-- [ ] Visual-only effect cues reusing the client's blasts, sparks and smoke **(later)**; sound and music cues through `gameSounds.ts` and `music.ts`, with new ids in `SOUND_EVENTS.md` **(later)**.
+- [x] Visual-only effect cues reusing the client's blasts, sparks and smoke; sound and music cues with new ids in `SOUND_EVENTS.md`. **Done in code 2026-11-17, not seen in a browser** (`effect`, `sound`, `music`, `musicClear`).
 - [ ] Editor preview of one trigger's cues on the static map **(later)**.
 
 **Done when:** First Steps opens with a pausing scene (camera move, two lines of dialogue), which can be watched or skipped with the same result; objectives tick off; reloading the page in mid-scene recovers; all of it respects Reduce motion.
@@ -366,7 +367,7 @@ Today there is one saved set (`wst-designs` in `localStorage`): every match rest
 - [x] Campaign pane: create a campaign, order its levels, edit `campaign.json`, briefing editor with preview (done in code 2026-11-17).
 - [ ] Rebuild the storyline levels in the editor and record every gap found.
 - [x] **Delete `editor/`** and its scripts (decision 5), and update `campaigns/README.md`, `docs/game.md`, `docs/server.md`, `STYLE.md`, `TODO.md` (the Tiled check under "Campaign flow") and `PLAN.md`. No importer.
-- [ ] End-of-campaign screen, campaign music and briefing images (`PLAN.md` Campaigns item 5).
+- [x] End-of-campaign screen, campaign music and briefing images (`PLAN.md` Campaigns item 5): done in code 2026-11-17 (campaign.json `epilogue`, `music`, `levels.<id>.image/music`; image route; `MusicPlayer.prefer`; campaign pane fields; tests), never seen in a browser.
 
 ### Later (out of scope)
 
@@ -456,12 +457,12 @@ The first end-to-end goal is to rebuild `campaigns/tutorial/maps/01-first-steps.
 
 **Gaps found (2026-11-17, rebuilding stages 2, 4, 5 and 6 headless with `scripts/build-first-steps.mjs`; tests in `server/test/firstSteps.test.ts`; never played in a browser).**
 
-1. **`Built` cannot tell the player's own buildings from the drop's starter queue.** The Builder raises the starter base (pads, solar, wind, pylon) as sites and each one fires `Built` for the player, so "Build at least one new structure" would complete by itself. Worked around with two `Built` triggers filtered to classes the starter base never contains (Resource Silo, Light Factory) and a `let` guard; "any new structure" is not expressible. Wanted: `Built` ignoring the starter queue, or a filter that excludes classes.
-2. **`Held` matter fires on the pod landing.** The pod lands with 1080 matter, then the base spends it to about 500; a threshold under 1080 completes "harvest" at tick 31. The threshold (1200) is hand-tuned to those numbers and breaks if the starter base cost changes. Wanted: a harvested-since-start measure, or a `Landed` / `Deployed` event so a trigger can arm after the drop.
+1. **FIXED 2026-11-17 (`Built { starter: 0 }`; First Steps uses it):** **`Built` cannot tell the player's own buildings from the drop's starter queue.** The Builder raises the starter base (pads, solar, wind, pylon) as sites and each one fires `Built` for the player, so "Build at least one new structure" would complete by itself. Worked around with two `Built` triggers filtered to classes the starter base never contains (Resource Silo, Light Factory) and a `let` guard; "any new structure" is not expressible. Wanted: `Built` ignoring the starter queue, or a filter that excludes classes.
+2. **PARTLY FIXED 2026-11-17 (a `Landed` event exists; no harvested-since-start measure, so the 1200 threshold stays hand-tuned):** **`Held` matter fires on the pod landing.** The pod lands with 1080 matter, then the base spends it to about 500; a threshold under 1080 completes "harvest" at tick 31. The threshold (1200) is hand-tuned to those numbers and breaks if the starter base cost changes. Wanted: a harvested-since-start measure, or a `Landed` / `Deployed` event so a trigger can arm after the drop.
 3. **A class with no program ignores `order()`**, and `order()` still returns 1 (accepted). The Training Drone needs the starter fighter program, and a level class's `program` is the stored JSON form, not text (text gives "The program is not valid JSON" and the class is built with none). The build script imports `FIGHTER_PROGRAM`; the editor must offer starter programs and a text-to-stored conversion for level classes.
-4. **No non-scene message.** The probe launch has no warning line: `say()` needs a cutscene (even `cutscene(RUNNING)` puts up bars and locks input). Wanted: a toast / hint call and a log line for the player, like `hint(S_KEY)`.
-5. **Opening scene against the drop-in.** `Start` runs before the pod lands (tick 30), so the pausing scene freezes the pod mid-air and the instructor talks over the drop-in's own bars and camera. Not played; needs a look. Wanted: a drop-landed event, or the scene starting after the drop.
-6. **A point of interest at the first field vanishes at once.** The player sees the home field (the starter base's own field) at tick 35, so the ping is dropped for good before the player can use it. The ping is better on a field out of sight, or raised after landing; there is no `Seen` event or timer-free way to choose.
+4. **FIXED 2026-11-17 (`hint(S_KEY, ticks)`; First Steps warns before the probe):** **No non-scene message.** The probe launch has no warning line: `say()` needs a cutscene (even `cutscene(RUNNING)` puts up bars and locks input). Wanted: a toast / hint call and a log line for the player, like `hint(S_KEY)`.
+5. **FIXED 2026-11-17 (First Steps starts its scene on `Landed`; headless test checks the pod has landed; still not seen in a browser):** **Opening scene against the drop-in.** `Start` runs before the pod lands (tick 30), so the pausing scene freezes the pod mid-air and the instructor talks over the drop-in's own bars and camera. Not played; needs a look. Wanted: a drop-landed event, or the scene starting after the drop.
+6. **FIXED 2026-11-17 (the ping is on a new East_Field marker out of sight of the landing; tested headless):** **A point of interest at the first field vanishes at once.** The player sees the home field (the starter base's own field) at tick 35, so the ping is dropped for good before the player can use it. The ping is better on a field out of sight, or raised after landing; there is no `Seen` event or timer-free way to choose.
 7. **Part limits cannot say "only".** The limit lists must also carry the parts every unit needs (CPU, motor, sensor), so "light chassis, light gun, cargo bay and build arm only" is `chassis.light` plus those six module ids. Stage 5's "saved for the Tutorial campaign and there again in level 2" (M3c) was not exercised here.
 8. **Authoring friction.** The level is generated by `scripts/build-first-steps.mjs` (no browser): constants (`F_TRAINING_DRONES`, `C_RESOURCE_SILO`) must be known before writing the script; the trigger list must be kept in step with the order of `on(...)` by hand; the Held threshold, region and marker coordinates came from reading the file, not from the map. Editing the written file in the editor later will keep the script as text only.
 9. **Not covered by the host.** No call to move the camera outside a scene, no objective on screen for a count of kills, no way to name a faction's whole camp as one `Destroyed` target besides `count(F_X, ANY, ANY)` in the handler.

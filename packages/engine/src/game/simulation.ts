@@ -354,6 +354,8 @@ export class Simulation {
   /** Units and finished buildings lost this tick as (entity, owner, blueprint id) triples, and construction sites finished this tick as the same; cleared by `commit`. Read by the mission director. */
   readonly deaths: number[] = [];
   readonly finishedSites: number[] = [];
+  /** Sites queued as a drop pod's starting base, until they finish (the mission's Built event can leave them out). */
+  readonly starterSites = new Set<number>();
   /** Units a factory finished this tick, as (entity, owner, blueprint) triples (the mission director reads it; cleared by `commit`). */
   readonly produced: number[] = [];
   /** Hits landed this tick as (victim, attacker's owner, amount) triples, at most `DAMAGE_SEEN_MAX` of them, and only while `trackDamage` is on (a mission with a Damaged trigger switches it on). Cleared by `commit`. */

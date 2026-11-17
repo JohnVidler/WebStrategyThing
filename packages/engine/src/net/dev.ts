@@ -66,6 +66,13 @@ export type DevCommand =
   /** Mission: mark a spot (tile coordinates) as a point of interest, or clear every one. */
   | { kind: 'missionPoi'; action: 'add'; x: number; y: number }
   | { kind: 'missionPoi'; action: 'clear' }
+  /** Mission: put a highlight (a 6 by 6 region round the spot) or an arrow at a spot (tile coordinates) on the map, or clear every overlay. */
+  | { kind: 'missionOverlay'; action: 'region' | 'arrow'; x: number; y: number }
+  | { kind: 'missionOverlay'; action: 'clear' }
+  /** Mission: send the client a visual effect (`effect` 0 explosion, 1 sparks, 2 smoke) at a spot, a sound (0 to 3), or a music track id (empty: usual music). */
+  | { kind: 'missionCue'; cue: 'effect'; effect: number; x: number; y: number }
+  | { kind: 'missionCue'; cue: 'sound'; sound: number }
+  | { kind: 'missionCue'; cue: 'music'; track: string }
   /** Mission: act as if the player had made choice `choice` (1 to 99), raising the script's PlayerChoice event. */
   | { kind: 'missionChoice'; choice: number }
   /** Mission: the computer faction in this slot thinks again (`on`), stops thinking (`off`), or sends its idle fighters to tile (x, y) (`attack`). */
@@ -147,6 +154,13 @@ export function parseDevCommand(raw: unknown): DevCommand | null {
     case 'missionPoi':
       if (m.action === 'clear') return { kind: 'missionPoi', action: 'clear' };
       return m.action === 'add' && inRange(m.x, 0, 4096) && inRange(m.y, 0, 4096) ? { kind: 'missionPoi', action: 'add', x: m.x, y: m.y } : null;
+    case 'missionOverlay':
+      if (m.action === 'clear') return { kind: 'missionOverlay', action: 'clear' };
+      return (m.action === 'region' || m.action === 'arrow') && inRange(m.x, 0, 4096) && inRange(m.y, 0, 4096) ? { kind: 'missionOverlay', action: m.action, x: m.x, y: m.y } : null;
+    case 'missionCue':
+      if (m.cue === 'effect') return inRange(m.effect, 0, 2) && inRange(m.x, 0, 4096) && inRange(m.y, 0, 4096) ? { kind: 'missionCue', cue: 'effect', effect: m.effect, x: m.x, y: m.y } : null;
+      if (m.cue === 'sound') return inRange(m.sound, 0, 3) ? { kind: 'missionCue', cue: 'sound', sound: m.sound } : null;
+      return m.cue === 'music' && typeof m.track === 'string' && m.track.length <= 80 ? { kind: 'missionCue', cue: 'music', track: m.track } : null;
     case 'missionAi':
       if (!inRange(m.slot, 1, 8)) return null;
       if (m.action === 'on' || m.action === 'off') return { kind: 'missionAi', slot: m.slot, action: m.action };

@@ -12,17 +12,21 @@ import { showLobby } from './lobby';
 import { MusicPlayer } from './music';
 import { getPlayerName, getSavedPlayerName } from './playerName';
 import { randomHex } from './random';
-import { Renderer } from './renderer';
+import { Renderer, setOwnerColours } from './renderer';
 import { ObjectivesPanel } from './objectivesPanel';
 import { SceneView } from './sceneView';
 import { playSound, sound } from './sound';
 import { readPois } from './poi';
+import { readColours } from './factionColours';
+import { playCue } from './cueEffects';
+import { readOverlays } from './overlays';
 import { ClientState } from './state';
 import { showToast } from './toast';
 import { Ui } from './ui';
 import { briefingUrl, fetchCampaigns, startCampaignLevel } from './campaignMenu';
 import { createRoom, fetchRoom, roomUrl } from './roomApi';
 import { completeLevel } from './campaignProgress';
+import { levelMusic } from './campaignEnd';
 import { hideDropIntro, setDropCaption, showDropIntro } from './dropIntro';
 import { initSettings } from './settings';
 import { optionsMenuUrl, showFlashingWarning } from './flashingWarning';
@@ -93,6 +97,12 @@ async function main(): Promise<void> {
   // Background music follows the game: menu tracks in the lobby, idle or combat tracks in a match.
   const music = new MusicPlayer(apiBase, !!room && !!getSavedPlayerName());
   const musicLoaded = music.load();
+  // A campaign level plays its own music, or its campaign's (existing tracks only; unknown ids are ignored).
+  let levelTrack: string | undefined;
+  if (mode === 'campaign' && campaignId !== 'test') void musicLoaded.then(() => fetchCampaigns(apiBase)).then((all) => {
+    const c = all?.find((x) => x.id === campaignId);
+    if (c) music.prefer((levelTrack = levelMusic(music.trackIds, c, c.levels.find((l) => l.id === levelId))));
+  });
   // Sound effects: the manifest loads in the background, and every button on the page gets its click sound.
   installUiSounds();
   const soundLoaded = sound.load(apiBase);
@@ -249,7 +259,7 @@ async function main(): Promise<void> {
     const campaign = (await fetchCampaigns(apiBase))?.find((c) => c.id === campaignId);
     const next = campaign?.levels[levelIndex + 1];
     if (next) ui.setCampaign({ retry: retryLevel, next: { label: `Next mission: ${next.name}`, go: () => (location.href = briefingUrl(campaignId, levelIndex + 1)) } });
-    else ui.setCampaign({ retry: retryLevel, next: { label: 'Campaign complete: back to campaigns', go: () => (location.href = location.pathname + '?campaign=' + encodeURIComponent(campaignId) + '&level=-1') } });
+    else ui.setCampaign({ retry: retryLevel, next: { label: 'Campaign complete: finish the story', go: () => (location.href = location.pathname + '?campaign=' + encodeURIComponent(campaignId) + '&level=-1&end=1') } });
   };
   let resignFallback: number | undefined;
   /** Goes back to the menu: the server frees the seat first, with a fallback if it never answers. */
@@ -298,6 +308,7 @@ async function main(): Promise<void> {
     releaseCamera: () => renderer.releaseSceneCamera(),
     setLocked: (on) => (state.sceneOn = on),
     tickRate: () => state.tickRate,
+    choose: (n) => send({ t: 'choice', choice: n }),
   });
 
   // Dev Options: only in a client built with WST_DEV_TOOLS=1. The condition is a build-time constant, so any other build drops the branch and the module.
@@ -320,8 +331,11 @@ async function main(): Promise<void> {
         hideDropIntro();
         state.seed = msg.seed;
         state.setClimate(msg.climate);
+        setOwnerColours(readColours(msg.colours));
+        state.pois = [];
+        state.overlays = [];
         state.unitCap = msg.unitCap ?? MAX_UNITS_PER_PLAYER;
-        state.partLimits = msg.limits && { ...(msg.limits.chassis && { chassis: new Set(msg.limits.chassis) }), ...(msg.limits.modules && { modules: new Set(msg.limits.modules) }) };
+        state.partLimits = msg.limits && { ...(msg.limits.chassis && { chassis: new Set(msg.limits.chassis) }), ...(msg.limits.modules && { modules: new Set(msg.limits.modules) }), ...(msg.limits.counts && { counts: msg.limits.counts }), ...(msg.limits.designs !== undefined && { designs: msg.limits.designs }) };
         state.tickRate = msg.tickRate;
         state.terrain = Terrain.decode(msg.width, msg.height, msg.terrain);
         state.fog = msg.fog;
@@ -445,6 +459,7 @@ async function main(): Promise<void> {
       case 'missionState':
         objectives.update(msg.objectives);
         state.pois = readPois(msg.pois);
+        state.overlays = readOverlays(msg.overlays);
         scene.update(msg);
         devTools?.setMission(msg);
         break;
@@ -452,7 +467,7 @@ async function main(): Promise<void> {
         devTools?.addMissionLog(msg.from, msg.entries);
         break;
       case 'cue':
-        scene.cue(msg.cue);
+        if (!playCue(msg.cue, { sinks: () => renderer.devSinks(), now: () => performance.now(), playSound: (tag) => void playSound(tag), prefer: (track) => music.prefer(track || levelTrack) })) scene.cue(msg.cue);
         break;
       case 'devNote':
         devTools?.note(msg.text, msg.ok);

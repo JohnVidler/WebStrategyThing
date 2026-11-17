@@ -1,6 +1,7 @@
 import './editor.css';
 import { parseBriefingScript, serialiseLevel, type TerrainLayout } from '@wst/engine';
 import { Renderer, type ViewState } from '../renderer';
+import { reduceMotion } from '../settings';
 import { ClientState } from '../state';
 import { installUiSounds } from '../uiSounds';
 import { sound } from '../sound';
@@ -18,6 +19,8 @@ import { editFaction, factionOf, hexOfColour, itemAt, itemBox, type Item } from 
 import { levelProblems, type Problem } from './problems';
 import { constantOfItem } from './pick';
 import { followRenames } from './rename';
+import { MIN_HANDLE_SIZE } from './handles';
+import { applyPreview, NO_PREVIEW, type SkyPreview } from './weatherPreview';
 import { mountStrings } from './stringsPage';
 import { mountTriggers, type TriggersHandle } from './triggersPage';
 import type { PageHandle } from './pageKit';
@@ -206,9 +209,12 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
   const problems = (): Problem[] => levelProblems(session.doc, buildProblems, fileWarnings);
 
   /** Builds the world from the document and shows it; the camera resets only when asked (a new map or size). */
+  /** The weather preview on the editor's map (client side only; set from the Level settings). */
+  let skyPreview: SkyPreview = NO_PREVIEW;
   const rebuild = (resetCamera: boolean): void => {
     try {
       const fed = feedLevel(session.doc, state);
+      applyPreview(state, session.doc, skyPreview, reduceMotion());
       buildProblems = fed.problems;
       if (resetCamera) renderer.configure(10);
       renderer.terrainChanged();
@@ -463,6 +469,13 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
   const page = q('le-page');
   const classDesigner = new ClassDesigner();
   const rulesHost: RulesHost = {
+    skyPreview: {
+      get: () => skyPreview,
+      set: (p) => {
+        skyPreview = p;
+        applyPreview(state, session.doc, p, reduceMotion());
+      },
+    },
     doc: () => session.doc,
     commit: (next) => commit(next),
     say: (text) => notice(text),
@@ -1098,6 +1111,7 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
   );
 
   // --- keyboard --------------------------------------------------------------------------
+  let lastNudge = -1e9;
   const onKeyDown = (ev: KeyboardEvent): void => {
     if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 's') {
       ev.preventDefault(); // never the browser's own save-page, even in a text field
@@ -1131,6 +1145,17 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
       selectionChanged();
     } else if (ev.key === 'Enter' && tools.mode === 'path') {
       commit(tools.finishPath(session.doc));
+      selectionChanged();
+    } else if (ev.key.startsWith('Arrow') && tools.mode === 'select' && tools.selection.length) {
+      // Nudge the selection (Shift: 5 tiles). Presses within a short burst share one undo step.
+      ev.preventDefault();
+      const n = ev.shiftKey ? 5 : 1;
+      const dx = ev.key === 'ArrowLeft' ? -n : ev.key === 'ArrowRight' ? n : 0;
+      const dy = ev.key === 'ArrowUp' ? -n : ev.key === 'ArrowDown' ? n : 0;
+      const next = tools.nudge(session.doc, dx, dy);
+      const now = performance.now();
+      if (session.commitBurst(followRenames(session.doc, next), now - lastNudge < 800)) changed(false);
+      lastNudge = now;
       selectionChanged();
     } else if (key === 'v') {
       tools.setMode('select');
@@ -1228,8 +1253,26 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
     }
     c.stroke();
     c.setLineDash([]);
+    // Handles of a lone selected region (edges and corners), drawn at the corners and edge middles.
+    const only = tools.selection.length === 1 ? tools.selection[0] : undefined;
+    const rg = only?.kind === 'region' ? doc.regions[only.i] : undefined;
+    if (rg && rg.w >= MIN_HANDLE_SIZE && rg.h >= MIN_HANDLE_SIZE) {
+      c.fillStyle = '#ffffff';
+      for (const hx of [0, 0.5, 1]) for (const hy of [0, 0.5, 1]) if (hx !== 0.5 || hy !== 0.5) c.fillRect(o.x + (rg.x + hx * rg.w) * s - 3, o.y + (rg.y + hy * rg.h) * s - 3, 6, 6);
+    }
     const d = tools.drag;
-    if (d?.t === 'move' && (tools.dx || tools.dy)) {
+    if (d?.t === 'resize' || d?.t === 'point') {
+      // Handle drags: the result is previewed as the selection outline in the colour of its kind.
+      const after = tools.handlePreview(doc);
+      c.strokeStyle = after === doc ? 'rgba(255,80,70,0.95)' : '#ffd24a';
+      c.fillStyle = 'rgba(255,210,74,0.18)';
+      c.setLineDash([]);
+      c.beginPath();
+      const b = itemBox(after, d.t === 'resize' ? { kind: 'region', i: d.i } : { kind: 'path', i: d.i });
+      if (b) boxPath(b, o, s);
+      c.fill();
+      c.stroke();
+    } else if (d?.t === 'move' && (tools.dx || tools.dy)) {
       const ok = tools.ghostOk;
       c.fillStyle = ok ? 'rgba(78,161,255,0.28)' : 'rgba(255,80,70,0.38)';
       c.strokeStyle = ok ? 'rgba(78,161,255,0.95)' : 'rgba(255,80,70,0.95)';

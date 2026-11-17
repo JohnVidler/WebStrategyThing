@@ -57,6 +57,7 @@ import { BEAM_H, BEAM_LAMP_Y, GLOW_SIZE, lampDaylight, lampLevel, makeBeamTextur
 import { unit as hash01 } from './precipitation';
 import { fogImage } from './fogmap';
 import { poiBob } from './poi';
+import { arrowBob, highlightPulse } from './overlays';
 import { Precipitation, type SkyProbe } from './precipitation';
 import { flashesAllowed, flickerAllowed, reduceMotion, weatherDetail } from './settings';
 import { BEAM_RAYS, BeamHeadings, beamReach, drawBeam } from './spotBeam';
@@ -303,8 +304,14 @@ export const flowSpeed = (amount: number | null): number =>
   amount === null ? FLOW_SPEED : Math.min(FLOW_MAX_SPEED, FLOW_MIN_SPEED + 1.1 * Math.sqrt(amount));
 const PING_MS = 500;
 
+/** A level's own faction colours by owner id (campaign missions and the level editor); owners not listed keep the default palette. */
+let colourOverride: ReadonlyMap<number, number> | undefined;
+/** Sets (or, with undefined or an empty map, clears) the per-owner colour override. Set it before the first frame of a match: drawn textures keep the colour they were made with. */
+export const setOwnerColours = (colours: ReadonlyMap<number, number> | undefined): void => {
+  colourOverride = colours && colours.size ? colours : undefined;
+};
 export const ownerColour = (owner: number) =>
-  owner === 0 ? OWNER_COLOURS[0] : OWNER_COLOURS[1 + ((owner - 1) % (OWNER_COLOURS.length - 1))];
+  colourOverride?.get(owner) ?? (owner === 0 ? OWNER_COLOURS[0] : OWNER_COLOURS[1 + ((owner - 1) % (OWNER_COLOURS.length - 1))]);
 
 interface Pulse {
   e: number;
@@ -3366,7 +3373,8 @@ export class Renderer {
   /** Mission points of interest: a downward-pointing triangle, tip on the spot, bobbing gently; above the fog, so it shows in the dark. */
   private drawPois(now: number): void {
     const pois = this.state.pois;
-    if (pois.length === 0) {
+    const overlays = this.state.overlays;
+    if (pois.length === 0 && overlays.length === 0) {
       if (this.poiDrawn) {
         this.poiGfx.clear();
         this.poiDrawn = false;
@@ -3378,6 +3386,29 @@ export class Renderer {
     const still = reduceMotion();
     const w = 10;
     const h = 17;
+    // Mission overlays: a pulsing outline round a region, a bobbing arrow over a unit the player can see (or a spot).
+    for (const o of overlays) {
+      if (o.w > 0 && o.h > 0) {
+        const k = highlightPulse(now, o.id, still);
+        const x0 = this.offX + o.x * this.scale;
+        const y0 = this.offY + o.y * this.scale;
+        g.rect(x0, y0, o.w * this.scale, o.h * this.scale).fill({ color: 0x7fe8ff, alpha: 0.06 + 0.08 * k }).stroke({ width: 2, color: 0x7fe8ff, alpha: 0.35 + 0.5 * k });
+        continue;
+      }
+      let ax: number;
+      let ay: number;
+      if (o.unit >= 0) {
+        if (!this.sprites.has(o.unit)) continue;
+        const p = this.screenOf(o.unit);
+        ax = p.x;
+        ay = p.y - this.scale * 0.9;
+      } else {
+        ax = this.offX + o.x * this.scale;
+        ay = this.offY + o.y * this.scale - 6;
+      }
+      const tip = ay - arrowBob(now, o.id, still);
+      g.poly([ax - w, tip - h, ax + w, tip - h, ax, tip]).fill({ color: 0x7fe8ff, alpha: 0.95 }).stroke({ width: 2, color: 0x00252b, alpha: 0.9, join: 'round' });
+    }
     for (const p of pois) {
       const x = this.offX + p.x * this.scale;
       const tip = this.offY + p.y * this.scale - 6 - poiBob(now, p.id, still);

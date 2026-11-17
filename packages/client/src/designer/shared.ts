@@ -1,5 +1,5 @@
 import type { BlueprintStats } from '@wst/engine';
-import { isFlowSource, PARTS } from '@wst/engine';
+import { DEFAULT_DESIGNS, isFlowSource, PARTS } from '@wst/engine';
 import type { Draft } from '../flow/FlowDocument';
 import type { ClientState } from '../state';
 
@@ -22,6 +22,30 @@ export function partAllowed(state: ClientState, id: string): boolean {
   if (!l) return true;
   const set = PARTS[id]?.slot === 'chassis' ? l.chassis : l.modules;
   return !set || set.has(id);
+}
+
+/** How many more of this part a design may take under the level's count cap (given the parts it already has), or undefined when the part has no cap. */
+export function partsLeft(state: ClientState, parts: readonly string[], id: string): number | undefined {
+  const max = state.partLimits?.counts?.[id];
+  if (max === undefined) return undefined;
+  let n = 0;
+  for (const p of parts) if (p === id) n++;
+  return Math.max(0, max - n);
+}
+
+/** Why the level's count caps refuse a design of these parts (a design called `name`), or undefined. The server checks again. */
+export function capProblem(state: ClientState, name: string, parts: readonly string[]): string | undefined {
+  const l = state.partLimits;
+  if (!l) return undefined;
+  const over: string[] = [];
+  for (const id of Object.keys(l.counts ?? {})) if (partsLeft(state, parts, id) === 0 && parts.filter((p) => p === id).length > l.counts![id]) over.push(`at most ${l.counts![id]} ${PARTS[id]?.name ?? id} per design`);
+  if (over.length) return `Not available in this mission: ${over.join(', ')}`;
+  if (l.designs !== undefined) {
+    let live = 0;
+    for (const b of state.blueprints.ownedBy(state.myId)) if (!b.retired && !b.barred && b.origin !== 'level' && !DEFAULT_DESIGNS.has(b.name) && b.name !== name) live++;
+    if (live >= l.designs) return `Not available in this mission: at most ${l.designs} designs of your own at a time`;
+  }
+  return undefined;
 }
 
 /** The label of a level class's lock, for the badge and the tooltip; undefined for a class that is not locked. */

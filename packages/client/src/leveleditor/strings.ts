@@ -1,4 +1,4 @@
-import { LEVEL_CAPS, mangle, type LevelDoc, type LevelString } from '@wst/engine';
+import { LEVEL_CAPS, mangle, PORTRAIT_ID, type LevelDoc, type LevelString } from '@wst/engine';
 import { missionOf } from './missionScript';
 import { renameString, usesConstant } from './rename';
 
@@ -35,7 +35,9 @@ export function setString(doc: LevelDoc, key: string, patch: Partial<LevelString
   const was = doc.strings[key];
   if (!was) return doc;
   const next: LevelString = { speaker: (patch.speaker ?? was.speaker).slice(0, MAX_SPEAKER), text: (patch.text ?? was.text).slice(0, MAX_TEXT) };
-  if (next.speaker === was.speaker && next.text === was.text) return doc;
+  const portrait = 'portrait' in patch ? patch.portrait?.trim() : was.portrait;
+  if (portrait && PORTRAIT_ID.test(portrait)) next.portrait = portrait;
+  if (next.speaker === was.speaker && next.text === was.text && next.portrait === was.portrait) return doc;
   return { ...doc, strings: { ...doc.strings, [key]: next } };
 }
 
@@ -56,6 +58,7 @@ export function renameKey(doc: LevelDoc, from: string, to: string): { doc: Level
 export interface StringRow {
   readonly key: string;
   readonly speaker: string;
+  readonly portrait: string;
   readonly text: string;
   readonly constant: string;
   readonly used: boolean;
@@ -64,7 +67,7 @@ export interface StringRow {
 /** Every string with its constant and whether the script uses it, in the level's order. */
 export function stringRows(doc: LevelDoc): StringRow[] {
   const { script } = missionOf(doc);
-  return Object.entries(doc.strings).map(([key, s]) => ({ key, speaker: s.speaker, text: s.text, constant: `S_${mangle(key)}`, used: usesConstant(script, `S_${mangle(key)}`) }));
+  return Object.entries(doc.strings).map(([key, s]) => ({ key, speaker: s.speaker, portrait: s.portrait ?? '', text: s.text, constant: `S_${mangle(key)}`, used: usesConstant(script, `S_${mangle(key)}`) }));
 }
 
 /** String constants the script uses that no string has: the keys to offer to create (`S_HELLO` -> `HELLO`). */

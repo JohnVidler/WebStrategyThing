@@ -4,6 +4,8 @@ import { completedLevels, resetCampaign, unlockedLevels } from './campaignProgre
 import { clearStore, campaignStore, storedEntries } from './designStores';
 import { dialog } from './designs';
 import { playBriefing, type BriefingPlayback } from './briefingPlayer';
+import { campaignImageUrl, endScreen } from './campaignEnd';
+import { musicPlayer } from './music';
 import { createRoom, roomUrl } from './roomApi';
 import { revealScreen, swapContent } from './transition';
 
@@ -87,10 +89,16 @@ export async function fetchCampaigns(apiBase: string): Promise<CampaignInfo[] | 
  * Draws the campaign list, or goes straight to a level's briefing when `target` is given (the
  * "Continue" after a won mission). The caller has already swapped the page in; later steps animate themselves.
  */
-export async function showCampaigns(host: CampaignHost, target?: { campaign: string; level: number }): Promise<void> {
+export async function showCampaigns(host: CampaignHost, target?: { campaign: string; level: number; end?: boolean }): Promise<void> {
   const { view } = host;
+  /** A campaign's or level's music plays while its screens are open; the usual menu music returns on leaving. */
+  const music = (c: CampaignInfo | undefined, level?: CampaignLevelInfo) => {
+    const player = musicPlayer();
+    player?.prefer(c ? (level?.music && player.trackIds.includes(level.music) ? level.music : c.music) : undefined);
+  };
+  const leave = () => (music(undefined), host.back());
   view.innerHTML = `<div class="section-head"><button id="lobby-back" data-sound="menu.back">← Main menu</button><h2>Campaigns</h2></div><div class="muted">Loading…</div>`;
-  view.querySelector<HTMLButtonElement>('#lobby-back')!.onclick = host.back;
+  view.querySelector<HTMLButtonElement>('#lobby-back')!.onclick = leave;
   const campaigns = await fetchCampaigns(host.apiBase);
 
   // The first screen replaces the "Loading…" placeholder in place (a second slide would look like a glitch);
@@ -111,9 +119,10 @@ export async function showCampaigns(host: CampaignHost, target?: { campaign: str
     if (b) b.onclick = () => (location.href = `${location.pathname}?editor`);
   };
   const list = (dir: 1 | -1) => {
+    music(undefined);
     if (!campaigns?.length) {
       screen(`${head('← Main menu', 'Campaigns')}<section class="campaign-panel"><p class="muted">${campaigns ? 'No campaigns are installed on this server.' : 'Can’t reach the server.'}</p>${editorButton}</section>`, dir, () => {
-        view.querySelector<HTMLButtonElement>('#camp-back')!.onclick = host.back;
+        view.querySelector<HTMLButtonElement>('#camp-back')!.onclick = leave;
         openEditor();
       });
       return;
@@ -127,14 +136,34 @@ export async function showCampaigns(host: CampaignHost, target?: { campaign: str
       })
       .join('');
     screen(`${head('← Main menu', 'Campaigns')}<section class="campaign-panel"><nav class="menu-buttons campaign-list" aria-label="Campaigns">${cards}${editorButton}</nav></section>`, dir, () => {
-      view.querySelector<HTMLButtonElement>('#camp-back')!.onclick = host.back;
+      view.querySelector<HTMLButtonElement>('#camp-back')!.onclick = leave;
       openEditor();
       view.querySelectorAll<HTMLButtonElement>('.campaign-list button[data-i]').forEach((b) => (b.onclick = () => overview(campaigns[Number(b.dataset.i)], 1)));
       if (wasFirst) revealScreen(view);
     });
   };
 
+  /** After the last level: the epilogue, what was done, and a way to replay or leave. */
+  const end = (c: CampaignInfo, dir: 1 | -1) => {
+    music(c);
+    const { paragraphs, stats } = endScreen(c);
+    screen(
+      `${head(`← ${c.name}`, 'Campaign complete')}
+       <section class="campaign-panel campaign-end"><div class="campaign-story" tabindex="-1" id="camp-epilogue">${paragraphs.map((l) => `<p>${esc(l)}</p>`).join('')}</div>
+       <p class="muted">${stats.map(esc).join(' · ')}</p>
+       <p><button id="camp-replay" class="primary" data-sound="ui.confirm">Replay campaign</button> <button id="camp-menu" data-sound="menu.back">Back to menu</button></p></section>`,
+      dir,
+      () => {
+        view.querySelector<HTMLButtonElement>('#camp-back')!.onclick = () => overview(c, -1);
+        view.querySelector<HTMLButtonElement>('#camp-replay')!.onclick = () => briefing(c, 0, 1);
+        view.querySelector<HTMLButtonElement>('#camp-menu')!.onclick = leave;
+        view.querySelector<HTMLElement>('#camp-epilogue')!.focus();
+      },
+    );
+  };
+
   const overview = (c: CampaignInfo, dir: 1 | -1) => {
+    music(c);
     const done = completedLevels(c.id);
     const open = unlockedLevels(c.id, c.levels.length);
     const next = Math.min(done, c.levels.length - 1);
@@ -169,11 +198,13 @@ export async function showCampaigns(host: CampaignHost, target?: { campaign: str
   const briefing = (c: CampaignInfo, index: number, dir: 1 | -1) => {
     const level = c.levels[index];
     const b = level.briefing;
+    music(c, level);
     const section = (title: string, items: readonly string[]) => (items.length ? `<h3>${title}</h3><ul>${items.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : '');
     screen(
       `${head(`← ${c.name}`, b.title)}
        <section class="campaign-panel"><div class="briefing">
          <p class="muted">${esc(c.name)} · Level ${index + 1} of ${c.levels.length} · ${esc(level.name)} · ${level.width} × ${level.height}</p>
+         ${level.image ? `<img class="briefing-image" alt="" src="${esc(campaignImageUrl(host.apiBase, c.id, level.image))}" onerror="this.remove()">` : ''}
          <div class="campaign-story briefing-text" id="camp-story" title="Click to skip the typing"></div>
          <div id="camp-after" hidden>${section('Objectives', b.objectives)}${section('Tips', b.tips)}</div>
          <div class="camp-designs" id="camp-designs"></div>
@@ -194,7 +225,9 @@ export async function showCampaigns(host: CampaignHost, target?: { campaign: str
   };
 
   const wanted = target && campaigns?.find((c) => c.id === target.campaign);
-  if (wanted && target.level >= 0 && target.level < wanted.levels.length && target.level < unlockedLevels(wanted.id, wanted.levels.length)) {
+  if (wanted && target.end && completedLevels(wanted.id) >= wanted.levels.length) {
+    end(wanted, 1);
+  } else if (wanted && target.level >= 0 && target.level < wanted.levels.length && target.level < unlockedLevels(wanted.id, wanted.levels.length)) {
     briefing(wanted, target.level, 1);
   } else if (wanted) {
     overview(wanted, 1);

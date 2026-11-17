@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { lstat, mkdir, readdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join, resolve, sep } from 'node:path';
-import { CAMPAIGN_ID, parseLevel, serialiseLevel } from '@wst/engine';
+import { CAMPAIGN_ID, mediaProblems, parseLevel, serialiseLevel } from '@wst/engine';
 import { CAMPAIGNS_DIR } from './campaign';
 import { devToolsEnabled } from './devTools';
 
@@ -320,6 +320,7 @@ export function validateCampaignJson(text: unknown, existing: readonly string[])
   if (json.story !== undefined) {
     if (!Array.isArray(json.story) || json.story.length > MAX_STORY_LINES || json.story.some((l) => typeof l !== 'string' || l.length > MAX_STORY_LINE)) errors.push(`story must be at most ${MAX_STORY_LINES} paragraphs of at most ${MAX_STORY_LINE} characters`);
   }
+  errors.push(...mediaProblems(json));
   const maps: unknown = json.maps;
   if (!Array.isArray(maps) || maps.length > MAX_CAMPAIGN_LEVELS || !maps.every(isId)) errors.push('maps must be a list of level ids');
   else {

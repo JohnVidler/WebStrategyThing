@@ -455,7 +455,15 @@ function readObjects(
   return out;
 }
 
-function readLimits(v: unknown, warnings: string[]): LevelLimits | undefined {
+/** Campaign defaults under a level's own limits: a key the level sets replaces the default's; the rest is kept. */
+export function mergeLimits(base: LevelLimits | undefined, own: LevelLimits | undefined): LevelLimits | undefined {
+  if (!base) return own;
+  if (!own) return base;
+  return { ...base, ...own };
+}
+
+/** Reads a `limits` object (a level's, or a campaign's defaults); problems become warnings. */
+export function readLimits(v: unknown, warnings: string[]): LevelLimits | undefined {
   if (v === undefined) return undefined;
   const l = rec(v);
   if (!l) {
@@ -480,6 +488,24 @@ function readLimits(v: unknown, warnings: string[]): LevelLimits | undefined {
       if (good.length !== names.length) warnings.push('limits.starters: unknown class names are dropped.');
       out.starters = good;
     } else warnings.push('limits.starters must be a list; ignoring it.');
+  }
+  if (l.counts !== undefined) {
+    const c = rec(l.counts);
+    if (!c) warnings.push('limits.counts must be an object; ignoring it.');
+    else {
+      const counts: Record<string, number> = {};
+      let dropped = false;
+      for (const [id, n] of Object.entries(c).slice(0, LEVEL_CAPS.limitEntries)) {
+        if (id in PARTS && typeof n === 'number' && Number.isFinite(n) && n >= 0) counts[id] = Math.min(64, Math.floor(n));
+        else dropped = true;
+      }
+      if (dropped || Object.keys(c).length > LEVEL_CAPS.limitEntries) warnings.push('limits.counts: unknown parts and bad numbers are dropped.');
+      if (Object.keys(counts).length) out.counts = counts;
+    }
+  }
+  if (l.designs !== undefined) {
+    if (typeof l.designs === 'number' && Number.isFinite(l.designs) && l.designs >= 0) out.designs = Math.min(64, Math.floor(l.designs));
+    else warnings.push('limits.designs must be a number; ignoring it.');
   }
   return Object.keys(out).length ? out : undefined;
 }
@@ -611,6 +637,9 @@ function readTriggers(v: unknown, warnings: string[]): unknown {
   return cloned.value;
 }
 
+/** A portrait id: a short name the dialogue box can look up. */
+export const PORTRAIT_ID = /^[A-Za-z0-9_.-]{1,40}$/;
+
 function readStrings(v: unknown, warnings: string[]): Record<string, LevelString> {
   const out: Record<string, LevelString> = {};
   const s = rec(v);
@@ -627,7 +656,12 @@ function readStrings(v: unknown, warnings: string[]): Record<string, LevelString
       warnings.push(`strings: only the first ${LEVEL_CAPS.strings} are kept.`);
       break;
     }
-    out[key] = { speaker: text(e.speaker, LEVEL_CAPS.speakerLength), text: e.text.slice(0, LEVEL_CAPS.textLength) };
+    const line: LevelString = { speaker: text(e.speaker, LEVEL_CAPS.speakerLength), text: e.text.slice(0, LEVEL_CAPS.textLength) };
+    if (e.portrait !== undefined) {
+      if (typeof e.portrait === 'string' && PORTRAIT_ID.test(e.portrait)) line.portrait = e.portrait;
+      else warnings.push(`strings: "${key.slice(0, 40)}" has a portrait that is not an id of letters, digits, _ . - (up to 40); dropped.`);
+    }
+    out[key] = line;
   }
   return out;
 }

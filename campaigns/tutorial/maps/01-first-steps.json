@@ -481,6 +481,11 @@
       "y": 13
     },
     {
+      "name": "East_Field",
+      "x": 32,
+      "y": 13
+    },
+    {
       "name": "Drone_Camp",
       "x": 39,
       "y": 37
@@ -527,10 +532,10 @@
     "type": "eliminate"
   },
   "triggers": {
-    "script": "// First Steps: an opening scene, three objectives and a drone probe. The level is won by the last trigger.\non(Start, () => {\n  cutscene();\n  camera(MK_DROP, 140, 20);\n  say(S_WELCOME);\n  camera(MK_HOME_FIELD, 100, 40);\n  poi(MK_HOME_FIELD);\n  say(S_FIELDS);\n  endCutscene();\n  objective(O_HARVEST, SHOWN);\n  objective(O_BUILD, SHOWN);\n  objective(O_DESTROY, SHOWN);\n});\n\n// Objective 1: matter in the silos passes 1200. The drop pod lands with 1080 for the starter base, which then falls to\n// about 500, so 1200 is reached only by harvesting.\non(Held, { faction: F_YOU, what: MATTER, atLeast: 1200 }, () => {\n  objective(O_HARVEST, DONE);\n});\n\n// Objective 2: a structure of your own. The starter base the Builder raises on landing also fires Built, so this\n// listens for the classes that base never contains (a silo or a factory). The drones send a probe twenty seconds later.\nlet built = 0;\non(Built, { faction: F_YOU, class: C_RESOURCE_SILO }, () => {\n  if (built === 0) {\n    built = 1;\n    objective(O_BUILD, DONE);\n    after(200, 1);\n  }\n});\n\non(Built, { faction: F_YOU, class: C_LIGHT_FACTORY }, () => {\n  if (built === 0) {\n    built = 1;\n    objective(O_BUILD, DONE);\n    after(200, 1);\n  }\n});\n\non(Timer, { ids: [1] }, () => {\n  order(U_PROBE, ATTACK, MK_DROP);\n});\n\n// Objective 3: nothing of the training drones is left. A closing line, then the level is won.\nlet finished = 0;\non(Destroyed, { faction: F_TRAINING_DRONES }, () => {\n  if (finished === 0 && count(F_TRAINING_DRONES, ANY, ANY) === 0) {\n    finished = 1;\n    objective(O_DESTROY, DONE);\n    cutscene(RUNNING);\n    say(S_DONE);\n    endCutscene();\n    win();\n  }\n});\n",
+    "script": "// First Steps: an opening scene once the pod has landed, three objectives and a drone probe. The level is won by the last trigger.\non(Landed, { faction: F_YOU }, () => {\n  cutscene();\n  camera(MK_DROP, 140, 20);\n  say(S_WELCOME);\n  camera(MK_EAST_FIELD, 100, 40);\n  poi(MK_EAST_FIELD);\n  say(S_FIELDS);\n  endCutscene();\n  objective(O_HARVEST, SHOWN);\n  objective(O_BUILD, SHOWN);\n  objective(O_DESTROY, SHOWN);\n});\n\n// Objective 1: matter in the silos passes 1200. The drop pod lands with 1080 for the starter base, which then falls to\n// about 500, so 1200 is reached only by harvesting.\non(Held, { faction: F_YOU, what: MATTER, atLeast: 1200 }, () => {\n  objective(O_HARVEST, DONE);\n});\n\n// Objective 2: a structure of your own. starter: 0 leaves out the starting base the pod's Builder raises. The drones\n// send a probe twenty seconds later.\non(Built, { faction: F_YOU, starter: 0 }, () => {\n  objective(O_BUILD, DONE);\n  after(200, 1);\n});\n\non(Timer, { ids: [1] }, () => {\n  hint(S_PROBE);\n  order(U_PROBE, ATTACK, MK_DROP);\n});\n\n// Objective 3: nothing of the training drones is left. A closing line, then the level is won.\nlet finished = 0;\non(Destroyed, { faction: F_TRAINING_DRONES }, () => {\n  if (finished === 0 && count(F_TRAINING_DRONES, ANY, ANY) === 0) {\n    finished = 1;\n    objective(O_DESTROY, DONE);\n    cutscene(RUNNING);\n    say(S_DONE);\n    endCutscene();\n    win();\n  }\n});\n",
     "triggers": [
       {
-        "name": "intro",
+        "name": "landed",
         "enabled": true,
         "once": true
       },
@@ -540,14 +545,9 @@
         "once": true
       },
       {
-        "name": "built_silo",
+        "name": "built",
         "enabled": true,
-        "once": false
-      },
-      {
-        "name": "built_factory",
-        "enabled": true,
-        "once": false
+        "once": true
       },
       {
         "name": "probe",
@@ -586,6 +586,10 @@
     "fields": {
       "speaker": "Instructor",
       "text": "Those glittering fields are matter. Send your harvesters to them, and keep the silos filling."
+    },
+    "probe": {
+      "speaker": "Instructor",
+      "text": "Training drones are launching a probe at your drop site. Get some guns up!"
     },
     "done": {
       "speaker": "Instructor",

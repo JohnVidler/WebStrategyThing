@@ -20,7 +20,11 @@ export interface CampaignLevelInfo {
   readonly height: number;
   readonly layout: TerrainLayout;
   /** The player's part limits for this level (names of allowed chassis, modules and starter classes; a list left out means no limit on that), so the briefing can say which of the player's designs fit. */
-  readonly limits?: { readonly chassis?: readonly string[]; readonly modules?: readonly string[]; readonly starters?: readonly string[] };
+  readonly limits?: { readonly chassis?: readonly string[]; readonly modules?: readonly string[]; readonly starters?: readonly string[]; readonly counts?: Readonly<Record<string, number>>; readonly designs?: number };
+  /** Briefing picture: a file name served at `/campaigns/<campaign>/images/<name>` (campaign.json `levels.<id>.image`). */
+  readonly image?: string;
+  /** Music track id for this level (campaign.json `levels.<id>.music`). */
+  readonly music?: string;
 }
 
 /** `GET /api/v1/campaigns`: every campaign in order, with its levels in play order. */
@@ -29,6 +33,12 @@ export interface CampaignInfo {
   readonly name: string;
   readonly summary: string;
   readonly story: readonly string[];
+  /** Shown after the last level is won (campaign.json `epilogue`). */
+  readonly epilogue?: readonly string[];
+  /** Music track id for the campaign's menus and levels (campaign.json `music`). */
+  readonly music?: string;
+  /** The campaign-wide part limits (campaign.json `limits`); each level's own `limits` override them key by key and its info already carries the merged result. */
+  readonly limits?: CampaignLevelInfo['limits'];
   readonly levels: readonly CampaignLevelInfo[];
 }
 
