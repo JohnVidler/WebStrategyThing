@@ -5,7 +5,8 @@
  * main.ts imports this behind `__WST_DEV_TOOLS__`, so any other build neither contains nor loads it. The server
  * obeys it only when started with WST_DEV_TOOLS=1 (npm run dev does that); otherwise it answers that the tools are off.
  */
-import { DEV_TEMPLATES, MAX_UNITS_PER_PLAYER, NEUTRAL, Sky, type ClientMessage, type DevCommand, type DevOutcome, type ScoreEntry } from '@wst/engine';
+import { DEV_TEMPLATES, MAX_UNITS_PER_PLAYER, NEUTRAL, Sky, type ClientMessage, type DevCommand, type DevOutcome, type ScoreEntry, type ServerMessage } from '@wst/engine';
+import { gallerySections } from './devGallery';
 import { barrage, EFFECT_GROUPS, spawnAll, type EffectOptions, type EffectSinks } from './devEffects';
 import { ownerColour } from './renderer';
 import { showToast, type ToastKind } from './toast';
@@ -28,6 +29,10 @@ export interface DevToolsActions {
   selection(): number[];
   /** Shows or hides the Designer's "game is paused" label, as when the server pauses for it; false when the Designer has not been opened yet. */
   designerLabel(on: boolean): boolean;
+  /** Hands a message to the client's own handler as if the server had sent it (the Gallery tab's previews). */
+  feed(msg: ServerMessage): void;
+  /** Redraws what depends on faction colours. */
+  restyle(): void;
 }
 
 const OUTCOMES: readonly { outcome: DevOutcome; label: string; title: string }[] = [
@@ -108,6 +113,7 @@ export class DevTools {
         { id: 'fix', label: 'Clean-up', title: 'Remove things, heal, finish construction', sections: [this.removeSection(), this.repairSection()] },
         { id: 'effects', label: 'Effects', title: 'Blasts, sparks, fragments and lights, for looking at', sections: this.effectsSections() },
         { id: 'ui', label: 'Interface', title: 'Previews of interface pieces', sections: [this.alertsSection()] },
+        { id: 'gallery', label: 'Gallery', title: 'Show the campaign and level-editor interface pieces (comms, objectives, scenes, markers, cues, colours, Designer limits) with no mission', sections: gallerySections({ feed: (m) => this.actions.feed(m), view: () => this.actions.view(), restyle: () => this.actions.restyle(), state: this.state }) },
         { id: 'mission', label: 'Mission', title: 'Campaign levels: fire triggers, set objectives, switch immunity', sections: [this.missionSection(), this.section('Mission log', this.missionLogBox)] },
         { id: 'match', label: 'Match', title: 'End the match', sections: [this.endSection()] },
       ]),

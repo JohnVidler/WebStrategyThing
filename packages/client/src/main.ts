@@ -321,7 +321,7 @@ async function main(): Promise<void> {
   let devTools: DevTools | undefined;
   if (__WST_DEV_TOOLS__) {
     void import('./devTools').then(({ DevTools }) => {
-      devTools = new DevTools(document.getElementById('map')!, state, { send, view: () => renderer.listener(), drop: () => conn.drop(), canvas: () => renderer.canvas, screenToTile: (sx, sy) => renderer.screenToTile(sx, sy), tileToScreen: (x, y) => renderer.tileToScreen(x, y), effects: () => renderer.devSinks(), selection: () => [...input.selection], designerLabel: (on) => (designer ? (designer.setGamePaused(on), true) : false) });
+      devTools = new DevTools(document.getElementById('map')!, state, { send, view: () => renderer.listener(), drop: () => conn.drop(), canvas: () => renderer.canvas, screenToTile: (sx, sy) => renderer.screenToTile(sx, sy), tileToScreen: (x, y) => renderer.tileToScreen(x, y), effects: () => renderer.devSinks(), selection: () => [...input.selection], designerLabel: (on) => (designer ? (designer.setGamePaused(on), true) : false), feed: (msg) => handle(msg), restyle: () => renderer.restyle() });
     });
   }
 

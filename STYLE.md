@@ -133,6 +133,7 @@ Use the tokens on `:root`, never raw hex in new code:
 - `effect(FX_...)` reuses the renderer's blast and spark lists (visual only), `sound(SND_...)` plays a `mission.*` tag (SOUND_EVENTS.md section 6), `music(S_X)` / `musicClear()` use `MusicPlayer.prefer`. These are one-off cues; none runs per frame.
 - **Reduce motion**: the outline holds at 70 percent and the arrow holds halfway; effects are the match's own effects and follow its rules.
 - Dev only: Dev Options > Mission > Overlay (Highlight here, Arrow here, Clear all) and Cue (Explosion, Sparks, Smoke, Ping, Alarm). Never mentioned in the changelog.
+- Dev only: Dev Options > Gallery (`devGallery.ts`) previews every campaign and level-editor interface piece with no mission, by feeding the real client handler the messages and cues a server would send (sample builders in `devGalleryLogic.ts`). A new such piece gets a Gallery button the same way: build the real message, `feed` it, do not draw a fake. Never mentioned in the changelog.
 
 ## Mission hints and choices
 

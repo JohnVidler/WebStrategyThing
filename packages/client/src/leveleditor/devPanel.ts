@@ -1,6 +1,7 @@
 import { parseLevel, serialiseLevel, type LevelDoc } from '@wst/engine';
 import { devButton, devOut, devPanel, devRow } from '../devPanel';
 import { newLevel } from './doc';
+import { everythingLevel } from './devSample';
 import { setScript } from './missionScript';
 import { addMarker } from './objects';
 import { addString } from './strings';
@@ -75,6 +76,10 @@ export function mountEditorDev(root: HTMLElement, host: EditorDevHost): void {
             if (host.dirty() && !confirm('Replace the open level with the sample? Unsaved changes are lost.')) return;
             host.load(sampleLevel());
           }),
+          devButton('Load sample level with everything', () => {
+            if (host.dirty() && !confirm('Replace the open level with the sample? Unsaved changes are lost.')) return;
+            host.load(everythingLevel());
+          }, 'Three factions with colours, regions, markers, a speaker table, strings, objectives, part limits and triggers using comms, hints, a choice, points of interest, highlights, cues and music'),
           devButton('Load sample trigger script', () => host.commit(withSampleScript(host.doc())), 'Replaces this level’s script with a small one and adds the marker and string it uses (undoable)'),
           devButton('Go to Test tab', () => host.setTab('test')),
         ),
