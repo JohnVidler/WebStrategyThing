@@ -1478,6 +1478,8 @@ html[data-reduce-motion] #drop-intro .drop-bar, html[data-reduce-motion] #drop-i
 .objectives-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; padding: 6px 12px; border: 0; border-radius: 6px; background: transparent; color: var(--text); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
 .objectives-head::after { content: '▾'; margin-left: 6px; color: var(--muted); }
 #objectives.collapsed .objectives-head::after { content: '▸'; }
+.objectives-list li.obj-clock { color: var(--muted); font-variant-numeric: tabular-nums; list-style: none; }
+.objectives-list li.obj-clock.urgent { color: var(--danger, #e5534b); font-weight: 600; }
 .objectives-count { margin-left: auto; color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
 .objectives-list { margin: 0; padding: 0 12px 8px; list-style: none; display: flex; flex-direction: column; gap: 5px; }
 #objectives.collapsed .objectives-list { display: none; }

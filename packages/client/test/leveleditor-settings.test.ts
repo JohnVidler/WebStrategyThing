@@ -9,6 +9,7 @@ import {
   setCondition,
   setConditionName,
   setConditionRegion,
+  setConditionHold,
   setConditionSeconds,
   setDayCycle,
   setFog,
@@ -157,6 +158,13 @@ describe('victory and defeat presets', () => {
       doc = setConditionRegion(r.doc, key, 'Pass');
       expect(roundTrip(doc)[key]).toEqual({ type: 'reach-region', region: 'Pass' });
       expect(setConditionRegion(doc, key, 'Nowhere')).toBe(doc);
+      // Holding the region for a time survives a round trip, a region change and a rename; 0 takes it away again.
+      doc = setConditionHold(doc, key, 45);
+      expect(roundTrip(doc)[key]).toEqual({ type: 'reach-region', region: 'Pass', hold: 45 });
+      expect(setConditionRegion(doc, key, 'Goal')[key]).toEqual({ type: 'reach-region', region: 'Goal', hold: 45 });
+      expect(roundTrip(setConditionHold(doc, key, 0))[key]).toEqual({ type: 'reach-region', region: 'Pass' });
+      expect(setConditionHold(doc, key, 99_999)[key]).toEqual({ type: 'reach-region', region: 'Pass', hold: 3600 });
+      doc = setConditionHold(doc, key, 0);
       doc = setCondition(doc, key, 'script').doc;
       expect(roundTrip(doc)[key]).toEqual({ type: 'script' });
       expect(setCondition(doc, key, 'eliminate').doc[key]).toEqual({ type: 'eliminate' });

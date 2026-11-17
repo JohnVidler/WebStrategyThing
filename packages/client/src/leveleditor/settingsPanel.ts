@@ -14,6 +14,7 @@ import {
   setCondition,
   setConditionName,
   setConditionRegion,
+  setConditionHold,
   setConditionSeconds,
   setDayCycle,
   setFog,
@@ -72,7 +73,7 @@ function conditionBlock(doc: LevelDoc, key: ConditionKey): string {
   }
   if (c.type === 'reach-region') {
     const all = [...new Set([...doc.regions.map((r) => r.name), c.region])];
-    param = `<label class="le-inline">Region <select data-cond-region="${key}">${all.map((n) => `<option value="${esc(n)}"${n === c.region ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`;
+    param = `<label class="le-inline">Region <select data-cond-region="${key}">${all.map((n) => `<option value="${esc(n)}"${n === c.region ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label> <label class="le-inline" title="0: getting in is enough. Otherwise a unit must stay in the region this long without a break">Hold for <input type="number" min="0" max="3600" step="1" value="${c.hold ?? 0}" data-cond-hold="${key}" /> seconds</label>`;
   }
   return `<div class="le-limit"><div class="le-row"><b>${key === 'victory' ? 'Victory' : 'Defeat'}</b>
     <select data-cond="${key}" aria-label="${key} rule">${CONDITION_TYPES.map((t) => `<option value="${t.id}"${t.id === c.type ? ' selected' : ''}>${t.label}</option>`).join('')}</select>${param}</div>
@@ -207,6 +208,7 @@ export function wireSettings(root: HTMLElement, h: SettingsHost, redraw: () => v
       } else commit(r.doc);
     };
   }
+  for (const b of all<HTMLInputElement>('[data-cond-hold]')) b.onchange = () => commit(setConditionHold(h.doc(), b.dataset.condHold as ConditionKey, num(b, 0)));
   for (const b of all<HTMLInputElement>('[data-cond-seconds]')) b.onchange = () => commit(setConditionSeconds(h.doc(), b.dataset.condSeconds as ConditionKey, num(b, 600)));
   for (const b of all<HTMLInputElement>('[data-cond-name]')) {
     b.onchange = () => {

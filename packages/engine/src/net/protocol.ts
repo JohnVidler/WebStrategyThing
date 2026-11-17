@@ -79,6 +79,12 @@ export type ClientMessage =
   /** Developer tools (Dev Options menu): refused unless the server runs with WST_DEV_TOOLS=1. */
   | { t: 'dev'; cmd: DevCommand };
 
+/** The level's `survive` clock for the objectives panel: whole seconds left, and whether running out loses the level (a time limit) or wins it (hold out). Sent again each second while it runs. */
+export interface MissionClock {
+  readonly seconds: number;
+  readonly limit: boolean;
+}
+
 /** A highlight or arrow the mission put on the map: a region (`w` and `h` above 0, tiles), or an arrow over the unit with entity index `unit` (or, with no unit, over the spot `x`, `y`). */
 export interface OverlayInfo {
   id: number;
@@ -179,7 +185,7 @@ export type ServerMessage =
   /** Dev tools: sunlight and wind are fixed at these levels the sky forced to a `Sky` (-1: natural), all weather scaled to `intensity` 0..100, and changes taking `change` seconds (-1: natural). Sent to everyone when they change, and on joining. */
   | { t: 'weather'; sun: number; wind: number; sky: number; intensity: number; change: number }
   /** A campaign level's mission objectives and their states (`hidden`, `shown`, `done`, `failed`). Sent to the player when any changes, and on joining a level that has objectives. `triggers` (the trigger names) goes only to a server started with dev tools, for the Dev Options Mission tab. */
-  | { t: 'missionState'; objectives: { key: string; text: string; state: string }[]; triggers?: string[]; scene?: SceneMode; skipping?: boolean; pois?: { id: number; x: number; y: number }[]; overlays?: OverlayInfo[] }
+  | { t: 'missionState'; objectives: { key: string; text: string; state: string }[]; clock?: MissionClock; triggers?: string[]; scene?: SceneMode; skipping?: boolean; pois?: { id: number; x: number; y: number }[]; overlays?: OverlayInfo[] }
   /** Dev tools only: the mission log. `from` is the number of the first entry (entries are numbered from 0 as they are made); a server sends the entries made since the last message, and the whole log (at most 200) to a client that joins. */
   | { t: 'missionLog'; from: number; entries: { tick: number; text: string }[] }
   /** One presentation cue of a mission (a line of dialogue, a camera move, a fade): it only changes what the player sees. A client that joins mid-scene gets the current ones again, with what is left of their length. */

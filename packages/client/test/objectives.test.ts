@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { objectivesSummary, updateObjectives, type MissionObjective } from '../src/objectives';
+import { clockText, objectivesSummary, updateObjectives, type MissionObjective } from '../src/objectives';
 
 const o = (key: string, state: string, text = `Do ${key}`): MissionObjective => ({ key, text, state });
 
@@ -55,5 +55,14 @@ describe('mission objectives panel logic', () => {
   it('summarises how many of the visible objectives are done', () => {
     const rows = updateObjectives(undefined, [o('a', 'done'), o('b', 'shown'), o('c', 'failed'), o('d', 'hidden')]).rows;
     expect(objectivesSummary(rows)).toBe('1 of 3');
+  });
+
+  it('words the survive clock as minutes and seconds, and says nothing without one', () => {
+    expect(clockText({ seconds: 185, limit: true })).toBe('Time left 3:05');
+    expect(clockText({ seconds: 9, limit: false })).toBe('Hold out 0:09');
+    expect(clockText({ seconds: 0, limit: true })).toBe('Time left 0:00');
+    expect(clockText(undefined)).toBeUndefined();
+    expect(clockText({ seconds: Number.NaN, limit: true })).toBeUndefined();
+    expect(clockText({ seconds: -3, limit: true })).toBeUndefined();
   });
 });

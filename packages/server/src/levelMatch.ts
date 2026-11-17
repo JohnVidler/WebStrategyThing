@@ -202,6 +202,25 @@ function regionHas(room: LevelRoom, name: string, pick: (owner: number) => boole
   return false;
 }
 
+/** When each `reach-region` rule with a `hold` first saw its region held without a break (-1: not held now), by room. */
+const reachSince = new WeakMap<LevelRoom, Record<'victory' | 'defeat', number>>();
+
+/** `regionHas`, and for a rule with `hold` seconds, held for that long without a break (checked on the scoreboard's beat). */
+function reachMet(room: LevelRoom, key: 'victory' | 'defeat', c: Extract<LevelCondition, { type: 'reach-region' }>, pick: (owner: number) => boolean): boolean {
+  const here = regionHas(room, c.region, pick);
+  const hold = (c.hold ?? 0) * TICK_RATE;
+  if (hold <= 0) return here;
+  let since = reachSince.get(room);
+  if (!since) reachSince.set(room, (since = { victory: -1, defeat: -1 }));
+  if (!here) {
+    since[key] = -1;
+    return false;
+  }
+  const tick = room.build.sim.tick;
+  if (since[key] < 0) since[key] = tick;
+  return tick - since[key] >= hold;
+}
+
 /**
  * The level's own victory and defeat presets (`victory`, `defeat`), checked on the scoreboard's beat. A loss is checked
  * first, so a level that is lost and won on the same beat is lost.
@@ -211,7 +230,7 @@ function regionHas(room: LevelRoom, name: string, pick: (owner: number) => boole
  * | `eliminate` | every opposing faction that had forces has none left | the human has none left |
  * | `survive` | the human is still in the match after `seconds` | `seconds` pass (a time limit) |
  * | `destroy-named` | every named object is gone | every named object is gone (something to protect) |
- * | `reach-region` | a mobile unit of the human is in the region | a mobile unit of an opposing faction is |
+ * | `reach-region` | a mobile unit of the human is in the region (with `hold`: for that many seconds without a break) | a mobile unit of an opposing faction is (likewise) |
  * | `script` | only `win()` | only `lose()` |
  *
  * Nothing happens until the human has had forces. The elimination loss does not apply when the victory preset is
@@ -247,7 +266,7 @@ export function levelOutcome(room: LevelRoom, sides: readonly LevelSide[], allie
       if (namedGone(room, defeat)) return { winners: opposition() };
       break;
     case 'reach-region':
-      if (regionHas(room, defeat.region, isHostile)) return { winners: opposition() };
+      if (reachMet(room, 'defeat', defeat, isHostile)) return { winners: opposition() };
       break;
     default:
       break;
@@ -263,7 +282,7 @@ export function levelOutcome(room: LevelRoom, sides: readonly LevelSide[], allie
     case 'destroy-named':
       return namedGone(room, victory) ? { winners: [HUMAN_OWNER] } : undefined;
     case 'reach-region':
-      return regionHas(room, victory.region, (o) => o === HUMAN_OWNER) ? { winners: [HUMAN_OWNER] } : undefined;
+      return reachMet(room, 'victory', victory, (o) => o === HUMAN_OWNER) ? { winners: [HUMAN_OWNER] } : undefined;
     default:
       return undefined;
   }

@@ -90,7 +90,11 @@ export type DevCommand =
   | { kind: 'missionAsk'; prompt: string; options: string[] }
   /** Mission: the computer faction in this slot thinks again (`on`), stops thinking (`off`), or sends its idle fighters to tile (x, y) (`attack`). */
   | { kind: 'missionAi'; slot: number; action: 'on' | 'off' }
-  | { kind: 'missionAi'; slot: number; action: 'attack'; x: number; y: number };
+  | { kind: 'missionAi'; slot: number; action: 'attack'; x: number; y: number }
+  /** Mission: hold the computer faction's attack waves back for `ticks` (what `aiNoAttack` does). */
+  | { kind: 'missionAi'; slot: number; action: 'quiet'; ticks: number }
+  /** Mission: spawn groups, as `spawn(..., group)` and the group calls do: `spawn` makes four Scouts for faction `slot` at tile (x, y); `order` attack-moves the group there; `hold`, `release` and `remove` act on it. */
+  | { kind: 'missionGroup'; action: 'spawn' | 'order' | 'hold' | 'release' | 'remove'; group: number; slot: number; x: number; y: number };
 
 export const DEV_WEAPON_ACTIONS = ['smoke', 'ion', 'rail', 'fill', 'launch', 'recall', 'spot'] as const;
 export type DevWeaponAction = (typeof DEV_WEAPON_ACTIONS)[number];
@@ -181,7 +185,12 @@ export function parseDevCommand(raw: unknown): DevCommand | null {
     case 'missionAi':
       if (!inRange(m.slot, 1, 8)) return null;
       if (m.action === 'on' || m.action === 'off') return { kind: 'missionAi', slot: m.slot, action: m.action };
+      if (m.action === 'quiet') return isInt(m.ticks) && inRange(m.ticks, 0, 36_000) ? { kind: 'missionAi', slot: m.slot, action: 'quiet', ticks: m.ticks } : null;
       return m.action === 'attack' && inRange(m.x, 0, 4096) && inRange(m.y, 0, 4096) ? { kind: 'missionAi', slot: m.slot, action: 'attack', x: m.x, y: m.y } : null;
+    case 'missionGroup':
+      return (m.action === 'spawn' || m.action === 'order' || m.action === 'hold' || m.action === 'release' || m.action === 'remove') && isInt(m.group) && inRange(m.group, 1, 8) && isInt(m.slot) && inRange(m.slot, 1, 8) && inRange(m.x, 0, 4096) && inRange(m.y, 0, 4096)
+        ? { kind: 'missionGroup', action: m.action, group: m.group, slot: m.slot, x: m.x, y: m.y }
+        : null;
     case 'missionHint':
       return typeof m.text === 'string' && m.text.length > 0 && m.text.length <= 400 && inRange(m.ticks, 0, 6000) && Number.isInteger(m.ticks) ? { kind: 'missionHint', text: m.text, ticks: m.ticks } : null;
     case 'missionComms':

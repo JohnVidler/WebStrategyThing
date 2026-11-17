@@ -676,6 +676,7 @@ export class DevTools {
     states.value = 'done';
     const choice = this.number(1, 1, 99);
     const aiSlot = this.number(2, 1, 8);
+    const groupNo = this.number(1, 1, 8);
     const nextLevel = make('input', { type: 'text', value: '', maxLength: 40, placeholder: 'level id' });
     nextLevel.title = 'A level of this campaign (its file name without .json)';
     const hintText = make('input', { type: 'text', value: 'Try this first', maxLength: 400 });
@@ -728,6 +729,13 @@ export class DevTools {
         this.button('On', () => this.run({ kind: 'missionAi', slot: Math.trunc(aiSlot.valueAsNumber), action: 'on' }), 'Let that computer faction think again'),
         this.button('Off', () => this.run({ kind: 'missionAi', slot: Math.trunc(aiSlot.valueAsNumber), action: 'off' }), 'Freeze that computer faction: it builds and orders nothing'),
         this.button('Attack here', () => this.run({ kind: 'missionAi', slot: Math.trunc(aiSlot.valueAsNumber), action: 'attack', ...this.tile() }), 'Send its idle fighters to the target (or the middle of the view)'),
+        this.button('No attacks 2 min', () => this.run({ kind: 'missionAi', slot: Math.trunc(aiSlot.valueAsNumber), action: 'quiet', ticks: 1200 }), 'Hold its attack waves back for two minutes, as aiNoAttack does; it carries on building'),
+      ),
+      this.row(
+        this.labelled('Spawn group', groupNo),
+        ...(['spawn', 'order', 'hold', 'release', 'remove'] as const).map((action) =>
+          this.button(action, () => this.run({ kind: 'missionGroup', action, group: Math.trunc(groupNo.valueAsNumber), slot: Math.trunc(aiSlot.valueAsNumber), ...this.tile() }), 'Spawn group, as spawn(..., group) and the group calls do: spawn four Scouts for the AI slot above at the target (or the middle of the view); order attack-moves them there; hold and release freeze and free them; remove takes them out'),
+        ),
       ),
       this.row(
         this.labelled('Player choice', choice),

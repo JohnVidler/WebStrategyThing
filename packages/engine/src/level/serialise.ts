@@ -33,7 +33,7 @@ const object = (o: LevelObject) =>
       };
 
 const condition = (c: LevelCondition) =>
-  c.type === 'survive' ? { type: c.type, seconds: c.seconds } : c.type === 'destroy-named' ? { type: c.type, names: c.names } : c.type === 'reach-region' ? { type: c.type, region: c.region } : { type: c.type };
+  c.type === 'survive' ? { type: c.type, seconds: c.seconds } : c.type === 'destroy-named' ? { type: c.type, names: c.names } : c.type === 'reach-region' ? { type: c.type, region: c.region, ...(c.hold ? { hold: c.hold } : {}) } : { type: c.type };
 
 /** The document with its keys in the order they are written. */
 function ordered(doc: LevelDoc): unknown {

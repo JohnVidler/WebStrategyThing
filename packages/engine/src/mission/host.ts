@@ -46,18 +46,18 @@ export const MISSION_EVENTS: readonly EventDef[] = [
   },
   {
     id: MissionEvent.Built, name: 'Built', params: ['faction'], multi: true,
-    config: [which('class', 'Only this class (C_...)'), which('faction', 'Only this faction (F_...)'), int('starter', 1, 0, 1, '1: the buildings of a drop pod\'s starting base count too; 0: only buildings the player (or a script) placed')],
-    doc: 'A construction site was finished into a building. Buildings placed ready-made do not count. With `starter: 0` the starting base a drop pod\'s Builder raises does not count either.',
+    config: [which('class', 'Only this class (C_...)'), which('faction', 'Only this faction (F_...)'), int('starter', 1, 0, 1, '1: the buildings of a drop pod\'s starting base count too; 0: only buildings the player (or a script) placed'), which('region', 'Only a building standing in this region (R_...); -1: anywhere')],
+    doc: 'A construction site was finished into a building. Buildings placed ready-made do not count. With `starter: 0` the starting base a drop pod\'s Builder raises does not count either. With a `region` only a building whose centre tile is inside it counts.',
   },
   {
     id: MissionEvent.Held, name: 'Held', params: [], multi: true,
     config: [
       which('faction', 'The faction (F_...) to watch'),
-      int('what', 0, 0, 1, 'MATTER (0): matter in its silos. UNITS (1): how many of its units and buildings (of `class`, if given) it has'),
+      int('what', 0, 0, 2, 'MATTER (0): matter in its silos. UNITS (1): how many of its units and buildings (of `class`, if given) it has. HARVESTED (2): matter its harvesters have taken from fields since the match began (spending it does not lower the total)'),
       int('atLeast', 1, 0, CONST_MAX, 'Fires when the amount reaches this'),
       which('class', 'UNITS only: count just this class (C_...)'),
     ],
-    doc: 'The faction\'s matter or unit count rose to the threshold. Raised when it passes the threshold, and again only after it has dropped below and passed it again. Checked every second.',
+    doc: 'The faction\'s matter, unit count or harvested total rose to the threshold. Raised when it passes the threshold, and again only after it has dropped below and passed it again. Checked every second.',
   },
   {
     id: MissionEvent.Produced, name: 'Produced', params: ['faction', 'class'], multi: true,
@@ -105,6 +105,7 @@ export const MISSION_CONSTANT_DOCS: readonly (readonly [string, number, string])
   ['ANY', -1, 'Any faction, class or region (count, event settings)'],
   ['MATTER', 0, 'Held: watch matter in silos'],
   ['UNITS', 1, 'Held: watch the number of units and buildings'],
+  ['HARVESTED', 2, 'Held: watch the matter harvested from fields since the match began'],
   ['MOVE', TaskType.Move, 'Order: go to the marker'],
   ['ATTACK', TaskType.Attack, 'Order: attack-move to the marker'],
   ['HARVEST', TaskType.Harvest, 'Order: harvest the nearest field to the marker'],
@@ -138,7 +139,15 @@ export const MISSION_CONSTANTS: ReadonlyMap<string, number> = new Map(MISSION_CO
 
 /** What the calls do. The director implements it; every method is bounded and returns a whole number. */
 export interface MissionCalls {
-  spawn(cls: number, faction: number, marker: number, count: number): number;
+  spawn(cls: number, faction: number, marker: number, count: number, group: number): number;
+  orderGroup(group: number, type: number, marker: number): number;
+  holdGroup(group: number, on: number): number;
+  removeGroup(group: number): number;
+  groupSize(group: number): number;
+  groupIn(group: number, region: number): number;
+  objectiveState(obj: number): number;
+  timeLeft(): number;
+  aiNoAttack(faction: number, ticks: number): number;
   remove(obj: number): number;
   give(faction: number, matter: number): number;
   field(marker: number, amount: number): number;
@@ -200,7 +209,15 @@ export interface MissionCalls {
 
 /** Cycle costs: every call is bounded work, and a scan costs more than a flag. */
 export const MISSION_API: HostApi<MissionCalls> = [
-  { name: 'spawn', argc: 4, kind: 'action', cost: 30, group: 'World', args: ['class', 'faction', 'marker', 'count'], doc: 'Makes up to `count` (at most 16) of a class for a faction near a marker, finished and charged. Returns how many appeared.', fn: (c, a) => c.spawn(a[0], a[1], a[2], a[3]) },
+  { name: 'spawn', argc: 5, minArgc: 4, kind: 'action', cost: 30, group: 'World', args: ['class', 'faction', 'marker', 'count', 'group'], doc: 'Makes up to `count` (at most 16) of a class for a faction near a marker, finished and charged. Returns how many appeared. With a `group` number (1 to 8) the new units are also kept in that group (at most 32 live units in a group; a call that would overfill it makes fewer), so they can be handled together with `orderGroup`, `holdGroup`, `removeGroup`, `groupSize` and `groupIn`.', fn: (c, a) => c.spawn(a[0], a[1], a[2], a[3], a[4] ?? 0) },
+  { name: 'orderGroup', argc: 3, kind: 'action', cost: 40, group: 'Units', args: ['group', 'type', 'marker'], doc: 'Gives every live unit of a spawn group (1 to 8) an order, as `order` does one named unit. Returns how many accepted it.', fn: (c, a) => c.orderGroup(a[0], a[1], a[2]) },
+  { name: 'holdGroup', argc: 2, kind: 'action', cost: 20, group: 'Units', args: ['group', 'on'], doc: 'Like `hold`, for every live unit of a spawn group. Returns how many it reached.', fn: (c, a) => c.holdGroup(a[0], a[1]) },
+  { name: 'removeGroup', argc: 1, kind: 'action', cost: 30, group: 'World', args: ['group'], doc: 'Removes every unit of a spawn group from the world without a death, and empties the group. Returns how many went.', fn: (c, a) => c.removeGroup(a[0]) },
+  { name: 'groupSize', argc: 1, kind: 'query', cost: 10, group: 'Queries', args: ['group'], doc: 'How many units of a spawn group (1 to 8) are still in the world.', fn: (c, a) => c.groupSize(a[0]) },
+  { name: 'groupIn', argc: 2, kind: 'query', cost: 15, group: 'Queries', args: ['group', 'region'], doc: 'How many live units of a spawn group stand inside the region.', fn: (c, a) => c.groupIn(a[0], a[1]) },
+  { name: 'objectiveState', argc: 1, kind: 'query', cost: 2, group: 'Queries', args: ['objective'], doc: 'The state of an objective as a number: HIDDEN, SHOWN, DONE or FAILED (compare with those constants). -1 if there is no such objective.', fn: (c, a) => c.objectiveState(a[0]) },
+  { name: 'timeLeft', argc: 0, kind: 'query', cost: 1, group: 'Queries', args: [], doc: 'Game ticks (10 a second) left on the level\'s `survive` rule (a time limit or a hold-out victory), or -1 when it has none. The player sees the same clock in the objectives panel.', fn: (c) => c.timeLeft() },
+  { name: 'aiNoAttack', argc: 2, kind: 'action', cost: 4, group: 'AI', args: ['faction', 'ticks'], doc: 'The computer faction launches no attack wave for this many game ticks (0 to 36000) from now, while it carries on building and gathering. It never brings an attack closer. Returns 1 if the faction has an AI.', fn: (c, a) => c.aiNoAttack(a[0], a[1]) },
   { name: 'remove', argc: 1, kind: 'action', cost: 5, group: 'World', args: ['object'], doc: 'Removes a named object from the world without a death. Returns 1 if it was there.', fn: (c, a) => c.remove(a[0]) },
   { name: 'give', argc: 2, kind: 'action', cost: 5, group: 'World', args: ['faction', 'matter'], doc: 'Puts matter into the faction\'s silos, as far as they have room. Returns how much fitted.', fn: (c, a) => c.give(a[0], a[1]) },
   { name: 'field', argc: 2, kind: 'action', cost: 5, group: 'World', args: ['marker', 'amount'], doc: 'A new resource field at a marker (amount 1 to 65535).', fn: (c, a) => c.field(a[0], a[1]) },

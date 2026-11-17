@@ -57,6 +57,14 @@ export function updateObjectives(prev: readonly MissionObjective[] | undefined, 
   return { rows, done, failed, revealed };
 }
 
+/** The countdown line for a level's `survive` rule: "Time left 3:05" when running out loses, "Hold out 3:05" when it wins. Undefined (or a clock that is not a whole number of seconds): no line. */
+export function clockText(clock: { seconds: number; limit: boolean } | undefined): string | undefined {
+  if (!clock || !Number.isFinite(clock.seconds) || clock.seconds < 0) return undefined;
+  const s = Math.min(Math.floor(clock.seconds), 359_999);
+  const m = Math.floor(s / 60);
+  return `${clock.limit ? 'Time left' : 'Hold out'} ${m}:${String(s % 60).padStart(2, '0')}`;
+}
+
 /** "2 of 3 done" for the header; failed objectives count as neither done nor open. */
 export function objectivesSummary(rows: readonly ObjectiveRow[]): string {
   const done = rows.filter((r) => r.state === 'done').length;

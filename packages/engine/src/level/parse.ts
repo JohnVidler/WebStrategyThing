@@ -588,7 +588,7 @@ function readCondition(what: 'victory' | 'defeat', v: unknown, objectNames: Read
     case 'reach-region': {
       const wanted = typeof c.region === 'string' ? c.region.toLowerCase() : '';
       const region = regions.find((r) => r.name.toLowerCase() === wanted);
-      if (region) return { type: 'reach-region', region: region.name };
+      if (region) return isNum(c.hold) && c.hold >= 1 ? { type: 'reach-region', region: region.name, hold: whole(c.hold, 1, 3600, 1) } : { type: 'reach-region', region: region.name };
       warnings.push(`${what}: reach-region names a region that does not exist.`);
       return fallback;
     }
