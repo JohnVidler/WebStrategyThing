@@ -201,7 +201,7 @@ async function reviewSavedDesigns(notify: (text: string, ok: boolean) => void): 
       'The game has been updated',
       `<p>Your designs were saved with ${known}; this is <code>${esc(GAME_VERSION)}</code>. The default units and buildings below differ from your saved versions:</p>
        <ul class="design-plan">${differing.map(label).join('')}</ul>
-       <p><b>Merge</b> takes the new default for every class you never changed, keeps your edits, and asks about the ones both of you changed. <b>Replace</b> puts all the new defaults in place of your versions of these classes. <b>Keep mine</b> changes nothing. Your own classes are never touched.</p>
+       <p><b>Merge</b> takes the new default for every class you never changed, keeps your edits, and asks about the ones where both you and the default have changed. <b>Replace</b> puts all the new defaults in place of your versions of these classes. <b>Keep mine</b> changes nothing. Your own classes are never touched.</p>
        ${choiceTable(needChoice.filter((c) => c.status === 'conflict'))}`,
       [
         { label: 'Keep mine', value: 'keep' },

@@ -9,7 +9,7 @@ import { flameBurstAt, lobFlame } from './flame';
 import { dropSmoke } from './smoke';
 import { startRail } from './rail';
 import { ionHold } from './ion';
-import { bayCapacity, fillBay, launchDrones, recallDrones } from './hangar';
+import { bayCapacity, engageNearest, fillBay, recallDrones } from './hangar';
 import type { DevWeaponAction } from '../net/dev';
 
 /*
@@ -144,7 +144,7 @@ export function devDamage(sim: Simulation, ids: readonly number[], amount: numbe
 
 /**
  * The new weapons and modules on demand (see DevCommand 'weapons'): a volley of smoke round a tile, or an action on each listed unit
- * (an ion hold, an instant railgun shot, full drone bays, launching or recalling drones). Returns how many things it acted on.
+ * (an ion hold, an instant railgun shot, full drone bays, launching or recalling drones, marking every enemy as spotted for lobbed artillery). Returns how many things it acted on.
  */
 export function devWeapons(sim: Simulation, action: DevWeaponAction, ids: readonly number[], tx: number, ty: number): number {
   if (action === 'smoke') return dropSmoke(sim, tx * TILE + TILE / 2, ty * TILE + TILE / 2);
@@ -164,10 +164,18 @@ export function devWeapons(sim: Simulation, action: DevWeaponAction, ids: readon
         r.left = 1;
         n++;
       }
+    } else if (action === 'spot') {
+      // Every enemy of this unit's owner counts as shown by radar for the next 30 seconds, so lobbed artillery can fire without a scout.
+      const owner = sim.unit.f.owner[e];
+      for (const o of sim.unit.dense) {
+        if (sim.isSite(o) || sim.allied(sim.unit.f.owner[o], owner)) continue;
+        sim.radarMarks.set(sim.world.handle(o), { until: sim.tick + 300, owner });
+      }
+      n++;
     } else if (action === 'fill') {
       if (bayCapacity(sim, e) > 0 && fillBay(sim, e)) n++;
     } else if (action === 'launch') {
-      if (launchDrones(sim, e) > 0) n++;
+      if (engageNearest(sim, e) > 0) n++;
     } else if (recallDrones(sim, e) > 0) {
       n++;
     }

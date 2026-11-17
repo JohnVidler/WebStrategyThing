@@ -1,0 +1,687 @@
+import { compileProgram, type FlowProgram } from '../flow/compile';
+import type { FlowHost } from '../flow/host';
+import { serialize } from '../flow/ir';
+import { createFlow, enqueue, raise, resumeBlocked, runFlow, Fault, FAULT_NAMES, type FlowState } from '../flow/run';
+import { parseText } from '../flow/text';
+import type { Blueprint } from '../game/blueprint';
+import { DRONE_PRESETS, NEUTRAL_CLASS, STARTER_CLASSES, type ClassTemplate } from '../game/content';
+import { devGive, devSpawn } from '../game/dev';
+import { defineClassOnce } from '../game/map';
+import { TILE } from '../game/rules';
+import type { Simulation } from '../game/simulation';
+import type { LevelBuild } from '../level/build';
+import type { LevelDoc } from '../level/types';
+import { MISSION_API, MissionEvent, missionHostFor, MISSION_CONSTANTS, type MissionCalls } from './host';
+import { levelNames, OBJECTIVE_STATES, readMissionScript, type MissionNames, type MissionScript, type ObjectiveState, type TriggerMeta } from './script';
+
+/**
+ * Runs a level's mission script. Built from a level document and what `createLevelMatch` made of it; the server
+ * (`Match`) calls `step()` once per tick after `sim.step()` and before `sim.commit()`, so it can read that tick's
+ * deaths and finished sites. Deterministic: it draws no random numbers, reads no clock, and visits things in a
+ * fixed order. It has no sockets: what the server must tell clients is left in `created`, `weatherChanged`, and
+ * the objective list (`revision` counts its changes).
+ */
+
+/** Cycles the mission flow may spend in one step (a handler may still use at most `COST.HANDLER_LIMIT` in one run). */
+export const MISSION_CYCLES_PER_TICK = 16_384;
+export const MISSION_QUEUE = 256;
+export const MISSION_LIMITS = {
+  /** Regions whose membership is tracked (those named by Entered and Left blocks), each checked every `regionInterval` ticks. */
+  watchedRegions: 16,
+  regionInterval: 5,
+  /** Units seen in one region in one scan, and events raised from one scan. */
+  regionScan: 512,
+  regionEvents: 16,
+  heldInterval: 10,
+  heldHandlers: 8,
+  spawnCount: 16,
+  timers: 16,
+  log: 200,
+  history: 256,
+  /** Repeated faults of the flow in one step (each disables one trigger). */
+  faultsPerStep: 8,
+} as const;
+
+const HOLD_UNTIL = 0x3fffffff;
+const BUILT_IN: readonly ClassTemplate[] = [...STARTER_CLASSES, ...DRONE_PRESETS, NEUTRAL_CLASS];
+
+export interface MissionLogEntry {
+  readonly tick: number;
+  readonly text: string;
+}
+
+export interface ObjectiveInfo {
+  readonly key: string;
+  readonly text: string;
+  state: ObjectiveState;
+}
+
+export type MissionOutcome = 'none' | 'won' | 'lost';
+
+export class MissionDirector implements MissionCalls {
+  readonly sim: Simulation;
+  readonly doc: LevelDoc;
+  readonly names: MissionNames;
+  readonly mission: MissionScript;
+  readonly host: FlowHost;
+  /** What was wrong with the script or the level's names; the level still plays (with no triggers if the script does not compile). */
+  readonly problems: string[] = [];
+  readonly program: FlowProgram | undefined;
+  readonly fs: FlowState | undefined;
+  /** Triggers by handler index (a handler with no entry in the stored list gets a default). */
+  readonly triggers: readonly TriggerMeta[];
+  readonly enabled: Uint8Array;
+  outcome: MissionOutcome = 'none';
+  readonly objectives: ObjectiveInfo[];
+  /** Counts changes of the objective list, so a server knows when to resend it. */
+  revision = 0;
+  readonly history: { tick: number; key: string; state: ObjectiveState }[] = [];
+  readonly log: MissionLogEntry[] = [];
+  /** Classes made for a faction by the mission since the server last looked: tell the clients, then empty it. */
+  readonly created: Blueprint[] = [];
+  /** The mission forced the weather since the server last looked: tell the clients, then clear it. */
+  weatherChanged = false;
+  /** Steps taken: the scene clock `wait` counts in. */
+  clock = 0;
+  /** Triggers that faulted, by name. */
+  readonly faulted: string[] = [];
+
+  private readonly owners: ReadonlyMap<number, number>;
+  private readonly slotOf = new Map<number, number>();
+  private readonly objectHandles: number[] = [];
+  private readonly nameOf = new Map<number, number>();
+  private readonly classIndex = new Map<string, number>();
+  private started = false;
+  private readonly waits: { token: number; due: number }[] = [];
+  private readonly timers: number[] = [];
+  /** Per handler: its settings as numbers (see `settingsOf`), and when an Every is next due. */
+  private readonly settings: Int32Array[] = [];
+  private readonly everyDue: Int32Array;
+  private readonly heldActive: Uint8Array;
+  private readonly heldList: number[] = [];
+  private readonly timerIds: (readonly number[] | undefined)[] = [];
+  private readonly regionList: number[] = [];
+  private readonly regionMembers: Map<number, number>[] = [];
+  private readonly regionPrimed: boolean[] = [];
+  private readonly scratch = new Int32Array(MISSION_LIMITS.regionScan);
+  private scratchLen = 0;
+  private scanRegion = -1;
+  private readonly now = new Set<number>();
+  private lastDropped = 0;
+  // The event being raised, for `accept`.
+  private f0 = 0;
+  private f1 = 0;
+  private f2 = 0;
+  private readonly acceptFn = (h: number): boolean => this.accept(h);
+  private readonly visitFn = (e: number): void => this.visit(e);
+  private readonly cycles: number;
+
+  constructor(doc: LevelDoc, build: LevelBuild, options: { cyclesPerTick?: number } = {}) {
+    this.sim = build.sim;
+    this.doc = doc;
+    this.owners = build.owners;
+    this.cycles = options.cyclesPerTick ?? MISSION_CYCLES_PER_TICK;
+    for (const [slot, owner] of build.owners) this.slotOf.set(owner, slot);
+    const read = readMissionScript(doc.triggers);
+    this.mission = read.mission;
+    this.problems.push(...read.problems);
+    this.names = levelNames(doc, this.mission, MISSION_CONSTANTS);
+    this.problems.push(...this.names.problems);
+    this.host = missionHostFor(this.names.constants);
+    this.names.classes.forEach((c, i) => this.classIndex.set(c, i));
+    this.objectives = this.mission.objectives.map((d) => ({ key: d.key, text: d.text, state: d.state }));
+    this.names.objects.forEach((n, i) => {
+      const e = build.named.get(n);
+      this.objectHandles.push(e === undefined ? -1 : this.sim.world.handle(e));
+      if (e !== undefined) this.nameOf.set(e, i);
+    });
+
+    let program: FlowProgram | undefined;
+    if (this.mission.script.trim()) {
+      const parsed = parseText(this.mission.script, this.host);
+      if (parsed.errors.length) for (const e of parsed.errors.slice(0, 20)) this.problems.push(`Script: ${e.message}`);
+      else {
+        try {
+          program = compileProgram(serialize(parsed.doc), this.host);
+        } catch (err) {
+          this.problems.push(`Script: ${err instanceof Error ? err.message : String(err)}`);
+        }
+      }
+    }
+    this.program = program;
+    const n = program?.handlers.length ?? 0;
+    if (n > this.mission.triggers.length) this.problems.push(`The script has ${n} triggers but ${this.mission.triggers.length} are described; the rest are called triggerN and armed.`);
+    if (n < this.mission.triggers.length) this.problems.push(`${this.mission.triggers.length} triggers are described but the script has ${n}; the extra ones are ignored.`);
+    const triggers: TriggerMeta[] = [];
+    for (let i = 0; i < n; i++) triggers.push(this.mission.triggers[i] ?? { name: `trigger${i + 1}`, enabled: true, once: false });
+    this.triggers = triggers;
+    this.enabled = new Uint8Array(n);
+    this.everyDue = new Int32Array(n);
+    this.heldActive = new Uint8Array(n);
+    if (program) {
+      this.fs = createFlow(program, 4096, MISSION_QUEUE, 0);
+      // Nothing may run until the first step: boot raises no events for this host (it has no Spawned).
+      const regions: number[] = [];
+      program.handlers.forEach((h, i) => {
+        this.enabled[i] = triggers[i].enabled ? 1 : 0;
+        const s = this.settingsOf(h.event.id, h.config, h.event.config);
+        this.settings[i] = s;
+        if (h.event.id === MissionEvent.Entered || h.event.id === MissionEvent.Left) {
+          const r = s[0];
+          if (r >= 0 && r < doc.regions.length && !regions.includes(r)) regions.push(r);
+        }
+        if (h.event.id === MissionEvent.Held && this.heldList.length < MISSION_LIMITS.heldHandlers) this.heldList.push(i);
+        if (h.event.id === MissionEvent.Timer) this.timerIds[i] = (h.config.ids as readonly number[] | undefined) ?? [];
+      });
+      if (regions.length > MISSION_LIMITS.watchedRegions) this.problems.push(`Triggers watch ${regions.length} regions; only the first ${MISSION_LIMITS.watchedRegions} are tracked.`);
+      for (const r of regions.slice(0, MISSION_LIMITS.watchedRegions)) {
+        this.regionList.push(r);
+        this.regionMembers.push(new Map());
+        this.regionPrimed.push(false);
+      }
+    }
+    for (const p of this.problems) this.note(`problem: ${p}`);
+  }
+
+  // --- stepping ---------------------------------------------------------------------------------
+
+  /** One mission step: the scene clock advances, due waits resume, this tick's events are raised, and the flow runs. */
+  step(): void {
+    this.clock++;
+    const fs = this.fs;
+    if (!fs) return;
+    const tick = this.sim.tick;
+    this.wake(fs);
+    if (!this.started) {
+      this.started = true;
+      this.raiseEvent(MissionEvent.Start, 0, 0, 0, 0);
+      const every = this.program!.byEvent[MissionEvent.Every];
+      if (every) for (const h of every) this.everyDue[h] = tick + this.settings[h][0];
+    }
+    this.raiseEvery(tick);
+    this.raiseTimers(tick);
+    this.scanRegions(tick);
+    this.raiseDeaths();
+    this.raiseBuilt();
+    if (tick % MISSION_LIMITS.heldInterval === 0) this.checkHeld();
+    this.run(fs);
+  }
+
+  /** Settings of a handler as numbers in the order of the event's schema (lists are left out; they are read where needed). */
+  private settingsOf(_id: number, config: Readonly<Record<string, unknown>>, schema: readonly { name: string; type: string; default: unknown }[]): Int32Array {
+    const out = new Int32Array(schema.length);
+    schema.forEach((f, i) => {
+      const v = config[f.name] ?? f.default;
+      out[i] = typeof v === 'number' ? v : 0;
+    });
+    return out;
+  }
+
+  private raiseEvent(id: number, a0: number, a1: number, a2: number, a3: number): void {
+    if (this.program!.byEvent[id]) raise(this.fs!, id, a0, a1, a2, a3, this.acceptFn);
+  }
+
+  /** The filter `raise` applies: the trigger must be armed and its settings must match the event being raised. A `once` trigger disarms as it is taken. */
+  private accept(h: number): boolean {
+    if (this.enabled[h] !== 1) return false;
+    const s = this.settings[h];
+    let ok = true;
+    switch (this.program!.handlers[h].event.id) {
+      case MissionEvent.Entered:
+      case MissionEvent.Left:
+        ok = s[0] === this.f0 && (s[1] < 0 || s[1] === this.f1);
+        break;
+      case MissionEvent.Destroyed:
+        ok = (s[0] < 0 || s[0] === this.f0) && (s[1] < 0 || s[1] === this.f1) && (s[2] < 0 || s[2] === this.f2);
+        break;
+      case MissionEvent.Built:
+        ok = (s[0] < 0 || s[0] === this.f1) && (s[1] < 0 || s[1] === this.f2);
+        break;
+      case MissionEvent.Timer: {
+        const ids = this.timerIds[h];
+        ok = !ids || ids.length === 0 || ids.includes(this.f0);
+        break;
+      }
+      default:
+        break;
+    }
+    if (ok && this.triggers[h].once) this.enabled[h] = 0;
+    return ok;
+  }
+
+  /** Starts a handler directly (periodic and threshold events, and the dev command). Returns false if it is not armed. */
+  private fireHandler(h: number, force = false): boolean {
+    if (!force && this.enabled[h] !== 1) return false;
+    if (!force && this.triggers[h].once) this.enabled[h] = 0;
+    return enqueue(this.fs!, h, 0, 0, 0, 0);
+  }
+
+  private raiseEvery(tick: number): void {
+    const every = this.program!.byEvent[MissionEvent.Every];
+    if (!every) return;
+    for (const h of every) {
+      if (tick < this.everyDue[h]) continue;
+      this.everyDue[h] = tick + this.settings[h][0];
+      this.fireHandler(h);
+    }
+  }
+
+  private raiseTimers(tick: number): void {
+    const t = this.timers;
+    for (let i = 0; i < t.length; i += 2) {
+      if (tick < t[i]) continue;
+      const id = t[i + 1];
+      t.splice(i, 2);
+      i -= 2;
+      this.f0 = id;
+      this.raiseEvent(MissionEvent.Timer, id, 0, 0, 0);
+    }
+  }
+
+  // --- regions ----------------------------------------------------------------------------------
+
+  private inside(region: number, tx: number, ty: number): boolean {
+    const r = this.doc.regions[region];
+    return r !== undefined && tx >= r.x && ty >= r.y && tx < r.x + r.w && ty < r.y + r.h;
+  }
+
+  private visit(e: number): void {
+    const sim = this.sim;
+    if (this.scratchLen >= this.scratch.length || !sim.unit.has(e) || sim.isSite(e) || sim.stats(e).structure) return;
+    if (this.inside(this.scanRegion, sim.tileX(sim.pos.f.x[e]), sim.tileY(sim.pos.f.y[e]))) this.scratch[this.scratchLen++] = e;
+  }
+
+  private scanRegions(tick: number): void {
+    const sim = this.sim;
+    for (let k = 0; k < this.regionList.length; k++) {
+      if ((tick + k) % MISSION_LIMITS.regionInterval !== 0) continue;
+      const region = this.regionList[k];
+      const r = this.doc.regions[region];
+      this.scanRegion = region;
+      this.scratchLen = 0;
+      sim.spatial.forEachInRadius((r.x + r.w / 2) * TILE, (r.y + r.h / 2) * TILE, (Math.hypot(r.w, r.h) / 2 + 1) * TILE, this.visitFn);
+      const members = this.regionMembers[k];
+      const primed = this.regionPrimed[k];
+      let raised = 0;
+      this.now.clear();
+      for (let i = 0; i < this.scratchLen; i++) {
+        const e = this.scratch[i];
+        const h = sim.world.handle(e);
+        this.now.add(h);
+        if (members.has(h)) continue;
+        const slot = this.slotOf.get(sim.unit.f.owner[e]) ?? -1;
+        const u = this.nameOf.get(e) ?? -1;
+        members.set(h, slot * 8192 + (u + 1));
+        if (primed && raised++ < MISSION_LIMITS.regionEvents) this.raiseRegion(MissionEvent.Entered, region, slot, u);
+      }
+      for (const [h, packed] of members) {
+        if (this.now.has(h)) continue;
+        members.delete(h);
+        if (primed && raised++ < MISSION_LIMITS.regionEvents) this.raiseRegion(MissionEvent.Left, region, Math.floor(packed / 8192), (packed % 8192) - 1);
+      }
+      this.regionPrimed[k] = true;
+      if (raised > MISSION_LIMITS.regionEvents) this.note(`region ${this.names.regions[region]}: ${raised - MISSION_LIMITS.regionEvents} events over the limit were skipped`);
+    }
+  }
+
+  private raiseRegion(id: number, region: number, slot: number, unit: number): void {
+    this.f0 = region;
+    this.f1 = slot;
+    this.raiseEvent(id, unit, slot, 0, 0);
+  }
+
+  // --- deaths, buildings, thresholds --------------------------------------------------------------
+
+  private raiseDeaths(): void {
+    const d = this.sim.deaths;
+    for (let i = 0; i < d.length; i += 3) {
+      const e = d[i];
+      const u = this.nameOf.get(e) ?? -1;
+      if (u >= 0) this.nameOf.delete(e);
+      if (!this.program!.byEvent[MissionEvent.Destroyed]) continue;
+      const slot = this.slotOf.get(d[i + 1]) ?? -1;
+      this.f0 = u;
+      this.f1 = this.classIndex.get(this.sim.blueprints.get(d[i + 2])?.name ?? '') ?? -2;
+      this.f2 = slot;
+      this.raiseEvent(MissionEvent.Destroyed, u, slot, 0, 0);
+    }
+  }
+
+  private raiseBuilt(): void {
+    const b = this.sim.finishedSites;
+    if (!this.program!.byEvent[MissionEvent.Built]) return;
+    for (let i = 0; i < b.length; i += 3) {
+      const slot = this.slotOf.get(b[i + 1]) ?? -1;
+      this.f1 = this.classIndex.get(this.sim.blueprints.get(b[i + 2])?.name ?? '') ?? -2;
+      this.f2 = slot;
+      this.raiseEvent(MissionEvent.Built, slot, 0, 0, 0);
+    }
+  }
+
+  private checkHeld(): void {
+    for (const h of this.heldList) {
+      const s = this.settings[h]; // faction, what, atLeast, class
+      const owner = this.owners.get(s[0]);
+      if (owner === undefined) continue;
+      const value = s[1] === 0 ? this.sim.pool(owner) : this.countUnits(owner, s[3], -1);
+      const reached = value >= s[2] ? 1 : 0;
+      if (reached === 1 && this.heldActive[h] === 0) this.fireHandler(h);
+      this.heldActive[h] = reached;
+    }
+  }
+
+  // --- running ----------------------------------------------------------------------------------
+
+  private wake(fs: FlowState): void {
+    const w = this.waits;
+    for (let i = 0; i < w.length; i++) {
+      if (w[i].due > this.clock) continue;
+      const token = w[i].token;
+      if (!fs.parked.some((p) => p.token === token) || resumeBlocked(fs, token, 0)) w.splice(i--, 1);
+    }
+  }
+
+  private run(fs: FlowState): void {
+    for (let n = 0; n < MISSION_LIMITS.faultsPerStep; n++) {
+      runFlow(fs, MISSION_API, this, this.cycles, this.sim.tick);
+      if (!fs.fault) break;
+      const h = fs.running;
+      const name = h >= 0 ? this.triggers[h]?.name ?? `#${h}` : '?';
+      this.note(`trigger ${name} stopped: ${FAULT_NAMES[fs.fault] ?? `fault ${fs.fault}`}`);
+      if (h >= 0) {
+        this.enabled[h] = 0;
+        if (!this.faulted.includes(name)) this.faulted.push(name);
+      }
+      fs.fault = Fault.None;
+      fs.running = -1;
+      fs.sp = 0;
+      fs.handlerCycles = 0;
+    }
+    if (fs.dropped !== this.lastDropped) {
+      this.note(`${fs.dropped - this.lastDropped} events or continuations were lost to a full queue`);
+      this.lastDropped = fs.dropped;
+    }
+  }
+
+  private note(text: string): void {
+    if (this.log.length >= MISSION_LIMITS.log) this.log.shift();
+    this.log.push({ tick: this.sim.tick, text });
+  }
+
+  // --- helpers for the server and dev tools --------------------------------------------------------
+
+  /** Starts a trigger now whatever its enabled state (the dev tool). False if there is no such trigger. */
+  fire(name: string): boolean {
+    const h = this.triggers.findIndex((t) => t.name.toLowerCase() === name.toLowerCase());
+    if (h < 0 || !this.fs) return false;
+    this.note(`trigger ${this.triggers[h].name} fired by hand`);
+    return this.fireHandler(h, true);
+  }
+
+  /** Sets an objective by key (the dev tool). False if there is none. */
+  setObjective(key: string, state: ObjectiveState): boolean {
+    const i = this.objectives.findIndex((o) => o.key.toLowerCase() === key.toLowerCase());
+    if (i < 0) return false;
+    this.objective(i, OBJECTIVE_STATES.indexOf(state));
+    return true;
+  }
+
+  /** The faction slots (every faction of the level, the neutral slot 0 included). */
+  get slots(): number[] {
+    return [...this.owners.keys()];
+  }
+
+  /** Is the faction's slot immune now? */
+  isImmune(slot: number): boolean {
+    return this.sim.immune[this.owners.get(slot) ?? -1] === 1;
+  }
+
+  /** Switch the immunity of a faction slot, or of every faction (`slot` -1). False if there is no such faction. */
+  setImmune(slot: number, on: boolean): boolean {
+    return this.immune(slot, on ? 1 : 0) === 1;
+  }
+
+  // --- world calls ------------------------------------------------------------------------------
+
+  private entityOf(obj: number): number {
+    const h = this.objectHandles[obj];
+    return h === undefined || h < 0 ? -1 : this.sim.world.resolve(h);
+  }
+
+  private ownerOf(slot: number): number {
+    return this.owners.get(slot) ?? -1;
+  }
+
+  private marker(i: number): { x: number; y: number } | undefined {
+    return this.doc.markers[i];
+  }
+
+  /** The class of this name for an owner, made from a built-in template if the owner has none yet. */
+  private classFor(owner: number, name: string): Blueprint | undefined {
+    const have = this.sim.blueprints.ownedBy(owner).find((b) => !b.retired && b.name === name);
+    if (have) return have;
+    const template = BUILT_IN.find((t) => t.name === name);
+    if (!template) return undefined;
+    const bp = defineClassOnce(this.sim, owner, template);
+    this.created.push(bp);
+    return bp;
+  }
+
+  spawn(cls: number, faction: number, marker: number, count: number): number {
+    const owner = this.ownerOf(faction);
+    const name = this.names.classes[cls];
+    const m = this.marker(marker);
+    if (owner < 0 || name === undefined || !m) return 0;
+    try {
+      if (!this.classFor(owner, name)) {
+        this.note(`spawn: faction ${faction} has no class ${name}`);
+        return 0;
+      }
+      const made = devSpawn(this.sim, owner, name, m.x, m.y, Math.max(0, Math.min(MISSION_LIMITS.spawnCount, count)));
+      return made?.entities.length ?? 0;
+    } catch (err) {
+      this.note(`spawn failed: ${err instanceof Error ? err.message : String(err)}`);
+      return 0;
+    }
+  }
+
+  remove(obj: number): number {
+    const e = this.entityOf(obj);
+    if (e < 0) return 0;
+    this.nameOf.delete(e);
+    this.sim.destroyEntity(e);
+    return 1;
+  }
+
+  give(faction: number, matter: number): number {
+    const owner = this.ownerOf(faction);
+    return owner < 0 ? 0 : devGive(this.sim, owner, Math.max(0, Math.min(1_000_000, matter)));
+  }
+
+  field(marker: number, amount: number): number {
+    const m = this.marker(marker);
+    if (!m || amount < 1) return 0;
+    this.sim.spawnResourcePatch(m.x * TILE + TILE / 2, m.y * TILE + TILE / 2, Math.min(0xffff, amount));
+    return 1;
+  }
+
+  weather(sky: number, intensity: number): number {
+    if (sky < -1 || sky > 5 || intensity < -1 || intensity > 100) return 0;
+    this.sim.weather.setDev(sky, intensity, this.sim.tick, -1);
+    this.weatherChanged = true;
+    return 1;
+  }
+
+  order(obj: number, type: number, marker: number): number {
+    const e = this.entityOf(obj);
+    const m = this.marker(marker);
+    if (e < 0 || !m) return 0;
+    try {
+      return this.sim.issueCommand(this.sim.unit.f.owner[e], e, type, m.x, m.y, -1, false) ? 1 : 0;
+    } catch (err) {
+      this.note(`order refused: ${err instanceof Error ? err.message : String(err)}`);
+      return 0;
+    }
+  }
+
+  setOwner(obj: number, faction: number): number {
+    const e = this.entityOf(obj);
+    const owner = this.ownerOf(faction);
+    if (e < 0 || owner < 0 || !this.sim.unit.has(e)) return 0;
+    const bp = this.sim.blueprintOf(e);
+    if (!bp) return 0;
+    if (bp.owner === owner) return 1;
+    const next = this.classFor(owner, bp.name);
+    if (!next) {
+      this.note(`setOwner: faction ${faction} has no class ${bp.name}`);
+      return 0;
+    }
+    const u = this.sim.unit.f;
+    u.owner[e] = owner;
+    u.blueprint[e] = next.id;
+    this.sim.unit.markChanged(e);
+    this.sim.flows[e] = undefined;
+    this.sim.tasks[e]?.clear();
+    this.sim.powerDirty = true;
+    return 1;
+  }
+
+  setHp(obj: number, percent: number): number {
+    const e = this.entityOf(obj);
+    if (e < 0 || !this.sim.health.has(e) || this.sim.isSite(e)) return 0;
+    this.sim.health.f.hp[e] = Math.max(1, Math.floor((this.sim.stats(e).hp * Math.max(1, Math.min(100, percent))) / 100));
+    this.sim.health.markChanged(e);
+    return 1;
+  }
+
+  setEnergy(obj: number, percent: number): number {
+    const e = this.entityOf(obj);
+    if (e < 0 || !this.sim.energy.has(e) || this.sim.isSite(e)) return 0;
+    this.sim.energy.f.amount[e] = Math.floor((this.sim.stats(e).energyCapacity * Math.max(0, Math.min(100, percent))) / 100);
+    this.sim.energy.markChanged(e);
+    return 1;
+  }
+
+  hold(obj: number, on: number): number {
+    const e = this.entityOf(obj);
+    if (e < 0 || !this.sim.unit.has(e)) return 0;
+    this.sim.stunUntil[e] = on ? HOLD_UNTIL : 0;
+    if (on) this.sim.halt(e);
+    return 1;
+  }
+
+  immune(faction: number, on: number): number {
+    const value = on ? 1 : 0;
+    if (faction === -1) {
+      for (const owner of this.owners.values()) this.sim.immune[owner] = value;
+      return 1;
+    }
+    const owner = this.owners.get(faction);
+    if (owner === undefined) return 0;
+    this.sim.immune[owner] = value;
+    return 1;
+  }
+
+  immuneNow(faction: number): number {
+    if (faction === -1) {
+      for (const owner of this.owners.values()) if (this.sim.immune[owner] !== 1) return 0;
+      return 1;
+    }
+    const owner = this.owners.get(faction);
+    return owner !== undefined && this.sim.immune[owner] === 1 ? 1 : 0;
+  }
+
+  // --- queries ----------------------------------------------------------------------------------
+
+  private countUnits(owner: number, cls: number, region: number): number {
+    const sim = this.sim;
+    const name = cls >= 0 ? this.names.classes[cls] : undefined;
+    if (cls >= 0 && name === undefined) return 0;
+    let n = 0;
+    for (const e of sim.unit.dense) {
+      if (sim.isSite(e) || (owner >= 0 && sim.unit.f.owner[e] !== owner)) continue;
+      if (name !== undefined && sim.blueprintOf(e)?.name !== name) continue;
+      if (region >= 0 && !this.inside(region, sim.tileX(sim.pos.f.x[e]), sim.tileY(sim.pos.f.y[e]))) continue;
+      n++;
+    }
+    return n;
+  }
+
+  count(faction: number, cls: number, region: number): number {
+    const owner = faction < 0 ? -1 : this.ownerOf(faction);
+    if (faction >= 0 && owner < 0) return 0;
+    return this.countUnits(owner, cls, region);
+  }
+
+  alive(obj: number): number {
+    return this.entityOf(obj) >= 0 ? 1 : 0;
+  }
+
+  inRegion(obj: number, region: number): number {
+    const e = this.entityOf(obj);
+    return e >= 0 && this.inside(region, this.sim.tileX(this.sim.pos.f.x[e]), this.sim.tileY(this.sim.pos.f.y[e])) ? 1 : 0;
+  }
+
+  pool(faction: number): number {
+    const owner = this.ownerOf(faction);
+    return owner < 0 ? 0 : this.sim.pool(owner);
+  }
+
+  time(): number {
+    return this.sim.tick;
+  }
+
+  // --- mission flow -------------------------------------------------------------------------------
+
+  objective(obj: number, state: number): number {
+    const o = this.objectives[obj];
+    const s = OBJECTIVE_STATES[state];
+    if (!o || s === undefined) return 0;
+    if (o.state === s) return 1;
+    o.state = s;
+    this.revision++;
+    if (this.history.length < MISSION_LIMITS.history) this.history.push({ tick: this.sim.tick, key: o.key, state: s });
+    this.note(`objective ${o.key}: ${s}`);
+    return 1;
+  }
+
+  win(): number {
+    if (this.outcome === 'none') {
+      this.outcome = 'won';
+      this.note('the mission was won');
+    }
+    return 1;
+  }
+
+  lose(): number {
+    if (this.outcome === 'none') {
+      this.outcome = 'lost';
+      this.note('the mission was lost');
+    }
+    return 1;
+  }
+
+  enable(trigger: number): number {
+    if (trigger < 0 || trigger >= this.enabled.length) return 0;
+    this.enabled[trigger] = 1;
+    return 1;
+  }
+
+  disable(trigger: number): number {
+    if (trigger < 0 || trigger >= this.enabled.length) return 0;
+    this.enabled[trigger] = 0;
+    return 1;
+  }
+
+  after(ticks: number, id: number): number {
+    if (this.timers.length >= MISSION_LIMITS.timers * 2) return 0;
+    this.timers.push(this.sim.tick + Math.max(1, Math.min(1_000_000, ticks)), id);
+    return 1;
+  }
+
+  wait(ticks: number): number {
+    const fs = this.fs!;
+    this.waits.push({ token: fs.blockToken, due: this.clock + Math.max(0, Math.min(1_000_000, ticks)) });
+    return 0;
+  }
+}

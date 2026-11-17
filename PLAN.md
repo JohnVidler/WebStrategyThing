@@ -4,6 +4,8 @@ Planned work and decisions. Compacted 2026-10-27: finished milestones are summar
 
 ## Open work, in rough priority order
 
+- **Computer players drop in too** (added 2026-11-07): humans start with a pod drop (`engine/src/game/drop.ts`) but `setUpAi`, the sandbox and the scenario tests still use the full `setUpPlayer` base. Teaching `AiPlayer` to build up from an HQ, Builder and one battery pack (and the horde/campaign setups to use `scheduleDrop` where the story wants it) would make the start fair.
+
 1. **Playtest phases P1 to P4** (below): simpler UI, unit identification, combat balance, a purpose for the designer. P1 first, then P3 and P2, then P4 (needs P3).
 2. **Power bug (decision needed).** `powerSystem` (`systems.ts`) floors each generator's output a second time when transmission loss is applied (`gen[i] = Math.floor(gen[i] * efficiency)`). Any link gap makes efficiency just under 1, so a generator making 2 to 3 per tick loses 1 (two wind turbines one tile apart make about half). Expected failure in `engine/test/known-bugs.test.ts`. Fix: apply the efficiency to the exact total before the carry/floor step. It raises generation on every map with gapped links, so recheck the energy balance of starter bases and bots.
 3. **Big-unit balance (decision needed).** Super-heavy and colossus cost x6.25 and x15.6 (`SIZE_COST_FACTOR`, `rules.ts`) but are no stronger, so per matter they lose to many cheap units. Buff hp/damage, shorten build time, or leave as expensive status units; then retune the Colossus-vs-scouts test in `tiers.test.ts`. Part of P3.
@@ -25,13 +27,18 @@ Planned work and decisions. Compacted 2026-10-27: finished milestones are summar
 
 16. **New weapons and modules W-A to W-F** (decided and built 2026-10-31, section at the end): flak hits fliers, smoke launcher, point defence, railgun, ion gun, drone bay. Open: browser check and balance (`TODO.md`), sounds, bots that use them, drifting smoke, a unit cap for docked drones.
 
+## Weapon weight follow-ups (added 2026-11-16)
+- Lobbed artillery: let a program fire at targets allies see (a `scan` that includes allied sight, or a spotter block that hands targets to artillery), so artillery works without manual Attack orders; teach bots to build and use mortars, howitzers and spotters; sounds (`combat.lob_*`) and a lock indicator.
+- Consider counter-battery (a firing flash that radar can see), and whether lobs should hurt friendly units.
+- Armour: only lasers use `armourShare` today; decide whether other weapons should get armour-piercing or armour-light rules (the railgun is meant to pierce).
+
 ## Water, lava and void (planned and built 2026-10-30)
 
 **As built (2026-10-30), where it differs from the plan below:**
 
 - All five phases landed in one go, so there was no interim "liquids blocked for everyone": shallow water is wadable by every ground drive from the start (`DEFAULT_WADE` 2), amphibious reaches 5, hover 8.
 - Path cost was measured first (`PROGRESS.md`): a corner-to-corner search on the river map costs 2716 cells against 2527 for a dry map of the same size, so no extra mitigation was needed. `perf.test.ts` has a budget for it.
-- Generator: `LiquidSpec` has `lakes`, `lava`, `chasms`, `rivers`, `bridges` and `free`. `free` scatters bodies over the whole map instead of mirroring them (the user asked for asymmetric maps; what matters is that bases are joined). Rivers are never mirrored and are crossed by dry bridge strips, not shallow fords. Connectivity is checked from the first base, not the map centre (the centre can be a river), and only carves a dry corridor where a base is cut off. Four maps: Lakeland, Twin Rivers, Cinder Fields (free-form) and The Rift (mirrored chasms and lava).
+- Generator: `LiquidSpec` has `lakes`, `lava`, `chasms`, `rivers`, `bridges` and `free`. `free` scatters bodies over the whole map instead of mirroring them (the user asked for asymmetric maps; what matters is that bases are joined). Rivers are never mirrored and are crossed by dry bridge strips, not shallow fords. Connectivity is checked from the first base, not the map centre (the centre can be a river), and only carves a dry corridor where a base is cut off. Four maps: Lakeland, Twin Rivers, Cinder Fields (free-form) and The Rift (mirrored chasms and lava). 2026-11-16: Lakeland, Cinder Fields and The Rift were replaced by seven maps that use mirrored (not `free`) liquids so every corner is equal; Twin Rivers stays.
 - Scripts: `depthAt`, `wade`, `escapeX`/`escapeY` calls, a `LeaveLava` block, and starter classes Skimmer (hover), Amphibian and Wader (amphibious). Bots and the horde add a hover Skimmer on a map with liquid; dry maps are unchanged (checked against the old generator on 88 map and seed pairs).
 - Dev tools: a `terrain` command (paint radius 0 to 20 at the target) and a `terrainPatch` server message (cells as index and signed elevation, at most 4096 a message), on a new Terrain tab.
 - Not built: rain ripples on water, flames not burning on water, hover spray, a minimap mark. Old routes of units already walking do not re-plan after a dev paint until they get stuck.
@@ -185,6 +192,8 @@ Tier is `size` 0 Micro, 1 Light, 2 Medium, 3 Heavy, 4 Super-heavy, 5 Colossus. `
 ## Campaigns (framework done 2026-10-24)
 
 `campaigns/` folder (formats in `campaigns/README.md`), `mode=campaign` rooms, menus (`campaignMenu.ts`), progress in `localStorage`, Tiled editor in `editor/` with drawn terrain, and campaign levels playable in Multiplayer as `Campaign/Map` (behind Options > Show alpha maps). A level is solo vs the standard bot; victory is "destroy every bot". Next, in order:
+
+**Superseded by `EDITOR_PLAN.md` (2026-11-16)**: a built-in level editor with a v2 level format and mission scripts covers items 1 to 4 below (the Tiled object layer is dropped). Items 5 and 6 still stand.
 
 1. **Trigger system** (needs a design pass first; `triggers` in map files is a reserved array, kept by the server, never sent to clients). Settle: event sources (tick, area entered, destroyed, resource held, timer), actions (spawn, message, objective, change victory rule, sound), where it runs (server `Match`, deterministic per tick, replay-safe), whether it reuses flowcode, and the in-level objective/message UI.
 2. **Victory conditions beyond `eliminate`** (survive N minutes, destroy a target, reach an area).
@@ -364,3 +373,23 @@ A carrier module for heavy and bigger **mobile** hulls (buildings later, if want
 8. **Dev tools**: "Fill drone bays" and "Launch/recall selected drones" (Spawn or Combat tab).
 9. **Tests**: build up to capacity and no further; matter and energy paid; docked drones invisible and untargetable; launch and recall; recharge and repair while docked; carrier death kills docked drones; unit cap respected; deterministic. A perf case in `engine/test/perf-scaling.test.ts` with many carriers.
 10. Bots: not required in this step.
+
+# Drone rework: the bay is a weapon, drones are ammunition (decided with the owner 2026-11-16; BUILT 2026-11-16, see `PROGRESS.md`. Differences: in-flight drones are internal entities marked `Drone`, not records; the designer has no per-bay design picker (designs are set by `buildDrone`); `launchDrones()` was dropped; the carrier hatch does not show fullness; the bots do not use drones; the graph editor shows the optional `n` of `fire` as a normal slot (0 = all))
+
+Replaces W-F's "a drone is a full unit with its own program". Today a Wasp is an extra unit (own CPU, sensor, program, unit cap, selectable) and the Hive needs a separate `DroneBay` program. That confuses players.
+
+**Rules**
+1. A **drone is not a unit**: a record (design, position, heading, hit points, energy, sortie timer) in a side table on the carrier's `Bay`, replicated compactly for drawing. No CPU, no sensor, no program, not selectable, not in the unit cap, not in the Dev Options unit-spawn list. It can still be hit (spatial lookups, enemy flak and point defence still work); a lost drone must be rebuilt.
+2. **A bay is a weapon**: the script gives it a target with `fire(h)` / `EngageEnemies`; no bay program. On a lock the bay releases a sortie that **swarms**: each drone picks its own orbit radius, phase and speed around the target and keeps moving (scatter and weave, fire while passing), never hovering in one spot. A sortie lasts `DRONE_SORTIE_TICKS` or until the drone's energy is low, then the drone flies home, docks, recharges and mends, and is available again.
+3. **No target = go home**: a drone whose carrier has had no lock for `DRONE_IDLE_RECALL_TICKS` returns on its own and docks. No `recallDrones()` needed (kept as an explicit order).
+4. **Bays are slots**: each `hangar.bay` module is one bay holding `DRONE_BAY_CAPACITY` drones of **one design**. Number of bays = number of drone types the unit can make; total capacity = bays x capacity. Bays are indexed 0..n-1 in module order (as weapons are).
+5. **Drone designs** are small blueprints edited in the designer from a minimal part set (drone airframe, light gun or repair beam, motor/rotor, small battery); no CPU or sensor. Behaviour is built in. The Wasp stops being a starter class and becomes a preset drone design; the Hive stays.
+6. **Replacement**: the bay rebuilds missing drones from the carrier's cargo (matter) and battery, as now, but cheaply per drone, in the background, only when the unit asks for a design.
+7. **Script API** (`api.ts`, `members.ts`; calls live under `self.modules.hangar`): `buildDrone(bay, "Design")` replaces `droneClass(name)`: choose what bay `bay` builds (fails with 0 if the bay or design does not exist, or the design is not a valid drone); `fire(h, n)` the new overload: launch at most `n` drones from the bays against `h` (omit `n` = all docked); `dronesDocked(bay?)`, `dronesOut(bay?)`, `droneCapacity(bay?)` read counts for one bay or all; `bays()` count. `launchDrones()` is removed or kept as an alias of `fire` with no target, to decide when building. The `DroneBay` flow block becomes a plain block that sets designs (and optional `n`), or is dropped in favour of `EngageEnemies`; the checker and manual stay in step.
+8. **Cost bounds**: drone steps are O(drones) with fixed work each (no pathfinding, no all-pairs); a per-match cap on drones in flight; swarm motion is formula-based (orbit angle from tick and a per-drone seed), so no `Rng` draws that would change maps.
+
+**Build in three steps**, each with tests, dev tools (fill, launch, recall stay on the Combat tab), `PROGRESS.md`, and the changelog when players see it:
+- **A. Engine**: records in the bay, swarm and sortie logic, idle recall, per-bay designs, no entities for drones; `new-weapons.test.ts` rewritten; a perf case with many carriers.
+- **B. Scripts**: `buildDrone`, `fire(h, n)`, per-bay counts, blocks, checker, manual, stock Hive program.
+- **C. Designer and client**: drone design editor (minimal parts), per-bay design picker, drawing records as small flying marks with a hatch, selection panel counts per bay.
+Open points: whether design edits apply to docked drones live (suggest: next rebuild); drone cost; whether bays may mix on buildings later.

@@ -208,3 +208,45 @@ describe('weather', () => {
     expect(w.mix[Sky.Rain]).toBe(25);
   });
 });
+
+describe('level climate', () => {
+  it('only picks the listed weather, and uses all of it', () => {
+    const skies = [Sky.Heat, Sky.Mist];
+    const seen = new Set<number>();
+    for (let s = 0; s < 200; s++) seen.add(skyKind(9, s * SKY_SLOT_TICKS, skies));
+    expect([...seen].sort()).toEqual([Sky.Heat, Sky.Mist]);
+    const w = new Weather();
+    w.setClimate({ skies: [Sky.Storm] });
+    at(w, 9, 5 * SKY_SLOT_TICKS + SKY_RAMP_MAX_TICKS);
+    expect(w.kind).toBe(Sky.Storm);
+  });
+
+  it('changes the weather at the pace a level sets (spellTicks)', () => {
+    const w = new Weather();
+    w.setClimate({ skies: [Sky.Storm, Sky.Dry], spellTicks: 300 });
+    const kinds = new Set<number>();
+    for (let s = 0; s < 40; s++) {
+      at(w, 9, s * 300 + 299);
+      kinds.add(w.kind);
+    }
+    expect([...kinds].sort()).toEqual([Sky.Dry, Sky.Storm]);
+    // with the default pace the weather cannot change inside 300 ticks of a slot
+    const d = new Weather();
+    d.setClimate({ skies: [Sky.Storm, Sky.Dry] });
+    at(d, 9, SKY_SLOT_TICKS * 3 + SKY_RAMP_MAX_TICKS);
+    const k = d.kind;
+    at(d, 9, SKY_SLOT_TICKS * 4 - 1);
+    expect(d.kind).toBe(k);
+  });
+
+  it('clamps wind and solar to the ranges, after the weather', () => {
+    const w = new Weather();
+    w.setClimate({ windMin: 30, windMax: 60, solarMin: 20, solarMax: 50 });
+    at(w, 1, 0);
+    expect([w.windy(0), w.windy(100), w.windy(45)]).toEqual([30, 60, 45]);
+    expect([w.solar(0), w.solar(100), w.solar(35)]).toEqual([20, 50, 35]);
+    w.setClimate();
+    at(w, 1, 0);
+    expect([w.windy(0), w.solar(100)]).toEqual([0, 100]);
+  });
+});

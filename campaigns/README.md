@@ -22,13 +22,24 @@ campaigns/
 
 ## maps/<map-id>.json
 
-| Field | Meaning |
+Each level is one **level document** (`"format": "wst-level"`, `"version": 2`): `docs/level-format.md` describes every field. In short it holds everything the level is, written out in full so it never changes when the map generator does:
+
+| Part | Meaning |
 |---|---|
-| `name` | Level name |
-| `briefing.title` / `story[]` / `objectives[]` / `tips[]` | The screen shown before the level. Only `title` and `story` are required |
-| `map` | `layout` (`standard`, `open`, `scattered`, `ridges`, `dense`, `citadel`), `width`, `height`, optional `density`, `outposts`, and `seed` (fixed, so the terrain is the same every time) |
-| `map.terrain` | Instead of `layout`/`width`/`height`/`density` (`seed` and `outposts` still apply): hand-drawn terrain, an array of equal-length strings of digits (`0` open ground, `1`-`9` rock height), 24-192 each way. Written by `editor/tiled-to-level.mjs` from a Tiled map (see `editor/README.md`); the four start areas are always forced open |
-| `victory` | `{ "type": "eliminate" }`: destroy every enemy. The only type so far; winning completes the level and unlocks the next |
-| `triggers` | **Reserved, not run yet.** An array of objects with a string `id`; the format is being planned (see `PLAN.md`). The server keeps them and never sends them to the client |
+| `meta` | The level `name` and its `briefing` (`title`, `story[]`, `objectives[]`, `tips[]`: the screen shown before the level) |
+| `terrain` | `width`, `height` and `rows`: one string per row, `0` open ground, `1`-`9` rock height, `a`-`i` water, lava and voids. Nothing is forced open |
+| `features`, `objects` | Steam vents and scenery; resource fields (`type: "field"`, tile and amount); units and buildings of any faction (`type: "unit"`, owner slot, class, tile) |
+| `factions` | Slot, name, `kind` (`player`, `bot`, `scripted`, `neutral`), team, starting matter and `start` (`drop`, `base` or `none`). The player's `drop` start is where the pod lands; each `bot` faction is run by the computer AI, and its `bot.home` tile tells the AI where its base is |
+| `climate` | Optional limits on the sky: `skies` (`dry`, `rain`, `storm`, `heat`, `dust`, `mist`), `spellSeconds`, `windMin` / `windMax`, `solarMin` / `solarMax`; see the format document |
+| `victory` | `{ "type": "eliminate" }` is the only rule the server plays so far: the player wins when every `bot` and `scripted` faction that started with forces has none left (neutral factions never count), and loses when they have none themselves |
+| `triggers` | Reserved for the mission scripts: kept as written, never sent to the client, not run yet |
+
+Levels can also be saved from the level editor of a dev build (`npm run dev`, server started with `WST_DEV_TOOLS=1`): Save, Save as and New campaign write straight into this folder (`campaigns/<campaign>/maps/<level>.json`, added to `campaign.json`'s `maps` list when new). The editor writes the canonical form of the file (the same keys and order every time), so a level it saves may show reformatting in a diff the first time. A production server never offers this.
+
+To change a level, edit the file: move a `field` object, or add a `unit` object of a computer or scripted faction (a `Laser Turret` for owner 2, say), and start a new match; the folder is re-read on every request, so no restart is needed. A level that does not parse is skipped with a `[campaign]` warning in the server log, and anything inside it that cannot be placed (a unit on rock, say) is reported and left out.
+
+The files were converted from the older map format (a layout and a seed, with the opposing base made at load) by `scripts/migrate-levels.mjs`. Files in the older format are no longer read, and the Tiled kit in `editor/` still writes it, so its output has to be converted first (`npx tsx scripts/migrate-levels.mjs`, which only touches files that are still in the old format).
+
+The levels are also offered as multiplayer maps (behind an alpha option); there only the terrain and weather of a level are used, and the room places its own bases, fields and scenery as for any map.
 
 Progress (the furthest level reached in each campaign) is saved in the player's browser, not on the server.

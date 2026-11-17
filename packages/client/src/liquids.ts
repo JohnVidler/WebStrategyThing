@@ -58,6 +58,8 @@ export interface Liquids {
   readonly tiers: TierOutline[];
   /** Tile coordinates [x, y, ...] of a sparse set of lava cells, for lighting. */
   readonly lava: Float32Array;
+  /** Tile coordinates [x, y, ...] of the middle of every edge where a lava cell touches a water cell (side by side, not diagonal): where steam boils off. */
+  readonly hiss: Float32Array;
 }
 
 /** What the outliner needs to know about the terrain. */
@@ -77,12 +79,24 @@ export function buildLiquids(src: LiquidSource): Liquids {
   const { width, height } = src;
   let seen = 0; // bit per depth present
   const lavaAll: number[] = [];
+  const hiss: number[] = [];
+  const isWater = (x: number, y: number) => {
+    if (x < 0 || y < 0 || x >= width || y >= height) return false;
+    const d = src.depthAt(x, y);
+    return d >= 1 && d <= 5;
+  };
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const d = src.depthAt(x, y);
       if (d <= 0) continue;
       seen |= 1 << d;
-      if (d >= 6 && d <= 8) lavaAll.push(x + 0.5, y + 0.5);
+      if (d >= 6 && d <= 8) {
+        lavaAll.push(x + 0.5, y + 0.5);
+        if (isWater(x - 1, y)) hiss.push(x, y + 0.5);
+        if (isWater(x + 1, y)) hiss.push(x + 1, y + 0.5);
+        if (isWater(x, y - 1)) hiss.push(x + 0.5, y);
+        if (isWater(x, y + 1)) hiss.push(x + 0.5, y + 1);
+      }
     }
   }
   // A light over every fourth lava cell (every cell of a small pool), in scan order.
@@ -98,7 +112,7 @@ export function buildLiquids(src: LiquidSource): Liquids {
     const shore = tier.index === 0 ? outline(src, tier.lo, tier.hi, false) : [];
     tiers.push({ tier, fill, shore, nest: nesting(fill) });
   }
-  return { tiers, lava: Float32Array.from(lava) };
+  return { tiers, lava: Float32Array.from(lava), hiss: Float32Array.from(hiss) };
 }
 
 /** Rounded closed loops round the cells whose liquid depth is lo..hi; `underRock` extends them one cell under neighbouring rock. */

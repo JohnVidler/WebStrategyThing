@@ -1,7 +1,7 @@
 import { checkBlocks } from './blocks';
 import { buttonName, checkDoc, type MemoryUse } from './check';
 import { COST, STATEMENT_COST, VARIABLE_READ_COST, WIRED_NODE_COST, LOCAL_READ_COST, LIST_ELEMENT_COST } from './cost';
-import { CUSTOM_EVENT_BASE, customEventDef, customEventNames, EVENT_BY_NAME, EventId, type EventDef } from './events';
+import { CUSTOM_EVENT_BASE, customEventDef, customEventNames, EventId, hostEvents, type EventDef } from './events';
 import type { FlowHost } from './host';
 import { ListTerm } from './lists';
 import { expandBlocks } from './text';
@@ -74,6 +74,8 @@ export const Op = {
   LTerm: 41,
   /** reduce: moves on to the next entry (the other passes do it as they store their result). */
   LStep: 42,
+  /** A blocking call (arg: api index): makes the call, then suspends the handler; the host resumes it at the next instruction. */
+  Block: 43,
 } as const;
 
 export const OP_STRIDE = 3;
@@ -206,7 +208,7 @@ export function compileDoc(written: FlowDoc, host: FlowHost, source: string, res
   // Built-in blocks expand into plain variables and event blocks first, so they cost what the expanded program costs.
   const doc = expandBlocks(written, host);
   const analysis = checkDoc(doc, host, reservedKeys ?? host.reservedKeys);
-  const problems = [...checkBlocks(written), ...analysis.errors];
+  const problems = [...checkBlocks(written, host), ...analysis.errors];
   if (problems.length) throw new FlowCompileError(problems);
 
   const apiIndex = new Map(host.api.map((b, i) => [b.name, i]));
@@ -221,8 +223,9 @@ export function compileDoc(written: FlowDoc, host: FlowHost, source: string, res
     code[at * OP_STRIDE + 1] = target;
   };
 
-  const custom = customEventNames(doc);
-  const defOf = (name: string): EventDef => EVENT_BY_NAME.get(name) ?? customEventDef(name, custom.indexOf(name));
+  const events = hostEvents(host);
+  const custom = customEventNames(doc, events);
+  const defOf = (name: string): EventDef => events.byName.get(name) ?? customEventDef(name, custom.indexOf(name));
   const handlers: CompiledHandler[] = [];
   const tables: Int32Array[] = [];
   const strings: string[] = [];
@@ -315,6 +318,7 @@ export function compileDoc(written: FlowDoc, host: FlowHost, source: string, res
         }
         case 'call':
           for (const a of e.args) expr(a);
+          for (let k = e.args.length; k < host.api[apiIndex.get(e.fn)!].argc; k++) emit(Op.Push, 0);
           emit(Op.Call, apiIndex.get(e.fn)!, WIRED_NODE_COST);
           break;
         case 'chain':
@@ -396,6 +400,8 @@ export function compileDoc(written: FlowDoc, host: FlowHost, source: string, res
             for (const a of s.args) expr(a);
             const idx = apiIndex.get(s.fn)!;
             const sig = host.api[idx];
+            // Optional trailing arguments left out are passed as 0.
+            for (let k = s.args.length; k < sig.argc; k++) emit(Op.Push, 0);
             if (s.outcomes && sig.outcomes) {
               const table = new Int32Array(sig.outcomes.length).fill(-1);
               const tableId = tables.length;
@@ -419,7 +425,8 @@ export function compileDoc(written: FlowDoc, host: FlowHost, source: string, res
                 });
               });
             } else {
-              emit(Op.Call, idx);
+              // A blocking call parks the handler; what follows (storing or dropping the result) runs when it is resumed.
+              emit(sig.blocking ? Op.Block : Op.Call, idx);
             }
             if (s.result !== undefined) emit(Op.StoreL, declare(s.result));
             else emit(Op.Pop);

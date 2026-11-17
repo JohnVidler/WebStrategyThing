@@ -19,7 +19,7 @@ RUN if [ -n "$VITE_SERVER_URL" ]; then \
       unset VITE_SERVER_URL && npm run build --workspace=@wst/client; \
     fi
 # Fail the build if any dev panel code reached the bundle.
-RUN if grep -rlE 'dev-panel|Dev Options|Dev Rooms|__wstGraph' packages/client/dist --include='*.js'; then echo 'Dev tools found in the production client build' >&2; exit 1; fi
+RUN if grep -rlE 'dev-panel|Dev Options|Dev Rooms|__wstGraph|wst-level-editor-draft' packages/client/dist --include='*.js'; then echo 'Dev tools found in the production client build' >&2; exit 1; fi
 
 FROM nginx:alpine AS client
 COPY --from=client-build /app/packages/client/dist/ /usr/share/nginx/html/

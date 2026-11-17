@@ -97,7 +97,7 @@ export class BotPlayer {
 
   private mobile(): number[] {
     const sim = this.sim;
-    return sim.unit.dense.filter((e) => sim.unit.f.owner[e] === this.owner && sim.motion.has(e));
+    return sim.unit.dense.filter((e) => sim.unit.f.owner[e] === this.owner && sim.motion.has(e) && !sim.drone.has(e));
   }
 
   /** Units the upcoming wave needs: small at first, growing a little each wave. */

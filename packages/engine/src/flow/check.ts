@@ -1,7 +1,7 @@
 import { controlProblems, MAX_CONTROLS } from './controls';
 import { FREE_LITERALS, MAX_CHAIN_STEPS } from './cost';
-import { customEventDef, customEventNames, EVENT_BY_NAME, isCustomEventName, MAX_CUSTOM_EVENTS, MAX_CUSTOM_PARAMS, type ConfigField, type EventDef } from './events';
-import type { FlowHost } from './host';
+import { customEventDef, customEventNames, hostEvents, isCustomEventName, MAX_CUSTOM_EVENTS, MAX_CUSTOM_PARAMS, type ConfigField, type EventDef } from './events';
+import { argcOk, argcText, type FlowHost } from './host';
 import { FlowError, isTextExpr, textParts, type ConfigValue, type Expr, type FlowDoc, type Handler, type Stmt } from './ir';
 import { LIST_OPS, LIST_OP_BY_NAME } from './lists';
 
@@ -49,6 +49,7 @@ export function checkDoc(doc: FlowDoc, host: FlowHost, reservedKeys?: ReadonlyMa
   const errors: FlowError[] = [];
   const fail = (message: string, node?: string) => errors.push(new FlowError(message, undefined, undefined, node));
   const api = new Map(host.api.map((b) => [b.name, b]));
+  const events = hostEvents(host);
   const literals = new Set<number>();
   const strings = new Set<string>();
 
@@ -57,7 +58,7 @@ export function checkDoc(doc: FlowDoc, host: FlowHost, reservedKeys?: ReadonlyMa
     const at = `var:${v.name}`;
     if (!isIdentifier(v.name) || RESERVED_WORDS.has(v.name)) fail(`'${v.name}' is not a valid variable name`, at);
     else if (vars.has(v.name)) fail(`Variable '${v.name}' is declared twice`, at);
-    else if (host.constants.has(v.name) || api.has(v.name) || EVENT_BY_NAME.has(v.name)) fail(`'${v.name}' is already a built-in name`, at);
+    else if (host.constants.has(v.name) || api.has(v.name) || events.byName.has(v.name)) fail(`'${v.name}' is already a built-in name`, at);
     else if (!Number.isInteger(v.init) || (v.init | 0) !== v.init) fail(`Variable '${v.name}' needs an integer start value`, at);
     vars.add(v.name);
   }
@@ -71,16 +72,16 @@ export function checkDoc(doc: FlowDoc, host: FlowHost, reservedKeys?: ReadonlyMa
   }
   if (controlled.size > MAX_CONTROLS) fail(`At most ${MAX_CONTROLS} controls per class (found ${controlled.size})`);
 
-  const custom = customEventNames(doc);
+  const custom = customEventNames(doc, events);
   if (custom.length > MAX_CUSTOM_EVENTS) fail(`At most ${MAX_CUSTOM_EVENTS} events of your own per class (found ${custom.length})`);
   const seen = new Set<string>();
   const buttons = new Set<string>();
   let maxLocals = 0;
 
   for (const h of doc.handlers) {
-    const def = EVENT_BY_NAME.get(h.event) ?? (isCustomEventName(h.event) ? customEventDef(h.event) : undefined);
+    const def = events.byName.get(h.event) ?? (isCustomEventName(h.event, events) ? customEventDef(h.event) : undefined);
     if (!def) {
-      fail(`Unknown event '${h.event}' (your own events start with a capital letter)`, h.id);
+      fail(events.custom ? `Unknown event '${h.event}' (your own events start with a capital letter)` : `Unknown event '${h.event}' (events: ${events.defs.map((e) => e.name).join(', ')})`, h.id);
       continue;
     }
     if (!def.multi && seen.has(def.name)) fail(`A class can only have one ${def.name} block`, h.id);
@@ -98,7 +99,7 @@ export function checkDoc(doc: FlowDoc, host: FlowHost, reservedKeys?: ReadonlyMa
     // Locals (event parameters, then call results) are scoped to their block.
     const locals = new Set<string>();
     const declared: string[] = [];
-    if (!EVENT_BY_NAME.has(def.name) && h.params.length > MAX_CUSTOM_PARAMS) fail(`An event of your own carries at most ${MAX_CUSTOM_PARAMS} values`, h.id);
+    if (!events.byName.has(def.name) && h.params.length > MAX_CUSTOM_PARAMS) fail(`An event of your own carries at most ${MAX_CUSTOM_PARAMS} values`, h.id);
     else if (h.params.length > def.params.length) fail(`${def.name} has only ${def.params.length} parameter(s): ${def.params.join(', ') || 'none'}`, h.id);
     for (const p of h.params) declareLocal(p, h.id);
 
@@ -186,7 +187,7 @@ export function checkDoc(doc: FlowDoc, host: FlowHost, reservedKeys?: ReadonlyMa
           else if (b.kind !== 'query') {
             fail(`${b.name}() ${b.kind === 'action' ? 'is an action' : 'is a runtime setting'}: call it as a statement${b.kind === 'config' ? ' (config.' + b.name + ')' : ''}, not inside an expression`, node);
           } else if (b.list) fail(`${b.name}() returns a list: add a step that gives one number, such as .first(), .count() or .minBy(r => dist(r))`, node);
-          else if (e.args.length !== b.argc) fail(`${b.name}() takes ${b.argc} argument(s), not ${e.args.length}`, node);
+          else if (!argcOk(b, e.args.length)) fail(`${b.name}() takes ${argcText(b)} argument(s), not ${e.args.length}`, node);
           callArgs(b, e.args, node);
           break;
         }
@@ -222,8 +223,9 @@ export function checkDoc(doc: FlowDoc, host: FlowHost, reservedKeys?: ReadonlyMa
             const b = api.get(s.fn);
             if (!b) fail(`Unknown function '${s.fn}'`, s.id);
             else if (b.list) fail(`${b.name}() returns a list: it can only start a chain, such as ${b.name}(...).first()`, s.id);
-            else if (s.args.length !== b.argc) fail(`${b.name}() takes ${b.argc} argument(s), not ${s.args.length}`, s.id);
+            else if (!argcOk(b, s.args.length)) fail(`${b.name}() takes ${argcText(b)} argument(s), not ${s.args.length}`, s.id);
             callArgs(b, s.args, s.id);
+            if (b?.blocking && (b.kind !== 'action' || b.outcomes)) fail(`${b.name}() is blocking: the host must declare it as an action without outcomes`, s.id);
             if (s.outcomes) {
               for (const [name, chain] of Object.entries(s.outcomes)) {
                 if (!b?.outcomes?.includes(name)) {
@@ -238,8 +240,8 @@ export function checkDoc(doc: FlowDoc, host: FlowHost, reservedKeys?: ReadonlyMa
             break;
           }
           case 'emit':
-            if (EVENT_BY_NAME.has(s.event)) fail(`${s.event} is a built-in event: emit() is for events of your own`, s.id);
-            else if (!isCustomEventName(s.event)) fail(`'${s.event}' is not a valid event name (start with a capital letter)`, s.id);
+            if (events.byName.has(s.event)) fail(`${s.event} is a built-in event: emit() is for events of your own`, s.id);
+            else if (!isCustomEventName(s.event, events)) fail(`'${s.event}' is not a valid event name (start with a capital letter)`, s.id);
             if (s.args.length > MAX_CUSTOM_PARAMS) fail(`emit() carries at most ${MAX_CUSTOM_PARAMS} values`, s.id);
             for (const a of s.args) expr(a, s.id);
             break;

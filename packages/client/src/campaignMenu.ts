@@ -1,7 +1,8 @@
 /** The Campaigns screens of the main menu: campaign list, a campaign's levels, and the briefing shown before each level. */
 import type { CampaignInfo } from '@wst/engine';
 import { completedLevels, unlockedLevels } from './campaignProgress';
-import { randomHex } from './random';
+import { playBriefing, type BriefingPlayback } from './briefingPlayer';
+import { createRoom, roomUrl } from './roomApi';
 import { revealScreen, swapContent } from './transition';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -20,9 +21,10 @@ export interface CampaignHost {
 /** Campaigns are unfinished, so their menu button only shows in a client built with WST_DEV_TOOLS=1 (`npm run dev`). */
 export const devMode = (): boolean => __WST_DEV_TOOLS__;
 
-/** The page address that starts a campaign level in a fresh private room. */
-export const campaignUrl = (campaign: string, level: string, index: number): string =>
-  `${location.pathname}?${new URLSearchParams({ room: `campaign-${randomHex(6)}`, mode: 'campaign', campaign, level, index: String(index) })}`;
+/** Starts a campaign level in a fresh private room (the server opens it) and goes there; rejects with a message for the player. */
+export async function startCampaignLevel(apiBase: string, campaign: string, level: string, index: number): Promise<void> {
+  location.href = roomUrl(await createRoom(apiBase, { mode: 'campaign', campaign, level, index }));
+}
 
 /** The page address of a level's briefing in the menu. */
 export const briefingUrl = (campaign: string, index: number): string => `${location.pathname}?${new URLSearchParams({ campaign, level: String(index) })}`;
@@ -58,10 +60,17 @@ export async function showCampaigns(host: CampaignHost, target?: { campaign: str
   };
   const head = (backLabel: string, title: string) => `<div class="section-head"><button id="camp-back" data-sound="menu.back">${esc(backLabel)}</button><h2>${esc(title)}</h2></div>`;
 
+  // Dev builds only (this whole screen is): the level editor opens as its own page.
+  const editorButton = devMode() ? '<button id="camp-editor" data-sound="menu.click"><b>Level editor</b><small>Build and edit levels</small></button>' : '';
+  const openEditor = () => {
+    const b = view.querySelector<HTMLButtonElement>('#camp-editor');
+    if (b) b.onclick = () => (location.href = `${location.pathname}?editor`);
+  };
   const list = (dir: 1 | -1) => {
     if (!campaigns?.length) {
-      screen(`${head('← Main menu', 'Campaigns')}<section class="campaign-panel"><p class="muted">${campaigns ? 'No campaigns are installed on this server.' : 'Can’t reach the server.'}</p></section>`, dir, () => {
+      screen(`${head('← Main menu', 'Campaigns')}<section class="campaign-panel"><p class="muted">${campaigns ? 'No campaigns are installed on this server.' : 'Can’t reach the server.'}</p>${editorButton}</section>`, dir, () => {
         view.querySelector<HTMLButtonElement>('#camp-back')!.onclick = host.back;
+        openEditor();
       });
       return;
     }
@@ -73,9 +82,10 @@ export async function showCampaigns(host: CampaignHost, target?: { campaign: str
         return `<button data-i="${i}" data-sound="menu.click"><b>${esc(c.name)}</b><small>${esc(c.summary)}</small><small class="camp-progress">${progress}</small></button>`;
       })
       .join('');
-    screen(`${head('← Main menu', 'Campaigns')}<section class="campaign-panel"><nav class="menu-buttons campaign-list" aria-label="Campaigns">${cards}</nav></section>`, dir, () => {
+    screen(`${head('← Main menu', 'Campaigns')}<section class="campaign-panel"><nav class="menu-buttons campaign-list" aria-label="Campaigns">${cards}${editorButton}</nav></section>`, dir, () => {
       view.querySelector<HTMLButtonElement>('#camp-back')!.onclick = host.back;
-      view.querySelectorAll<HTMLButtonElement>('.campaign-list button').forEach((b) => (b.onclick = () => overview(campaigns[Number(b.dataset.i)], 1)));
+      openEditor();
+      view.querySelectorAll<HTMLButtonElement>('.campaign-list button[data-i]').forEach((b) => (b.onclick = () => overview(campaigns[Number(b.dataset.i)], 1)));
       if (wasFirst) revealScreen(view);
     });
   };
@@ -88,7 +98,9 @@ export async function showCampaigns(host: CampaignHost, target?: { campaign: str
     const rows = c.levels
       .map((l, i) => {
         const state = i < done ? 'Completed' : i < open ? 'Ready' : 'Locked';
-        return `<li><button data-i="${i}" data-sound="menu.click"${i >= open ? ' disabled' : ''}><span class="camp-num">${i + 1}</span><b>${esc(l.name)}</b><small>${l.width} × ${l.height} · ${state}</small></button></li>`;
+        // Dev builds only: Edit opens the level in the level editor (a sibling of the level button, which fills the row).
+        const edit = devMode() ? `<button class="camp-edit" data-edit="${esc(l.id)}" data-sound="menu.click" style="width:auto;display:block;flex:none" title="Open in the level editor">Edit</button>` : '';
+        return `<li${edit ? ' style="display:flex;gap:6px;align-items:stretch"' : ''}><button data-i="${i}" data-sound="menu.click"${i >= open ? ' disabled' : ''}><span class="camp-num">${i + 1}</span><b>${esc(l.name)}</b>${l.description ? `<small>${esc(l.description)}</small>` : ''}<small>${l.width} × ${l.height} · ${state}</small></button>${edit}</li>`;
       })
       .join('');
     screen(
@@ -101,7 +113,8 @@ export async function showCampaigns(host: CampaignHost, target?: { campaign: str
       () => {
         view.querySelector<HTMLButtonElement>('#camp-back')!.onclick = () => list(-1);
         view.querySelector<HTMLButtonElement>('#camp-continue')!.onclick = () => briefing(c, next, 1);
-        view.querySelectorAll<HTMLButtonElement>('.campaign-levels button').forEach((b) => (b.onclick = () => briefing(c, Number(b.dataset.i), 1)));
+        view.querySelectorAll<HTMLButtonElement>('.campaign-levels button[data-i]').forEach((b) => (b.onclick = () => briefing(c, Number(b.dataset.i), 1)));
+        view.querySelectorAll<HTMLButtonElement>('.campaign-levels button[data-edit]').forEach((b) => (b.onclick = () => (location.href = `${location.pathname}?${new URLSearchParams({ editor: `${c.id}/${b.dataset.edit}` })}`)));
       },
     );
   };
@@ -114,14 +127,19 @@ export async function showCampaigns(host: CampaignHost, target?: { campaign: str
       `${head(`← ${c.name}`, b.title)}
        <section class="campaign-panel"><div class="briefing">
          <p class="muted">${esc(c.name)} · Level ${index + 1} of ${c.levels.length} · ${esc(level.name)} · ${level.width} × ${level.height}</p>
-         <div class="campaign-story">${paragraphs(b.story)}</div>
-         ${section('Objectives', b.objectives)}${section('Tips', b.tips)}
+         <div class="campaign-story briefing-text" id="camp-story" title="Click to skip the typing"></div>
+         <div id="camp-after" hidden>${section('Objectives', b.objectives)}${section('Tips', b.tips)}</div>
          <button id="camp-begin" class="primary" data-sound="ui.confirm">Begin mission</button>
        </div></section>`,
       dir,
       () => {
-        view.querySelector<HTMLButtonElement>('#camp-back')!.onclick = () => overview(c, -1);
-        view.querySelector<HTMLButtonElement>('#camp-begin')!.onclick = () => host.play(c.id, level.id, index);
+        let playing: BriefingPlayback | undefined;
+        const story = view.querySelector<HTMLElement>('#camp-story')!;
+        const after = view.querySelector<HTMLElement>('#camp-after')!;
+        view.querySelector<HTMLButtonElement>('#camp-back')!.onclick = () => (playing?.stop(), overview(c, -1));
+        view.querySelector<HTMLButtonElement>('#camp-begin')!.onclick = () => (playing?.stop(), host.play(c.id, level.id, index));
+        story.onclick = () => playing?.skip();
+        playing = playBriefing(story, b.story, { onDone: () => (after.hidden = false) });
       },
     );
   };

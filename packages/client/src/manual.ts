@@ -7,7 +7,6 @@ import {
   parseText,
   printText,
   STARTER_CLASSES,
-  STARTING_CREDITS,
   TICK_RATE,
 } from '@wst/engine';
 import { graphOf } from './docsGraph';
@@ -73,7 +72,7 @@ export const MANUAL: ManualPage[] = [
       <h2>Two resources</h2>
       <ul>
         <li><b>Matter</b> (◆) is the stuff everything is made of. It lies in <b>fields</b> on the map, and units with a <i>cargo bay</i> harvest it and carry it to a <b>silo</b>.
-        Units, buildings and some weapons' ammunition all cost matter. You start with ${STARTING_CREDITS} in your HQ's silos.</li>
+        Units, buildings and some weapons' ammunition all cost matter. Your HQ drops in by pod with enough to build your starting base (the Builder queues it for you), and Harvesters bring in the rest.</li>
         <li><b>Energy</b> (ϟ) is what makes things <i>work</i>: every CPU, motor, sensor and weapon spends it. Buildings generate it (solar panels, wind turbines), store it in batteries and
         share it over power links; units carry a small store and recharge at charging pads. No energy means no thinking, moving or shooting.</li>
       </ul>
@@ -222,9 +221,11 @@ export const MANUAL: ManualPage[] = [
         <li><b>Flak</b> now shoots down enemy aircraft as well as missiles. A <code>Detected</code> block can watch for <code>AIR</code> (missiles and aircraft), <code>MISSILE</code> or <code>FLIER</code>.</li>
         <li><b>Smoke launcher</b>: <code>smoke(degrees)</code> throws three canisters that make clouds blocking sight for 15 seconds (sensors, the fog and spotlights; lasers lose half their damage). It uses no matter, then rests 30 seconds. Radar and radio see straight through. The <code>SmokeScreen</code> block throws smoke towards whoever hurts the unit; the <b>Smoke Screen</b> unit carries one.</li>
         <li><b>Point defence</b> shoots incoming missiles and cannon shells within 3 tiles by itself, for a little energy a shot, and does not use the weapon slot. The <b>Guardian</b> carries one.</li>
+        <li><b>Laser and shields</b>: a laser fires fast but shallow. An energy shield soaks a laser beam at half the usual energy cost, and armour plating turns it (it loses as much damage as the share of the target's hit points that is plating), so lasers are for unarmoured, fast units and aircraft. Cannon shells and railgun shots do the opposite to a shield: they cost it half as much again.</li>
+        <li><b>Mortar</b> (medium hulls and up) and <b>Howitzer</b> (super-heavy and colossus hulls): lobbed artillery. The shell climbs in a high arc, flies over rock and straight through enemy shields, and bursts where it lands, hurting every enemy near the burst (less towards the edge). It takes seconds to land, so a fast unit can walk out from under it, and point defence can shoot it down. It will only fire at a target your side can see right now, or that a radar pulse showed in the last few seconds (a worse fix, so a wider scatter), and never at something nearer than 5 tiles. Bring a scout or build a Radar Tower, then give it an Attack order on what you see. The mortar reaches 32 tiles, the Howitzer 60, and each shot costs matter and energy. The <b>Mortar Truck</b>, <b>Howitzer</b> and <b>Mortar Tower</b> carry them.</li>
         <li><b>Railgun</b> (heavy hulls and up): charges for 5 seconds in plain sight, then fires a line through up to four enemies, stopped by rock and shields. The charge spoils if the carrier takes a beating, is stunned, loses its target or starts to move. <code>charging(unit)</code> tells a program one is coming. The <b>Longbow</b> carries one.</li>
         <li><b>Ion gun</b> (medium hulls and up): no damage, but its bolt holds one module of the target down for 6 seconds (the kind <code>config.aim</code> names, else a random one). 350 energy a shot; the target is immune to another bolt for 4 seconds afterwards. The <b>Disruptor</b> carries one.</li>
-        <li><b>Drone bay</b> (heavy hulls and up): builds up to two small drones (a micro or light unit class) from the carrier's cargo and battery. Choose with <code>config.droneClass("Wasp")</code>, send them out with <code>launchDrones()</code> and call them home with <code>recallDrones()</code>; the <code>DroneBay</code> block does all three. Docked drones cannot be seen or hurt, and die with the carrier. The <b>Hive</b> carries one.</li>
+        <li><b>Drone bay</b> (heavy hulls and up): a weapon whose ammunition is drones. Each bay module is one bay that holds a few drones of <b>one</b> design, so a carrier with two bays can make two kinds. Drones are not units: they have no program, you cannot select or order them, and they do not count towards your unit cap. Give the carrier a target (<code>fire(h)</code>, or <code>fire(h, n)</code> to launch at most <code>n</code> drones) and the drones swarm out and circle it, scattering and weaving while they shoot. When the fight is over, a sortie runs long, or a drone runs low on energy, it flies home, docks, and is recharged and mended; with no target for a while they all go home by themselves. Docked drones cannot be seen or hurt and die with the carrier; a drone shot down in the field is rebuilt from the carrier's cargo and battery. Choose what a bay builds with <code>buildDrone(bay, "Name")</code>, and read the state with <code>bays()</code>, <code>dronesDocked(bay)</code>, <code>dronesOut(bay)</code> and <code>droneCapacity(bay)</code>; <code>recallDrones()</code> calls them home at once. The <b>Hive</b> carries one bay of Wasps. Select a carrier to see its drone count in the selection panel.</li>
       </ul>
       <h2>Seeing: fog, sensors and radar</h2>
       <ul>

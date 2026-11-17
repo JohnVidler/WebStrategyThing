@@ -4,15 +4,15 @@ import { checkSavedDesignsOnMenu } from './designs';
 import { getPlayerName,getSavedPlayerName, NAME_MAX, setPlayerName } from './playerName';
 import { showNews } from './newsMenu';
 import { CHANGELOG } from './changelog';
-import { randomHex } from './random';
 import { playSound, sound } from './sound';
 import { musicPlayer, placeMusic } from './music';
 import { fadeIn, growRow, isShown, setShown, shrinkRow, swapContent } from './transition';
 import { startMenuBackground } from './menuBackground';
 import { mountControlsEditor } from './controlsMenu';
 import { fullScreenFlashes, lightFlicker, reduceMotion, setFullScreenFlashes, setLightFlicker, setReduceMotion, setShowAlphaMaps, setWeatherDetail, showAlphaMaps, weatherDetail } from './settings';
-import { campaignUrl, devMode, fetchCampaigns, showCampaigns } from './campaignMenu';
-import { BOT_SKILLS, createMapTerrain, DEFAULT_BOT_LEVEL, DEFAULT_MAP_ID, GAME_MODES, MAPS, parseGameMode, parseScenario, SCENARIOS, type GameMode, type MapDefinition, type Scenario } from '@wst/engine';
+import { devMode, fetchCampaigns, showCampaigns, startCampaignLevel } from './campaignMenu';
+import { createRoom, roomUrl, type RoomSpec } from './roomApi';
+import { BOT_SKILLS, createMapTerrain, MAP_SIZES, mapSizeOf, DEFAULT_BOT_LEVEL, DEFAULT_MAP_ID, GAME_MODES, MAPS, parseGameMode, pickBotName, parseScenario, SCENARIOS, type GameMode, type MapDefinition, type Scenario } from '@wst/engine';
 import type { LobbyDevTools } from './lobbyDevTools';
 
 export interface RoomInfo {
@@ -51,7 +51,6 @@ const clock = (seconds: number): string => {
 const TITLE_MAX = 40;
 const REFRESH_MS = 3000;
 const ONLINE_REFRESH_MS = 5000;
-const randomRoomName = () => `room-${randomHex(6)}`;
 
 interface CreditTrack {
   name: string;
@@ -186,14 +185,15 @@ const watchOnline = (apiBase: string, box: HTMLElement) => {
   document.addEventListener('visibilitychange', wake);
 };
 
-const join = (room: string, name: string, mapId = DEFAULT_MAP_ID, mode: GameMode = 'versus', title = '', scenario: Scenario = 'standard', extra = '') => {
+/** Goes to an existing room; the page address carries only its id. */
+const join = (room: string, name: string) => {
   setPlayerName(name);
-  location.href = `${location.pathname}?room=${encodeURIComponent(room)}&map=${encodeURIComponent(mapId)}&mode=${mode}${scenario !== 'standard' ? `&scenario=${scenario}` : ''}${extra}${title ? `&title=${encodeURIComponent(title)}` : ''}`;
+  location.href = roomUrl(room);
 };
 
 /** Starts a campaign level: a private room whose map comes from the campaign folder. */
-const joinCampaign = (campaign: string, level: string, index: number) => {
-  location.href = campaignUrl(campaign, level, index);
+const joinCampaign = (apiBase: string, campaign: string, level: string, index: number) => {
+  void startCampaignLevel(apiBase, campaign, level, index).catch((err: Error) => alert(err.message));
 };
 
 /** "?campaign=id&level=n" opens that level's briefing (where "Continue" after a won mission lands). */
@@ -251,21 +251,58 @@ const mapCaption = (id: string): string => {
   return `<b>${esc(map.name)}</b> · ${map.width} × ${map.height}<br>${esc(map.description)}`;
 };
 
-/** The map list's options; multiplayer also lists campaign levels after the built-in maps. */
-const mapOptions = (selectedId: string, withCampaign: boolean, filter: (map: MapDefinition) => boolean = (map) => !map.scenario): string =>
-  [
-    ...MAPS.filter(filter).map((map) => ({ id: map.id, label: `${map.name} (${map.width}×${map.height})` })),
-    ...(withCampaign ? campaignMaps.map((map) => ({ id: map.id, label: `${map.label} (${map.width}×${map.height})` })) : []),
-  ]
+/** One map in the list: its group is a size group (`mapSizeOf`) or, for campaign levels, 'campaign'. */
+interface MapEntry {
+  readonly id: string;
+  readonly name: string;
+  readonly dims: string;
+  readonly group: string;
+}
+const CAMPAIGN_GROUP = 'campaign';
+/** The maps on offer; multiplayer also lists campaign levels after the built-in maps. */
+const mapEntries = (withCampaign: boolean, filter: (map: MapDefinition) => boolean = (map) => !map.scenario): MapEntry[] => [
+  ...MAPS.filter(filter).map((map) => ({ id: map.id, name: map.name, dims: `${map.width}×${map.height}`, group: mapSizeOf(map) })),
+  ...(withCampaign ? campaignMaps.map((map) => ({ id: map.id, name: map.label, dims: `${map.width}×${map.height}`, group: CAMPAIGN_GROUP })) : []),
+];
+
+/** The map list's options (the form's value; the visible list is `mapGroupList`). */
+const mapOptions = (selectedId: string, withCampaign: boolean, filter?: (map: MapDefinition) => boolean): string =>
+  mapEntries(withCampaign, filter)
+    .map((entry) => ({ id: entry.id, label: `${entry.name} (${entry.dims})` }))
     .map((option) => `<option value="${esc(option.id)}"${option.id === selectedId ? ' selected' : ''}>${esc(option.label)}</option>`)
     .join('');
 
-/** A list of maps with one preview, for the selected map only. */
+/** The size group that is expanded in the map list (at most one: opening a group folds the others); kept while the menu is open. */
+const openMapGroups = new Set<string>();
+/** The visible map list: one expandable group per size (and one for campaign levels), each holding a button per map. */
+const mapGroupList = (selectedId: string, withCampaign: boolean, filter?: (map: MapDefinition) => boolean, reveal = false): string => {
+  const entries = mapEntries(withCampaign, filter);
+  const chosen = entries.find((entry) => entry.id === selectedId);
+  // `reveal` (the panel opening) always opens the chosen map's group so it can be seen; a rebuild while the panel is open
+  // keeps the group the player opened as long as it is still listed.
+  if (chosen && (reveal || !entries.some((entry) => openMapGroups.has(entry.group)))) {
+    openMapGroups.clear();
+    openMapGroups.add(chosen.group);
+  }
+  return [...MAP_SIZES, { id: CAMPAIGN_GROUP, name: 'Campaign levels' }]
+    .map((group) => {
+      const items = entries.filter((entry) => entry.group === group.id);
+      if (!items.length) return '';
+      const buttons = items
+        .map((e) => `<button type="button" class="map-pick${e.id === selectedId ? ' selected' : ''}" data-map="${esc(e.id)}" aria-pressed="${e.id === selectedId}">${esc(e.name)} <small>${e.dims}</small></button>`)
+        .join('');
+      return `<details class="map-group" data-group="${group.id}"${openMapGroups.has(group.id) ? ' open' : ''}><summary>${esc(group.name)} <small>${items.length}</small></summary>${buttons}</details>`;
+    })
+    .join('');
+};
+
+/** A list of maps, in expandable size groups, with one preview for the selected map only. */
 const mapPicker = (selectedId: string, withCampaign: boolean, filter?: (map: MapDefinition) => boolean): string =>
   `<fieldset class="map-picker">
     <legend>Map</legend>
     <div class="map-layout">
-      <select name="map" size="5" aria-label="Map">${mapOptions(selectedId, withCampaign, filter)}</select>
+      <div class="map-groups" role="group" aria-label="Map">${mapGroupList(selectedId, withCampaign, filter, true)}</div>
+      <select name="map" hidden tabindex="-1" aria-hidden="true">${mapOptions(selectedId, withCampaign, filter)}</select>
       <div class="map-preview"><img${preview(selectedId) ? '' : ' hidden'} src="${preview(selectedId)}" alt="Terrain preview"><small>${mapCaption(selectedId)}</small></div>
     </div>
   </fieldset>`;
@@ -278,7 +315,10 @@ let optionsTab = 'general';
 const OPTION_TABS: readonly (readonly [string, string])[] = [['general', 'General'], ['sound', 'Sound'], ['controls', 'Controls']];
 let rememberedScenario: Scenario = 'standard';
 /** Single Player: the computer opponents (a name, blank for the default, and a level). */
-let rememberedBots: { name: string; level: number }[] = [{ name: '', level: DEFAULT_BOT_LEVEL }];
+/** A computer opponent in the single-player setup: `hint` is the random name shown (and used) while the name box is left empty. */
+type RememberedBot = { name: string; level: number; hint: string };
+const newBot = (others: RememberedBot[]): RememberedBot => ({ name: '', level: DEFAULT_BOT_LEVEL, hint: pickBotName(others.flatMap((b) => [b.name, b.hint])) });
+let rememberedBots: RememberedBot[] = [newBot([])];
 /** Surrounded: the level of all four corner bots. */
 let rememberedDifficulty = DEFAULT_BOT_LEVEL;
 /** Most opponents on the Single Player form: a base each, besides the player's own. */
@@ -346,9 +386,11 @@ const lobbyState = (): LobbyState | undefined => {
 };
 
 /** `apiBase` is the same-origin API root, e.g. /api/v1. */
-export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = DEFAULT_MAP_ID, preferredMode: GameMode = 'versus'): void {
+export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = DEFAULT_MAP_ID, preferredMode: GameMode = 'versus', notice = ''): void {
   const root = document.getElementById('lobby')!;
   const VERSION_TAG = `<div class="lobby-version">Version: ${esc(GAME_BRANCH)} / ${esc(GAME_VERSION)}</div>`;
+  /** Shown at the top of the menu, e.g. when a link led to a room that no longer exists. */
+  const noticeHtml = notice ? `<p class="lobby-notice" role="alert">${esc(notice)}</p>` : '';
   document.getElementById('panel')!.hidden = true;
   document.getElementById('stage')!.hidden = true;
   root.hidden = false;
@@ -360,7 +402,7 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
   if (!getSavedPlayerName()) {
     root.innerHTML = `
       <h1>Digital Chaos</h1>
-      ${VERSION_TAG}
+      ${VERSION_TAG}${noticeHtml}
       <form id="lobby-name-form" class="lobby-name-screen">
         <h2>Choose your player name</h2>
         ${joinRoom ? `<p>Joining <strong>${esc(joinRoom)}</strong></p>` : ''}
@@ -373,7 +415,7 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
       const name = nameInput.value.trim();
       if (!name) return;
       setPlayerName(name);
-      if (joinRoom) join(joinRoom, name, preferredMapId, preferredMode, new URLSearchParams(location.search).get('title') ?? '');
+      if (joinRoom) join(joinRoom, name);
       else showLobby(apiBase);
     };
     nameInput.focus();
@@ -387,7 +429,7 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
 
   root.innerHTML = `
     <h1>Digital Chaos</h1>
-    ${VERSION_TAG}
+    ${VERSION_TAG}${noticeHtml}
     <label class="lobby-player">Your name <input id="lobby-player" maxlength="${NAME_MAX}" autocomplete="off" /></label>
     <div id="lobby-view" class="lobby-view"></div>
     <div id="lobby-docs" hidden>
@@ -458,7 +500,7 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
       else if (to === 'credits') void renderCredits();
       else if (to === 'options') renderOptions();
       else if (to === 'news') showNews({ view, back: () => up(() => go('main', false)) });
-      else if (to === 'campaigns') void showCampaigns({ view, apiBase, back: () => up(() => go('main', false)), play: joinCampaign }, campaignTarget());
+      else if (to === 'campaigns') void showCampaigns({ view, apiBase, back: () => up(() => go('main', false)), play: (campaign, level, index) => joinCampaign(apiBase, campaign, level, index) }, campaignTarget());
       else renderSection(to);
     };
     void swapContent(view, render, to === 'main' ? -1 : 1);
@@ -470,6 +512,7 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
       <div class="menu-main">
         <section class="menu-panel"><nav class="menu-buttons" aria-label="Play">
           ${devMode() ? '<button data-go="campaigns" data-sound="menu.click"><b>Campaigns</b><small>Story missions and the tutorial</small></button>' : ''}
+          ${devMode() ? '<button id="menu-level-editor" data-sound="menu.click"><b>Level editor</b><small>Build and edit campaign levels (developer builds)</small></button>' : ''}
           <button data-go="solo" data-sound="menu.click"><b>Single Player</b><small>You against a bot that sends waves of units</small></button>
           <div class="menu-anchor"><button data-go="multi" data-sound="menu.click"><b>Multiplayer</b><small>Free-for-all, or co-op against bots</small></button>
           <aside class="menu-online" aria-live="polite" hidden><span class="menu-online-dot" aria-hidden="true"></span><span><b class="menu-online-playing"></b><small class="menu-online-total"></small></span></aside></div>
@@ -498,6 +541,8 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
     window.addEventListener('keydown', closeOnEsc);
     view.querySelectorAll<HTMLButtonElement>('button[data-go]').forEach((b) => (b.onclick = () => go(b.dataset.go as View)));
     view.querySelector<HTMLButtonElement>('#menu-docs')!.onclick = () => openDocs();
+    const levelEditor = view.querySelector<HTMLButtonElement>('#menu-level-editor');
+    if (levelEditor) levelEditor.onclick = () => (location.href = `${location.pathname}?editor`);
     watchOnline(apiBase, view.querySelector<HTMLElement>('.menu-online')!);
     if (touchDevice()) {
       if (!touchWarningDismissed) showTouchWarning();
@@ -712,10 +757,10 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
     });
     const error = view.querySelector<HTMLDivElement>('#lobby-error')!;
     const input = view.querySelector<HTMLInputElement>('#lobby-name');
-    view.querySelector<HTMLFormElement>('#lobby-create')!.onsubmit = (ev) => {
+    const createForm = view.querySelector<HTMLFormElement>('#lobby-create')!;
+    createForm.onsubmit = (ev) => {
       ev.preventDefault();
-      // The room's id is always generated; what the player typed is only its title, so any characters will do.
-      const id = which === 'solo' ? `solo-${randomHex(6)}` : randomRoomName();
+      // The server chooses the room's id; what the player typed is only its title, so any characters will do.
       const title = which === 'solo' ? '' : input!.value.trim();
       const mapId = view.querySelector<HTMLSelectElement>('select[name="map"]')?.value ?? DEFAULT_MAP_ID;
       const type = which === 'solo' ? undefined : gameTypeById(view.querySelector<HTMLInputElement>('input[name="mode"]:checked')?.value);
@@ -723,13 +768,17 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
       const scenario = type ? type.scenario : parseScenario(view.querySelector<HTMLInputElement>('input[name="scenario"]:checked')?.value);
       error.textContent = '';
       // The opponents' skill travels with the room request (the server clamps it); Co-op and Free for all set theirs in the waiting room.
-      const extra =
-        scenario === 'surrounded'
-          ? `&difficulty=${rememberedDifficulty}`
-          : which === 'solo' && scenario === 'standard'
-            ? `&bots=${encodeURIComponent(JSON.stringify(rememberedBots.map((b) => ({ n: b.name, l: b.level }))))}`
-            : '';
-      join(id, myName(), mapId, mode, title, scenario, extra);
+      const spec: RoomSpec = { title, mapId, mode, scenario };
+      if (scenario === 'surrounded') spec.difficulty = rememberedDifficulty;
+      else if (which === 'solo' && scenario === 'standard') spec.bots = rememberedBots.map((b) => ({ n: b.name.trim() || b.hint, l: b.level }));
+      const submit = createForm.querySelector<HTMLButtonElement>('button[type="submit"]');
+      if (submit) submit.disabled = true;
+      createRoom(apiBase, spec)
+        .then((id) => join(id, myName()))
+        .catch((err: Error) => {
+          error.textContent = err.message;
+          if (submit) submit.disabled = false;
+        });
     };
     const levelOptions = (level: number) => BOT_SKILLS.map((k, i) => `<option value="${i}"${i === level ? ' selected' : ''}>${k.name}</option>`).join('');
     const botBox = view.querySelector<HTMLDivElement>('#bot-options')!;
@@ -743,7 +792,7 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
         botBox.innerHTML = `<fieldset class="mode-picker bot-options"><legend>Opponents</legend>${rememberedBots
           .map(
             (b, i) =>
-              `<div class="bot-row" data-i="${i}"><input class="bot-name" maxlength="16" placeholder="Bot ${i + 1}" aria-label="Opponent name" value="${esc(b.name)}"><select class="bot-level" aria-label="Difficulty of opponent ${i + 1}">${levelOptions(b.level)}</select><button type="button" class="bot-remove" aria-label="Remove opponent ${i + 1}"${rememberedBots.length <= 1 ? ' disabled' : ''}>✕</button></div>`,
+              `<div class="bot-row" data-i="${i}"><input class="bot-name" maxlength="16" placeholder="${esc(b.hint)}" aria-label="Opponent name" value="${esc(b.name)}"><select class="bot-level" aria-label="Difficulty of opponent ${i + 1}">${levelOptions(b.level)}</select><button type="button" class="bot-remove" aria-label="Remove opponent ${i + 1}"${rememberedBots.length <= 1 ? ' disabled' : ''}>✕</button></div>`,
           )
           .join('')}<button type="button" id="bot-add"${rememberedBots.length >= MAX_SOLO_BOTS ? ' disabled' : ''}>Add opponent</button></fieldset>`;
         for (const row of botBox.querySelectorAll<HTMLDivElement>('.bot-row')) {
@@ -756,19 +805,48 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
           };
         }
         botBox.querySelector<HTMLButtonElement>('#bot-add')!.onclick = () => {
-          rememberedBots.push({ name: '', level: DEFAULT_BOT_LEVEL });
+          rememberedBots.push(newBot(rememberedBots));
           renderBotOptions();
         };
       } else botBox.innerHTML = '';
     };
     renderBotOptions();
     const select = view.querySelector<HTMLSelectElement>('select[name="map"]')!;
+    const mapGroups = view.querySelector<HTMLDivElement>('.map-groups')!;
+    /** Rebuilds the visible map list after the options changed (a new game type, or the campaign levels arriving). */
+    const renderMapGroups = (reveal = false) => {
+      mapGroups.innerHTML = mapGroupList(select.value, campaignsNow(), mapFilter(typeNow()), reveal);
+    };
+    mapGroups.onclick = (ev) => {
+      const pick = (ev.target as HTMLElement).closest<HTMLButtonElement>('button[data-map]');
+      if (!pick) return;
+      select.value = pick.dataset.map!;
+      showMap();
+    };
+    // 'toggle' does not bubble, so listen in the capture phase to remember which group the player opened.
+    mapGroups.addEventListener(
+      'toggle',
+      (ev) => {
+        const group = ev.target instanceof HTMLDetailsElement ? ev.target : null;
+        if (!group?.dataset.group) return;
+        if (group.open) {
+          // Opening a group folds the others.
+          openMapGroups.clear();
+          openMapGroups.add(group.dataset.group);
+          mapGroups.querySelectorAll<HTMLDetailsElement>('details.map-group').forEach((other) => {
+            if (other !== group) other.open = false;
+          });
+        } else openMapGroups.delete(group.dataset.group);
+      },
+      true,
+    );
     /** A new game type or scenario changes which maps suit it: refill the list, keeping the chosen map if it still fits. */
     const refillMaps = () => {
       const filter = mapFilter(typeNow());
       const fits = MAPS.some((map) => map.id === rememberedMap && filter(map)) || (campaignsNow() && campaignMaps.some((item) => item.id === rememberedMap));
       if (!fits) rememberedMap = MAPS.find(filter)?.id ?? DEFAULT_MAP_ID;
       select.innerHTML = mapOptions(rememberedMap, campaignsNow(), filter);
+      renderMapGroups();
       showMap();
     };
     view.querySelectorAll<HTMLInputElement>('input[name="scenario"]').forEach((radio) => {
@@ -792,6 +870,11 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
       img.src = src;
       img.hidden = !src;
       view.querySelector('.map-preview small')!.innerHTML = mapCaption(select.value);
+      mapGroups.querySelectorAll<HTMLButtonElement>('button[data-map]').forEach((pick) => {
+        const on = pick.dataset.map === select.value;
+        pick.classList.toggle('selected', on);
+        pick.setAttribute('aria-pressed', String(on));
+      });
     };
     select.onchange = showMap;
     if (withCampaign) {
@@ -801,6 +884,7 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
           c.levels.map((l) => ({ id: `${c.id}/${l.id}`, label: `${c.name}/${l.name}`, width: l.width, height: l.height, description: l.briefing.title })),
         );
         select.innerHTML = mapOptions(rememberedMap, campaignsNow(), mapFilter(typeNow()));
+        renderMapGroups(true); // the levels arrive just after the panel opens: the chosen map may be one of them
         showMap();
       });
     }
@@ -874,7 +958,7 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
     };
     list.onclick = (ev) => {
       const b = (ev.target as Element).closest<HTMLButtonElement>('button[data-room]');
-      if (b && !b.disabled) join(b.dataset.room!, myName(), b.dataset.map, parseGameMode(b.dataset.mode), b.dataset.title);
+      if (b && !b.disabled) join(b.dataset.room!, myName());
     };
     let devRooms: () => RoomInfo[] = () => [];
     let lastReal: RoomInfo[] = [];

@@ -88,11 +88,11 @@ export class ConnectingScreen {
   }
 
   /** The connection is up: fade away (after a short minimum so it never flashes). */
-  done(): void {
+  done(text = 'Link established'): void {
     if (this.finished) return;
     this.finished = true;
     this.stopTimer();
-    this.addLine('Link established', true);
+    this.addLine(text, true);
     this.showProgress(true);
     window.setTimeout(() => setShown(this.root, false), Math.max(250, MIN_SHOWN_MS - (performance.now() - this.shownAt)));
   }

@@ -1,7 +1,7 @@
 import { isFlowSource } from '../flow/ir';
 import { compileUnitProgram } from './actions';
 import { deriveStats } from './blueprint';
-import { NEW_CLASS_PROGRAM, STARTER_CLASSES, type ClassTemplate } from './content';
+import { DRONE_PRESETS, NEW_CLASS_PROGRAM, STARTER_CLASSES, type ClassTemplate } from './content';
 
 /*
  * Design files: a player's classes (parts + program) as plain JSON, used to keep
@@ -63,7 +63,7 @@ export function designHash(parts: readonly string[], program: string): string {
   return fnv(JSON.stringify([parts, program.replace(/\r\n/g, '\n').trimEnd()]));
 }
 
-export const DEFAULT_DESIGNS: ReadonlyMap<string, ClassTemplate> = new Map(STARTER_CLASSES.map((c) => [c.name, c]));
+export const DEFAULT_DESIGNS: ReadonlyMap<string, ClassTemplate> = new Map([...STARTER_CLASSES, ...DRONE_PRESETS].map((c) => [c.name, c]));
 
 /** Hash of the current default with this name, or undefined if it isn't a default class. */
 export function defaultHash(name: string): string | undefined {
@@ -72,7 +72,7 @@ export function defaultHash(name: string): string | undefined {
 }
 
 /** Fingerprint of the whole default set: changes whenever any default design changes. */
-export const DESIGNS_BUILD = fnv(STARTER_CLASSES.map((c) => `${c.name}:${designHash(c.parts, c.program)}`).join('|'));
+export const DESIGNS_BUILD = fnv([...STARTER_CLASSES, ...DRONE_PRESETS].map((c) => `${c.name}:${designHash(c.parts, c.program)}`).join('|'));
 
 export function makeDesignFile(classes: readonly Omit<DesignEntry, 'base'>[], game = ''): DesignFile {
   return {
@@ -93,7 +93,7 @@ export function makeDesignFile(classes: readonly Omit<DesignEntry, 'base'>[], ga
 
 /** The current defaults as design entries (what "reset to defaults" restores). */
 export function defaultDesigns(): DesignEntry[] {
-  return STARTER_CLASSES.map((c) => ({ name: c.name, parts: [...c.parts], program: c.program, retired: false }));
+  return [...STARTER_CLASSES, ...DRONE_PRESETS].map((c) => ({ name: c.name, parts: [...c.parts], program: c.program, retired: false }));
 }
 
 /** Validates the shape of a design file (from storage or an upload). Throws DesignFileError. */

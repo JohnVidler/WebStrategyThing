@@ -1,5 +1,6 @@
 import {
   BlueprintError,
+  pickBotName,
   CommandError,
   cpuProfile,
   FlowError,
@@ -33,8 +34,11 @@ import {
   Interest,
   MAX_CLASSES_PER_PLAYER,
   MAX_UNITS_PER_PLAYER,
-  STARTING_CREDITS,
-  setUpPlayer,
+  cancelDrops,
+  dropOf,
+  scheduleDrop,
+  scheduleDropAt,
+  type DropPlan,
   TICK_RATE,
   TILE,
   toInfo,
@@ -49,14 +53,20 @@ import {
   type ScoreEntry,
   type ServerMessage,
   type MapDefinition,
+  type LevelDoc,
+  type MissionDirector,
+  type ObjectiveState,
 } from '@wst/engine';
 import { WebSocket } from 'ws';
+import { buildLevelRoom, endsByScript, HUMAN_OWNER, levelOutcome, missionResult, setUpHuman, setUpOpponent, type LevelRoom } from './levelMatch';
 import { payloadBytes, traffic } from './traffic';
 
 /** How long a disconnected player's base is kept for them to come back to. */
 const RECONNECT_GRACE_MS = 60_000;
 /** How often (ticks) power network totals are reported to their owners. */
 const NETWORK_REPORT_TICKS = 5;
+/** Messages that command units or buildings: ignored until the player's pod has landed and unloaded. */
+const DROP_LOCKED = new Set<ClientMessage['t']>(['order', 'stop', 'command', 'button', 'control', 'produce', 'dequeue', 'setModule', 'demolish', 'place']);
 
 /** How many messages one player may have waiting for the next tick; the rest are dropped. */
 const MAX_QUEUED_PER_PLAYER = 500;
@@ -67,6 +77,8 @@ interface Side {
   name: string;
   /** Has owned at least one unit or building (so a side still being set up isn't eliminated). */
   hadForces: boolean;
+  /** The alliance chosen in the waiting room (see `Match.applyTeam`); absent or 0: on no team. */
+  team?: number;
 }
 
 /** An opponent run by the server, paired with the human it plays against: a co-op or single-player bot, or the horde. */
@@ -110,8 +122,11 @@ export interface MatchOptions {
   readonly bots?: readonly { readonly name: string; readonly level: number }[];
   /** Surrounded (alone or co-op): the level all four corner bots play at (`BOT_SKILLS` index). Default Normal. */
   readonly difficulty?: number;
-  /** Campaign mode: the level's own map definition and terrain seed (replaces `mapId`). */
-  readonly level?: { readonly map: MapDefinition; readonly seed: number };
+  /**
+   * Campaign mode: the level's own map definition and terrain seed (replaces `mapId`). With `doc` (a level document)
+   * a campaign room builds its world, starts and opposition from it (see levelMatch.ts); without, only the map is used.
+   */
+  readonly level?: { readonly map: MapDefinition; readonly seed: number; readonly doc?: LevelDoc };
   /** Accept the developer commands of the client's Dev Options menu (cheats). Default off: the server sets it from WST_DEV_TOOLS=1. */
   readonly devTools?: boolean;
 }
@@ -156,6 +171,8 @@ export class Match {
   private readonly corners: number[];
   private nextPlayerId = 1;
   private lastScoreboard = '';
+  /** The mission's objective list as last sent (`MissionDirector.revision`). */
+  private missionRevision = 0;
   /** Disconnected players who may still reconnect, by token. */
   private readonly away = new Map<string, { player: Player; since: number }>();
   private over = false;
@@ -180,6 +197,10 @@ export class Match {
   private readonly lobbyBots: BotSide[] = [];
   /** Surrounded: the level of every corner bot. */
   private readonly difficulty: number;
+  /** A campaign room built from a level document: its factions, starts and victory rule (see levelMatch.ts). */
+  private readonly levelRoom: LevelRoom | undefined;
+  /** The opposition of a level (computer and scripted factions); only the computer ones get a controller. */
+  private readonly levelBots: BotSide[] = [];
 
   constructor(options: MatchOptions = {}) {
     this.mode = parseGameMode(options.mode);
@@ -190,12 +211,15 @@ export class Match {
     ({ seats: this.seats, foes: this.foes } = mapStarts(this.map, this.scenario));
     this.corners = this.seats.map(() => 0);
     this.started = this.single;
-    this.sim = createMatch(options.level?.seed ?? 0x5eed, this.map, this.scenario);
-    this.fog = options.fog ?? true;
+    this.levelRoom = this.mode === 'campaign' && options.level?.doc ? buildLevelRoom(options.level.doc) : undefined;
+    this.sim = this.levelRoom?.build.sim ?? createMatch(options.level?.seed ?? 0x5eed, this.map, this.scenario);
+    this.fog = (options.fog ?? true) && (this.levelRoom?.doc.fog ?? true);
     this.devTools = options.devTools ?? false;
     this.sim.requirePlacementVision = this.fog;
     this.difficulty = parseBotLevel(options.difficulty);
-    if (this.chosenBots && this.botted) {
+    // A level names its own opposition (their owner ids come from the level); they hold no seat.
+    for (const o of this.levelRoom?.opponents ?? []) this.levelBots.push({ id: o.owner, name: cleanName(o.faction.name) || `Faction ${o.faction.slot}`, hadForces: false, seat: -1, start: this.seats[0] });
+    if (this.chosenBots && this.botted && !this.levelRoom) {
       for (const bot of (options.bots ?? []).slice(0, this.corners.length - 1)) this.addLobbyBot(bot.name, bot.level);
       if (!this.lobbyBots.length) this.addLobbyBot('', DEFAULT_BOT_LEVEL);
     }
@@ -232,7 +256,7 @@ export class Match {
 
   /** Every server-run opponent in the match. */
   private get allBots(): BotSide[] {
-    return [...[...this.bots.values()].flat(), ...this.shared, ...this.lobbyBots];
+    return [...[...this.bots.values()].flat(), ...this.shared, ...this.lobbyBots, ...this.levelBots];
   }
 
   /** Surrounded starts the human in the middle of the map and gives the four corners to bots. */
@@ -253,12 +277,23 @@ export class Match {
       return bot;
     };
     // Their bases are fixed places of their own and take no seat.
-    if (this.surrounded) return this.foes.map((start, c) => side(`Bot ${c + 1}`, -1, start));
+    if (this.surrounded) {
+      const taken = this.namesInUse();
+      return this.foes.map((start) => {
+        const name = pickBotName(taken);
+        taken.push(name);
+        return side(name, -1, start);
+      });
+    }
     // The horde walks in from the opposite corner (corners come in opposite pairs: 0/1 and 2/3), or from the place the map names.
     if (this.endless) return this.map.hordeFrom ? [side('The Horde', -1, this.seats[corner])] : [side('The Horde', corner ^ 1, this.seats[corner ^ 1])];
-    const names = new Set(this.allBots.map((b) => b.name));
     const seat = this.randomFreeCorner();
-    return [side(names.has('Bot 1') ? 'Bot 2' : 'Bot 1', seat, this.seats[seat])];
+    return [side(pickBotName(this.namesInUse()), seat, this.seats[seat])];
+  }
+
+  /** Every name a side of this match already has (humans, away humans and computer players), so a new computer player gets a different one. */
+  private namesInUse(): string[] {
+    return [...this.players.values(), ...[...this.away.values()].map((a) => a.player), ...this.allBots].map((s) => s.name);
   }
 
   /** A random free start corner, so nobody knows where their enemies begin. -1 if none is free. */
@@ -347,7 +382,8 @@ export class Match {
       return;
     }
     const corner = this.freeCorner();
-    if (corner < 0) {
+    // The level gave the human owner id 1: only the first to arrive can have it.
+    if (corner < 0 || (this.levelRoom && this.nextPlayerId !== HUMAN_OWNER)) {
       socket.close(1013, 'Match full');
       return;
     }
@@ -367,8 +403,9 @@ export class Match {
     // A token already held by a connected player (a second tab) can't be used to reconnect.
     if (token && ![...this.players.values()].some((p) => p.token === token)) player.token = token;
     this.corners[corner] = player.id;
-    if (this.botted) {
-      this.sim.teams.set(player.id, 1);
+    // A level room's opposition is the level's own (and its human has the owner id the level gave them): nothing to make here.
+    if (this.botted && !this.levelRoom) {
+      this.applyTeam(player, 1);
       if (this.chosenBots) {
         // The opponents already exist (see the constructor and editLobbyBots).
       } else if (!this.sharedOpposition) {
@@ -396,12 +433,14 @@ export class Match {
       width,
       height,
       seed,
+      ...(this.map.climate && { climate: this.map.climate }),
       terrain: this.sim.terrain.encode(),
       fog: this.fog && !player.spectating,
       lobby: !this.started,
       spectating: player.spectating,
     });
     if (!this.started) this.send(player, this.lobbyMessage());
+    if (this.levelRoom && (this.levelRoom.director.objectives.length || (this.devTools && this.levelRoom.director.triggers.length))) this.send(player, this.missionMessage(this.levelRoom.director));
     if (this.sim.devSun >= 0 || this.sim.devWind >= 0 || this.sim.devSky >= 0 || this.sim.weather.intensity < 100 || this.sim.weather.changeTicks >= 0) this.send(player, { t: 'weather', sun: this.sim.devSun, wind: this.sim.devWind, sky: this.sim.devSky, intensity: this.sim.weather.intensity, change: this.sim.weather.changeTicks < 0 ? -1 : this.sim.weather.changeTicks / TICK_RATE });
     this.send(player, { t: 'blueprints', list: this.sim.blueprints.all().map(toInfo) });
     this.send(player, this.pauseMessage());
@@ -428,6 +467,7 @@ export class Match {
       if (q) updates.push([e, ...q.toWire((h) => this.sim.world.resolve(h))]);
     }
     if (updates.length) this.send(player, { t: 'tasks', updates });
+    this.sendDrop(player);
     this.lastScoreboard = '';
   }
 
@@ -518,6 +558,7 @@ export class Match {
     if (!paused) {
       for (const bot of this.allBots) bot.controller?.step();
       this.sim.step();
+      this.stepMission();
     }
     // Without fog: one encode, broadcast to everyone. With fog: one per client, filtered to what it sees.
     const shared = this.fog ? undefined : encodeTick(this.sim.world, this.sim.tick, this.sim.events, false, undefined, this.sim.alerts);
@@ -561,6 +602,28 @@ export class Match {
     if (this.sim.tick % NETWORK_REPORT_TICKS === 0) this.reportScoreboard();
     this.expireAway();
     this.sim.commit();
+  }
+
+  /** The mission director's step (campaign levels): after the world, before the changes are committed, then what clients must be told. */
+  private stepMission(): void {
+    const director = this.levelRoom?.director;
+    if (!director) return;
+    director.step();
+    if (director.created.length) this.broadcast({ t: 'blueprints', list: director.created.splice(0).map(toInfo) });
+    if (director.weatherChanged) {
+      director.weatherChanged = false;
+      this.broadcast({ t: 'weather', sun: this.sim.devSun, wind: this.sim.devWind, sky: this.sim.devSky, intensity: this.sim.weather.intensity, change: -1 });
+    }
+    if (director.revision !== this.missionRevision) {
+      this.missionRevision = director.revision;
+      this.broadcast(this.missionMessage(director));
+    }
+  }
+
+  private missionMessage(director: MissionDirector): ServerMessage {
+    const objectives = director.objectives.map((o) => ({ key: o.key, text: o.text, state: o.state }));
+    // Trigger names are for the Dev Options Mission tab: only a server started with dev tools sends them.
+    return this.devTools ? { t: 'missionState', objectives, triggers: director.triggers.map((t) => t.name) } : { t: 'missionState', objectives };
   }
 
   /** Why the game is stopped, if it is: it needs two connected players and nobody missing. */
@@ -611,13 +674,15 @@ export class Match {
   private lastLobby = '';
 
   private lobbyMessage(): Extract<ServerMessage, { t: 'lobby' }> {
-    const players = [...this.players.values()].sort((a, b) => a.id - b.id).map((p) => ({ id: p.id, name: p.name }));
+    const players = [...this.players.values()].sort((a, b) => a.id - b.id).map((p) => ({ id: p.id, name: p.name, team: p.team ?? 0 }));
     return {
       t: 'lobby',
       players,
-      bots: this.lobbyBots.map((b) => ({ id: b.id, name: b.name, level: b.level ?? DEFAULT_BOT_LEVEL })),
+      bots: this.lobbyBots.map((b) => ({ id: b.id, name: b.name, level: b.level ?? DEFAULT_BOT_LEVEL, team: b.team ?? 0 })),
       botsAllowed: this.chosenBots && !this.single,
       canAddBot: this.chosenBots && !this.single && this.freeSeats() > 0,
+      teamsAllowed: this.chosenBots && !this.single,
+      opposed: !this.chosenBots || this.opposed(),
       minBots: this.botted ? 1 : 0,
       hostId: this.host?.id ?? 0,
       mode: this.mode,
@@ -644,9 +709,29 @@ export class Match {
     this.lastScoreboard = '';
   }
 
-  private setUpSide(player: Player): void {
-    const classes = setUpPlayer(this.sim, player.id, this.seats[this.corners.indexOf(player.id)], STARTING_CREDITS);
+  /** A level room: the human starts as the level says, and the level's computer factions get their AI now that everything is placed. */
+  private setUpLevelSide(room: LevelRoom, player: Player): void {
+    const { classes, plan } = setUpHuman(room);
     this.announce(player, classes);
+    this.sendDrop(player, plan);
+    for (const o of room.opponents) {
+      const side = this.levelBots.find((b) => b.id === o.owner);
+      if (o.faction.kind !== 'bot' || !side || side.controller) continue;
+      const set = setUpOpponent(room, o);
+      side.controller = set.bot;
+      this.broadcast({ t: 'blueprints', list: set.classes.map(toInfo) });
+    }
+  }
+
+  private setUpSide(player: Player): void {
+    if (this.levelRoom) {
+      this.setUpLevelSide(this.levelRoom, player);
+      return;
+    }
+    // The HQ drops in rather than starting on the ground: orders wait until its units are out (see `handle`).
+    const { classes, plan } = scheduleDrop(this.sim, player.id, this.seats[this.corners.indexOf(player.id)]);
+    this.announce(player, classes);
+    this.sendDrop(player, plan);
     for (const bot of this.lobbyBots) {
       if (bot.controller) continue;
       const set = setUpAi(this.sim, bot.id, bot.start, 1, bot.level);
@@ -728,19 +813,35 @@ export class Match {
 
   /** A match needs two sides to have fielded forces and some game time to have passed before anyone can win. */
   private checkVictory(sides: { p: Side; e: ScoreEntry }[], powered: ReadonlySet<number>): void {
-    if (this.over || this.fielded.size < 2 || this.sim.tick === 0) return;
+    if (this.over || this.sim.tick === 0) return;
+    // The mission is asked first: win() and lose() end a level whatever its victory preset says; the `script` preset ends only that way.
+    const missionEnd = this.levelRoom ? missionResult(this.levelRoom) : undefined;
+    if (!missionEnd && this.fielded.size < 2) return;
+    if (this.levelRoom) {
+      const result = missionEnd ?? (endsByScript(this.levelRoom) ? undefined : levelOutcome(this.levelRoom, sides.map((s) => ({ id: s.e.id, hadForces: s.p.hadForces, eliminated: s.e.eliminated })), (a, b) => this.sim.allied(a, b)));
+      if (!result) return;
+      this.over = true;
+      const standings = sides.map((s) => s.e).sort((a, b) => Number(a.eliminated) - Number(b.eliminated) || b.score - a.score);
+      this.broadcast({ t: 'matchOver', winner: result.winners[0] ?? 0, winners: result.winners, reason: 'eliminated', standings });
+      return;
+    }
     if (this.botted) {
       this.checkTeamVictory(sides);
       return;
     }
     const standing = sides.filter((s) => !s.e.eliminated);
     let winner: number | undefined;
+    let winners: number[] | undefined;
     let reason: MatchEndReason = 'eliminated';
     if (sides.length === 1 && standing.length === 1) {
       winner = standing[0].e.id;
       reason = 'last-player';
     } else if (standing.length <= 1) {
       winner = standing[0]?.e.id ?? 0;
+    } else if (standing.every((s) => this.sim.allied(s.e.id, standing[0].e.id))) {
+      // Only one alliance is left standing: its members win together.
+      winner = standing[0].e.id;
+      winners = standing.map((s) => s.e.id);
     } else {
       const active = standing.filter((s) => s.p.hadForces && powered.has(s.e.id));
       if (active.length === 1) {
@@ -751,7 +852,7 @@ export class Match {
     if (winner === undefined) return;
     this.over = true;
     const standings = sides.map((s) => s.e).sort((a, b) => Number(a.eliminated) - Number(b.eliminated) || b.score - a.score);
-    this.broadcast({ t: 'matchOver', winner, reason, standings });
+    this.broadcast({ t: 'matchOver', winner, reason, standings, ...(winners ? { winners } : {}) });
   }
 
   /**
@@ -760,14 +861,17 @@ export class Match {
    * no-power rule doesn't apply.)
    */
   private checkTeamVictory(sides: { p: Side; e: ScoreEntry }[]): void {
-    const botIds = new Set(this.allBots.map((b) => b.id));
-    const bots = sides.filter((s) => botIds.has(s.p.id));
-    const humans = sides.filter((s) => !botIds.has(s.p.id));
-    if (!bots.length || !humans.length) return;
-    let winners: number[];
-    if (bots.every((s) => s.p.hadForces && s.e.eliminated)) winners = humans.map((s) => s.e.id);
-    else if (humans.every((s) => s.p.hadForces && s.e.eliminated)) winners = bots.map((s) => s.e.id);
-    else return;
+    const alliances = new Map<number, { p: Side; e: ScoreEntry }[]>();
+    for (const s of sides) {
+      const key = this.allianceOf(s.p.id);
+      const group = alliances.get(key);
+      if (group) group.push(s);
+      else alliances.set(key, [s]);
+    }
+    if (alliances.size < 2) return;
+    const standing = [...alliances.values()].filter((group) => !group.every((s) => s.p.hadForces && s.e.eliminated));
+    if (standing.length !== 1) return;
+    const winners = standing[0].map((s) => s.e.id);
     this.over = true;
     const standings = sides.map((s) => s.e).sort((a, b) => Number(a.eliminated) - Number(b.eliminated) || b.score - a.score);
     this.broadcast({ t: 'matchOver', winner: winners[0], winners, reason: 'eliminated', standings });
@@ -795,9 +899,10 @@ export class Match {
   }
 
   private visibleTo(player: Player): Set<number> {
-    // Co-op-mode humans are one team: they see what each other sees.
-    const team = this.botted ? new Set([...this.players.values(), ...[...this.away.values()].map((a) => a.player)].map((p) => p.id)) : undefined;
-    return visibleTo(this.sim.world, team?.has(player.id) ? team : player.id, (e) => this.sim.stats(e), this.sim.terrain, this.sim.sunNow(), this.sim.hazeNow());
+    // Allies (a team of humans, or humans and computer players) see what each other sees.
+    const team = this.sim.teams.get(player.id);
+    const mates = team === undefined ? undefined : new Set([...this.players.values(), ...[...this.away.values()].map((a) => a.player), ...this.allBots].filter((s) => this.sim.teams.get(s.id) === team).map((s) => s.id));
+    return visibleTo(this.sim.world, mates ?? player.id,(e) => this.sim.stats(e), this.sim.terrain, this.sim.sunNow(), this.sim.hazeNow());
   }
 
   /** Full queues of units whose tasks changed, grouped by owner (only the owner sees them). */
@@ -818,6 +923,7 @@ export class Match {
 
   /** Destroys every unit and building of the given owners. */
   private removeForces(...owners: (number | undefined)[]): void {
+    cancelDrops(this.sim, ...owners);
     for (const e of this.sim.world.query(this.sim.unit.def)) {
       if (owners.includes(this.sim.unit.f.owner[e])) this.sim.destroyEntity(e);
     }
@@ -880,6 +986,13 @@ export class Match {
     }
   }
 
+  /** Tells the player where and when their pod lands, so the client can show it and hold input. */
+  private sendDrop(player: Player, plan: DropPlan | undefined = dropOf(this.sim, player.id)): void {
+    if (!plan) return;
+    const { x, y, size, start, land, deploy, unlock } = plan;
+    this.send(player, { t: 'drop', x, y, size, tick: this.sim.tick, start, land, deploy, unlock });
+  }
+
   /** Every client needs class shapes for rendering; only the owner ever sees programs. */
   private announce(player: Player, classes: Blueprint[]): void {
     this.broadcast({ t: 'blueprints', list: classes.map(toInfo) });
@@ -892,9 +1005,11 @@ export class Match {
     const phase: ClientPhase = !this.started ? 'lobby' : player.spectating ? 'spectating' : 'playing';
     // Spectators only watch, and nothing can be ordered before the match starts.
     if (!messageAllowed(phase, msg.t)) return;
+    // While the pod is coming down and unloading there is nothing to command yet.
+    if (phase === 'playing' && DROP_LOCKED.has(msg.t) && dropOf(this.sim, player.id)) return;
     switch (msg.t) {
       case 'startGame':
-        if (!this.started && this.host === player && this.players.size >= this.minPlayers) this.startMatch();
+        if (!this.started && this.host === player && this.players.size >= this.minPlayers && (!this.chosenBots || this.opposed())) this.startMatch();
         return;
       case 'spectate':
         // Only those who are out (or once the match is decided) may watch the whole map.
@@ -911,6 +1026,9 @@ export class Match {
       case 'editBot':
       case 'removeBot':
         this.editLobbyBots(player, msg);
+        return;
+      case 'setTeam':
+        this.setLobbyTeam(player, msg.id, msg.team);
         return;
       case 'defineBlueprint': {
         if (this.sim.blueprints.ownedBy(player.id).filter((b) => !b.retired).length >= MAX_CLASSES_PER_PLAYER) {
@@ -999,7 +1117,7 @@ export class Match {
         return;
       }
       case 'produce': {
-        const owned = this.sim.unit.dense.filter((e) => this.sim.unit.f.owner[e] === player.id && !this.sim.stats(e).structure).length;
+        const owned = this.sim.unit.dense.filter((e) => this.sim.unit.f.owner[e] === player.id && !this.sim.stats(e).structure && !this.sim.drone.has(e)).length;
         if (owned >= MAX_UNITS_PER_PLAYER) throw new CommandError(`Unit cap (${MAX_UNITS_PER_PLAYER}) reached`);
         this.sim.enqueueProduction(player.id, msg.building, msg.blueprint);
         return;
@@ -1023,12 +1141,9 @@ export class Match {
   private addLobbyBot(name: string, level: number): BotSide | undefined {
     const seat = this.map.starts ? this.corners.indexOf(0) : this.randomFreeCorner();
     if (seat < 0) return undefined;
-    const taken = new Set(this.lobbyBots.map((b) => b.name));
-    let n = 1;
-    while (taken.has(`Bot ${n}`)) n++;
     const bot: BotSide = {
       id: this.nextPlayerId++,
-      name: cleanName(name) || `Bot ${n}`,
+      name: cleanName(name) || pickBotName(this.namesInUse()),
       hadForces: false,
       seat,
       start: this.seats[seat],
@@ -1036,8 +1151,34 @@ export class Match {
     };
     this.corners[seat] = bot.id;
     this.lobbyBots.push(bot);
-    if (this.botted) this.sim.teams.set(bot.id, 2);
+    // Chosen bots start on no team: they fight each other as well as the humans, until the lobby puts them on one.
     return bot;
+  }
+
+  /** Puts a side on `team` (0: none, allied to nobody); the simulation's alliances follow. */
+  private applyTeam(side: Side, team: number): void {
+    side.team = team;
+    if (team > 0) this.sim.teams.set(side.id, team);
+    else this.sim.teams.delete(side.id);
+  }
+
+  /** The key of the alliance a side belongs to: its team, or a key of its own. */
+  private allianceOf(id: number): number {
+    return this.sim.teams.get(id) ?? -id;
+  }
+
+  /** Whether at least two alliances are seated, so there is somebody to fight. */
+  private opposed(): boolean {
+    const sides = [...this.players.values(), ...this.allBots];
+    return new Set(sides.map((s) => this.allianceOf(s.id))).size >= 2;
+  }
+
+  /** The host puts anyone on a team; everyone else only themselves. Only before the start, and only where teams are chosen. */
+  private setLobbyTeam(player: Player, id: number, team: number): void {
+    if (this.started || !this.chosenBots) return;
+    const side: Side | undefined = [...this.players.values()].find((p) => p.id === id) ?? this.lobbyBots.find((b) => b.id === id);
+    if (!side || (side !== player && this.host !== player)) return;
+    this.applyTeam(side, team);
   }
 
   /** The host's changes to the computer players before the match starts. Others' requests are ignored. */
@@ -1054,6 +1195,7 @@ export class Match {
       // A bot match needs an opponent.
       if (this.botted && this.lobbyBots.length <= 1) return;
       this.lobbyBots.splice(at, 1);
+      this.sim.teams.delete(bot.id);
       this.retire([bot]);
     } else {
       bot.name = cleanName(msg.name) || bot.name;
@@ -1098,6 +1240,16 @@ export class Match {
         this.sim.spawnResourcePatch(cmd.x * TILE + TILE / 2, cmd.y * TILE + TILE / 2, cmd.amount);
         note(`Added a field of ${cmd.amount} matter.`);
         return;
+      case 'drop': {
+        const { classes, plan } = scheduleDropAt(this.sim, cmd.owner, cmd.x, cmd.y);
+        const target = [...this.players.values()].find((p) => p.id === cmd.owner);
+        if (target) {
+          this.announce(target, classes);
+          this.sendDrop(target, plan);
+        } else this.broadcast({ t: 'blueprints', list: classes.map(toInfo) });
+        note('A pod is on its way down.');
+        return;
+      }
       case 'give':
         note(`Added ${devGive(this.sim, cmd.owner, cmd.amount)} matter to the silos.`);
         return;
@@ -1144,6 +1296,21 @@ export class Match {
       case 'defeat':
         this.defeat(player);
         return;
+      case 'missionFire':
+      case 'missionObjective':
+      case 'missionImmune': {
+        const director = this.levelRoom?.director;
+        if (!director) {
+          note('This match has no mission script (only campaign levels do).', false);
+          return;
+        }
+        const done =
+          cmd.kind === 'missionFire' ? director.fire(cmd.trigger) : cmd.kind === 'missionObjective' ? director.setObjective(cmd.key, cmd.state as ObjectiveState) : director.setImmune(cmd.slot, cmd.on);
+        if (cmd.kind === 'missionFire') note(done ? `Trigger ${cmd.trigger} started.` : `No trigger called ${cmd.trigger} (or the script did not compile).`, done);
+        else if (cmd.kind === 'missionObjective') note(done ? `Objective ${cmd.key} is ${cmd.state}.` : `No objective called ${cmd.key}.`, done);
+        else note(done ? `Immunity ${cmd.on ? 'on' : 'off'} for ${cmd.slot < 0 ? 'every faction' : `faction ${cmd.slot}`}.` : `No faction in slot ${cmd.slot}.`, done);
+        return;
+      }
       case 'reopen':
         this.over = false;
         note('The match can end normally again.');

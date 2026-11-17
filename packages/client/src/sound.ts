@@ -94,6 +94,11 @@ export class SoundPlayer {
     }
   }
 
+  /** Every event tag the loaded manifest knows, sorted (empty until it loads); for editors' autocompletion. */
+  tags(): string[] {
+    return this.bank ? this.bank.tags().sort() : [];
+  }
+
   get volume(): number {
     return this.saved.volume;
   }

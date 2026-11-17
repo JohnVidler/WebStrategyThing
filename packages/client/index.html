@@ -3,14 +3,33 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#04060a" />
     <title>Digital Chaos (Alpha)</title>
+    <!-- Painted before any script or stylesheet arrives (in the built page style.css is already loaded; in dev it is not). The
+         #connecting cover below is the real Connecting screen's markup; connecting.ts takes it over. -->
+    <style>
+      html, body { background: #0e1116; color: #d6dde6; font-family: Electrolize, system-ui, sans-serif; }
+      /* :where() keeps these at the lowest specificity, so style.css always wins once it has loaded. */
+      :where(#connecting) { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; background: #0e1116; }
+      :where(#connecting)[hidden] { display: none; }
+      :where(#connecting) .connecting-box { width: min(420px, calc(100vw - 32px)); box-sizing: border-box; text-align: center; background: rgba(22, 27, 34, 0.67); border: 1px solid #2a313c; border-radius: 6px; padding: 18px 20px; }
+      :where(#connecting) h2 { margin: 0 0 14px; font-size: 26px; letter-spacing: 0.08em; font-weight: 400; }
+      :where(#connecting) ul { margin: 0 0 16px; padding: 0; list-style: none; height: 8.4em; }
+      :where(#connecting) .connecting-tile { position: relative; display: flex; align-items: center; gap: 10px; padding: 6px 10px; border: 1px solid #2a313c; border-radius: 6px; background: #12171e; overflow: hidden; }
+      :where(#connecting) .env-icon { font-size: 22px; color: #4ea1ff; }
+      :where(#connecting) .env-label { margin-left: auto; font-size: 10px; text-transform: uppercase; }
+      :where(#connecting) .env-bar { position: absolute; inset: 0; z-index: 0; }
+      :where(#connecting) .env-icon, :where(#connecting) .env-value, :where(#connecting) .env-label { position: relative; z-index: 1; }
+      :where(#connecting) .env-bar i { display: block; height: 100%; background: rgba(78, 161, 255, 0.34); border-right: 2px solid #4ea1ff; box-sizing: border-box; }
+    </style>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Electrolize&display=swap" rel="stylesheet" />
   </head>
   <body>
+    <div id="connecting"><div class="connecting-box"><h2>Connecting…</h2><ul aria-live="polite"></ul><div class="env-tile connecting-tile" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="env-icon" aria-hidden="true">ϟ</span><span class="env-value">0%</span><span class="env-label">Starting</span><span class="env-bar"><i style="width: 0%"></i></span></div></div></div>
     <div id="lobby" hidden></div>
-    <div id="connecting" hidden></div>
     <aside id="panel">
       <h2 id="selection-title" hidden></h2>
       <div id="groups" class="group-bar" aria-label="Control groups" hidden></div>
@@ -85,7 +104,11 @@
         <div id="pause" hidden></div>
         <div id="waiting" hidden></div>
         <div id="defeat" hidden></div>
-        <div id="spectating" hidden>Spectating — the whole map is visible</div>
+        <div id="spectating" hidden>
+          <span>Spectating</span>
+          <label>Vision <select id="spectate-vision" title="Whose sight the fog shows: every player's together, or one player's"><option value="-1">All players</option></select></label>
+          <label>Camera <select id="spectate-camera" title="Free: pan and zoom yourself. Follow combat: the view glides to wherever the most fighting is"><option value="free">Free</option><option value="combat">Follow combat</option></select></label>
+        </div>
         <div id="docs-overlay" hidden>
           <div class="docs-bar">
             <span>Manual &amp; API docs — the game keeps running underneath</span>
@@ -105,7 +128,7 @@
     <!-- The same kind of pop-over for the units a selected factory can build (see Ui.renderProduction). -->
     <div id="unitmenu" role="dialog" aria-label="Units" hidden>
       <h3>Build units</h3>
-      <div id="production-buttons" class="build-grid"></div>
+      <div id="production-buttons" class="build-sections"></div>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

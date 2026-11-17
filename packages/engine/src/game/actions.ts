@@ -1,4 +1,6 @@
 import { compileProgram, type FlowProgram } from '../flow/compile';
+import { UNIT_BLOCKS } from '../flow/blocks';
+import { UNIT_EVENTS } from '../flow/events';
 import type { FlowHost } from '../flow/host';
 import { SCRIPT_CONSTANTS, UNIT_API } from './api';
 import { Caps, type BlueprintStats } from './blueprint';
@@ -80,7 +82,7 @@ export const RESERVED_KEYS: ReadonlyMap<string, string> = new Map([
 ]);
 
 /** What the flow compiler and the editors need to know about the game: its API, constants and button hotkeys. */
-export const FLOW_HOST: FlowHost = { api: UNIT_API, constants: SCRIPT_CONSTANTS, reservedKeys: RESERVED_KEYS, moduleAliases: MODULE_ALIASES };
+export const FLOW_HOST: FlowHost = { api: UNIT_API, constants: SCRIPT_CONSTANTS, reservedKeys: RESERVED_KEYS, moduleAliases: MODULE_ALIASES, events: UNIT_EVENTS, blocks: UNIT_BLOCKS };
 
 /** Compiles a class program (stored JSON) exactly as the server does: game API, constants and button rules. */
 export function compileUnitProgram(source: string): FlowProgram {

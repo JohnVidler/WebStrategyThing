@@ -1,4 +1,4 @@
-import { TIER_NAMES } from '@wst/engine';
+import { DRONE_CHASSIS, isDroneDesign, TIER_NAMES } from '@wst/engine';
 import { esc, type DesignerModel } from './shared';
 
 type Kind = 'units' | 'buildings';
@@ -92,9 +92,10 @@ export class ClassLibrary {
     }
 
     const list = (this.kind === 'units' ? units : buildings).filter((b) => !needle || b.name.toLowerCase().includes(needle));
-    // Sections by body size (units) or footprint (buildings), smallest first.
-    const sectionOf = (b: (typeof list)[number]) => (this.kind === 'units' ? b.stats.size : b.stats.footprint);
-    const titleOf = (key: number) => (this.kind === 'units' ? `${TIER_NAMES[key] ?? `Size ${key}`} bodies` : `${key}×${key} tiles`);
+    // Sections by body size (units) or footprint (buildings), smallest first. Drone designs (no CPU, launched from a bay) have their own group, last.
+    const DRONES = 99;
+    const sectionOf = (b: (typeof list)[number]) => (this.kind === 'units' ? (isDroneDesign(b.parts) ? DRONES : b.stats.size) : b.stats.footprint);
+    const titleOf = (key: number) => (key === DRONES && this.kind === 'units' ? 'Drones' : this.kind === 'units' ? `${TIER_NAMES[key] ?? `Size ${key}`} bodies` : `${key}×${key} tiles`);
     const keys = [...new Set(list.map(sectionOf))].sort((a, b) => a - b);
 
     this.body.innerHTML = '';
@@ -108,6 +109,16 @@ export class ClassLibrary {
     const top = document.createElement('div');
     top.className = 'library-grid';
     top.appendChild(fresh);
+    if (this.kind === 'units') {
+      const drone = document.createElement('button');
+      drone.className = 'library-card library-new';
+      drone.innerHTML = '<span class="library-plus" aria-hidden="true">＋</span><b>New drone design</b><small>A small flyer for a drone bay on a carrier</small>';
+      drone.onclick = () => {
+        m.newDesign([DRONE_CHASSIS, 'rotor', 'gun.light', 'battery.cell', 'battery.cell'], 'New drone');
+        this.onPick();
+      };
+      top.appendChild(drone);
+    }
     this.body.appendChild(top);
 
     for (const key of keys) {

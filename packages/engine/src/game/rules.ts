@@ -59,7 +59,7 @@ export const SOLAR_GENERATION_MULTIPLIER = 5;
 export const WIND_GENERATION_MULTIPLIER = 3;
 
 /** Matter a new natural patch holds (also the cap it regenerates up to). */
-export const RESOURCE_PATCH_AMOUNT = 1400;
+export const RESOURCE_PATCH_AMOUNT = 3000;
 /** Natural matter patches regenerate one unit at this interval, up to their initial amount. */
 export const RESOURCE_REGEN_INTERVAL_TICKS = 5;
 
@@ -136,6 +136,19 @@ export const DRONE_LAUNCH_GAP = 5;
 export const DRONE_DOCK_RANGE = 1.2 * TILE;
 export const DRONE_RECHARGE = 10;
 export const DRONE_REPAIR = 1;
+/**
+ * Swarm sorties (see hangar.ts): a script locks a target on the bay (`fire`); the bay keeps the lock for DRONE_LOCK_HOLD ticks after the
+ * last refresh. Drones circle the target at a radius between DRONE_ORBIT_MIN and DRONE_ORBIT_MAX, each at its own phase and rate. A sortie
+ * ends after DRONE_SORTIE_TICKS or when a drone's energy falls under DRONE_LOW_ENERGY_PERCENT; drones also go home after
+ * DRONE_IDLE_RECALL_TICKS with no lock.
+ */
+export const DRONE_LOCK_HOLD = 12;
+export const DRONE_IDLE_RECALL_TICKS = 30;
+export const DRONE_SORTIE_TICKS = 400;
+export const DRONE_LOW_ENERGY_PERCENT = 20;
+export const DRONE_ORBIT_MIN = 1.2 * TILE;
+export const DRONE_ORBIT_MAX = 3.6 * TILE;
+export const DRONE_RANGE = 24 * TILE;
 export const TESLA_STUN_TICKS = 30;
 export const TESLA_COOLDOWN = 150;
 /** A tesla mounted on a vehicle also stuns that vehicle, for this share of the full duration. */
@@ -168,6 +181,24 @@ export const SHELL_BOUNCE_UNIT_CHANCE = 0.1;
 export const SHELL_BOUNCE_ROCK_CHANCE = 0.3;
 /** Most bounces one shell makes; each keeps this share of its remaining flight and speed. */
 export const SHELL_MAX_BOUNCES = 2;
+
+// --- Lobbed artillery (see lob.ts) -----------------------------------------------------------
+
+/** A lobbed shell crosses this many tiles a tick, but never takes fewer than LOB_MIN_TICKS. */
+export const LOB_TILES_PER_TICK = 1;
+export const LOB_MIN_TICKS = 10;
+/** It cannot hit anything nearer than this (tiles): the barrel will not point that steeply. */
+export const LOB_MIN_RANGE = 5;
+/** Blast radius (tiles) of a mortar and a howitzer: bigger charges burst wider. Damage falls to LOB_EDGE_PERCENT at the edge. */
+export const LOB_SPLASH_BASE = 1.2;
+export const LOB_SPLASH_PER_DAMAGE = 0.012;
+export const LOB_EDGE_PERCENT = 30;
+/** Scatter: the shell lands within this share of the distance to the target (tiles per tile of range) of where it was aimed; a radar-only fix doubles it. */
+export const LOB_SCATTER = 0.03;
+/** How long a radar pulse's contact stays good enough to shoot at (ticks). */
+export const LOB_RADAR_TICKS = 40;
+/** A shooter that cannot see its target looks again after this many ticks. */
+export const LOB_BLIND_RETRY = 5;
 export const SHELL_BOUNCE_KEEP = 0.6;
 /** Extra range (sub-tile units) per level a shooter stands above its target (rock height 0 to 9; flyers count as FLYER_ELEVATION). */
 export const ELEVATION_RANGE_PER_LEVEL = Math.floor(0.5 * TILE);
@@ -216,6 +247,15 @@ export const FLAME_RAIN_BURN_FACTOR = 4;
 
 /** Energy a shield drains from its owner's battery for each point of damage it stops. */
 export const SHIELD_ENERGY_PER_DAMAGE = 4;
+/**
+ * How hard a kind of weapon strains a shield, in thousandths of SHIELD_ENERGY_PER_DAMAGE: a laser's light is easy for an energy
+ * shield to soak (half the energy per point), a heavy slug or shell strains it (one and a half times). Everything else is 1000.
+ */
+export const SHIELD_STRAIN_LASER = 500;
+export const SHIELD_STRAIN_KINETIC = 1500;
+/** A laser is poor against armour: it loses this share (per thousand) of its damage for each share of the target's hit points that is armour plating, to at most LASER_ARMOUR_MAX_BLOCK. */
+export const LASER_ARMOUR_BLOCK_PERMILLE = 1000;
+export const LASER_ARMOUR_MAX_BLOCK = 800;
 /** When a shield runs its owner's battery flat it collapses: the owner takes this share of its energy capacity as damage. */
 export const SHIELD_BURST_DAMAGE_FRACTION = 0.03;
 /** The most a shield turns towards its aim in one tick (radians, about 9 degrees: half a turn takes 2 s). */
@@ -256,8 +296,8 @@ export const DAYLIGHT_TICKS = 840;
 export const MOONLIGHT = 8;
 /** Ticks between new random wind targets; the wind drifts smoothly between them. */
 export const WIND_CHANGE_TICKS = 100;
-/** Weather: the match is cut into slots of this many ticks (one minute), and each slot is dry or has one kind of weather. */
-export const SKY_SLOT_TICKS = 600;
+/** Weather: the match is cut into slots of this many ticks (three minutes), and each slot is dry or has one kind of weather. Independent of `DAY_LENGTH`. */
+export const SKY_SLOT_TICKS = 1800;
 /** Chance (percent of slots) of each kind of weather; the rest are dry. All are rare. */
 export const RAIN_PERCENT = 9;
 export const STORM_PERCENT = 4;
@@ -612,9 +652,11 @@ export const PART_TUNING: Readonly<Record<string, PartTuning>> = {
   'motor.huge': { mass: 8, thrust: 450, use: 8 },
   // Legs: `climb` is the highest rock they walk onto (open ground is 0, a wall's rim 1, cliffs 3 and up).
   // Legs climb, but break easily: a broken pair leaves the unit stuck until a repair module mends them.
-  'legs.light': { mass: 2, thrust: 70, climb: 1, use: 2, integrity: 12 },
-  'legs.heavy': { mass: 5, thrust: 180, climb: 2, use: 4, integrity: 30 },
-  'legs.colossus': { mass: 14, thrust: 500, climb: 9, use: 10, integrity: 100 },
+  // The trade-off: legs push about two thirds as hard as the wheels of the same tier (motor.small 60, motor.large 160,
+  // motor.huge 450), so a walker is slower than a wheeled unit on open ground and pays for the ability to climb.
+  'legs.light': { mass: 2, thrust: 40, climb: 1, use: 2, integrity: 12 },
+  'legs.heavy': { mass: 5, thrust: 110, climb: 2, use: 4, integrity: 30 },
+  'legs.colossus': { mass: 14, thrust: 330, climb: 9, use: 10, integrity: 100 },
   // Liquids: an amphibious drive wades into deep water (slowed); a hover skirt skims over water and lava at full
   // speed (lava scorches it) but is heavy on energy and cannot climb.
   'motor.amphibious': { mass: 3, thrust: 130, use: 3, wade: AMPHIBIOUS_WADE },
@@ -626,10 +668,14 @@ export const PART_TUNING: Readonly<Record<string, PartTuning>> = {
   // The tesla coil's range and cooldown come from TESLA_RANGE / TESLA_COOLDOWN above; its `use` is per discharge.
   'gun.light': { mass: 1, weapon: { range: 4, damage: 5, cooldown: 5 }, use: 0 },
   'gun.cannon': { mass: 4, weapon: { range: 21, damage: 25, cooldown: 20, matter: 3 }, use: 0 },
-  'laser.beam': { mass: 3, weapon: { range: 8, damage: 8, cooldown: 8 }, use: 100 },
+  'laser.beam': { mass: 3, weapon: { range: 7, damage: 6, cooldown: 4 }, use: 60 },
   // Railgun: `use` is the energy spent when the charge starts. Ion gun: no damage, `use` is high on purpose.
   'rail.gun': { mass: 8, weapon: { range: 18, damage: 120, cooldown: 60 }, use: 400 },
   'ion.gun': { mass: 4, weapon: { range: 9, damage: 0, cooldown: 80 }, use: 350 },
+  // Lobbed artillery (see lob.ts): the shell arcs over rock and shields and bursts where it lands. `damage` is the blast's centre; both
+  // cost matter and energy a shot, and fire only at a target the owner's side can see or has on radar.
+  'mortar.lob': { mass: 9, weapon: { range: 32, damage: 45, cooldown: 40, matter: 4 }, use: 40 },
+  'howitzer.lob': { mass: 20, weapon: { range: 60, damage: 170, cooldown: 100, matter: 12 }, use: 300 },
   'tesla.coil': { mass: 5, weapon: { range: 0, damage: 0, cooldown: 0 }, use: 40 },
   // Missiles: damage is matter x MISSILE_DAMAGE_PER_MATTER; the matter comes from the cargo bay (vehicles) or the silos (buildings).
   // Flak: an air-burst that only ever hurts missiles; every enemy missile in the burst is hit, no roll.

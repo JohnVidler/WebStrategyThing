@@ -153,6 +153,9 @@ export class WstFlowNode extends LitElement {
       padding: 1px 5px; min-width: 0; width: 100%; box-sizing: border-box; user-select: text;
     }
     .in input { width: 84px; }
+    .multi { display: flex; flex-direction: column; gap: 1px; }
+    .multi label { display: flex; align-items: center; gap: 4px; }
+    .multi input { width: auto; }
     input:focus, select:focus, textarea:focus { outline: 1px solid var(--wst-selected, #ffd92c); }
     textarea { height: 46px; resize: vertical; }
     .problem { padding: 3px 9px 6px; color: var(--wst-bad, #ff8a7a); font-size: 11px; white-space: normal; }
@@ -214,8 +217,18 @@ export class WstFlowNode extends LitElement {
   private setting(c: Control): TemplateResult {
     let input: TemplateResult;
     if (c.type === 'select') {
-      input = html`<select @pointerdown=${stop} @dblclick=${stop} @change=${(e: Event) => this.commit(c.key, (e.target as HTMLSelectElement).value)}>
-        ${(c.options ?? []).map((o) => html`<option value=${o} ?selected=${o === c.value}>${o}</option>`)}</select>`;
+      const options = c.choices ?? (c.options ?? []).map((o) => ({ value: o, label: o }));
+      input = html`<select title=${c.hint ?? ''} @pointerdown=${stop} @dblclick=${stop} @change=${(e: Event) => this.commit(c.key, (e.target as HTMLSelectElement).value)}>
+        ${options.map((o) => html`<option value=${o.value} ?selected=${o.value === c.value}>${o.label}</option>`)}</select>`;
+    } else if (c.type === 'multi') {
+      // Ticked entries keep the order they were already in (it can be a priority order); a new tick goes to the end.
+      const on = c.value.split(',').map((s) => s.trim()).filter(Boolean);
+      const toggle = (value: string, ticked: boolean) =>
+        this.commit(c.key, (ticked ? [...on.filter((v) => v !== value), value] : on.filter((v) => v !== value)).join(', '));
+      input = html`<div class="multi" title=${c.hint ?? ''}>${(c.choices ?? []).map(
+        (o) => html`<label><input type="checkbox" .checked=${on.includes(o.value)} @pointerdown=${stop} @dblclick=${stop}
+          @change=${(e: Event) => toggle(o.value, (e.target as HTMLInputElement).checked)}>${o.label}</label>`,
+      )}</div>`;
     } else if (c.type === 'multiline') {
       input = html`<textarea .value=${c.value} @pointerdown=${stop} @dblclick=${stop} @keydown=${this.keys} @change=${(e: Event) => this.commit(c.key, (e.target as HTMLTextAreaElement).value)}></textarea>`;
     } else {

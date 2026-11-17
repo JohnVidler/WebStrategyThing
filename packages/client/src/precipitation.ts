@@ -16,8 +16,8 @@ import type { ClientState } from './state';
  * nothing moves (streaks stand still, no splashes, shimmer or grit) and there is no flashing at all.
  * Two options trim it further: with full-screen flashes off there is no lightning flash or bolt, and with the weather
  * set to Simple only each weather's base effect is drawn (casts, rain streaks, the lightning flash), without the
- * splashes, grit, shimmer or bolt. Mist is not drawn here: it lives in the world, as soft wisps drifting under the
- * units and a pale fog edge (see `drawMist` and `drawFog` in the renderer).
+ * splashes, grit, shimmer or bolt. Mist is not drawn here: it shows as halos round lights and
+ * a pale fog edge (see `drawMist` and `drawFog` in the renderer).
  */
 
 const RAIN_COLOUR = 0xbcd2e8;
@@ -44,6 +44,8 @@ const SPLASH_PERIOD = 1.1;
 const SPLASH_DROP_HEIGHT = 170;
 const SPLASH_LIFE = 0.45;
 const SPLASH_RADIUS = 9;
+/** The most cells looked at for splashes in a frame (a view this large, zoomed far out, gets none). */
+const SPLASH_MAX_CELLS = 600;
 /** Streak length and fall speed, in screen pixels and pixels per second. */
 const DROP_LENGTH = 14;
 const FALL_SPEED = 900;
@@ -78,6 +80,8 @@ export interface SkyProbe {
   tileVisible(tx: number, ty: number): boolean;
   /** The screen position (pixels) of the middle of a tile. */
   tileToScreen(tx: number, ty: number): { x: number; y: number };
+  /** Fills `out` with the part of the map on the screen, in tiles (fractional, and it can reach past the map). */
+  viewTiles(out: { x0: number; y0: number; x1: number; y1: number }): void;
 }
 
 /** Cheap fixed hash of a drop's number to 0..1, so every streak keeps its own place without storing any. */
@@ -98,6 +102,7 @@ export class Precipitation {
   private boltY = 0;
   private boltSeed = 1;
   private brightness = 1;
+  private readonly viewBox = { x0: 0, y0: 0, x1: 0, y1: 0 };
 
   constructor() {
     this.view.eventMode = 'none';
@@ -161,7 +166,7 @@ export class Precipitation {
         g.moveTo(x, y).lineTo(x + len * slant, y + len);
       }
       g.stroke({ color: RAIN_COLOUR, width: 1, alpha });
-      if (fancy && !reduce) this.drawSplashes(g, probe, Math.floor(RAIN_SPLASHES * rain + STORM_SPLASHES * storm), alpha, slant, t, w, h);
+      if (fancy && !reduce) this.drawSplashes(g, probe, Math.floor(RAIN_SPLASHES * rain + STORM_SPLASHES * storm), alpha, slant, t);
     }
     if (flash > 0) {
       // Two quick beats, like real lightning: bright, a dip, bright again, then a fade.
@@ -199,38 +204,54 @@ export class Precipitation {
   /**
    * A few drops that visibly land: each falls onto a spot, and bursts into a small flattened ring with a couple of
    * droplets thrown up, then fades while the next drop of its cycle picks a new spot. Not every drop splashes, just
-   * enough to show the rain reaching the ground. A drop whose spot is out of the player's sight is not drawn at
-   * all, so rain never gives away what the fog hides. Motion only, so Reduce motion skips them.
+   * enough to show the rain reaching the ground. The spots belong to the ground, not the screen: the map is cut into
+   * square cells (a power of two tiles wide, so panning never changes them), each with at most one splash whose spot
+   * inside the cell is drawn from the cell and its cycle, so a splash stays where it fell as the camera moves. About
+   * `count` cells are used across the view, whatever the zoom. A drop whose spot is out of the player's sight is not
+   * drawn at all, so rain never gives away what the fog hides. Motion only, so Reduce motion skips them.
    */
-  private drawSplashes(g: Graphics, probe: SkyProbe, count: number, alpha: number, slant: number, t: number, w: number, h: number): void {
-    for (let i = 0; i < count; i++) {
-      const period = SPLASH_PERIOD * (0.8 + 0.4 * unit(i, 11));
-      const phase = t / period + unit(i, 12);
-      const cycle = Math.floor(phase);
-      const sec = (phase - cycle) * period; // seconds into this drop's cycle
-      const key = i * 7919 + cycle; // a new spot each time round
-      const x = unit(key, 13) * w;
-      const y = h * (0.08 + 0.9 * unit(key, 14));
-      // The same pace and look as a streak (see the loop in `update`): its own speed, length, width and alpha.
-      const fall = SPLASH_DROP_HEIGHT / (FALL_SPEED * (0.75 + 0.5 * unit(key, 3)));
-      if (sec > fall + SPLASH_LIFE || !probe.visible(x, y)) continue;
-      if (sec < fall) {
-        // Still in the air: a streak coming down the slant onto the spot.
-        const dy = (1 - sec / fall) * SPLASH_DROP_HEIGHT;
-        const len = DROP_LENGTH * (0.6 + 0.8 * unit(key, 4));
-        g.moveTo(x - dy * slant - len * slant, y - dy - len).lineTo(x - dy * slant, y - dy).stroke({ color: RAIN_COLOUR, width: 1, alpha });
-        continue;
-      }
-      const a = (sec - fall) / SPLASH_LIFE;
-      const fade = 1 - a;
-      const r = 1.5 + SPLASH_RADIUS * a * (0.7 + 0.6 * unit(key, 15));
-      g.ellipse(x, y, r, r * 0.45).stroke({ color: RAIN_COLOUR, width: 1, alpha: Math.min(1, alpha * 2.2) * fade });
-      if (a < 0.5) {
-        // Two or three tiny droplets thrown up and out, falling back.
-        const rise = Math.sin((a / 0.5) * Math.PI) * 5;
-        for (let k = 0; k < 3; k++) {
-          const dir = (unit(key, 20 + k) - 0.5) * 2;
-          g.circle(x + dir * (2 + 9 * a), y - rise, 0.9).fill({ color: RAIN_COLOUR, alpha: Math.min(1, alpha * 2.5) * (1 - a * 2) });
+  private drawSplashes(g: Graphics, probe: SkyProbe, count: number, alpha: number, slant: number, t: number): void {
+    if (count < 1) return;
+    const v = this.viewBox;
+    probe.viewTiles(v);
+    const cell = 2 ** Math.max(0, Math.round(Math.log2(Math.max(1, (v.x1 - v.x0) / Math.sqrt(count * 2)))));
+    const cx0 = Math.floor(v.x0 / cell), cx1 = Math.floor(v.x1 / cell);
+    const cy0 = Math.floor(v.y0 / cell), cy1 = Math.floor(v.y1 / cell);
+    const cells = (cx1 - cx0 + 1) * (cy1 - cy0 + 1);
+    if (cells > SPLASH_MAX_CELLS) return;
+    const chance = Math.min(1, count / cells);
+    for (let cy = cy0; cy <= cy1; cy++) {
+      for (let cx = cx0; cx <= cx1; cx++) {
+        const i = Math.imul(cx, 73856093) ^ Math.imul(cy, 19349663) ^ cell;
+        if (unit(i, 16) >= chance) continue;
+        const period = SPLASH_PERIOD * (0.8 + 0.4 * unit(i, 11));
+        const phase = t / period + unit(i, 12);
+        const cycle = Math.floor(phase);
+        const sec = (phase - cycle) * period; // seconds into this drop's cycle
+        const key = i * 7919 + cycle; // a new spot each time round
+        const at = probe.tileToScreen((cx + unit(key, 13)) * cell, (cy + unit(key, 14)) * cell);
+        const x = at.x, y = at.y;
+        // The same pace and look as a streak (see the loop in `update`): its own speed, length, width and alpha.
+        const fall = SPLASH_DROP_HEIGHT / (FALL_SPEED * (0.75 + 0.5 * unit(key, 3)));
+        if (sec > fall + SPLASH_LIFE || !probe.visible(x, y)) continue;
+        if (sec < fall) {
+          // Still in the air: a streak coming down the slant onto the spot.
+          const dy = (1 - sec / fall) * SPLASH_DROP_HEIGHT;
+          const len = DROP_LENGTH * (0.6 + 0.8 * unit(key, 4));
+          g.moveTo(x - dy * slant - len * slant, y - dy - len).lineTo(x - dy * slant, y - dy).stroke({ color: RAIN_COLOUR, width: 1, alpha });
+          continue;
+        }
+        const a = (sec - fall) / SPLASH_LIFE;
+        const fade = 1 - a;
+        const r = 1.5 + SPLASH_RADIUS * a * (0.7 + 0.6 * unit(key, 15));
+        g.ellipse(x, y, r, r * 0.45).stroke({ color: RAIN_COLOUR, width: 1, alpha: Math.min(1, alpha * 2.2) * fade });
+        if (a < 0.5) {
+          // Two or three tiny droplets thrown up and out, falling back.
+          const rise = Math.sin((a / 0.5) * Math.PI) * 5;
+          for (let k = 0; k < 3; k++) {
+            const dir = (unit(key, 20 + k) - 0.5) * 2;
+            g.circle(x + dir * (2 + 9 * a), y - rise, 0.9).fill({ color: RAIN_COLOUR, alpha: Math.min(1, alpha * 2.5) * (1 - a * 2) });
+          }
         }
       }
     }

@@ -47,6 +47,8 @@ export class GameSounds {
   private powerOut = false;
   private networkCount = 0;
   private networkMembers = 0;
+  /** The opening drop's timeline while it is still running; `tick` is the last tick already sounded. */
+  private dropAt: { land: number; deploy: number; unlock: number; tick: number } | null = null;
 
   constructor(private readonly state: ClientState) {}
 
@@ -75,6 +77,11 @@ export class GameSounds {
       }
       case 'started':
         playSound('match.start');
+        break;
+      case 'drop':
+        // Joining mid-fall (or after) hears only what is still to come.
+        this.dropAt = { land: msg.land, deploy: msg.deploy, unlock: msg.unlock, tick: msg.tick };
+        if (msg.tick < msg.land) playSound('match.drop_fall');
         break;
       case 'pause': {
         const paused = msg.reasons.length > 0;
@@ -179,6 +186,15 @@ export class GameSounds {
   /** Call after applying a tick and before world.flush(), with the view centre for positional sounds. */
   onTick(info: TickInfo): void {
     const state = this.state;
+    const drop = this.dropAt;
+    if (drop) {
+      if (drop.tick < drop.land && state.tick >= drop.land) playSound('match.drop_impact');
+      if (drop.tick < drop.deploy && state.tick >= drop.deploy) playSound('match.drop_deploy');
+      if (state.tick >= drop.unlock) {
+        if (drop.tick < drop.unlock) playSound('match.drop_ready');
+        this.dropAt = null;
+      } else drop.tick = state.tick;
+    }
     const world = state.world;
     const unit = world.store(Unit);
     const pos = world.store(Position);
@@ -364,6 +380,7 @@ export class GameSounds {
     this.paused = false;
     this.away = new Set();
     this.credits = 0;
+    this.dropAt = null;
     this.lowPower = false;
     this.powerOut = false;
     this.networkCount = 0;

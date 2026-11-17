@@ -133,11 +133,11 @@ body {
   width: min(420px, calc(100vw - 32px));
   text-align: center;
   /* Glass panel, like the menu screens. */
-  background: rgba(22, 27, 34, 0.5);
+  background: rgba(22, 27, 34, 0.67);
   border: 1px solid var(--line);
   border-radius: 6px;
   padding: 18px 20px;
-  backdrop-filter: blur(3px);
+  backdrop-filter: blur(4.5px);
   box-shadow: 0 0 22px 8px rgba(4, 6, 10, 0.6);
 }
 #connecting h2 { margin: 0 0 14px; font-size: 26px; letter-spacing: 0.08em; font-weight: 400; }
@@ -203,6 +203,7 @@ html[data-reduce-motion] .connecting-tile .env-bar i { transition: none; }
 #waiting li .tag { margin-left: auto; color: var(--muted); font-size: 12px; }
 #waiting .bot-name { flex: 1; min-width: 0; }
 #waiting .bot-level { flex: none; }
+#waiting .team { flex: none; margin-left: auto; }
 #waiting .bot-remove { flex: none; padding: 2px 8px; }
 #waiting .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex: none; }
 #waiting .row, #defeat .row { display: flex; justify-content: center; gap: 8px; margin-top: 10px; }
@@ -216,8 +217,13 @@ html[data-reduce-motion] .connecting-tile .env-bar i { transition: none; }
   background: rgb(22 27 34 / 0.85);
   border: 1px solid var(--accent);
   color: var(--muted);
-  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
+#spectating[hidden] { display: none; }
+#spectating label { display: flex; align-items: center; gap: 4px; }
+#spectating select { background: rgb(12 16 22 / 0.9); color: inherit; border: 1px solid var(--border, #2c3745); border-radius: 6px; padding: 1px 4px; }
 /* Spectators only watch: the controls that need forces stay out of the way. */
 body.spectating #build-section, body.spectating #buildmenu, body.spectating #unitmenu, body.spectating #actions-section, body.spectating #groups { display: none; }
 
@@ -236,22 +242,28 @@ body.spectating #build-section, body.spectating #buildmenu, body.spectating #uni
 .menu-bg-spark.h.back { background: linear-gradient(to left, transparent, #cfe8ff); }
 .menu-bg-spark.v.fwd { background: linear-gradient(to bottom, transparent, #cfe8ff); }
 .menu-bg-spark.v.back { background: linear-gradient(to top, transparent, #cfe8ff); }
+/* CRT overlay: faux scanlines, faint in the middle and strongest at the screen edges, plus a slow bright band rolling down. */
+.menu-bg-crt { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
+.menu-bg-crt::before { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0.55) 0, rgba(0, 0, 0, 0.55) 1px, transparent 1px, transparent 3px); -webkit-mask-image: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.12) 35%, #000 100%); mask-image: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.12) 35%, #000 100%); }
+.menu-bg-crt::after { content: ''; position: absolute; left: 0; right: 0; top: -20%; height: 20%; background: linear-gradient(to bottom, transparent, rgba(150, 200, 255, 0.04), transparent); animation: menu-bg-roll 9s linear infinite; }
+@keyframes menu-bg-roll { to { transform: translateY(600%); } }
+html[data-reduce-motion] .menu-bg-crt::after { animation: none; display: none; }
 html[data-reduce-motion] .menu-bg-scroll { animation: none; }
 #lobby { position: relative; z-index: 1; flex: 1; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 3vh 16px 16px; }
 #lobby { font-size: 1.5em; }
 /* Menu areas sit on translucent panels so the animated backdrop shows through but text stays legible. */
 #lobby section, #lobby aside, #lobby fieldset, #lobby .lobby-name-screen, #lobby .options {
-  background: rgba(22, 27, 34, 0.5);
+  background: rgba(22, 27, 34, 0.67);
   border: 1px solid var(--line);
   border-radius: 6px;
   padding: calc(12px + 0.25em) calc(14px + 0.25em);
-  backdrop-filter: blur(3px);
+  backdrop-filter: blur(4.5px);
   /* Soft dark halo so the grid fades out around each panel instead of meeting its edge sharply. */
   box-shadow: 0 0 22px 8px rgba(4, 6, 10, 0.6);
 }
 /* Fieldsets default to a 2px side margin and min-content width; reset so every panel frame lines up. */
 #lobby fieldset { margin: 0; min-width: 0; }
-#lobby .lobby-room { background: rgba(22, 27, 34, 0.55); }
+#lobby .lobby-room { background: rgba(22, 27, 34, 0.68); }
 #lobby-docs { font-size: 13px; }
 #lobby h2 { font-size: 0.92em; }
 #lobby button.link { font-size: 0.92em; }
@@ -306,25 +318,25 @@ html[data-reduce-motion] .credits-roll { animation: none; padding: 0; }
 .glass-tab-list > button {
   padding: 6px 20px;
   color: var(--muted);
-  background: rgba(10, 13, 18, 0.5);
+  background: rgba(10, 13, 18, 0.65);
   border: 1px solid var(--line);
   border-radius: 6px 6px 0 0;
-  backdrop-filter: blur(3px);
+  backdrop-filter: blur(4.5px);
 }
 .glass-tab-list > button + button { margin-left: -1px; }
-.glass-tab-list > button:hover { color: var(--text); background: rgba(22, 27, 34, 0.5); border-color: var(--line); }
-.glass-tab-list > button[aria-selected='true'] { color: var(--text); background: rgba(22, 27, 34, 0.5); border-top-color: var(--accent); border-bottom-color: transparent; }
+.glass-tab-list > button:hover { color: var(--text); background: rgba(22, 27, 34, 0.67); border-color: var(--line); }
+.glass-tab-list > button[aria-selected='true'] { color: var(--text); background: rgba(22, 27, 34, 0.67); border-top-color: var(--accent); border-bottom-color: transparent; }
 .glass-tab-panel {
   display: flex;
   flex-direction: column;
   gap: 8px;
   box-sizing: border-box;
   padding: calc(12px + 0.25em) calc(14px + 0.25em);
-  background: rgba(22, 27, 34, 0.5);
+  background: rgba(22, 27, 34, 0.67);
   border: 1px solid var(--line);
   border-top: none;
   border-radius: 0 0 6px 6px;
-  backdrop-filter: blur(3px);
+  backdrop-filter: blur(4.5px);
   box-shadow: 0 0 22px 8px rgba(4, 6, 10, 0.6);
 }
 .lobby-online { margin: 0 0 10px; font-size: 0.9em; }
@@ -335,8 +347,8 @@ html[data-reduce-motion] .credits-roll { animation: none; padding: 0; }
 #lobby-rooms-note:not([hidden]) + #lobby-rooms:empty { display: none; }
 #lobby-create #lobby-name { width: 100%; }
 /* In the Create a room tab the map list and its preview have the whole panel width. */
+/* The row is as tall as the preview picture (a fixed shape) and the list scrolls inside it, so choosing maps never moves the bottom edge of the panel. */
 .lobby-panel .map-layout { gap: 16px; }
-.lobby-panel .map-layout select { min-height: 18em; }
 .lobby-panel .map-preview { flex: 1.5; }
 .mode-tag { display: inline-block; margin-left: 4px; padding: 0 6px; font-size: 0.85em; font-weight: 500; border-radius: 8px; background: #26303c; color: var(--muted); vertical-align: middle; }
 .mode-tag.coop { background: #1d2b22; color: var(--good); }
@@ -352,9 +364,22 @@ html[data-reduce-motion] .credits-roll { animation: none; padding: 0; }
 .map-layout { display: flex; gap: 10px; align-items: stretch; }
 /* The list grows to the height of the preview beside it. */
 .map-layout select { flex: 1; min-width: 0; height: auto; align-self: stretch; }
-.map-preview { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.map-preview img { display: block; width: 100%; aspect-ratio: 8 / 5; object-fit: cover; border: 1px solid var(--line); }
-.map-preview small { color: var(--muted); }
+/* The caption lies over the bottom of the picture, so its length never changes the height of the panel. */
+.map-preview { position: relative; flex: 1; min-width: 0; align-self: flex-start; aspect-ratio: 8 / 5; overflow: hidden; background: #182522; border: 1px solid var(--line); }
+.map-preview img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
+.map-preview small { position: absolute; left: 0; right: 0; bottom: 0; box-sizing: border-box; max-height: 100%; overflow-y: auto; padding: 24px 10px 8px; color: var(--text); text-shadow: 0 1px 3px #000, 0 0 6px #000; background: linear-gradient(to bottom, transparent, rgba(8, 10, 14, 0.88) 55%); }
+/* The map list: a plain text outline in a simple panel border. A group is a line with a triangle marker (right: folded, down: open); its maps are text lines indented beneath it. No boxes, no animation. */
+.map-groups { flex: 1; min-width: 0; box-sizing: border-box; min-height: 0; contain: size; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; padding: 8px; background: rgba(12, 15, 20, 0.45); border: 1px solid var(--line); border-radius: 6px; }
+.map-group > summary { display: flex; gap: 6px; align-items: baseline; padding: 3px 4px; cursor: pointer; user-select: none; list-style: none; }
+.map-group > summary::-webkit-details-marker { display: none; }
+.map-group > summary::before { content: '▸'; width: 1em; color: var(--muted); }
+.map-group[open] > summary::before { content: '▾'; }
+.map-group > summary:hover { color: var(--accent); }
+.map-group > summary small { margin-left: auto; color: var(--muted); }
+.map-pick { display: flex; justify-content: space-between; gap: 8px; box-sizing: border-box; width: calc(100% - 56px); margin: 0 0 0 56px; padding: 2px 4px; background: none; border: none; border-radius: 0; box-shadow: none; text-align: left; }
+.map-pick:hover { color: var(--accent); background: none; }
+.map-pick small { color: var(--muted); font-weight: 400; }
+.map-pick.selected { color: var(--good); font-weight: 700; }
 .map-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
 @media (max-width: 760px) { .map-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .map-choice { min-width: 0; display: flex; flex-direction: column; gap: 5px; padding: 6px; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; cursor: pointer; }
@@ -498,7 +523,7 @@ button.danger { border-color: var(--bad); background: #3a1d1d; }
   z-index: 12;
   box-sizing: border-box;
   width: max-content;
-  max-width: min(560px, calc(100vw - 244px));
+  max-width: calc(100vw - 244px);
   /* Not scrolling itself (that would clip the joint below): the grid scrolls inside it. */
   display: flex;
   flex-direction: column;
@@ -529,7 +554,12 @@ html[data-reduce-motion] :is(#buildmenu, #unitmenu).opening, html[data-reduce-mo
   pointer-events: none;
 }
 :is(#buildmenu, #unitmenu) h3 { margin: 0 0 6px 2px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
-:is(#buildmenu, #unitmenu) .build-grid { display: grid; grid-template-columns: repeat(auto-fill, 112px); gap: 6px; flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+/* At most 6 tiles tall: more tiles flow into further columns (the pop-over widens; it scrolls sideways only on a very narrow window). */
+/* Sections (a building category split by role, or units by chassis size) sit side by side, each with its own heading and grid. */
+:is(#buildmenu, #unitmenu) .build-sections { display: flex; align-items: flex-start; gap: 14px; flex: 1 1 auto; min-height: 0; overflow: auto; }
+:is(#buildmenu, #unitmenu) .build-section { display: flex; flex-direction: column; flex: none; }
+:is(#buildmenu, #unitmenu) h4 { margin: 0 0 4px 2px; font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent, #6aa8ff); }
+:is(#buildmenu, #unitmenu) .build-grid { display: grid; grid-auto-flow: column; grid-template-rows: repeat(6, auto); grid-auto-columns: 112px; gap: 6px; flex: 1 1 auto; min-height: 0; overflow: auto; }
 :is(#buildmenu, #unitmenu) button {
   display: flex;
   flex-direction: column;
@@ -546,8 +576,8 @@ html[data-reduce-motion] :is(#buildmenu, #unitmenu).opening, html[data-reduce-mo
 :is(#buildmenu, #unitmenu) span { display: flex; flex-direction: column; align-items: center; text-align: center; line-height: 1.2; }
 :is(#buildmenu, #unitmenu) small { color: #7ee0b5; }
 /* Unit pop-over: wider cards and bigger pictures than the building one, as units have more to read (name, cost, energy). */
-#unitmenu { width: 418px; max-width: calc(100vw - 244px); } /* room for 5 columns of 76px cards: 5*76 + 4*6 gaps + 12 padding + 2 border */
-#unitmenu .build-grid { grid-template-columns: repeat(auto-fill, 76px); gap: 6px; }
+#unitmenu { max-width: calc(100vw - 244px); }
+#unitmenu .build-grid { grid-auto-columns: 76px; gap: 6px; }
 #unitmenu button { padding: 4px 2px; font-size: 10px; gap: 2px; }
 #unitmenu img { width: 40px; height: 40px; }
 #unitmenu button:disabled { opacity: 0.35; cursor: default; }
@@ -1107,14 +1137,18 @@ html[data-reduce-motion] .menu-online-dot { animation: none; }
 .touch-warning { backdrop-filter: blur(3px); }
 /* The flashing-lights warning (flashingWarning.ts) sits over everything, including the connecting cover and the other warnings. */
 .flashing-warning { backdrop-filter: blur(3px); z-index: 200; }
-/* The main menu sits in the vertical middle of the window; other screens start near the top. */
-#lobby:has(.menu-columns) { justify-content: center; gap: 16px; padding-block: 3vh; }
+/* The heading stays at the top; the current menu screen sits in the vertical middle of the space below it, so opening a submenu does not jump the layout. Auto margins fall back to top-aligned when a screen is taller than the window. */
+#lobby-view { margin-block: auto; }
+#lobby:has(.menu-columns) { gap: 16px; }
 .campaign-panel { width: 100%; box-sizing: border-box; }
 /* Reading screens (campaigns, news) are up to 900px wide, and their header lines up with the panel. */
 .lobby-view:has(.campaign-panel, .news-panel) { width: min(900px, 100%); }
 .campaign-panel .menu-buttons { width: 100%; }
 .campaign-story, .briefing { width: 100%; box-sizing: border-box; }
 .campaign-story p { margin: 0 0 10px; line-height: 1.5; }
+#camp-story, .le-preview { white-space: normal; }
+.le-preview { margin-top: 8px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; min-height: 3em; }
+#camp-story { cursor: pointer; min-height: 3em; }
 .briefing h3, #lobby-view > h3 { margin: 16px 0 4px; }
 .briefing ul { margin: 0 0 8px; padding-left: 20px; }
 .briefing li { margin-bottom: 4px; }
@@ -1361,7 +1395,7 @@ html[data-reduce-motion] .toast, html[data-reduce-motion] .toast.leaving { anima
 @property --scroll-fade { syntax: "<length>"; inherits: false; initial-value: 0px; }
 @keyframes scroll-fade-out { from { --scroll-fade: 2em; } to { --scroll-fade: 0px; } }
 @supports (animation-timeline: scroll()) {
-  #panel, .modal-body, #buildmenu .build-grid, #unitmenu .build-grid, .designer-tab-design > section, .menu-news-body, .test-run, .diff-body, #dev-panel {
+  #panel, .modal-body, #buildmenu .build-sections, #unitmenu .build-sections, #buildmenu .build-grid, #unitmenu .build-grid, .designer-tab-design > section, .menu-news-body, .test-run, .diff-body, #dev-panel {
     animation: scroll-fade-out linear both;
     animation-timeline: scroll(self block);
     animation-range: calc(100% - 2em) 100%;
@@ -1405,3 +1439,39 @@ html[data-reduce-motion] .toast, html[data-reduce-motion] .toast.leaving { anima
 .library-card.retired { opacity: 0.55; }
 .library-new { flex-direction: column; justify-content: center; text-align: center; gap: 2px; min-height: 76px; border-style: dashed; }
 .library-plus { font-size: 22px; line-height: 1; }
+.lobby-notice { margin: 0 0 10px; padding: 8px 12px; border: 1px solid var(--bad); border-radius: 6px; background: rgba(0, 0, 0, 0.35); text-align: center; }
+
+/* Drop-in start: bars and a caption over the map while the HQ pod lands (dropIntro.ts). They block clicks. */
+#drop-intro { position: fixed; inset: 0; z-index: 60; cursor: progress; }
+#drop-intro[hidden] { display: none; }
+#drop-intro .drop-bar { position: absolute; left: 0; right: 0; height: 9vh; background: #05080d; transition: transform 0.4s ease-out; }
+#drop-intro .drop-bar.top { top: 0; }
+#drop-intro .drop-bar.bottom { bottom: 0; }
+#drop-intro.leaving .drop-bar.top { transform: translateY(-100%); }
+#drop-intro.leaving .drop-bar.bottom { transform: translateY(100%); }
+#drop-intro .drop-caption { position: absolute; left: 0; right: 0; bottom: calc(9vh + 18px); text-align: center; font-size: 15px; letter-spacing: 0.18em; text-transform: uppercase; color: #ffd24a; text-shadow: 0 0 8px rgba(0, 0, 0, 0.8); transition: opacity 0.4s; }
+#drop-intro.leaving .drop-caption { opacity: 0; }
+html[data-reduce-motion] #drop-intro .drop-bar, html[data-reduce-motion] #drop-intro .drop-caption { transition: none; }
+
+/* Mission objectives (objectivesPanel.ts): a glass panel at the top left of the playfield; only in a match whose level has visible objectives. */
+#objectives { position: absolute; left: 8px; top: 8px; z-index: 4; box-sizing: border-box; width: min(300px, calc(100% - 16px)); background: rgb(22 27 34 / 0.72); backdrop-filter: blur(6px); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 4px 12px #0008; font-size: 13px; line-height: 1.35; }
+#objectives[hidden] { display: none; }
+.objectives-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; padding: 6px 12px; border: 0; border-radius: 6px; background: transparent; color: var(--text); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.objectives-head::after { content: '▾'; margin-left: 6px; color: var(--muted); }
+#objectives.collapsed .objectives-head::after { content: '▸'; }
+.objectives-count { margin-left: auto; color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+.objectives-list { margin: 0; padding: 0 12px 8px; list-style: none; display: flex; flex-direction: column; gap: 5px; }
+#objectives.collapsed .objectives-list { display: none; }
+.objectives-list li { display: flex; align-items: flex-start; gap: 8px; }
+.obj-mark { flex: none; width: 16px; height: 16px; margin-top: 1px; fill: none; stroke: var(--muted); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.obj-mark path { stroke-dasharray: 1; stroke-dashoffset: 0; }
+.obj-done .obj-mark { stroke: var(--good); }
+.obj-done .obj-text { color: var(--muted); text-decoration: line-through; }
+.obj-failed .obj-mark { stroke: var(--bad); }
+.obj-failed .obj-text { color: var(--bad); }
+.obj-mark.fresh path { animation: obj-draw 420ms cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+.objectives-list li.fresh .obj-text { animation: obj-glow 900ms ease-out both; }
+.objectives-head.news { animation: obj-glow 900ms ease-out both; }
+@keyframes obj-draw { from { stroke-dashoffset: 1; } }
+@keyframes obj-glow { from { background-color: rgb(78 161 255 / 0.28); } }
+html[data-reduce-motion] .obj-mark.fresh path, html[data-reduce-motion] .objectives-list li.fresh .obj-text, html[data-reduce-motion] .objectives-head.news { animation: none; }

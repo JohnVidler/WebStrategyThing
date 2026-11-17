@@ -4,14 +4,17 @@ import {
   BOT_SKILLS,
   buildEnergyCost,
   DEFAULT_BOT_LEVEL,
+  MAX_LOBBY_TEAM,
   MAX_UNITS_PER_PLAYER,
   Caps,
   type ProgramControl,
   Construction,
+  Hangar,
   Sky,
   type Blueprint,
   EnergyView,
   factoryCanBuild,
+  FACTORY_TIER_NAMES,
   MAX_PRODUCTION_QUEUE,
   Modules,
   PARTS,
@@ -75,6 +78,8 @@ export interface UiActions {
   /** The host renames a computer player or changes its level. */
   editBot(id: number, name: string, level: number): void;
   removeBot(id: number): void;
+  /** Puts a player (yourself, or anyone if you are the host) or a computer player on a team; 0 is no team. */
+  setTeam(id: number, team: number): void;
   /** Switch to watching the whole map (after defeat, or once the match is decided). */
   spectate(): void;
   /** Leave the room and return to the menu. */
@@ -154,6 +159,8 @@ export class Ui {
   private readonly waitingView = el<HTMLDivElement>('waiting');
   private readonly defeatView = el<HTMLDivElement>('defeat');
   private readonly spectatingBadge = el<HTMLDivElement>('spectating');
+  private readonly spectateVision = el<HTMLSelectElement>('spectate-vision');
+  private readonly spectateCamera = el<HTMLSelectElement>('spectate-camera');
   private pauseTimer: number | undefined;
   private readonly actionGrid = el<HTMLDivElement>('actions');
   private readonly groupBar = el<HTMLDivElement>('groups');
@@ -185,6 +192,14 @@ export class Ui {
   ) {
     this.wireBuildMenuDismiss();
     this.wireUnitMenu();
+    this.spectateVision.onchange = () => {
+      this.state.setWatching(Number(this.spectateVision.value));
+      this.spectateVision.blur();
+    };
+    this.spectateCamera.onchange = () => {
+      this.state.spectatorCamera = this.spectateCamera.value === 'combat' ? 'combat' : 'free';
+      this.spectateCamera.blur();
+    };
     // Docs open over the game area (the game keeps running) or in a new tab.
     el<HTMLButtonElement>('docs-open').onclick = () => this.toggleDocs(true);
     el<HTMLButtonElement>('docs-close').onclick = () => this.toggleDocs(false);
@@ -222,6 +237,7 @@ export class Ui {
 
   /** Top-right table of every present player: score, then made / lost / destroyed (units/buildings). */
   setScoreboard(players: readonly ScoreEntry[]): void {
+    this.fillSpectateVision(players);
     this.scoreboard.innerHTML = this.scoreTable(players, `Players (${players.length})`);
     this.scoreboard.hidden = players.length === 0;
   }
@@ -256,11 +272,16 @@ export class Ui {
     const enough = lobby.players.length >= lobby.minPlayers;
     const seated = lobby.players.length + lobby.bots.length;
     const dot = (id: number) => `<span class="dot" style="background:#${ownerColour(id).toString(16).padStart(6, '0')}"></span>`;
+    const teamName = (team: number) => (team > 0 ? `Team ${team}` : 'No team');
+    // Same team means allied: they share sight and win together. Everyone picks their own; the host picks for the computer players.
+    const teamSelect = (id: number, name: string, team: number) =>
+      `<select class="team" data-team="${id}" aria-label="Team of ${esc(name)}" title="Players on the same team are allies">${Array.from({ length: MAX_LOBBY_TEAM + 1 }, (_, t) => `<option value="${t}"${t === team ? ' selected' : ''}>${teamName(t)}</option>`).join('')}</select>`;
+    const teamTag = (team: number) => (lobby.teamsAllowed ? `<span class="tag">${teamName(team)}</span>` : '');
     const botRows = lobby.bots
       .map((b) =>
         host
-          ? `<li class="bot" data-bot="${b.id}">${dot(b.id)}<input class="bot-name" aria-label="Computer player name" maxlength="16" value="${esc(b.name)}"><select class="bot-level" aria-label="Difficulty of ${esc(b.name)}">${BOT_SKILLS.map((s, i) => `<option value="${i}"${i === b.level ? ' selected' : ''}>${s.name}</option>`).join('')}</select><button class="bot-remove" type="button"${lobby.bots.length <= lobby.minBots ? ' disabled' : ''} aria-label="Remove ${esc(b.name)}" title="Remove this computer player" data-sound="match.leave">✕</button></li>`
-          : `<li>${dot(b.id)}${esc(b.name)}<span class="tag">computer · ${BOT_SKILLS[b.level]?.name ?? ''}</span></li>`,
+          ? `<li class="bot" data-bot="${b.id}">${dot(b.id)}<input class="bot-name" aria-label="Computer player name" maxlength="16" value="${esc(b.name)}"><select class="bot-level" aria-label="Difficulty of ${esc(b.name)}">${BOT_SKILLS.map((s, i) => `<option value="${i}"${i === b.level ? ' selected' : ''}>${s.name}</option>`).join('')}</select>${lobby.teamsAllowed ? teamSelect(b.id, b.name, b.team) : ''}<button class="bot-remove" type="button"${lobby.bots.length <= lobby.minBots ? ' disabled' : ''} aria-label="Remove ${esc(b.name)}" title="Remove this computer player" data-sound="match.leave">✕</button></li>`
+          : `<li>${dot(b.id)}${esc(b.name)}<span class="tag">computer · ${BOT_SKILLS[b.level]?.name ?? ''}</span>${teamTag(b.team)}</li>`,
       )
       .join('');
     const addBot =
@@ -271,21 +292,24 @@ export class Ui {
       .map((p) => {
         const colour = `#${ownerColour(p.id).toString(16).padStart(6, '0')}`;
         const tags = [p.id === lobby.hostId ? 'host' : '', p.id === this.state.myId ? 'you' : ''].filter(Boolean).join(', ');
-        return `<li><span class="dot" style="background:${colour}"></span>${esc(p.name)}<span class="tag">${tags}</span></li>`;
+        const team = lobby.teamsAllowed ? (host || p.id === this.state.myId ? teamSelect(p.id, p.name, p.team) : teamTag(p.team)) : '';
+        return `<li><span class="dot" style="background:${colour}"></span>${esc(p.name)}<span class="tag">${tags}</span>${team}</li>`;
       })
       .join('');
     const hint = !enough
       ? `Waiting for ${lobby.minPlayers - lobby.players.length} more player${lobby.minPlayers - lobby.players.length > 1 ? 's' : ''} — share the link below.`
-      : host
-        ? 'Start whenever everyone is here.'
-        : 'Waiting for the host to start the game…';
+      : !lobby.opposed
+        ? 'Everyone is on the same team: put someone on another team (or on no team) to have an opponent.'
+        : host
+          ? 'Start whenever everyone is here.'
+          : 'Waiting for the host to start the game…';
     this.waitingView.innerHTML = `<h2>Waiting room</h2>
       <p class="muted">${esc(lobby.mapName)} · ${seated}/${lobby.capacity} players${lobby.mode === 'coop' ? ' · co-op against bots' : ''}</p>
       <ul>${rows}${botRows}</ul>
       ${addBot}
       <p class="muted">${hint}</p>
       ${inviteHtml(inviteUrl)}
-      <div class="row">${host ? `<button id="waiting-start" class="primary" type="button" data-sound="ui.confirm"${enough ? '' : ' disabled'}>Start game</button>` : ''}<button id="waiting-leave" type="button" data-sound="match.leave">Leave</button></div>`;
+      <div class="row">${host ? `<button id="waiting-start" class="primary" type="button" data-sound="ui.confirm"${enough && lobby.opposed ? '' : ' disabled'}>Start game</button>` : ''}<button id="waiting-leave" type="button" data-sound="match.leave">Leave</button></div>`;
     this.waitingView.hidden = false;
     bindInvite(this.waitingView, inviteUrl);
     this.waitingView.querySelector<HTMLButtonElement>('#waiting-start')?.addEventListener('click', () => this.actions.startGame());
@@ -298,6 +322,9 @@ export class Ui {
       name.addEventListener('change', send);
       level.addEventListener('change', send);
       row.querySelector<HTMLButtonElement>('.bot-remove')!.addEventListener('click', () => this.actions.removeBot(id));
+    }
+    for (const pick of this.waitingView.querySelectorAll<HTMLSelectElement>('select.team')) {
+      pick.addEventListener('change', () => this.actions.setTeam(Number(pick.dataset.team), Number(pick.value)));
     }
     el<HTMLButtonElement>('waiting-leave').onclick = () => this.actions.leave();
   }
@@ -331,9 +358,29 @@ export class Ui {
     this.defeatView.hidden = true;
   }
 
+  /** The players a spectator can pick to see through; the pick is kept while the list is refilled. */
+  private fillSpectateVision(players: readonly ScoreEntry[]): void {
+    const sel = this.spectateVision;
+    const key = players.map((p) => `${p.id}:${p.name}`).join('|');
+    if (sel.dataset.players === key) return;
+    sel.dataset.players = key;
+    sel.replaceChildren(new Option('All players', '-1'), ...players.map((p) => new Option(p.name, String(p.id))));
+    sel.value = String(this.state.watching);
+    if (sel.value !== String(this.state.watching)) sel.value = '-1';
+  }
+
+  /** The spectator's camera mode changed outside the menu (they panned or zoomed themselves). */
+  setSpectatorCamera(mode: 'free' | 'combat'): void {
+    this.spectateCamera.value = mode;
+  }
+
   /** Spectator mode: a badge over the map, the unusable controls hidden, and Resign becomes Leave. */
   setSpectating(on: boolean): void {
     this.spectatingBadge.hidden = !on;
+    if (!on) {
+      this.spectateVision.value = '-1';
+      this.spectateCamera.value = 'free';
+    }
     document.body.classList.toggle('spectating', on);
     if (on) this.hideDefeat();
   }
@@ -406,7 +453,7 @@ export class Ui {
     const silos: { e: number; name: string; amount: number; cap: number }[] = [];
     const unitCounts = new Map<number, number>(); // class id -> how many of the player's units
     for (const e of unit.dense) {
-      if (unit.f.owner[e] !== this.state.myId || this.state.isSite(e)) continue;
+      if (unit.f.owner[e] !== this.state.myId || this.state.isSite(e) || this.state.isDrone(e)) continue;
       const st = this.state.stats(e);
       if (st && !st.structure) unitCounts.set(unit.f.blueprint[e], (unitCounts.get(unit.f.blueprint[e]) ?? 0) + 1);
       if (st?.structure && st.resourceCapacity > 0) silos.push({ e, name: this.state.blueprints.get(unit.f.blueprint[e])?.name ?? 'Silo', amount: stock[e], cap: st.resourceCapacity });
@@ -847,6 +894,53 @@ export class Ui {
     return 'Other';
   }
 
+  /** Second-stage section of a building inside its category (used once a category is long), from the modules it carries. */
+  private buildRole(bp: Blueprint, cat: string): string {
+    const slots = new Set(bp.parts.map((id) => PARTS[id]?.slot));
+    const has = (...s: string[]) => s.some((x) => slots.has(x as never));
+    switch (cat) {
+      case 'Defence':
+        if (has('weapon')) return 'Weapons';
+        if (has('shield')) return 'Shields';
+        if (has('radar')) return 'Sensors';
+        return 'Support';
+      case 'Construction':
+        return has('builder') ? 'Builders' : 'Repair';
+      case 'Power':
+        return has('generator') ? 'Generators' : 'Storage and links';
+      case 'Production': {
+        const tiers = bp.stats.factoryTiers ?? 0;
+        let top = -1;
+        for (let t = 0; t < FACTORY_TIER_NAMES.length; t++) if (factoryCanBuild(tiers, t)) top = t;
+        return top < 0 ? 'Other' : `${FACTORY_TIER_NAMES[top][0].toUpperCase()}${FACTORY_TIER_NAMES[top].slice(1)} units`;
+      }
+      default:
+        return 'General';
+    }
+  }
+
+  /**
+   * Fills a pop-over with labelled sections side by side, each a column-flowing grid of at most 6 tiles tall.
+   * One section (or no labels): the heading is left out.
+   */
+  private fillSections(host: HTMLElement, sections: { label: string; items: HTMLButtonElement[] }[]): void {
+    host.innerHTML = '';
+    for (const s of sections) {
+      const sec = document.createElement('div');
+      sec.className = 'build-section';
+      if (sections.length > 1) {
+        const h = document.createElement('h4');
+        h.textContent = s.label;
+        sec.appendChild(h);
+      }
+      const grid = document.createElement('div');
+      grid.className = 'build-grid';
+      grid.append(...s.items);
+      sec.appendChild(grid);
+      host.appendChild(sec);
+    }
+  }
+
   /**
    * Tree-style build bar: the top level lists categories (derived from each
    * building's modules, with lone buildings folded into "Other"); picking one
@@ -1139,10 +1233,18 @@ export class Ui {
     menu.innerHTML = '';
     const heading = document.createElement('h3');
     heading.textContent = cat;
-    const grid = document.createElement('div');
-    grid.className = 'build-grid';
-    for (const bp of list) grid.appendChild(this.buildingButton(bp));
-    menu.append(heading, grid);
+    // A long category is split into labelled sections by what the buildings do.
+    const bySection = new Map<string, HTMLButtonElement[]>();
+    for (const bp of list) {
+      const name = list.length > 6 ? this.buildRole(bp, cat) : '';
+      const items = bySection.get(name) ?? [];
+      items.push(this.buildingButton(bp));
+      bySection.set(name, items);
+    }
+    const host = document.createElement('div');
+    host.className = 'build-sections';
+    this.fillSections(host, [...bySection].sort((a, b) => a[0].localeCompare(b[0])).map(([label, items]) => ({ label, items })));
+    menu.append(heading, host);
     const opening = menu.hidden || this.swapped;
     menu.hidden = false;
     this.positionBuildMenu();
@@ -1190,6 +1292,23 @@ export class Ui {
       rows.push(
         `<div class="res-row" title="${m.label}: last ${seconds}s${own.length > 1 ? `, total of ${own.length} units` : ''}">` +
           `<span class="label">${m.label}</span>${line}<span class="value">${value}<small>/${max}</small></span></div>`,
+      );
+    }
+    // Carriers: drones docked out of the bays' capacity, and how many are out (totals over all bays; per-bay designs are not sent to the client yet).
+    const hangar = this.state.world.store(Hangar);
+    let docked = 0;
+    let capacity = 0;
+    let out = 0;
+    for (const e of own) {
+      if (!hangar.has(e)) continue;
+      docked += hangar.f.docked[e];
+      capacity += hangar.f.capacity[e];
+      out += hangar.f.out[e];
+    }
+    if (capacity > 0) {
+      rows.push(
+        `<div class="res-row" title="Drones docked in the bay${own.length > 1 ? 's' : ''} out of what ${own.length > 1 ? 'they' : 'it'} can hold; drones out on a sortie in brackets. They return, dock and are rebuilt on their own.">` +
+          `<span class="label">Drones</span><span class="value">${docked}<small>/${capacity}</small>${out > 0 ? ` <small>(${out} out)</small>` : ''}</span></div>`,
       );
     }
     // Selected matter nodes: how much is left of how much they hold (a bar, not a history: nodes regrow slowly).
@@ -1430,6 +1549,7 @@ export class Ui {
       this.productionKey = key;
       this.productionButtons.innerHTML = '';
       this.productionCosts = [];
+      const bySize = new Map<number, HTMLButtonElement[]>();
       for (const bp of buildable) {
         const btn = document.createElement('button');
         btn.title = `${bp.name}: ◆${bp.stats.cost} + ϟ${bp.stats.buildEnergy}, ${(bp.stats.buildTime / 10).toFixed(1)}s. Click to queue one.`;
@@ -1445,9 +1565,18 @@ export class Ui {
           const free = MAX_PRODUCTION_QUEUE - this.state.world.store(Production).f.queued[b];
           this.actions.produce(b, bp.id, controls.modifierHeld('fillQueue', ev) ? Math.max(1, free) : 1);
         };
-        this.productionButtons.appendChild(btn);
+        const group = bySize.get(bp.stats.size) ?? [];
+        group.push(btn);
+        bySize.set(bp.stats.size, group);
         this.productionCosts.push({ btn, cost: bp.stats.cost });
       }
+      // One section per chassis size (small to large), labelled once there is more than one.
+      this.fillSections(
+        this.productionButtons,
+        [...bySize]
+          .sort((a, b) => a[0] - b[0])
+          .map(([size, items]) => ({ label: `${FACTORY_TIER_NAMES[size][0].toUpperCase()}${FACTORY_TIER_NAMES[size].slice(1)}`, items })),
+      );
     }
     this.updateAffordability();
   }

@@ -130,7 +130,7 @@ function coopRoom(mapId: string, n: number) {
   const sockets = Array.from({ length: n }, () => new FakeSocket());
   for (const s of sockets) match.join(asSocket(s));
   match.receive(asSocket(sockets[0]), { t: 'startGame' });
-  ticks(match, 5);
+  ticks(match, 65);
   const ids = sockets.map((s) => s.messages.find((m) => m.t === 'welcome')!.playerId as number);
   return { match, sockets, ids };
 }

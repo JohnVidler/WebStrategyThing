@@ -1,21 +1,21 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { CAMPAIGN_ID, type Briefing, type CampaignInfo, type CampaignLevelInfo, type MapDefinition, type TerrainLayout } from '@wst/engine';
+import { CAMPAIGN_ID, climateOf, parseLevel, type Briefing, type CampaignInfo, type CampaignLevelInfo, type LevelDoc, type MapDefinition } from '@wst/engine';
 
 /** Where the campaign folders live (see campaigns/README.md for the file formats). */
 export const CAMPAIGNS_DIR = resolve(process.env.CAMPAIGNS_DIR ?? resolve(import.meta.dirname, '../../../campaigns'));
 
-const LAYOUTS: readonly TerrainLayout[] = ['standard', 'open', 'scattered', 'ridges', 'dense', 'citadel'];
-const SIZE = { min: 24, max: 192 };
-
 /** What the server needs to start a level; the client only ever sees the CampaignLevelInfo part. */
 export interface CampaignLevel {
+  /** The level document (see docs/level-format.md): a campaign room builds its world from it. */
+  readonly doc: LevelDoc;
+  /** The level as a map definition, for the room list and for playing it as an ordinary multiplayer map (its terrain and weather only). */
   readonly map: MapDefinition;
   readonly seed: number;
-  /** Only 'eliminate' exists: destroy every enemy. */
+  /** Only 'eliminate' exists so far: destroy every enemy. */
   readonly victory: 'eliminate';
-  /** Reserved for the trigger system (not run yet, never sent to clients). */
-  readonly triggers: readonly Record<string, unknown>[];
+  /** Reserved for the mission runtime (not run yet, never sent to clients). */
+  readonly triggers: unknown;
 }
 
 export interface LoadedCampaigns {
@@ -55,55 +55,39 @@ async function readJson(path: string): Promise<Record<string, unknown> | undefin
   }
 }
 
-/** Hand-drawn terrain: rows of digits ('0' open, '1'-'9' rock height), all one length, as written by editor/tiled-to-level.mjs. */
-function parseDrawn(where: string, v: unknown): { width: number; height: number; cells: string } | undefined {
-  const rows = Array.isArray(v) ? v : undefined;
-  const width = typeof rows?.[0] === 'string' ? rows[0].length : 0;
-  const ok = rows && rows.length >= SIZE.min && rows.length <= SIZE.max && width >= SIZE.min && width <= SIZE.max && rows.every((r) => typeof r === 'string' && r.length === width && /^[0-9]+$/.test(r));
-  if (!ok) {
-    warn(`${where}: "map.terrain" must be ${SIZE.min}-${SIZE.max} equal-length rows of digits; skipping the level.`);
-    return undefined;
-  }
-  return { width, height: rows.length, cells: rows.join('') };
-}
-
-/** One level file, or undefined (with a warning) when it cannot be used. */
-export function parseLevel(campaign: string, id: string, json: Record<string, unknown>): { info: CampaignLevelInfo; level: CampaignLevel } | undefined {
-  const where = `${campaign}/maps/${id}.json`;
-  const b = record(json.briefing) ?? {};
-  const story = lines(b.story);
-  const name = text(json.name) || id;
-  const title = text(b.title) || name;
-  if (!story.length) warn(`${where}: briefing.story is empty.`);
-  const m = record(json.map);
-  const drawn = m?.terrain !== undefined ? parseDrawn(where, m.terrain) : undefined;
-  if (!m || (m.terrain !== undefined ? !drawn : !LAYOUTS.includes(m.layout as TerrainLayout))) {
-    if (m?.terrain === undefined) warn(`${where}: "map.layout" must be one of ${LAYOUTS.join(', ')}; skipping the level.`);
-    return undefined;
-  }
-  const victory = record(json.victory)?.type ?? 'eliminate';
-  if (victory !== 'eliminate') warn(`${where}: victory type "${String(victory)}" is not supported yet; using "eliminate".`);
-  const rawTriggers = Array.isArray(json.triggers) ? json.triggers : [];
-  const triggers = rawTriggers.filter((t): t is Record<string, unknown> => typeof record(t)?.id === 'string');
-  if (triggers.length !== rawTriggers.length) warn(`${where}: every trigger needs a string "id"; the others are dropped.`);
-  const width = drawn?.width ?? Math.round(clamp(m.width, SIZE.min, SIZE.max, 64));
-  const height = drawn?.height ?? Math.round(clamp(m.height, SIZE.min, SIZE.max, 64));
-  const layout = LAYOUTS.includes(m.layout as TerrainLayout) ? (m.layout as TerrainLayout) : 'open';
-  const briefing: Briefing = { title, story, objectives: lines(b.objectives), tips: lines(b.tips) };
-  const map: MapDefinition = {
+/** The level as a map definition: its drawn terrain and its weather (a v2 level has no generator settings; `layout` is only a label here). */
+function mapOf(campaign: string, id: string, doc: LevelDoc): MapDefinition {
+  const { width, height, rows } = doc.terrain;
+  return {
     id: `${campaign}/${id}`,
-    name,
+    name: doc.meta.name,
     width,
     height,
-    layout,
-    description: title,
-    density: clamp(m.density, 0, 5, 1),
-    outposts: Math.round(clamp(m.outposts, 0, 6, 0)),
-    ...(drawn && { terrain: drawn.cells }),
+    layout: 'open',
+    description: doc.meta.briefing.title,
+    terrain: rows.join(''),
+    ...(doc.climate && { climate: climateOf(doc.climate) }),
   };
+}
+
+/** One level file (the parsed JSON of a `wst-level` document), or undefined (with a warning) when it cannot be used. */
+export function readLevel(campaign: string, id: string, json: Record<string, unknown>): { info: CampaignLevelInfo; level: CampaignLevel } | undefined {
+  const where = `${campaign}/maps/${id}.json`;
+  const parsed = parseLevel(json);
+  for (const w of parsed.warnings) warn(`${where}: ${w}`);
+  if (!parsed.doc) {
+    for (const e of parsed.errors) warn(`${where}: ${e} Skipping the level.`);
+    return undefined;
+  }
+  const doc = parsed.doc;
+  if (!doc.meta.briefing.story.length) warn(`${where}: briefing.story is empty.`);
+  if (doc.victory.type !== 'eliminate') warn(`${where}: victory type "${doc.victory.type}" is not supported yet; using "eliminate".`);
+  const { title, story, objectives, tips } = doc.meta.briefing;
+  const briefing: Briefing = { title, story, objectives, tips };
+  const map = mapOf(campaign, id, doc);
   return {
-    info: { id, name, briefing, width, height, layout },
-    level: { map, seed: Math.round(clamp(m.seed, 0, 0x7fffffff, 0x5eed)), victory: 'eliminate', triggers },
+    info: { id, name: doc.meta.name, description: doc.meta.description ?? '', briefing, width: map.width, height: map.height, layout: map.layout },
+    level: { doc, map, seed: doc.seed, victory: 'eliminate', triggers: doc.triggers },
   };
 }
 
@@ -131,7 +115,7 @@ export async function loadCampaigns(dir = CAMPAIGNS_DIR): Promise<LoadedCampaign
         continue;
       }
       const file = await readJson(resolve(dir, id, 'maps', `${levelId}.json`));
-      const parsed = file && parseLevel(id, levelId, file);
+      const parsed = file && readLevel(id, levelId, file);
       if (!parsed) continue;
       levels.set(`${id}/${levelId}`, parsed.level);
       list.push(parsed.info);
@@ -158,7 +142,11 @@ export async function refreshCampaigns(dir = CAMPAIGNS_DIR): Promise<LoadedCampa
 
 export const campaignLevel = (campaign: string, level: string): CampaignLevel | undefined => cache.levels.get(`${campaign}/${level}`);
 
-/** A campaign level used as an ordinary multiplayer map: id `campaign/level`, shown as `Campaign name/Map name`. */
+/**
+ * A campaign level used as an ordinary multiplayer map: id `campaign/level`, shown as `Campaign name/Map name`.
+ * Only the level's terrain and weather are used: the room places its own bases, fields and scenery in the usual way
+ * (the level's placed objects and factions belong to the campaign room alone), and the four start corners are forced open.
+ */
 export function campaignMap(mapId: string): { map: MapDefinition; seed: number } | undefined {
   const [campaign, id, ...rest] = mapId.split('/');
   const found = rest.length === 0 && id !== undefined ? campaignLevel(campaign, id) : undefined;

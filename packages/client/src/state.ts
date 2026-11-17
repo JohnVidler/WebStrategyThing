@@ -1,8 +1,11 @@
+import { CombatLog } from './combatFocus';
+import type { DropState } from './dropPod';
 import {
   BlueprintRegistry,
   Caps,
   compileUnitProgram,
   Construction,
+  Drone,
   daylight,
   Feature,
   FEATURES,
@@ -12,6 +15,7 @@ import {
   gap,
   Health,
   Modules,
+  NEUTRAL,
   Position,
   powerLinks,
   statsFor,
@@ -26,6 +30,7 @@ import {
   Weather,
   World,
   type BlueprintStats,
+  type Climate,
   type CpuProfile,
   type NetworkInfo,
   type PowerNode,
@@ -82,6 +87,12 @@ export class ClientState {
   poolCapacity = 0;
   /** Program source per own class (sent only to the owner). */
   readonly programs = new Map<number, string>();
+  /** The HQ pod coming down at the start (or a dev drop); orders are held until the server tick passes its `unlock`. Null otherwise. */
+  drop: DropState | null = null;
+  /** The pod is still landing and unloading: the player cannot select, order or place yet. */
+  get inputLocked(): boolean {
+    return this.drop !== null && this.tick < this.drop.unlock;
+  }
   /** Own units' task queues: entity -> [type, x, y, targetEntity, ...]. */
   readonly tasks = new Map<number, number[]>();
   /** The last two CPU profile answers per own unit (cumulative counters at a server tick), so the panel can show rates. */
@@ -106,6 +117,12 @@ export class ClientState {
   fog = false;
   /** Watching the whole map without playing (after defeat or resigning). */
   spectating = false;
+  /** Spectator vision: the player whose sight (and team's) is shown, or -1 for every player's at once. */
+  watching = -1;
+  /** Spectator camera: 'free' is the player's own panning, 'combat' follows the fighting. */
+  spectatorCamera: 'free' | 'combat' = 'free';
+  /** Recent damage seen anywhere, for the follow-combat camera. */
+  readonly combat = new CombatLog();
   /** The match has not started: the waiting room is up and nothing can be ordered. */
   inLobby = false;
   /** Out of forces while the match goes on, until they spectate or leave. */
@@ -120,7 +137,9 @@ export class ClientState {
   private readonly unit = this.world.store(Unit);
   private readonly modules = this.world.store(Modules);
   private readonly health = this.world.store(Health);
+  private readonly position = this.world.store(Position);
   private readonly construction = this.world.store(Construction);
+  private readonly drone = this.world.store(Drone);
   private readonly features = this.world.store(Feature);
   /** Per steam vent: how it is covered (VentCover), kept up to date with the buildings. */
   readonly ventCover = new Map<number, number>();
@@ -181,8 +200,14 @@ export class ClientState {
     return this.construction.has(e);
   }
 
+  /** A drone in flight: not a player unit (cannot be selected or commanded, and is not counted). */
+  isDrone(e: number): boolean {
+    return this.drone.has(e);
+  }
+
+  /** One of the player's own units or buildings (drones are the carrier's ammunition, not units: they are never "mine" to select). */
   isMine(e: number): boolean {
-    return this.unit.has(e) && this.unit.f.owner[e] === this.myId;
+    return this.unit.has(e) && this.unit.f.owner[e] === this.myId && !this.drone.has(e);
   }
 
   footprint(e: number): { x: number; y: number; size: number } {
@@ -225,6 +250,11 @@ export class ClientState {
   devWind = -1;
   /** The weather (as the server's): the natural mix for the tick, unless the dev tools forced or scaled it (`setSky`). */
   private readonly skies = new Weather();
+
+  /** The level's limits on weather, wind and sunlight (campaign missions); none for ordinary matches. */
+  setClimate(climate?: Climate): void {
+    this.skies.setClimate(climate);
+  }
 
   /** Dev tools: force a `Sky` (-1: natural) and scale all weather 0..100 (-1: full); it slides from what is showing. */
   setSky(sky: number, intensity: number, changeSeconds: number): void {
@@ -288,6 +318,7 @@ export class ClientState {
 
   /** Me and everyone on my team: the owners whose units lend vision (as on the server). */
   private viewOwners(): ReadonlySet<number> {
+    if (this.spectating) return this.spectatorOwners();
     if (!this.allySet) {
       const mine = this.teamOf.get(this.myId);
       const set = new Set<number>([this.myId]);
@@ -295,6 +326,29 @@ export class ClientState {
       this.allySet = set;
     }
     return this.allySet;
+  }
+
+  private readonly watched = new Set<number>();
+
+  /** Spectator: shows the sight of one player (and their team), or of every player with -1. What was seen through another view is forgotten. */
+  setWatching(id: number): void {
+    this.watching = id;
+    this.vision.fill(0);
+    this.updateVision();
+  }
+
+  /** A spectator's view: every player's units lend vision (the neutrals do not), or only those of `watching` and their team. */
+  private spectatorOwners(): ReadonlySet<number> {
+    const set = this.watched;
+    set.clear();
+    if (this.watching >= 0) {
+      set.add(this.watching);
+      const team = this.teamOf.get(this.watching);
+      if (team !== undefined) for (const [id, t] of this.teamOf) if (t === team) set.add(id);
+      return set;
+    }
+    for (const e of this.unit.dense) if (this.unit.f.owner[e] !== NEUTRAL) set.add(this.unit.f.owner[e]);
+    return set;
   }
 
   /** Recomputes which tiles own units and buildings can see (same rule the server uses). */
@@ -325,7 +379,7 @@ export class ClientState {
   /** Own mobile units (buildings and construction sites don't count towards the unit cap). */
   ownUnitCount(): number {
     let n = 0;
-    for (const e of this.unit.dense) if (this.unit.f.owner[e] === this.myId && !this.stats(e)?.structure) n++;
+    for (const e of this.unit.dense) if (this.unit.f.owner[e] === this.myId && !this.stats(e)?.structure && !this.drone.has(e)) n++;
     return n;
   }
 
@@ -363,10 +417,14 @@ export class ClientState {
 
   /** Called on every (re)welcome: owner-only data is about to be resent. */
   resetSession(): void {
+    this.drop = null;
     this.tasks.clear();
     this.cpuProfiles.clear();
     this.controlValues.clear();
     this.lastHp.clear();
+    this.combat.clear();
+    this.watching = -1;
+    this.spectatorCamera = 'free';
     this.programs.clear();
     this.allySet = undefined;
     this.setNetworks([]);
@@ -394,7 +452,10 @@ export class ClientState {
     for (const e of this.health.changed) {
       const hp = this.health.f.hp[e];
       const before = this.lastHp.get(e);
-      if (before !== undefined && hp < before) this.lastCombatTick = this.tick;
+      if (before !== undefined && hp < before) {
+        this.lastCombatTick = this.tick;
+        if (this.spectating && this.position.has(e)) this.combat.record(this.position.f.x[e] / TILE, this.position.f.y[e] / TILE, before - hp, this.tick);
+      }
       this.lastHp.set(e, hp);
     }
     const changed =

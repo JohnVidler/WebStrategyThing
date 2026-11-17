@@ -14,7 +14,8 @@ export function estimateHeight(n: GNode): number {
   const rows = Math.max(n.inputs.length, n.outputs.length);
   const extra = n.controls.filter((c) => !n.inputs.some((i) => i.key === c.key)).length;
   const lines = n.controls.some((c) => c.type === 'multiline') ? 3 : 0;
-  return 38 + rows * ROW + extra * 28 + lines * 14 + (n.actions?.length ? 30 : 0) + (n.emits?.length ? 18 : 0) + (n.kind === 'block' ? 40 : 0) + 12;
+  const ticks = n.controls.reduce((sum, c) => sum + (c.type === 'multi' ? Math.max(0, (c.choices?.length ?? 1) - 1) : 0), 0);
+  return 38 + rows * ROW + extra * 28 + lines * 14 + ticks * 17 + (n.actions?.length ? 30 : 0) + (n.emits?.length ? 18 : 0) + (n.kind === 'block' ? 40 : 0) + 12;
 }
 
 /**

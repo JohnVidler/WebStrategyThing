@@ -29,7 +29,8 @@ const finished = (anim: Animation | undefined): Promise<void> =>
 
 /**
  * Replaces the contents of `el` with a slide-and-fade: the old content eases out, `mutate` swaps
- * it, the new content eases in. `dir` is 1 for going deeper (slides left) and -1 for coming back.
+ * it, the new content eases in. `dir` is 1 for going deeper (old slides out left, new slides in from
+ * the right) and -1 for coming back (the reverse).
  * A newer swap on the same element supersedes one still waiting to mutate.
  */
 export async function swapContent(el: HTMLElement, mutate: () => void, dir: 1 | -1 = 1): Promise<void> {
@@ -45,7 +46,7 @@ export async function swapContent(el: HTMLElement, mutate: () => void, dir: 1 | 
   mutate();
   el.style.pointerEvents = '';
   // A screen with panels or a list is revealed piece by piece instead of sliding as a whole.
-  if (revealScreen(el)) {
+  if (revealScreen(el, dir)) {
     running.get(el)?.cancel();
     return;
   }
@@ -62,7 +63,7 @@ const PANEL_MS = 150;
 const ROW_MS = 200;
 const ROW_DELAY_MS = 70;
 const MAX_STAGGERED = 12;
-const SLIDE_IN = [{ opacity: 0, transform: 'translateX(48px)' }, { opacity: 1, transform: 'translateX(0)' }];
+const slideIn = (dir: 1 | -1): Keyframe[] => [{ opacity: 0, transform: `translateX(${dir * 48}px)` }, { opacity: 1, transform: 'translateX(0)' }];
 
 /**
  * Reveals a screen that has just been drawn: the header slides in, each glass panel expands down
@@ -70,8 +71,9 @@ const SLIDE_IN = [{ opacity: 0, transform: 'translateX(48px)' }, { opacity: 1, t
  * else fades in. Returns false (and does nothing) when Reduce motion is on or the screen has no
  * panels or list, so the caller can fall back to sliding it as a whole.
  */
-export function revealScreen(el: HTMLElement): boolean {
+export function revealScreen(el: HTMLElement, dir: 1 | -1 = 1): boolean {
   if (reducedMotion() || typeof el.animate !== 'function') return false;
+  const SLIDE_IN = slideIn(dir); // from the right when going deeper, from the left when coming back
   const panels = [...el.querySelectorAll<HTMLElement>(PANELS)];
   const head = el.querySelector<HTMLElement>('.section-head');
   const rows = [...el.querySelectorAll<HTMLElement>(LIST_ROWS)].filter((r) => r !== head);

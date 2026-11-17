@@ -1,21 +1,27 @@
 {
-  "name": "Hand-Drawn Ground",
-  "briefing": {
-    "title": "Training Range: The Gauntlet",
-    "story": [
-      "The range crew has rebuilt this course by hand: a rock wall across the middle with three narrow gaps, and a high ridge to hold.",
-      "Funnel the training drones through the gaps and destroy them."
-    ],
-    "objectives": [
-      "Destroy the training drone's forces"
-    ],
-    "tips": [
-      "Narrow gaps slow a crowd of units; put your defences where they have to squeeze through."
-    ]
+  "format": "wst-level",
+  "version": 2,
+  "seed": 303,
+  "meta": {
+    "name": "Hand-Drawn Ground",
+    "briefing": {
+      "title": "Training Range: The Gauntlet",
+      "story": [
+        "The range crew has rebuilt this course by hand: a rock wall across the middle with three narrow gaps, and a high ridge to hold.",
+        "Funnel the training drones through the gaps and destroy them."
+      ],
+      "objectives": [
+        "Destroy the training drone's forces"
+      ],
+      "tips": [
+        "Narrow gaps slow a crowd of units; put your defences where they have to squeeze through."
+      ]
+    }
   },
-  "map": {
-    "seed": 303,
-    "terrain": [
+  "terrain": {
+    "width": 48,
+    "height": 48,
+    "rows": [
       "000000000000000000000000000000000000000000000000",
       "000000000000000000000000000000000000000000000000",
       "000000000000000000000000000000000000000000000000",
@@ -66,8 +72,424 @@
       "000000000000000000000000000000000000000000000000"
     ]
   },
+  "features": [
+    {
+      "kind": "vent",
+      "x": 19,
+      "y": 3
+    },
+    {
+      "kind": "vent",
+      "x": 28,
+      "y": 3
+    },
+    {
+      "kind": "vent",
+      "x": 19,
+      "y": 44
+    },
+    {
+      "kind": "vent",
+      "x": 28,
+      "y": 44
+    },
+    {
+      "kind": "hall",
+      "x": 24,
+      "y": 18
+    },
+    {
+      "kind": "shack",
+      "x": 26,
+      "y": 19
+    },
+    {
+      "kind": "tank",
+      "x": 24,
+      "y": 36
+    },
+    {
+      "kind": "shack",
+      "x": 25,
+      "y": 38
+    },
+    {
+      "kind": "shack",
+      "x": 23,
+      "y": 37
+    }
+  ],
+  "factions": [
+    {
+      "slot": 1,
+      "name": "You",
+      "colour": 5153279,
+      "kind": "player",
+      "team": 0,
+      "matter": 0,
+      "start": {
+        "type": "drop",
+        "x": 6,
+        "y": 6
+      }
+    },
+    {
+      "slot": 2,
+      "name": "Opposition",
+      "colour": 16739163,
+      "kind": "bot",
+      "team": 0,
+      "matter": 300,
+      "start": {
+        "type": "none"
+      },
+      "bot": {
+        "skill": 2,
+        "pace": 1,
+        "home": {
+          "x": 39,
+          "y": 39
+        }
+      }
+    }
+  ],
+  "objects": [
+    {
+      "type": "field",
+      "x": 14,
+      "y": 15,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 16,
+      "y": 11,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 14,
+      "y": 13,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 17,
+      "y": 13,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 14,
+      "y": 12,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 14,
+      "y": 13,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 30,
+      "y": 36,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 32,
+      "y": 36,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 31,
+      "y": 35,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 30,
+      "y": 35,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 34,
+      "y": 34,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 33,
+      "y": 32,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 32,
+      "y": 15,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 31,
+      "y": 15,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 31,
+      "y": 11,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 30,
+      "y": 13,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 33,
+      "y": 12,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 30,
+      "y": 14,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 15,
+      "y": 35,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 15,
+      "y": 36,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 14,
+      "y": 32,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 16,
+      "y": 36,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 16,
+      "y": 32,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 14,
+      "y": 34,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 24,
+      "y": 24,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 23,
+      "y": 23,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 24,
+      "y": 24,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 23,
+      "y": 25,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 24,
+      "y": 26,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 24,
+      "y": 23,
+      "amount": 3000
+    },
+    {
+      "type": "unit",
+      "owner": 0,
+      "class": "Wanderer",
+      "x": 23,
+      "y": 24,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 0,
+      "class": "Wanderer",
+      "x": 23,
+      "y": 22,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 0,
+      "class": "Wanderer",
+      "x": 27,
+      "y": 20,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 0,
+      "class": "Wanderer",
+      "x": 19,
+      "y": 31,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "HQ",
+      "x": 39,
+      "y": 39,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Charging Pad",
+      "x": 38,
+      "y": 39,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Solar Array",
+      "x": 40,
+      "y": 36,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Wind Turbine",
+      "x": 43,
+      "y": 41,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Small Energy Storage",
+      "x": 44,
+      "y": 39,
+      "hp": 100,
+      "energy": 50
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Power Pylon",
+      "x": 35,
+      "y": 35,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Charging Pad",
+      "x": 30,
+      "y": 30,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Harvester",
+      "x": 36,
+      "y": 40,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Harvester",
+      "x": 35,
+      "y": 40,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Scout",
+      "x": 36,
+      "y": 37,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Scout",
+      "x": 35,
+      "y": 37,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Builder",
+      "x": 33,
+      "y": 39,
+      "hp": 100,
+      "energy": 100
+    }
+  ],
+  "regions": [],
+  "markers": [],
+  "paths": [],
+  "classes": [],
+  "fog": true,
   "victory": {
     "type": "eliminate"
   },
-  "triggers": []
+  "defeat": {
+    "type": "eliminate"
+  },
+  "triggers": [],
+  "strings": {}
 }

@@ -135,6 +135,8 @@ export interface BlueprintStats {
   readonly repairRate: number;
   /** Matter it costs to mend one hit point of this class (armour plating costs more). */
   readonly repairMatterPerHp: number;
+  /** Share (0..1) of the class's hit points that is armour plating: lasers lose damage against it (see LASER_ARMOUR_BLOCK_PERMILLE). */
+  readonly armourShare: number;
   readonly repairUse: number;
   /** A working shield emitter: starting and largest arc (radians) and radius (sub-tile units), and the energy per tick at the starting size; null without one. */
   readonly shield: {
@@ -229,6 +231,15 @@ export interface Blueprint extends BlueprintInfo {
   program: FlowProgram | null;
   retired: boolean;
 }
+
+/** The airframe of drone designs: a drone design has no CPU (validation never requires one; a CPU-less unit of another chassis simply never runs a program). */
+export const DRONE_CHASSIS = 'chassis.drone';
+
+/** The parts a drone design may use: airframe, rotor, one light weapon or repair beam, batteries. */
+export const DRONE_PARTS: readonly string[] = [DRONE_CHASSIS, 'rotor', 'gun.light', 'repair.beam', 'battery.cell'];
+
+/** A drone design: the drone airframe with no CPU (so no program), for a carrier's bay to launch. A factory never builds one. */
+export const isDroneDesign = (parts: readonly string[]): boolean => parts.includes(DRONE_CHASSIS) && !parts.some((id) => PARTS[id]?.slot === 'cpu');
 
 function validate(defs: PartDef[]): PartDef {
   if (defs.length > MAX_PARTS) throw new BlueprintError(`At most ${MAX_PARTS} parts`);
@@ -489,6 +500,7 @@ export function deriveStats(parts: readonly string[], off = 0): BlueprintStats {
     smoke,
     defence,
     hangar,
+    armourShare: hp > 0 ? Math.min(1, armorHp / hp) : 0,
     repairMatterPerHp: hp > 0 ? (REPAIR_MATTER_PER_HP * (hp - armorHp + armorHp * REPAIR_ARMOR_MULTIPLIER)) / hp : 0,
     caps,
     cost: Math.round((COST_PER_MASS * mass + CYCLE_COST * fullCycles) * sizeScale),

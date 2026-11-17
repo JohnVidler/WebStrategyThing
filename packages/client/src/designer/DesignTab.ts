@@ -1,4 +1,4 @@
-import { GENERATION_SCALE, LIGHT_TILES_PER_ENERGY, STEAM_GENERATION_MULTIPLIER, PART_LIST, PARTS, TIER_NAMES, TILE, type PartDef, type PartSlot } from '@wst/engine';
+import { DRONE_CHASSIS, DRONE_PARTS, isDroneDesign, GENERATION_SCALE, LIGHT_TILES_PER_ENERGY, STEAM_GENERATION_MULTIPLIER, PART_LIST, PARTS, TIER_NAMES, TILE, type PartDef, type PartSlot } from '@wst/engine';
 import { partIcon } from './partIcons';
 import { esc, type DesignerModel } from './shared';
 
@@ -137,13 +137,16 @@ export class DesignTab {
       (s.structure
         ? tile('footprint', `${s.footprint}×${s.footprint}`, `Link reach ${s.linkRange} tiles`)
         : tile('speed', s.speed ? `${((s.speed / TILE) * 10).toFixed(1)}` : '–', s.speed ? 'tiles per second' : 'immobile')) +
-      tile('CPU c/t', s.cyclesPerTick ? String(s.cyclesPerTick) : 'none', 'Cycles per tick') +
-      tile('memory', `${memory}/${s.memorySlots}`, 'Program memory in use') +
+      (isDroneDesign(this.m.currentParts())
+        ? tile('flight', s.motorUse ? `${Math.round(s.energyCapacity / s.motorUse)}t` : '–', 'Ticks of flight on a full battery')
+        : tile('CPU c/t', s.cyclesPerTick ? String(s.cyclesPerTick) : 'none', 'Cycles per tick') + tile('memory', `${memory}/${s.memorySlots}`, 'Program memory in use')) +
       tile('energy', String(s.energyCapacity));
+    if (s.hangar) this.tiles.insertAdjacentHTML('beforeend', `<div class="muted drone-bays-note">Drone bays: ${s.hangar.modules} (one drone design each, chosen by the program with buildDrone(bay, name))</div>`);
     const rows: [string, string][] = [
       ['Cost', `◆${s.cost} · ϟ${s.buildEnergy} · ${(s.buildTime / 10).toFixed(1)}s`],
       ['Hit points', String(s.hp)],
       ['Energy', `${s.energyCapacity}`],
+      ...(s.hangar ? ([['Drone bays', `${s.hangar.modules} (one drone design each, chosen by the program with buildDrone(bay, name))`]] as [string, string][]) : []),
       ['CPU', s.cyclesPerTick ? `${s.cyclesPerTick} cycles/tick · ${s.cpuUse} per 100 cycles` : 'none'],
       ['Memory', `program ${this.m.programMemory()}/${s.memorySlots} slots · queue ${s.stackDepth}`],
     ];
@@ -241,8 +244,10 @@ export class DesignTab {
     const full = frame?.slots !== undefined && parts.length - 1 >= frame.slots;
     const query = this.search.value.trim().toLowerCase();
     const onlyFits = this.fitsOnly.checked && editable;
+    // A drone airframe takes only the minimal drone parts (no CPU or sensor); the unit bodies stay listed so it can be swapped.
+    const drone = isDroneDesign(parts);
     const tooSmallFor = (p: PartDef) => p.slot !== 'chassis' && !structure && (p.minSize ?? 0) > (frame?.size ?? 0);
-    const fitsOf = (p: PartDef) => p.slot === 'chassis' || ((structure ? !p.mobileOnly : !p.structureOnly) && !tooSmallFor(p));
+    const fitsOf = (p: PartDef) => p.slot === 'chassis' || ((structure ? !p.mobileOnly : !p.structureOnly) && !tooSmallFor(p) && (!drone || DRONE_PARTS.includes(p.id)));
     const listOf = (cat: (typeof CATEGORIES)[number]) =>
       PART_LIST.filter(
         (p) => cat.match(p) && (!onlyFits || fitsOf(p)) && (!query || [p.name, p.description, p.slot, cat.title].some((t) => t?.toLowerCase().includes(query))),
@@ -273,6 +278,7 @@ export class DesignTab {
       n.innerHTML = html;
       this.palette.appendChild(n);
     };
+    if (drone && editable) note('<b>Drone design</b>: an airframe, a rotor, one light gun or repair beam, and batteries. No CPU, sensor or program: a carrier’s drone bay builds and flies it.');
     if (!editable) note('This class is built and can’t be edited. Use <b>Copy as new design</b> below to make a changed version.');
     else if (full) note('All slots are used. Remove a module to add another, or swap the chassis.');
     let shown = 0;
@@ -294,7 +300,7 @@ export class DesignTab {
         const row = document.createElement('button');
         row.className = 'part-row';
         row.disabled = !editable || !fits || (!isFrame && full);
-        const why = tooSmallFor(p) ? `Needs a ${TIER_NAMES[p.minSize!]} chassis or bigger` : `Only fits ${p.structureOnly ? 'buildings' : 'units'}`;
+        const why = drone && !DRONE_PARTS.includes(p.id) ? 'Not for drones: they have no CPU or sensor' : tooSmallFor(p) ? `Needs a ${TIER_NAMES[p.minSize!]} chassis or bigger` : `Only fits ${p.structureOnly ? 'buildings' : 'units'}`;
         row.title = !fits ? why : p.description;
         const detail = [
           isFrame && !p.structure ? TIER_NAMES[p.size ?? 0] : '',

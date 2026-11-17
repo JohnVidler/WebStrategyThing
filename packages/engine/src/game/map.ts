@@ -1,10 +1,11 @@
 import { Rng } from '../util/rng';
 import type { Blueprint } from './blueprint';
 import type { Scenario } from './scenario';
-import { BASE_FIELD, BASE_LAYOUT, BASE_UNITS, NEUTRAL_CLASS, STARTER_CLASSES, type ClassTemplate } from './content';
+import { BASE_FIELD, BASE_LAYOUT, BASE_UNITS, DRONE_PRESETS, NEUTRAL_CLASS, STARTER_CLASSES, type ClassTemplate } from './content';
 import { placeFeatures } from './features';
 import { TILE } from './parts';
 import { BASE_FIELD_PATCHES, CENTRE_FIELD_PATCHES, NEUTRAL_UNITS, RESOURCE_PATCH_AMOUNT } from './rules';
+import { Sky, type Climate } from './power';
 import { Simulation } from './simulation';
 import { generateTerrain, Terrain, type ClearArea, type LiquidSpec, type TerrainLayout } from './terrain';
 
@@ -26,6 +27,8 @@ export interface MapDefinition {
   readonly liquids?: LiquidSpec;
   /** Hand-made terrain (a campaign level drawn in Tiled): `Terrain.encode()` form, width x height digits. Replaces generation. */
   readonly terrain?: string;
+  /** Limits on the weather, wind and sunlight (a campaign level's `climate`). Absent: the natural sky. */
+  readonly climate?: Climate;
   /**
    * Made for one scenario (horde or surrounded): the map is only offered for it and plays it whatever
    * was asked for. With `starts` the players' bases are clustered where the map says, not in the four corners.
@@ -71,10 +74,14 @@ export const MAPS: readonly MapDefinition[] = [
   { id: 'clearing', name: 'Clearing', width: 120, height: 120, layout: 'open', density: 2, scenario: 'surrounded', starts: cluster(38, 38), description: 'Surrounded: wide open ground with little cover, and bots that can see you coming' },
   { id: 'rubble', name: 'Rubble', width: 104, height: 104, layout: 'dense', scenario: 'surrounded', starts: cluster(30, 30), description: 'Surrounded: heavy rock all around the middle; a tight, defensible position with few ways in' },
   { id: 'badlands', name: 'Badlands', width: 144, height: 112, layout: 'dense', density: 2.5, outposts: 3, description: 'Huge rocky maze with distant fields' },
-  { id: 'lakeland', name: 'Lakeland', width: 96, height: 96, layout: 'open', density: 1.5, liquids: { lakes: 13, free: true }, description: 'Open country dotted with lakes of every size: shallows slow wheels and tracks, deep water stops them' },
   { id: 'twin-rivers', name: 'Twin Rivers', width: 112, height: 80, layout: 'standard', liquids: { rivers: 2, bridges: 2, lakes: 2, free: true }, description: 'Two winding rivers, each bridged in two places: hold the crossings, or ford and swim them with amphibious and hover drives' },
-  { id: 'cinder-fields', name: 'Cinder Fields', width: 104, height: 104, layout: 'scattered', outposts: 1, liquids: { lava: 9, lakes: 2, free: true }, description: 'Scattered pools of lava and a few lakes: only hover units cross the lava, and it burns them' },
-  { id: 'the-rift', name: 'The Rift', width: 112, height: 96, layout: 'ridges', liquids: { chasms: 2, lava: 2, centralVoid: 0.15 }, description: 'A vast void at the heart of the map and chasms with no floor split the lanes: only fliers cross' },
+  { id: 'mirrormere', name: 'Mirrormere', width: 96, height: 96, layout: 'open', liquids: { lakes: 5, size: 3.5 }, description: 'Open country flooded by huge lakes, sometimes leaving little more than islands, the same around every corner: deep water stops wheels and tracks, shallows only slow them' },
+  { id: 'cauldron', name: 'Cauldron', width: 104, height: 104, layout: 'scattered', outposts: 1, liquids: { lava: 5, lakes: 2, size: 3 }, climate: { skies: [Sky.Dry, Sky.Heat] }, description: 'Wide lava fields and a few lakes between small outcrops, under a scorching sky: only hover units cross the lava, and it burns them' },
+  { id: 'faultline', name: 'Faultline', width: 112, height: 88, layout: 'ridges', outposts: 1, liquids: { chasms: 5, size: 3.5 }, description: 'Long ridges split by great bottomless chasms, the same for every corner: only fliers cross, so the lanes between them are everything' },
+  { id: 'sinkhole', name: 'Sinkhole', width: 108, height: 108, layout: 'standard', outposts: 1, liquids: { centralVoid: 0.26, lakes: 2, size: 2 }, description: 'A great pit swallows the middle of the map: fliers cross it, everyone else rides round the rim' },
+  { id: 'broadwater', name: 'Broadwater', width: 128, height: 80, layout: 'standard', outposts: 1, liquids: { rivers: 1, bridges: 3, lakes: 3, size: 3 }, description: 'One wide river runs the length of the map with three bridges, and a lake to either side: hold a crossing, or ford and swim it' },
+  { id: 'lochkeep', name: 'Lochkeep', width: 120, height: 96, layout: 'dense', density: 1.2, outposts: 1, liquids: { lakes: 5, size: 3.5 }, description: 'Rocky highlands cut by broad lochs: wheels must keep to the shores and passes between the rock and the water' },
+  { id: 'windswept', name: 'Windswept', width: 112, height: 112, layout: 'open', density: 2, outposts: 1, liquids: { lakes: 3, size: 3.5 }, climate: { skies: [Sky.Dry, Sky.Dust, Sky.Storm], windMin: 40, solarMax: 85 }, description: 'Open ground and wide lakes under gusty skies of dust and storm: wind power thrives, solar only just keeps up' },
 ];
 
 /**
@@ -93,6 +100,20 @@ export const parseGameMode = (id: string | null | undefined): GameMode => (id ==
 
 /** The maps made for `scenario`, or (with no scenario) the ones that suit any game. */
 export const mapsFor = (scenario?: Scenario): MapDefinition[] => MAPS.filter((map) => map.scenario === scenario);
+
+/** The size groups the map list is split into, smallest first. */
+export type MapSize = 'small' | 'medium' | 'large' | 'xlarge';
+export const MAP_SIZES: readonly { id: MapSize; name: string }[] = [
+  { id: 'small', name: 'Small' },
+  { id: 'medium', name: 'Medium' },
+  { id: 'large', name: 'Large' },
+  { id: 'xlarge', name: 'Extra large' },
+];
+/** Which size group a map belongs to, by its area in tiles: under 6,000 small, under 11,000 medium, under 14,000 large, else extra large. */
+export const mapSizeOf = (map: { readonly width: number; readonly height: number }): MapSize => {
+  const area = map.width * map.height;
+  return area < 6000 ? 'small' : area < 11000 ? 'medium' : area < 14000 ? 'large' : 'xlarge';
+};
 
 export const DEFAULT_MAP_ID = MAPS[0].id;
 export const mapById = (id: string | undefined): MapDefinition => MAPS.find((map) => map.id === id) ?? MAPS[0];
@@ -184,6 +205,7 @@ export function createMatch(seed: number, selection: MapDefinition | string | nu
   const { width, height } = selected;
   const terrain = createMapTerrain(selected, seed, scenario);
   const sim = new Simulation({ width, height, seed }, terrain);
+  if (selected.climate) sim.weather.setClimate(selected.climate);
   const starts = mapStarts(selected, scenario);
   const all = [...starts.foes, ...starts.seats];
   for (const c of selected.starts ? all : CORNERS) placeField(sim, c);
@@ -194,14 +216,18 @@ export function createMatch(seed: number, selection: MapDefinition | string | nu
     if (!selected.starts) placeField(sim, centreCorner(width, height));
   } else {
     for (let i = 0; i < CENTRE_FIELD_PATCHES; i++) {
-      const cell = terrain.nearestWalkable(centreX - 2 + sim.rng.int(5), centreY - 2 + sim.rng.int(5));
+      const cx = centreX - 2 + sim.rng.int(5);
+      const cy = centreY - 2 + sim.rng.int(5);
+      // A flooded middle (a big lake or void): the nearest dry ground, however far.
+      const cell = terrain.nearestWalkable(cx, cy) ?? terrain.nearestWalkable(cx, cy, 64);
       if (cell) sim.spawnResourcePatch(cell[0] * TILE + TILE / 2, cell[1] * TILE + TILE / 2, RESOURCE_PATCH_AMOUNT);
     }
     const wanderer = defineClass(sim, NEUTRAL, NEUTRAL_CLASS);
     for (let i = 0; i < NEUTRAL_UNITS; i++) {
       const x = centreX - 8 + sim.rng.int(16);
       const y = centreY - 8 + sim.rng.int(16);
-      sim.spawnUnit(wanderer, x * TILE + TILE / 2, y * TILE + TILE / 2);
+      const spot = terrain.nearestWalkable(x, y) ? [x, y] : terrain.nearestWalkable(x, y, 64);
+      if (spot) sim.spawnUnit(wanderer, spot[0] * TILE + TILE / 2, spot[1] * TILE + TILE / 2);
     }
   }
   for (const c of selected.starts ? all : CORNERS) placeOutposts(sim, c, selected.outposts ?? 0);
@@ -242,15 +268,21 @@ export function defineClass(sim: Simulation, owner: number, c: ClassTemplate): B
   return bp;
 }
 
+/** Like `defineClass`, but an owner who already has a live class of that name keeps it (a level may have placed one). */
+export function defineClassOnce(sim: Simulation, owner: number, c: ClassTemplate): Blueprint {
+  return sim.blueprints.ownedBy(owner).find((b) => !b.retired && b.name === c.name) ?? defineClass(sim, owner, c);
+}
+
 /**
  * Gives a player the starter classes, the starting base for their corner,
  * starting units and resources (placed in the HQ's silos). Harvesters start
- * with a HARVEST task.
+ * with a HARVEST task. Classes the owner already has are kept, not defined twice.
  */
 export function setUpPlayer(sim: Simulation, owner: number, corner: Corner, resources: number): Blueprint[] {
   const { width, height } = sim.config;
   const classes = new Map<ClassTemplate, Blueprint>();
-  for (const c of STARTER_CLASSES) classes.set(c, defineClass(sim, owner, c));
+  for (const c of STARTER_CLASSES) classes.set(c, defineClassOnce(sim, owner, c));
+  for (const c of DRONE_PRESETS) defineClassOnce(sim, owner, c);
 
   for (const entry of BASE_LAYOUT) {
     const bp = classes.get(entry.cls)!;
@@ -276,7 +308,7 @@ export function setUpPlayer(sim: Simulation, owner: number, corner: Corner, reso
   return [...classes.values()];
 }
 
-function nearestResource(sim: Simulation, e: number): number {
+export function nearestResource(sim: Simulation, e: number): number {
   let best = -1;
   let bestD = Infinity;
   for (const r of sim.resource.dense) {

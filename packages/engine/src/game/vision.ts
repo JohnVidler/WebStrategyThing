@@ -20,10 +20,10 @@ export function visionRange(s: BlueprintStats): number {
   return Math.max(s.sensorRange, s.structure ? BUILDING_VISION : UNIT_VISION);
 }
 
-/** How far a weapon that outranges its owner's sight sees along the way it points (a thin wedge); 0 if it has no such cone. */
+/** How far a weapon that outranges its owner's sight sees along the way it points (a thin wedge); 0 if it has no such cone. Lobbed artillery fires blind: it needs a spotter. */
 export function coneRange(s: BlueprintStats): number {
   const w = s.weapon;
-  return w && w.kind !== 'tesla' && w.kind !== 'flak' && w.range > visionRange(s) ? w.range : 0;
+  return w && w.kind !== 'tesla' && w.kind !== 'flak' && w.kind !== 'lob' && w.range > visionRange(s) ? w.range : 0;
 }
 
 /**

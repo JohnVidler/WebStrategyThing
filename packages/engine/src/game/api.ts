@@ -13,7 +13,7 @@ import { rangeBonus } from './shell';
 import { bearingTo, incomingBearing, reachDistance, setShieldAngle, setShieldArc, setShieldRange } from './shield';
 import { lightAngleOf, lightBlocked, outwardBearing, setLightAngle, setLightPower } from './light';
 import { throwSmoke } from './smoke';
-import { launchDrones, recallDrones, setDroneClass } from './hangar';
+import { bayCounts, bayCount, engage, recallDrones, setDroneClass } from './hangar';
 import { TaskFlag, TaskType } from './tasks';
 import { memberOf } from './members';
 
@@ -64,7 +64,7 @@ export const API_GROUPS = [
 
 /** Weapon kinds as numbers for scripts (W_GUN, W_LASER, ...). Every kind must have one. */
 export const WEAPON_KIND_CODES: Readonly<Record<WeaponKind, number>> = {
-  gun: 0, cannon: 1, laser: 2, tesla: 3, missile: 4, flak: 5, flame: 6, rail: 7, ion: 8,
+  gun: 0, cannon: 1, laser: 2, tesla: 3, missile: 4, flak: 5, flame: 6, rail: 7, ion: 8, lob: 9,
 };
 
 /** Names usable in scripts as integer constants, with a short description for the docs. */
@@ -260,18 +260,21 @@ function api(
 ): Builtin<UnitContext> {
   const m = /^(\w+)\((.*)\)$/.exec(sig);
   if (!m) throw new Error(`Bad signature ${sig}`);
-  const args = m[2] ? m[2].split(',').map((s) => s.trim()) : [];
-  return { name: m[1], argc: args.length, cost, doc, group, args, fn, free: opts.free, outcomes: opts.outcomes, text: opts.text, kind: kindOf(m[1]), ...memberOf(m[1]), ...(opts.fill ? { fill: opts.fill, list: true } : {}) };
+  // A trailing '?' on an argument name ('fire(h, n?)') makes it optional: a call may leave it (and later ones) out.
+  const raw = m[2] ? m[2].split(',').map((s) => s.trim()) : [];
+  const args = raw.map((s) => s.replace(/\?$/, ''));
+  const firstOptional = raw.findIndex((s) => s.endsWith('?'));
+  return { name: m[1], argc: args.length, ...(firstOptional >= 0 ? { minArgc: firstOptional } : {}), cost, doc, group, args, fn, free: opts.free, outcomes: opts.outcomes, text: opts.text, kind: kindOf(m[1]), ...memberOf(m[1]), ...(opts.fill ? { fill: opts.fill, list: true } : {}) };
 }
 
 /** Calls that change the world now (statements). Everything else is a query unless it is a runtime setting. */
 const ACTIONS: ReadonlySet<string> = new Set([
   'after', 'alert', 'notify', 'radioSend', 'laserSend', 'radarPulse', 'moveTo', 'move', 'stop', 'fire', 'weaponFire', 'giveEnergy', 'order', 'queueUnit',
   'goTo', 'approach', 'harvest', 'dock', 'take', 'build', 'repair', 'charge', 'supply', 'engage', 'suspendActivity', 'resumeActivity',
-  'nextOrder', 'swapOrder', 'clearOrders', 'smoke', 'launchDrones', 'recallDrones',
+  'nextOrder', 'swapOrder', 'clearOrders', 'smoke', 'recallDrones',
 ]);
 /** Runtime settings: persistent standing settings of a module or the CPU, written config.name(...). */
-const SETTINGS: ReadonlySet<string> = new Set(['rest', 'laserPower', 'aim', 'weaponLaserPower', 'weaponAim', 'setModule', 'storageMode', 'shieldAngle', 'shieldArc', 'shieldRange', 'lightAngle', 'lightPower', 'droneClass']);
+const SETTINGS: ReadonlySet<string> = new Set(['rest', 'laserPower', 'aim', 'weaponLaserPower', 'weaponAim', 'setModule', 'storageMode', 'shieldAngle', 'shieldArc', 'shieldRange', 'lightAngle', 'lightPower', 'buildDrone']);
 const kindOf = (name: string): CallKind => (SETTINGS.has(name) ? 'config' : ACTIONS.has(name) ? 'action' : 'query');
 
 /**
@@ -490,8 +493,8 @@ export const UNIT_API: HostApi<UnitContext> = [
       return 1;
     },
     { text: [0] }),
-  api('Actions', 'fire(h)', 2, 'Lock every weapon on a unit; returns 1 if one is in range. A locked weapon fires automatically and holds fire while it has no lock. Energy: weapon use per shot, from each weapon.',
-    (c, a) => fireAt(c, a[0], -1)),
+  api('Actions', 'fire(h, n?)', 2, 'Lock every weapon, and every drone bay, on a unit; returns 1 if one is in range. A locked weapon fires automatically and holds fire while it has no lock. Drone bays send their drones to swarm the target: with n, at most n drones are out at once (0 or left out: all of them). Energy: weapon use per shot, from each weapon.',
+    (c, a) => fireAt(c, a[0], -1, a[1])),
   api('Actions', 'laserPower(energy)', 1,
     "Set the energy a laser spends per shot (1 to the laser's maximum); damage scales in proportion, so half the energy is half the damage. 0 restores the maximum. Returns the energy now in use, or 0 without a laser.",
     (c, a) => setLaserPower(c, a[0], -1)),
@@ -529,15 +532,15 @@ export const UNIT_API: HostApi<UnitContext> = [
     (c) => (c.stats.smoke && (c.sim.smokeReady[c.e] ?? 0) <= c.sim.tick ? 1 : 0)),
   api('Sensing', 'charging(h)', 2, '1 if a unit you know about is charging a railgun right now, else 0. A charge takes 5 seconds and shows to everyone.',
     (c, a) => { const t = locate(c, a[0]); return t >= 0 && c.sim.rails.has(t) ? 1 : 0; }),
-  api('Actions', 'droneClass(name)', 2,
-    'Choose which of your small (micro or light) unit classes the drone bay builds, by name. Returns 1 if it is such a class of yours and this unit has a drone bay, else 0.',
-    (c, a) => (setDroneClass(c.sim, c.e, textAt(a[0])) ? 1 : 0), { text: [0] }),
-  api('Actions', 'launchDrones()', 2, 'Launch every docked drone, one at a time. Returns how many are docked, or 0 without a working drone bay.',
-    (c) => launchDrones(c.sim, c.e)),
-  api('Actions', 'recallDrones()', 2, 'Call every launched drone back: each docks when it reaches this unit. Returns how many are out, or 0 without a working drone bay.',
+  api('Actions', 'buildDrone(bay, name)', 2,
+    'Choose which of your small (micro or light) drone designs bay number `bay` (0 is the first) builds, by name: each drone bay builds one design, and the bay refills itself with it. Returns 1 if the bay exists and the design is one of yours, else 0.',
+    (c, a) => (setDroneClass(c.sim, c.e, a[0], textAt(a[1])) ? 1 : 0), { text: [1] }),
+  api('Actions', 'recallDrones()', 2, 'Call every launched drone home: each docks when it reaches this unit. Drones also go home by themselves a moment after the unit stops locking a target with fire(). Returns how many are out, or 0 without a working drone bay.',
     (c) => recallDrones(c.sim, c.e)),
-  api('Sensing', 'dronesDocked()', 0, 'Drones docked in the bay now.', (c) => c.sim.bays.get(c.e)?.docked.length ?? 0),
-  api('Sensing', 'dronesOut()', 0, 'Drones launched from the bay and still alive.', (c) => c.sim.bays.get(c.e)?.out.length ?? 0),
+  api('Sensing', 'bays()', 0, 'How many working drone bays this unit has.', (c) => bayCount(c.sim, c.e)),
+  api('Sensing', 'dronesDocked(bay)', 0, 'Drones docked in drone bay number `bay` (0 is the first); -1 adds up every bay.', (c, a) => bayCounts(c.sim, c.e, a[0]).docked),
+  api('Sensing', 'dronesOut(bay)', 0, 'Drones from drone bay number `bay` that are out and alive; -1 adds up every bay.', (c, a) => bayCounts(c.sim, c.e, a[0]).out),
+  api('Sensing', 'droneCapacity(bay)', 0, 'How many drones drone bay number `bay` holds; -1 adds up every bay.', (c, a) => bayCounts(c.sim, c.e, a[0]).capacity),
   api('Actions', 'lightAngle(degrees)', 1,
     'Point the spotlight along an angle in degrees (0 = east, 90 = south, 180 = west, 270 = north). The light never aims itself: a program (the Spotlight block, say) must point it. It turns slowly. Returns the angle, or -1 without a working spotlight.',
     (c, a) => setLightAngle(c.sim, c.e, a[0])),
@@ -704,10 +707,12 @@ function eachWeapon(c: UnitContext, i: number, each: (slot: number, w: NonNullab
 }
 
 /** Locks weapon i (every weapon when -1) on a known unit; 1 if one of them has it in range. */
-function fireAt(c: UnitContext, h: number, i: number): number {
+function fireAt(c: UnitContext, h: number, i: number, drones = 0): number {
   const { sim, e } = c;
   const t = locate(c, h);
   const ok = t >= 0 && t !== e && sim.health.has(t);
+  // A drone bay is a weapon whose ammunition is drones: locking every weapon locks the bays too (see hangar.ts).
+  const bays = i < 0 && ok && sim.bays.has(e) ? engage(sim, e, t, drones) : 0;
   return eachWeapon(c, i, (slot, w) => {
     const f = sim.weaponStores[slot].f;
     if (!ok) {
@@ -716,7 +721,7 @@ function fireAt(c: UnitContext, h: number, i: number): number {
     }
     f.target[e] = sim.world.handle(t);
     return reachDistance(sim, e, t) <= w.range + rangeBonus(sim, e, t, w.kind) ? 1 : 0;
-  }) > 0 ? 1 : 0;
+  }) + bays > 0 ? 1 : 0;
 }
 
 /** Sets the energy per shot of weapon i (every laser when -1); the power now in use, or 0 without a laser. */

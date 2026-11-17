@@ -193,6 +193,23 @@ export const ROCKET_CLASS: ClassTemplate = template('Rocket Truck', ['chassis.me
 /** Long-range artillery on a double-length chassis: it out-ranges every sensor, so it fires at what allies or radar show it. */
 export const ARTILLERY_CLASS: ClassTemplate = template('Rocket Artillery', ['chassis.long.medium', 'cpu.basic', 'motor.large', 'sensor.long', 'missile.huge', 'cargo.bay', 'cargo.bay', 'cargo.bay', 'battery.cell', 'battery.cell'], FIGHTER_PROGRAM_TEXT + resupply(60));
 
+/**
+ * Lobbed artillery: shells arc over rock and shields to a spot up to 32 (mortar) or 60 (howitzer) tiles away, but only at a target the
+ * side can see right now or a radar just showed. Give it an Attack order on something a scout, a tower or a radar shows you; its own
+ * sensor only finds what comes close.
+ */
+export const MORTAR_CLASS: ClassTemplate = template('Mortar Truck', ['chassis.medium', 'cpu.basic', 'motor.small', 'sensor.short', 'mortar.lob', 'cargo.bay', 'battery.cell'], FIGHTER_PROGRAM_TEXT + resupply(8));
+
+/** The longest reach in the game: a super-heavy gun carriage that needs a spotter or radar and a Titan Works. */
+export const HOWITZER_CLASS: ClassTemplate = template('Howitzer', ['chassis.superheavy', 'cpu.basic', 'motor.huge', 'sensor.long', 'howitzer.lob', 'armor.heavy', 'cargo.hold', 'battery.large', 'battery.large'], FIGHTER_PROGRAM_TEXT + resupply(30));
+
+/** A mortar on a post, fed from silos beside it. It obeys Attack orders, since its reach is far beyond its own sensor. */
+export const MORTAR_TOWER_CLASS: ClassTemplate = template('Mortar Tower', ['frame.medium', 'cpu.basic', 'sensor.long', 'mortar.lob', 'silo', 'battery.bank'], `// Mortar tower: lobs shells over rock and shields at whatever your side can see, up to 32 tiles away. Give it an
+// Attack order on a target a scout, tower or radar shows you; on its own it only shoots what its sensor finds.
+// Each shot needs 4 matter from its silo and 40 energy, so link it to a power network and stock the silo.
+use(EngageEnemies, { watch: [ENEMY], interval: 5, holdFireKey: 'F' });
+`);
+
 /** Anti-missile cover: the fighter program, but its sensor watches for incoming missiles and it fires at nothing else. */
 const FLAK_PROGRAM_TEXT = `// Flak: shoots incoming missiles and enemy aircraft (its burst is harmless to ground units and buildings). Follows MOVE / ATTACK / STOP / CHARGE orders.
 ${BASICS(25)}
@@ -222,20 +239,21 @@ use(EngageEnemies, { watch: [ENEMY], interval: 5, holdFireKey: 'F' });
 export const LONGBOW_CLASS: ClassTemplate = template('Longbow', ['chassis.heavy', 'cpu.basic', 'motor.large', 'sensor.long', 'rail.gun', 'battery.large', 'battery.large'], FIGHTER_PROGRAM_TEXT + `// It stops to charge its railgun (5 seconds, in plain sight) and fires a line through up to four enemies.
 `);
 
-/** A small flying drone: the carrier's bay builds, launches and recalls it. It flies at the nearest enemy it sees. */
-export const WASP_CLASS: ClassTemplate = template('Wasp', ['chassis.drone', 'cpu.basic', 'rotor', 'sensor.long', 'gun.light'], `// Wasp: a drone. Launched from a carrier, it flies at the nearest enemy it sees and shoots it; the carrier calls it
-// home to recharge and mend.
-${BASICS(25)}
-use(EngageEnemies, { watch: [ENEMY], interval: 5, holdFireKey: '' });
-use(Hunt, { interval: 20 });
-`);
+/**
+ * A drone design (the drone airframe, no CPU, no sensor, no program): a carrier's bay builds, launches and recalls it, and it swarms the target the
+ * carrier locked. Two battery cells give about a full sortie (DRONE_SORTIE_TICKS) of rotor use. Not a starter class: see DRONE_PRESETS.
+ */
+export const WASP_CLASS: ClassTemplate = template('Wasp', ['chassis.drone', 'rotor', 'gun.light', 'battery.cell', 'battery.cell'], '');
 
-/** A heavy carrier: its bay builds Wasps from the cargo it hauls, launches them at enemies and calls them home. */
+/** Preset drone designs every player gets (hidden from build menus; offered to bays). */
+export const DRONE_PRESETS: readonly ClassTemplate[] = [WASP_CLASS];
+
+/** A heavy carrier: its bay builds drones from the cargo it hauls, launches them at enemies and calls them home. */
 export const HIVE_CLASS: ClassTemplate = template('Hive', ['chassis.heavy', 'cpu.basic', 'motor.large', 'sensor.long', 'hangar.bay', 'cargo.hold', 'battery.large'], `// Hive: a drone carrier. Its bay builds Wasps from the matter in its cargo hold and the energy in its batteries,
 // launches them when its sensor finds an enemy, and calls them home when the enemy has gone.
 ${BASICS(25)}
 use(ReviveFlatUnits);
-use(DroneBay, { class: 'Wasp', interval: 10, calm: 8 });
+use(DroneBay, { class: 'Wasp', interval: 5 });
 ` + resupply(80));
 
 export const FLAK_TURRET_CLASS: ClassTemplate = template('Flak Turret', ['frame.small', 'cpu.basic', 'sensor.short', 'flak.cannon', 'battery.bank'], `// Flak turret: bursts any incoming enemy missile or aircraft its sensor finds. Each shot costs a little energy,
@@ -372,6 +390,9 @@ export const STARTER_CLASSES: readonly ClassTemplate[] = [
   STORMER_CLASS,
   ROCKET_CLASS,
   ARTILLERY_CLASS,
+  MORTAR_CLASS,
+  HOWITZER_CLASS,
+  MORTAR_TOWER_CLASS,
   DART_CLASS,
   PATHFINDER_CLASS,
   FLAK_CLASS,
@@ -380,7 +401,6 @@ export const STARTER_CLASSES: readonly ClassTemplate[] = [
   GUARDIAN_CLASS,
   DISRUPTOR_CLASS,
   LONGBOW_CLASS,
-  WASP_CLASS,
   HIVE_CLASS,
   POINT_DEFENCE_TOWER_CLASS,
   RAIL_TOWER_CLASS,

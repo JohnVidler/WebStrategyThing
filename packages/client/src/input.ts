@@ -164,6 +164,7 @@ export class Input implements ViewState {
   /** Wheel, scroll and pinch events do whatever the player bound that gesture (with the held modifiers) to. */
   private wheel(ev: WheelEvent): void {
     ev.preventDefault();
+    if (this.state.inputLocked) return;
     const kind = this.wheelClass.classify(ev, performance.now());
     // A browser pinch is a wheel event with a Ctrl that the player did not press.
     const mods = kind === 'pinch' ? { ctrlKey: false, shiftKey: ev.shiftKey, altKey: ev.altKey, metaKey: ev.metaKey } : ev;
@@ -325,6 +326,7 @@ export class Input implements ViewState {
 
   private pointerDown(ev: PointerEvent): void {
     if (ev.button === 1) ev.preventDefault(); // no autoscroll
+    if (this.state.inputLocked) return;
     const act = controls.find(`mouse:${ev.button}`, ev, MOUSE_ACTIONS);
     if (act) this.down.set(ev.button, act);
     else this.down.delete(ev.button);
@@ -392,6 +394,7 @@ export class Input implements ViewState {
   }
 
   private pointerUp(ev: PointerEvent): void {
+    if (this.state.inputLocked) return;
     const act = this.down.get(ev.button);
     this.down.delete(ev.button);
     if (act === 'panDrag') {
@@ -455,6 +458,7 @@ export class Input implements ViewState {
   }
 
   private selectClassOnScreen(ev: MouseEvent): void {
+    if (this.state.inputLocked) return;
     if (this.placement || this.aiming) return;
     const target = this.renderer.pick(ev.offsetX, ev.offsetY);
     if (target < 0 || !this.isMine(target) || this.state.isStructure(target)) return;
@@ -673,6 +677,7 @@ export class Input implements ViewState {
   }
 
   private keyDown(ev: KeyboardEvent): void {
+    if (this.state.inputLocked) return; // the pod is still landing
     const el = ev.target as HTMLElement | null;
     if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return;
     if (document.querySelector('#designer-overlay:not([hidden])')) return; // designing, not playing

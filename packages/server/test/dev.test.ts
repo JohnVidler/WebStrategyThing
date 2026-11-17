@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { WebSocket } from 'ws';
 import { parseClientMessage, type DevCommand } from '@wst/engine';
+import { readLevel } from '../src/campaign';
 import { Match } from '../src/match';
 
 class FakeSocket {
@@ -27,7 +28,7 @@ function startMatch(dev: boolean) {
   const match = new Match({ mode: 'solo', mapId: 'small-basin', devTools: dev });
   const socket = new FakeSocket();
   match.join(asSocket(socket));
-  ticks(match, 3);
+  ticks(match, 65);
   const id = socket.messages.find((m) => m.t === 'welcome')!.playerId as number;
   const run = (cmd: DevCommand) => {
     match.receive(asSocket(socket), { t: 'dev', cmd });
@@ -91,7 +92,8 @@ describe('developer commands', () => {
     const spawned = match.sim.unit.dense.filter((e) => match.sim.unit.f.owner[e] === id && match.sim.stats(e).structure && match.sim.blueprintOf(e)?.name === 'Solar Array');
     expect(spawned.length).toBeGreaterThanOrEqual(2);
     expect(entityCount(match, id)).toBeGreaterThan(before);
-    expect(spawned.every((e) => !match.sim.isSite(e))).toBe(true);
+    // The Builder's queued starting base holds a Solar Array site of its own; the two spawned ones are finished.
+    expect(spawned.filter((e) => !match.sim.isSite(e)).length).toBeGreaterThanOrEqual(2);
   });
 
   it('spawn a Spotlight Tower that is lit and lends its owner a beam of sight', () => {
@@ -181,6 +183,20 @@ describe('developer commands', () => {
     expect(match.sim.tick).toBeGreaterThan(tick);
   });
 
+  it('drop a pod for a player: it lands at the tile, unloads units and tells the player', () => {
+    const { match, socket, id, run } = startMatch(true);
+    const hqs = () => match.sim.unit.dense.filter((u) => match.sim.unit.f.owner[u] === id && match.sim.blueprintOf(u)?.name === 'HQ').length;
+    const before = hqs();
+    const classes = match.sim.blueprints.ownedBy(id).length;
+    run({ kind: 'drop', owner: id, x: 40, y: 30 });
+    expect(socket.messages.filter((m) => m.t === 'drop')).toHaveLength(2);
+    expect(match.sim.drops).toHaveLength(1);
+    expect(match.sim.blueprints.ownedBy(id)).toHaveLength(classes); // reuses the player's classes
+    ticks(match, 50);
+    expect(hqs()).toBe(before + 1);
+    expect(match.sim.unit.dense.filter((u) => match.sim.unit.f.owner[u] === id && match.sim.blueprintOf(u)?.name === 'Builder')).toHaveLength(2);
+  });
+
   it('heal and finish sites', () => {
     const { match, id, run } = startMatch(true);
     const e = match.sim.unit.dense.find((u) => match.sim.unit.f.owner[u] === id && !match.sim.stats(u).structure)!;
@@ -216,10 +232,10 @@ describe('developer commands', () => {
     expect(sim.modules.f.ion[tank]).not.toBe(0);
     const hive = mine('Hive');
     run({ kind: 'weapons', action: 'fill', ids: [hive], x: 0, y: 0 });
-    expect(sim.bays.get(hive)!.docked.length).toBeGreaterThan(0);
+    expect(sim.hangar.f.docked[hive]).toBeGreaterThan(0);
     run({ kind: 'weapons', action: 'launch', ids: [hive], x: 0, y: 0 });
     ticks(match, 12);
-    expect(sim.bays.get(hive)!.out.length).toBeGreaterThan(0);
+    expect(sim.hangar.f.out[hive]).toBeGreaterThan(0);
     run({ kind: 'weapons', action: 'recall', ids: [hive], x: 0, y: 0 });
     const bow = mine('Longbow');
     const foe = sim.spawnUnit(sim.blueprints.define(id + 1, 'Dummy', ['chassis.heavy', 'cpu.basic']), sim.pos.f.x[bow] + 8 * 1024, sim.pos.f.y[bow]);
@@ -231,6 +247,25 @@ describe('developer commands', () => {
     run({ kind: 'weapons', action: 'rail', ids: [bow], x: 0, y: 0 });
     ticks(match, 2);
     expect(sim.health.f.hp[foe]).toBeLessThan(hp);
+  });
+
+  it('weapons: marking enemies as spotted lets a mortar fire at a target no one sees', () => {
+    const { match, id, run } = startMatch(true);
+    const sim = match.sim;
+    run({ kind: 'spawn', owner: id, template: 'Mortar Truck', x: 20, y: 20, count: 1 });
+    const mortar = sim.unit.dense.find((u) => sim.unit.f.owner[u] === id && sim.blueprintOf(u)?.name === 'Mortar Truck')!;
+    sim.cargo.f.amount[mortar] = 40;
+    const foe = sim.spawnUnit(sim.blueprints.define(id + 1, 'Dummy2', ['chassis.heavy', 'cpu.basic']), sim.pos.f.x[mortar] + 22 * 1024, sim.pos.f.y[mortar]);
+    sim.health.f.hp[foe] = 1_000_000;
+    sim.weapon.f.target[mortar] = sim.world.handle(foe);
+    ticks(match, 8);
+    const before = sim.health.f.hp[foe];
+    run({ kind: 'weapons', action: 'spot', ids: [mortar], x: 0, y: 0 });
+    for (let i = 0; i < 60 && sim.health.f.hp[foe] >= before; i++) {
+      sim.weapon.f.target[mortar] = sim.world.handle(foe);
+      ticks(match, 1);
+    }
+    expect(sim.health.f.hp[foe]).toBeLessThan(before);
   });
 
   it('paint terrain: liquid and rock, sent to clients as a patch, skipping buildings, and applied by a late joiner', () => {
@@ -302,5 +337,112 @@ describe('developer commands', () => {
     ];
     for (const raw of bad) expect(parseClientMessage(raw)).toBeNull();
     expect(parseClientMessage({ t: 'dev', cmd: { kind: 'fog', on: true } })).toEqual({ t: 'dev', cmd: { kind: 'fog', on: true } });
+  });
+});
+
+describe('mission developer commands (campaign levels)', () => {
+  const rows = Array.from({ length: 48 }, () => '0'.repeat(48));
+  const levelDoc = (victory: string) => ({
+    format: 'wst-level',
+    version: 2,
+    seed: 3,
+    meta: { name: 'Mission', briefing: { title: 'Mission', story: ['Go.'] } },
+    terrain: { rows },
+    factions: [
+      { slot: 1, name: 'You', kind: 'player', start: { type: 'drop', x: 6, y: 6 } },
+      { slot: 2, name: 'Raiders', kind: 'scripted', start: { type: 'none' } },
+    ],
+    objects: [{ type: 'unit', owner: 2, class: 'Laser Turret', x: 34, y: 33, hp: 100, energy: 100, name: 'Gate' }],
+    victory: { type: victory },
+    triggers: {
+      script: 'let beats = 0;\non(Start, () => {\n  objective(O_FIRST, SHOWN);\n});\non(Every, { ticks: 10 }, () => {\n  beats = beats + 1;\n});\non(Timer, () => {\n  objective(O_FIRST, DONE);\n  win();\n});',
+      triggers: [{ name: 'begin' }, { name: 'beat' }, { name: 'finish', enabled: false }],
+      objectives: [{ key: 'first', text: 'Do the first thing', state: 'hidden' }],
+    },
+  });
+  function mission(victory: string, dev = true) {
+    const parsed = readLevel('c', 'one', levelDoc(victory))!;
+    const match = new Match({ mode: 'campaign', level: parsed.level, devTools: dev });
+    const socket = new FakeSocket();
+    match.join(asSocket(socket));
+    ticks(match, 65);
+    const run = (cmd: DevCommand) => {
+      match.receive(asSocket(socket), { t: 'dev', cmd });
+      ticks(match, 1);
+    };
+    const last = (t: string) => socket.messages.filter((m) => m.t === t).at(-1);
+    return { match, socket, run, last };
+  }
+
+  it('run the script, tell the player the objectives, and end the match by win() under the script preset', () => {
+    const { match, socket, run, last } = mission('script');
+    expect(last('missionState')).toMatchObject({ objectives: [{ key: 'first', text: 'Do the first thing', state: 'shown' }] });
+    expect(socket.messages.some((m) => m.t === 'matchOver')).toBe(false);
+    run({ kind: 'missionFire', trigger: 'finish' });
+    ticks(match, 6);
+    expect(last('missionState')).toMatchObject({ objectives: [{ state: 'done' }] });
+    expect(last('matchOver')).toMatchObject({ winner: 1 });
+    expect(last('devNote')).toMatchObject({ ok: true });
+  });
+
+  it('the script preset ignores elimination, and another preset still ends by win()', () => {
+    const scripted = mission('script');
+    scripted.run({ kind: 'clear', owner: 2 });
+    ticks(scripted.match, 20);
+    expect(scripted.last('matchOver')).toBeUndefined();
+    const other = mission('eliminate');
+    other.run({ kind: 'missionFire', trigger: 'finish' });
+    ticks(other.match, 6);
+    expect(other.last('matchOver')).toMatchObject({ winner: 1 });
+  });
+
+  it('set an objective, switch immunity, and say so when there is nothing to act on', () => {
+    const { match, run, last } = mission('script');
+    run({ kind: 'missionObjective', key: 'first', state: 'failed' });
+    expect(last('missionState')).toMatchObject({ objectives: [{ state: 'failed' }] });
+    run({ kind: 'missionObjective', key: 'nope', state: 'done' });
+    expect(last('devNote')).toMatchObject({ ok: false });
+    run({ kind: 'missionImmune', slot: 2, on: true });
+    expect(match.sim.immune[2]).toBe(1);
+    run({ kind: 'missionImmune', slot: -1, on: false });
+    expect(match.sim.immune[2]).toBe(0);
+    run({ kind: 'missionImmune', slot: 5, on: true });
+    expect(last('devNote')).toMatchObject({ ok: false });
+    run({ kind: 'missionFire', trigger: 'nothere' });
+    expect(last('devNote')).toMatchObject({ ok: false });
+  });
+
+  it('are refused without dev tools and in a match with no mission', () => {
+    const off = mission('script', false);
+    off.run({ kind: 'missionFire', trigger: 'finish' });
+    expect(off.last('devNote')).toMatchObject({ ok: false });
+    const { run, last } = startMatch(true);
+    run({ kind: 'missionFire', trigger: 'finish' });
+    expect(last('devNote')).toMatchObject({ ok: false });
+  });
+
+  it('tell a joining player the objectives, and the trigger names only when the server allows dev tools', () => {
+    const first = (dev: boolean) => {
+      const parsed = readLevel('c', 'one', levelDoc('script'))!;
+      const match = new Match({ mode: 'campaign', level: parsed.level, devTools: dev });
+      const socket = new FakeSocket();
+      match.join(asSocket(socket));
+      return socket.messages.find((m) => m.t === 'missionState');
+    };
+    expect(first(true)).toEqual({ t: 'missionState', objectives: [{ key: 'first', text: 'Do the first thing', state: 'hidden' }], triggers: ['begin', 'beat', 'finish'] });
+    expect(first(false)).toEqual({ t: 'missionState', objectives: [{ key: 'first', text: 'Do the first thing', state: 'hidden' }] });
+  });
+
+  it('are validated before they reach the match', () => {
+    for (const cmd of [
+      { kind: 'missionFire', trigger: '' },
+      { kind: 'missionFire', trigger: 'x'.repeat(33) },
+      { kind: 'missionFire', trigger: 5 },
+      { kind: 'missionObjective', key: 'a', state: 'maybe' },
+      { kind: 'missionObjective', key: '', state: 'done' },
+      { kind: 'missionImmune', slot: 9, on: true },
+      { kind: 'missionImmune', slot: 1, on: 'yes' },
+    ]) expect(parseClientMessage({ t: 'dev', cmd })).toBeNull();
+    expect(parseClientMessage({ t: 'dev', cmd: { kind: 'missionImmune', slot: -1, on: true } })).not.toBeNull();
   });
 });

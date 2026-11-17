@@ -1,0 +1,96 @@
+/* The level editor (dev builds only). Loaded with the editor's own code, so a production bundle never contains it. Tokens come from style.css's :root. */
+#level-editor { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; background: var(--bg); color: var(--text); font-size: 13px; }
+#level-editor[hidden] { display: none; }
+#level-editor button, #level-editor select, #level-editor input, #level-editor textarea { font: inherit; color: inherit; }
+#level-editor button { background: #1f2630; border: 1px solid var(--line); border-radius: 5px; padding: 4px 10px; cursor: pointer; }
+#level-editor button:hover:not(:disabled) { border-color: var(--accent); }
+#level-editor button:disabled { opacity: 0.45; cursor: default; }
+#level-editor button.primary, #level-editor button[aria-pressed='true'] { border-color: var(--accent); background: rgb(78 161 255 / 0.18); }
+#level-editor input, #level-editor select, #level-editor textarea { background: #11161d; border: 1px solid var(--line); border-radius: 4px; padding: 3px 6px; }
+#level-editor input[type='range'] { padding: 0; }
+#level-editor textarea { width: 100%; resize: vertical; line-height: 1.4; }
+#level-editor h3 { margin: 0 0 6px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+#level-editor .muted { color: var(--muted); }
+
+#level-editor .le-top { flex: none; display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px; padding: 6px 10px; background: rgb(22 27 34 / 0.85); backdrop-filter: blur(4px); border-bottom: 1px solid var(--line); }
+.le-top .le-name { width: 220px; font-weight: 600; }
+.le-top .le-spacer { flex: 1; }
+.le-top .le-dirty { color: var(--bad); }
+.le-tabs { display: flex; gap: 2px; }
+.le-tabs button { border-color: transparent !important; background: transparent !important; color: var(--muted); }
+.le-tabs button[aria-selected='true'] { color: var(--text); border-bottom: 2px solid var(--accent) !important; border-radius: 0; }
+.le-tabs button.le-soon { opacity: 0.7; }
+
+.le-body { position: relative; flex: 1; min-height: 0; display: grid; grid-template-columns: 236px minmax(0, 1fr) 272px; }
+.le-side { overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 14px; background: rgb(22 27 34 / 0.78); backdrop-filter: blur(4px); }
+.le-side.left { border-right: 1px solid var(--line); }
+.le-side.right { border-left: 1px solid var(--line); }
+.le-section { display: flex; flex-direction: column; gap: 6px; }
+.le-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.le-row > label { display: flex; align-items: center; gap: 4px; }
+.le-row input[type='number'] { width: 64px; }
+.le-tools button { flex: 1 1 40%; }
+.le-swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 4px; }
+.le-swatch { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 2px !important; font-size: 10px; line-height: 1.1; }
+.le-swatch i { display: block; width: 100%; height: 22px; border-radius: 3px; border: 1px solid rgb(255 255 255 / 0.15); }
+.le-swatch[aria-pressed='true'] { outline: 2px solid var(--accent); }
+.le-empty { font-size: 11px; color: var(--muted); font-style: italic; }
+.le-owners { padding: 6px 8px; border: 1px dashed var(--line); border-radius: 5px; font-size: 11px; color: var(--muted); }
+.le-anchors { display: grid; grid-template-columns: repeat(3, 26px); gap: 2px; }
+.le-anchors button { padding: 2px 0 !important; height: 22px; }
+
+.le-map { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: #05070a; touch-action: none; }
+.le-map > canvas { position: absolute; inset: 0; }
+/* A canvas is a replaced element: without an explicit size, `inset: 0` leaves it at its backing-store size (CSS size x devicePixelRatio), which draws the overlay scaled away from the top-left corner on any display that is not at 100%. */
+.le-map > canvas.le-overlay { pointer-events: none; z-index: 2; width: 100%; height: 100%; }
+.le-map.panning { cursor: grabbing; }
+.le-map.space { cursor: grab; }
+.le-status { position: absolute; left: 8px; bottom: 6px; z-index: 3; padding: 2px 8px; border-radius: 4px; background: rgb(14 17 22 / 0.8); font-size: 11px; color: var(--muted); pointer-events: none; }
+
+.le-problems { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.le-problems li { padding: 4px 6px; border-left: 3px solid #d9a52a; background: rgb(255 255 255 / 0.04); font-size: 12px; }
+.le-problems li.error { border-left-color: var(--bad); }
+.le-problems li.ok { border-left-color: var(--good); }
+.le-problems li[data-x] { cursor: pointer; }
+
+.le-page { position: absolute; inset: 0; z-index: 5; overflow-y: auto; background: var(--bg); padding: 18px 20px; }
+.le-page[hidden] { display: none; }
+.le-page > .le-panel { width: min(760px, 100%); margin: 0 auto; padding: 16px 18px; border: 1px solid var(--line); border-radius: 8px; background: rgb(22 27 34 / 0.8); display: flex; flex-direction: column; gap: 10px; }
+.le-page label.block { display: flex; flex-direction: column; gap: 3px; }
+
+.le-notice { position: absolute; left: 50%; top: 56px; transform: translateX(-50%); z-index: 20; max-width: min(640px, 90%); padding: 8px 14px; border-radius: 6px; border: 1px solid var(--line); background: rgb(22 27 34 / 0.96); box-shadow: 0 8px 30px rgb(0 0 0 / 0.5); white-space: pre-line; }
+.le-notice.bad { border-color: var(--bad); }
+.le-notice.good { border-color: var(--good); }
+.le-modal { position: absolute; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; background: rgb(0 0 0 / 0.55); backdrop-filter: blur(3px); }
+.le-modal > div { width: min(420px, 92%); padding: 16px 18px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); display: flex; flex-direction: column; gap: 10px; }
+.le-top .le-where { color: var(--muted); font-size: 11px; font-family: monospace; }
+.le-modal .le-hint { margin: 0; font-size: 11px; color: var(--muted); }
+.le-modal .le-badtext { margin: 0; color: var(--bad); }
+.le-modal h4 { margin: 8px 0 2px; font-size: 12px; }
+.le-modal h4 small, .le-modal .le-wide small { color: var(--muted); font-weight: 400; }
+.le-modal .le-list { max-height: 50vh; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+.le-modal .le-wide { text-align: left; }
+
+/* Story editor: a transparent textarea over a highlighted copy of its text (same font, padding and wrapping). */
+.le-rich { position: relative; }
+.le-rich-hl, .le-rich-in { margin: 0; padding: 8px; border: 1px solid var(--line); border-radius: 6px; box-sizing: border-box; width: 100%; font: 14px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: break-word; letter-spacing: normal; tab-size: 4; }
+.le-rich-hl { position: absolute; inset: 0; overflow: hidden; pointer-events: none; color: var(--text); background: rgb(0 0 0 / 0.25); border-color: transparent; }
+.le-rich-in { position: relative; display: block; min-height: 9em; resize: none; overflow: hidden; background: transparent; color: transparent; caret-color: var(--text); }
+.le-rich-in::selection { background: rgb(88 166 255 / 0.4); }
+.le-hl-wait { color: #79c0ff; }
+.le-hl-play { color: #7ee787; }
+.le-hl-warn { color: #e3b341; text-decoration: underline dotted; }
+.le-hl-bad { color: #ff7b72; text-decoration: underline wavy; }
+.le-hl-lit { color: var(--muted); }
+.le-caret { display: inline-block; width: 0; }
+.le-ac { position: absolute; z-index: 10; margin: 0; padding: 2px; list-style: none; min-width: 160px; max-width: 320px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); box-shadow: 0 8px 24px rgb(0 0 0 / 0.5); font: 13px ui-monospace, Consolas, monospace; }
+.le-ac[hidden] { display: none; }
+.le-ac li { padding: 3px 8px; border-radius: 4px; cursor: pointer; }
+.le-ac li[aria-selected="true"] { background: rgb(88 166 255 / 0.25); }
+
+/* Briefing preview: a fixed-size box; the text scrolls inside it as it types in. */
+.le-modal > .le-brief-modal { width: min(640px, 92%); height: min(520px, 80%); box-sizing: border-box; }
+.le-brief-modal h4 { margin: 0; font-size: 15px; }
+.le-brief-scroll { flex: 1 1 0; min-height: 0; overflow-y: auto; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: rgb(0 0 0 / 0.25); }
+.le-brief-text { min-height: 3em; cursor: pointer; }
+.le-brief-modal .le-row { justify-content: flex-end; }

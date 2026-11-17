@@ -1,4 +1,4 @@
-import { deriveStats, NEW_CLASS_TEXT, type BlueprintStats } from '@wst/engine';
+import { deriveStats, isDroneDesign, NEW_CLASS_TEXT, type BlueprintStats } from '@wst/engine';
 import type { Draft } from '../flow/FlowDocument';
 import { placeMusic } from '../music';
 import type { ClientState } from '../state';
@@ -297,6 +297,10 @@ export class Designer implements DesignerModel {
     }
     const editable = this.editable;
     const bp = this.state.blueprints.get(this.selected);
+    // A drone design has no CPU and no program: its Code tab is hidden.
+    const drone = isDroneDesign(parts);
+    for (const btn of this.tabButtons) if (btn.dataset.tab === 'code') btn.hidden = drone;
+    if (drone && this.tab === 'code') this.setTab('design');
     this.createBtn.hidden = !editable;
     this.uploadBtn.hidden = editable;
     this.copyBtn.hidden = editable;

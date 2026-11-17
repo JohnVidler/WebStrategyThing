@@ -334,6 +334,8 @@ export interface LiquidSpec {
   readonly rivers?: number;
   readonly bridges?: number;
   readonly free?: boolean;
+  /** Multiplies the radii of lakes, lava pools and chasms (default 1; no random numbers drawn, so the layout of other settings is unchanged). */
+  readonly size?: number;
 }
 
 /** `citadel` walls off the centre of the map behind a ring with a gate on each side. */
@@ -454,6 +456,7 @@ export function generateTerrain(
         let rx = rxBase + rng.int(rxSpread);
         let ry = ryBase + rng.int(rySpread);
         if (k === 3 && n % 2) [rx, ry] = [ry, rx]; // chasms run both ways
+        if (liquids.size) (rx = Math.round(rx * liquids.size)), (ry = Math.round(ry * liquids.size));
         for (let y = cy - ry; y <= cy + ry; y++) {
           for (let x = cx - rx; x <= cx + rx; x++) {
             if (x < 0 || y < 0 || x >= bw || y >= bh) continue;

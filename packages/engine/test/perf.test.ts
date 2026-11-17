@@ -3,6 +3,12 @@ import {
   CORNERS,
   createMatch,
   findPath,
+  createLevelMatch,
+  LEVEL_FORMAT,
+  LEVEL_VERSION,
+  MissionDirector,
+  writeMissionScript,
+  type LevelDoc,
   HARVESTER_CLASS,
   SCOUT_CLASS,
   searchWork,
@@ -145,9 +151,9 @@ on(Damaged, (amount, attacker) => {
 
   // Liquids make some steps dearer (a ford costs more than dry ground), so the search explores more near water. Measured 2026-10-30
   // (corner to corner, seed 3): Twin Rivers 2716 cells and 1.2 ms against 2527 and 0.9 ms for a dry map of the same size; the
-  // budgets are about 3x and 5x that. The work count is deterministic, so it also catches a search that quietly got dearer.
+  // budgets are about 3x and 5x that. The 2026-11-16 maps (seed 3): Mirrormere 871, Cauldron 5797, Faultline 1004, Sinkhole 3044, Broadwater 5118 cells (big liquid bodies, `size`; other seeds up to 5300 for Windswept, 4600 for Faultline). The work count is deterministic, so it also catches a search that quietly got dearer.
   it('plans paths across a river and round lakes about as cheaply as on dry ground', () => {
-    for (const [id, workBudget] of [['twin-rivers', 8000], ['lakeland', 3000], ['cinder-fields', 6500], ['the-rift', 6000]] as const) {
+    for (const [id, workBudget] of [['twin-rivers', 8000], ['mirrormere', 3000], ['cauldron', 12000], ['faultline', 6000], ['sinkhole', 9000], ['broadwater', 15000]] as const) {
       const sim = createMatch(3, id);
       const t = sim.terrain;
       const [sx, sy] = t.nearestWalkable(4, 4, 30)!;
@@ -203,5 +209,59 @@ on(Damaged, (amount, attacker) => {
       return performance.now() - start;
     };
     expect(time(gx, gy) / Math.max(0.05, time(ox, oy))).toBeLessThan(10);
+  }, 60_000);
+
+  // The mission director (2026-11-16): 16 watched regions (32 Entered/Left triggers), 200 units sent walking about in and out
+  // of them, an Every trigger that counts and a Held trigger. Only the director's own step is timed, not the world step.
+  it('steps a mission with 16 watched regions and 200 units cheaply', () => {
+    const rows = Array.from({ length: 96 }, () => '0'.repeat(96));
+    const regions = Array.from({ length: 16 }, (_, i) => ({ name: `Zone${i}`, x: 10 + (i % 4) * 9, y: 10 + Math.floor(i / 4) * 9, w: 8, h: 8 }));
+    const objects: LevelDoc['objects'] = [];
+    for (let i = 0; i < 200; i++) objects.push({ type: 'unit', owner: 1 + (i % 2), class: 'Scout', x: 10 + (i % 40), y: 10 + Math.floor(i / 40) * 7, hp: 100, energy: 100 });
+    const handlers = regions.map((_, i) => `on(Entered, { region: R_ZONE${i} }, () => { entered = entered + 1; });\non(Left, { region: R_ZONE${i} }, () => { left = left + 1; });`);
+    const script = `let entered = 0;\nlet left = 0;\nlet seen = 0;\n${handlers.join('\n')}\non(Every, { ticks: 10 }, () => { seen = count(F_ONE, C_SCOUT, R_ZONE5) + count(ANY, ANY, ANY); });\non(Held, { faction: F_ONE, what: UNITS, atLeast: 50 }, () => { seen = 1; });\n`;
+    const doc: LevelDoc = {
+      format: LEVEL_FORMAT,
+      version: LEVEL_VERSION,
+      seed: 5,
+      meta: { name: 'Perf', briefing: { title: 'Perf', story: [], objectives: [], tips: [] } },
+      terrain: { width: 96, height: 96, rows },
+      features: [],
+      factions: [
+        { slot: 1, name: 'One', colour: 0x4ea1ff, kind: 'player', team: 1, matter: 0, start: { type: 'none' } },
+        { slot: 2, name: 'Two', colour: 0xff6b5b, kind: 'scripted', team: 1, matter: 0, start: { type: 'none' } },
+      ],
+      objects,
+      regions,
+      markers: [],
+      paths: [],
+      classes: [],
+      fog: false,
+      victory: { type: 'script' },
+      defeat: { type: 'script' },
+      triggers: writeMissionScript({ script, triggers: Array.from({ length: 34 }, (_, i) => ({ name: `t${i}`, enabled: true, once: false })), objectives: [] }),
+      strings: {},
+    };
+    const build = createLevelMatch(doc);
+    const d = new MissionDirector(doc, build);
+    expect(d.problems).toEqual([]);
+    const sim = build.sim;
+    const crowd = sim.unit.dense.filter((e) => sim.tasks[e] !== undefined && !sim.stats(e).structure);
+    expect(crowd.length).toBeGreaterThan(150);
+    const times: number[] = [];
+    for (let t = 0; t < 300; t++) {
+      // Keep the crowd (two allied factions, so nobody fights) moving across region borders so that events really fire.
+      if (t % 20 === 0) crowd.forEach((e, i) => sim.issueCommand(sim.unit.f.owner[e], e, 1, 8 + ((i * 7 + t) % 50), 8 + ((i * 3 + t / 2) % 50), -1, false));
+      sim.step();
+      const start = performance.now();
+      d.step();
+      times.push(performance.now() - start);
+      sim.commit();
+    }
+    expect(d.faulted).toEqual([]);
+    expect(d.fs!.mem[d.program!.varNames.indexOf('entered')]).toBeGreaterThan(20); // the crowd really crossed region borders
+    // Today (2026-11-16, desktop): mean ~0.06 ms, p95 ~0.16 ms, max under 1 ms. Budgets are about 8x and 10x.
+    expect(mean(times)).toBeLessThan(0.5 * SLACK);
+    expect(quantile(times, 0.95)).toBeLessThan(1.5 * SLACK);
   }, 60_000);
 });

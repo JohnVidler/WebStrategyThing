@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { mapById, parseClientMessage, parseBotLevel, parseGameMode, parseScenario } from '@wst/engine';
@@ -6,6 +7,7 @@ import { Match } from './match';
 import { traffic } from './traffic';
 import { campaignLevel, campaignMap, refreshCampaigns } from './campaign';
 import { devToolsEnabled } from './devTools';
+import { handleDevLevels } from './devLevels';
 import { loadTracks, sendTrack } from './music';
 import { loadSounds, sendSound } from './sound';
 
@@ -47,6 +49,12 @@ function limit(name: string, fallback: number): number {
 const MAX_SOCKETS_PER_ADDRESS = limit('WST_MAX_SOCKETS_PER_ADDRESS', 30);
 const MAX_ROOMS_PER_ADDRESS = limit('WST_MAX_ROOMS_PER_ADDRESS', 5);
 const MAX_PAYLOAD = 1024 * 1024;
+/** A create-room request is a few fields and at most three bots. */
+const MAX_ROOM_REQUEST = 4096;
+/** Per client address, room creations and room lookups share one allowance (a burst that refills steadily). */
+const ROOM_REQUEST_BURST = 20;
+const ROOM_REQUESTS_PER_SECOND = 2;
+const MAX_TRACKED_ADDRESSES = 2000;
 
 /** The path and query of a request target, or undefined when it is not a plain absolute path (`//`, `*`, garbage). Never throws. */
 export function parseTarget(raw: string | undefined): URL | undefined {
@@ -187,13 +195,23 @@ const http = createServer((req, res) => {
     res.end(JSON.stringify(list));
     return;
   }
+  if (path.startsWith(`${ROOMS_PATH}/`) && (req.method === 'GET' || req.method === 'HEAD')) {
+    describeRoom(req, res, path.slice(ROOMS_PATH.length + 1));
+    return;
+  }
+  if (req.method === 'POST' && path === ROOMS_PATH) {
+    createRoom(req, res);
+    return;
+  }
+  // Dev-only level editor endpoints: false (a plain 404 below) unless dev tools are on.
+  if (handleDevLevels(req, res, path, API_ROOT, clientAddress(req))) return;
   res.writeHead(404).end();
 });
 const wss = new WebSocketServer({ server: http, maxPayload: MAX_PAYLOAD });
 // Without a listener an 'error' on the server (or on any socket) is an uncaught exception that ends every match.
 wss.on('error', (err) => console.error('websocket server error:', err));
 
-// Each room is its own match, created on first use: connect with ws://host:port/?room=name.
+// Each room is its own match, made by POST /api/v1/rooms; connect with ws://host:port/api/v1/ws?room=id.
 // FOG=off sends everything to everyone (handy for debugging).
 interface Room {
   match: Match;
@@ -202,43 +220,111 @@ interface Room {
   creator: string;
   /** What the room is called on screen: whatever its creator typed (empty: show the id). */
   title: string;
+  /** For a campaign room: which level it plays, so the client can offer Retry and Next mission. */
+  campaign?: { id: string; level: string; index: number };
 }
 const rooms = new Map<string, Room>();
 /** Open sockets per client address. */
 const socketsByAddress = new Map<string, number>();
 
-/** The opponents a client asked for when it opened a room: a JSON list of { n: name, l: level }, at most three (a base each), anything else dropped. */
-function parseBotList(raw: string | undefined): { name: string; level: number }[] | undefined {
-  if (!raw || raw.length > 400) return undefined;
-  try {
-    const list: unknown = JSON.parse(raw);
-    if (!Array.isArray(list)) return undefined;
-    return list.slice(0, 3).flatMap((item: { n?: unknown; l?: unknown }) =>
-      item && typeof item === 'object' ? [{ name: typeof item.n === 'string' ? item.n : '', level: parseBotLevel(item.l) }] : [],
-    );
-  } catch {
-    return undefined;
-  }
+/** The opponents a client asked for when it opened a room: a list of { n: name, l: level }, at most three (a base each), anything else dropped. */
+function parseBotList(list: unknown): { name: string; level: number }[] | undefined {
+  if (!Array.isArray(list)) return undefined;
+  return list.slice(0, 3).flatMap((item: { n?: unknown; l?: unknown }) =>
+    item && typeof item === 'object' ? [{ name: typeof item.n === 'string' ? item.n.slice(0, 40) : '', level: parseBotLevel(item.l) }] : [],
+  );
 }
 
-function roomFor(address: string, name: string, title: string, mapId?: string, mode?: string, campaign?: string, levelId?: string, scenario?: string, bots?: string, difficulty?: string): Room | undefined {
-  let room = rooms.get(name);
-  if (!room) {
-    if (rooms.size >= MAX_ROOMS) return undefined;
-    let opened = 0;
-    for (const r of rooms.values()) if (r.creator === address) opened++;
-    if (opened >= MAX_ROOMS_PER_ADDRESS) return undefined;
-    const parsed = parseGameMode(mode);
-    // A campaign room needs a level that exists; the client's saved progress is trusted (it is a single-player game).
-    const level = parsed === 'campaign' ? campaignLevel(campaign ?? '', levelId ?? '') : campaignMap(mapId ?? '');
-    if (parsed === 'campaign' && !level) return undefined;
-    room = { match: new Match({ fog: process.env.FOG !== 'off', mapId: mapById(mapId).id, mode: parsed, scenario: parseScenario(scenario), bots: parseBotList(bots), difficulty: parseBotLevel(Number(difficulty)), level, devTools: devToolsEnabled() }), emptySince: undefined, creator: address, title };
-    room.match.start();
-    rooms.set(name, room);
-    events.opened++;
-    console.log(`room "${name}" opened`);
+const text = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
+
+/** Replies with JSON (`HEAD` gets the headers only). */
+function reply(res: ServerResponse, status: number, body: unknown, head = false): void {
+  if (res.headersSent) return;
+  res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+  res.end(head ? undefined : JSON.stringify(body));
+}
+
+/** Room creations and lookups per client address; the table is dropped when it grows too large. */
+const roomRequests = new Map<string, Allowance>();
+function roomRequestAllowed(address: string): boolean {
+  let allowance = roomRequests.get(address);
+  if (!allowance) {
+    if (roomRequests.size >= MAX_TRACKED_ADDRESSES) roomRequests.clear();
+    roomRequests.set(address, (allowance = new Allowance(ROOM_REQUEST_BURST, ROOM_REQUESTS_PER_SECOND)));
   }
-  return room;
+  return allowance.take(1);
+}
+
+/** Opens a room from a create request (the only way a room comes to exist); the id is chosen here, never by the client. */
+function openRoom(address: string, spec: Record<string, unknown>): { id: string; room: Room } | { status: number; error: string } {
+  if (rooms.size >= MAX_ROOMS) return { status: 503, error: 'The server is full' };
+  let opened = 0;
+  for (const r of rooms.values()) if (r.creator === address) opened++;
+  if (opened >= MAX_ROOMS_PER_ADDRESS) return { status: 429, error: 'Too many rooms open' };
+  const mode = parseGameMode(text(spec.mode));
+  const mapId = text(spec.mapId);
+  const campaignId = text(spec.campaign) ?? '';
+  const levelId = text(spec.level) ?? '';
+  // A campaign room needs a level that exists; the client's saved progress is trusted (it is a single-player game).
+  const level = mode === 'campaign' ? campaignLevel(campaignId, levelId) : campaignMap(mapId ?? '');
+  if (mode === 'campaign' && !level) return { status: 404, error: 'No such campaign level' };
+  const prefix = mode === 'campaign' ? 'campaign' : mode === 'solo' ? 'solo' : 'room';
+  let id: string;
+  do id = `${prefix}-${randomBytes(6).toString('hex')}`;
+  while (rooms.has(id));
+  const index = Number(spec.index);
+  const room: Room = {
+    match: new Match({ fog: process.env.FOG !== 'off', mapId: mapById(mapId).id, mode, scenario: parseScenario(text(spec.scenario)), bots: parseBotList(spec.bots), difficulty: parseBotLevel(Number(spec.difficulty)), level, devTools: devToolsEnabled() }),
+    emptySince: undefined,
+    creator: address,
+    title: cleanTitle(text(spec.title) ?? null),
+    campaign: mode === 'campaign' ? { id: campaignId, level: levelId, index: Number.isInteger(index) && index >= 0 && index < 1000 ? index : 0 } : undefined,
+  };
+  room.match.start();
+  rooms.set(id, room);
+  events.opened++;
+  console.log(`room "${id}" opened`);
+  return { id, room };
+}
+
+/** `POST /api/v1/rooms` with a small JSON body of settings: answers `{ room }`, the id to connect to. */
+function createRoom(req: IncomingMessage, res: ServerResponse): void {
+  if (!roomRequestAllowed(clientAddress(req))) return reply(res, 429, { error: 'Too many requests' });
+  // A JSON content type cannot be sent by a plain cross-site form, and the browser's preflight for it is never answered.
+  if (!/^application\/json\b/i.test(req.headers['content-type'] ?? '')) return reply(res, 415, { error: 'Send JSON' });
+  const chunks: Buffer[] = [];
+  let size = 0;
+  req.on('data', (chunk: Buffer) => {
+    size += chunk.length;
+    if (size > MAX_ROOM_REQUEST) {
+      reply(res, 413, { error: 'Request too large' });
+      req.destroy();
+    } else chunks.push(chunk);
+  });
+  req.on('error', () => {});
+  req.on('end', () => {
+    if (res.headersSent) return;
+    let spec: unknown;
+    try {
+      spec = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    } catch {
+      return reply(res, 400, { error: 'Not JSON' });
+    }
+    if (!spec || typeof spec !== 'object' || Array.isArray(spec)) return reply(res, 400, { error: 'Expected an object' });
+    const opened = openRoom(clientAddress(req), spec as Record<string, unknown>);
+    if ('error' in opened) return reply(res, opened.status, { error: opened.error });
+    reply(res, 201, { room: opened.id });
+  });
+}
+
+/** `GET /api/v1/rooms/<id>`: what a joiner needs to know about one room (private rooms included, ids being unguessable). 404 when there is no such room. */
+function describeRoom(req: IncomingMessage, res: ServerResponse, id: string): void {
+  const head = req.method === 'HEAD';
+  if (!roomRequestAllowed(clientAddress(req))) return reply(res, 429, { error: 'Too many requests' }, head);
+  const room = NAME.test(id) ? rooms.get(id) : undefined;
+  if (!room) return reply(res, 404, { error: 'Room not found' }, head);
+  const { match, title, campaign } = room;
+  reply(res, 200, { name: id, title: title || id, mapId: match.map.id, mapName: match.map.name, mode: match.mode, scenario: match.scenario, campaign }, head);
 }
 
 setInterval(() => {
@@ -336,10 +422,9 @@ function accept(socket: WebSocket, request: IncomingMessage): void {
   }
   const allowed = admit(socket, address);
   if (!allowed) return;
-  const mapId = url.searchParams.get('map') ?? undefined;
-  const mode = url.searchParams.get('mode') ?? undefined;
   const token = url.searchParams.get('token') ?? undefined;
-  const room = roomName && NAME.test(roomName) ? roomFor(address, roomName, cleanTitle(url.searchParams.get('title')), mapId, mode, url.searchParams.get('campaign') ?? undefined, url.searchParams.get('level') ?? undefined, url.searchParams.get('scenario') ?? undefined, url.searchParams.get('bots') ?? undefined, url.searchParams.get('difficulty') ?? undefined) : undefined;
+  // A socket only joins a room that exists: rooms are made by POST /api/v1/rooms.
+  const room = roomName && NAME.test(roomName) ? rooms.get(roomName) : undefined;
   if (!room) {
     socket.close(1013, 'No such room');
     return;

@@ -26,6 +26,10 @@ function raw(request: string): Promise<string> {
 }
 
 const get = (path: string) => fetch(`http://127.0.0.1:${server.port}${path}`);
+const post = (body: unknown, headers: Record<string, string> = { 'content-type': 'application/json' }) =>
+  fetch(`http://127.0.0.1:${server.port}/api/v1/rooms`, { method: 'POST', headers, body: typeof body === 'string' ? body : JSON.stringify(body) });
+/** Opens a room through the API and returns its id. */
+const open = async (spec: object = { mode: 'solo' }) => ((await (await post(spec)).json()) as { room: string }).room;
 
 /** Opens a socket and resolves with how it ended. */
 function closing(path: string, act?: (ws: WebSocket) => void): Promise<{ code: number; reason: string }> {
@@ -52,6 +56,37 @@ describe('request targets', () => {
   });
 });
 
+describe('opening rooms', () => {
+  it('opens a room with a server-chosen id, and describes it to a joiner', async () => {
+    const res = await post({ title: '  Evening\ngame  ', mapId: 'crossroads', mode: 'coop', scenario: 'horde', id: 'chosen', bogus: 1 });
+    expect(res.status).toBe(201);
+    const { room } = (await res.json()) as { room: string };
+    expect(room).toMatch(/^room-[0-9a-f]{12}$/);
+    const info = (await (await get(`/api/v1/rooms/${room}`)).json()) as { name: string; title: string; mode: string; mapId: string };
+    expect(info).toMatchObject({ name: room, title: 'Evening game', mode: 'coop' });
+    expect(typeof info.mapId).toBe('string');
+    // Solo rooms are private (not listed) but can still be looked up by id.
+    const solo = await open({ mode: 'solo', title: 'x' });
+    expect(solo).toMatch(/^solo-/);
+    expect(((await (await get('/api/v1/rooms')).json()) as { name: string }[]).some((r) => r.name === solo)).toBe(false);
+    expect((await get(`/api/v1/rooms/${solo}`)).status).toBe(200);
+  });
+
+  it('refuses a campaign room for a level that does not exist, and a room that is not there', async () => {
+    const res = await post({ mode: 'campaign', campaign: 'nope', level: 'nope' });
+    expect(res.status).toBe(404);
+    expect((await get('/api/v1/rooms/not%20valid')).status).toBe(404);
+  });
+
+  it('refuses requests that are not small JSON objects', async () => {
+    expect((await post('x', { 'content-type': 'text/plain' })).status).toBe(415);
+    expect((await post('{nope')).status).toBe(400);
+    expect((await post('[1]')).status).toBe(400);
+    expect((await post({ title: 'x'.repeat(10_000) })).status).toBe(413);
+    expect((await get('/api/v1/rooms')).status).toBe(200);
+  });
+});
+
 describe('a real server', () => {
   it('answers a bad request target with 400 and keeps serving', async () => {
     expect(await raw('GET // HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n')).toMatch(/^HTTP\/1\.1 400/);
@@ -69,18 +104,23 @@ describe('a real server', () => {
   it('closes an unknown endpoint and an unknown room, and keeps serving', async () => {
     expect((await closing('/elsewhere')).code).toBe(1008);
     expect((await closing('/api/v1/ws?room=bad%20name')).code).toBe(1013);
+    // A well-formed name is still refused unless a create request made the room: connecting never opens one.
+    expect(await closing('/api/v1/ws?room=never-made&mode=versus')).toEqual({ code: 1013, reason: 'No such room' });
+    expect(((await (await get('/api/v1/rooms')).json()) as unknown[]).length).toBeGreaterThanOrEqual(0);
+    expect((await get('/api/v1/rooms/never-made')).status).toBe(404);
     expect((await get('/api/v1/rooms')).status).toBe(200);
   });
 
   it('survives a frame over the size limit', async () => {
-    const ended = await closing('/api/v1/ws?room=huge', (ws) => ws.send('x'.repeat(2 * 1024 * 1024)));
+    const ended = await closing(`/api/v1/ws?room=${await open()}`, (ws) => ws.send('x'.repeat(2 * 1024 * 1024)));
     expect(ended.code).toBe(1009);
     expect((await get('/api/v1/rooms')).status).toBe(200);
   });
 
   it('survives malformed and unexpected messages', async () => {
+    const room = await open();
     const ended = await new Promise<number>((resolve) => {
-      const ws = new WebSocket(`ws://127.0.0.1:${server.port}/api/v1/ws?room=junk`);
+      const ws = new WebSocket(`ws://127.0.0.1:${server.port}/api/v1/ws?room=${room}`);
       ws.on('open', () => {
         ws.send('{not json');
         ws.send(Buffer.from([1, 2, 3]));
@@ -95,7 +135,7 @@ describe('a real server', () => {
   });
 
   it('drops a client that floods it with messages', async () => {
-    const ended = await closing('/api/v1/ws?room=flood', (ws) => {
+    const ended = await closing(`/api/v1/ws?room=${await open()}`, (ws) => {
       for (let i = 0; i < 2000; i++) ws.send('{}');
     });
     expect(ended).toEqual({ code: 1008, reason: 'Too many messages' });

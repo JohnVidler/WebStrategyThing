@@ -64,6 +64,11 @@ export class DevTools {
   /** Weather sliders with a marker for what the world is doing now (see `scale`); moved each frame while the panel is open. */
   private readonly scales: { marker: HTMLElement; read: () => number; shown: number }[] = [];
   private scaleFrame = 0;
+  /** The Mission tab's pieces (see `missionSection` and `setMission`). */
+  private readonly missionNote = make('div');
+  private readonly missionBody = make('div', { className: 'dev-mission' });
+  private readonly missionTriggers = make('select');
+  private readonly missionObjectives = make('select');
 
   constructor(
     host: HTMLElement,
@@ -93,12 +98,13 @@ export class DevTools {
       this.tabs([
         { id: 'world', label: 'World', title: 'Fog, pausing and the connection', sections: [this.worldSection()] },
         { id: 'weather', label: 'Weather', title: 'Sunlight, wind, rain and storms', sections: [this.weatherSection()] },
-        { id: 'spawn', label: 'Spawn', title: 'Units, buildings, matter and fire', sections: [this.spawnSection(), this.matterSection(), this.fireSection()] },
+        { id: 'spawn', label: 'Spawn', title: 'Units, buildings, matter and fire', sections: [this.spawnSection(), this.dropSection(), this.matterSection(), this.fireSection()] },
         { id: 'terrain', label: 'Terrain', title: 'Paint water, lava, voids, rock and dry ground', sections: [this.terrainSection()] },
         { id: 'combat', label: 'Combat', title: 'Hurt or destroy the selected units and buildings', sections: [this.damageSection(), this.weaponsSection()] },
         { id: 'fix', label: 'Clean-up', title: 'Remove things, heal, finish construction', sections: [this.removeSection(), this.repairSection()] },
         { id: 'effects', label: 'Effects', title: 'Blasts, sparks, fragments and lights, for looking at', sections: this.effectsSections() },
         { id: 'ui', label: 'Interface', title: 'Previews of interface pieces', sections: [this.alertsSection()] },
+        { id: 'mission', label: 'Mission', title: 'Campaign levels: fire triggers, set objectives, switch immunity', sections: [this.missionSection()] },
         { id: 'match', label: 'Match', title: 'End the match', sections: [this.endSection()] },
       ]),
     );
@@ -340,6 +346,14 @@ export class DevTools {
     );
   }
 
+  private dropSection(): HTMLElement {
+    const owner = this.ownerSelect();
+    return this.section(
+      'Drop pod',
+      this.row(this.labelled('Team', owner), this.button('Drop an HQ here', () => this.run({ kind: 'drop', owner: this.owner(owner), ...this.tile() }), 'A new HQ pod falls with its top-left corner on the target; the Builder, Harvesters and Scouts come out and the Builder queues the starting base. That team cannot give orders until it is unloaded')),
+    );
+  }
+
   private matterSection(): HTMLElement {
     const owner = this.ownerSelect();
     const amount = this.number(5000, 1, 1_000_000, 500);
@@ -429,7 +443,7 @@ export class DevTools {
 
   /** The railgun, ion gun, smoke and drone bay, on demand (DevCommand 'weapons'). */
   private weaponsSection(): HTMLElement {
-    const onSelected = (action: 'ion' | 'rail' | 'fill' | 'launch' | 'recall'): void => {
+    const onSelected = (action: 'ion' | 'rail' | 'fill' | 'launch' | 'recall' | 'spot'): void => {
       const ids = this.actions.selection();
       if (ids.length === 0) this.note('Nothing is selected.', false);
       else this.run({ kind: 'weapons', action, ids: ids.slice(0, 500), ...this.tile() });
@@ -441,6 +455,7 @@ export class DevTools {
         this.button('Ion selected', () => onSelected('ion'), 'Holds a random working module of each selected unit or building down for a few seconds'),
       ),
       this.row(this.button('Fire selected railguns', () => onSelected('rail'), 'A selected railgun that has a target skips the charge and fires at once')),
+      this.row(this.button('Mark enemies as spotted', () => onSelected('spot'), 'Every enemy of the selected units counts as shown by radar for 30 seconds, so mortars and howitzers can fire at them without a scout')),
       this.row(
         this.button('Fill drone bays', () => onSelected('fill'), 'Fills the bays of the selected carriers with Wasps, free'),
         this.button('Launch drones', () => onSelected('launch'), 'Sends every docked drone of the selected carriers out'),
@@ -580,6 +595,59 @@ export class DevTools {
       ),
       ...groups,
     ];
+  }
+
+  /** The mission the match runs, from the server's `missionState` (undefined: an ordinary match, or before the first message). */
+  setMission(msg: { objectives: readonly { key: string; text: string; state: string }[]; triggers?: readonly string[] } | undefined): void {
+    const fill = (select: HTMLSelectElement, values: readonly { value: string; label: string }[]): void => {
+      const keep = select.value;
+      select.replaceChildren(...values.map((v) => make('option', { value: v.value, textContent: v.label })));
+      if (values.some((v) => v.value === keep)) select.value = keep;
+    };
+    fill(this.missionTriggers, (msg?.triggers ?? []).map((t) => ({ value: t, label: t })));
+    fill(this.missionObjectives, (msg?.objectives ?? []).map((o) => ({ value: o.key, label: `${o.key}: ${o.state}` })));
+    this.missionNote.hidden = msg !== undefined;
+    this.missionBody.hidden = msg === undefined;
+  }
+
+  private missionSection(): HTMLElement {
+    this.missionNote.textContent = 'This match has no mission (only campaign levels do).';
+    this.missionNote.className = 'dev-note muted';
+    const states = make('select');
+    for (const s of ['hidden', 'shown', 'done', 'failed']) states.append(make('option', { value: s, textContent: s }));
+    states.value = 'done';
+    const slot = this.number(-1, -1, 8);
+    slot.title = 'The faction slot (1 is you); -1 means every faction';
+    this.missionBody.replaceChildren(
+      this.row(
+        this.labelled('Trigger', this.missionTriggers),
+        this.button(
+          'Fire',
+          () => {
+            if (this.missionTriggers.value) this.run({ kind: 'missionFire', trigger: this.missionTriggers.value });
+          },
+          'Run the trigger now, whether or not it is enabled',
+        ),
+      ),
+      this.row(
+        this.labelled('Objective', this.missionObjectives),
+        states,
+        this.button(
+          'Set',
+          () => {
+            if (this.missionObjectives.value) this.run({ kind: 'missionObjective', key: this.missionObjectives.value, state: states.value });
+          },
+          'Set the objective to this state',
+        ),
+      ),
+      this.row(
+        this.labelled('Immune: slot', slot),
+        this.button('On', () => this.run({ kind: 'missionImmune', slot: Math.trunc(slot.valueAsNumber), on: true }), 'Nothing of that faction (or of every faction) loses hit points'),
+        this.button('Off', () => this.run({ kind: 'missionImmune', slot: Math.trunc(slot.valueAsNumber), on: false })),
+      ),
+    );
+    this.setMission(undefined);
+    return this.section('Mission', this.missionNote, this.missionBody);
   }
 
   private endSection(): HTMLElement {

@@ -1,5 +1,5 @@
 import { SimEvent } from './events';
-import { RAIL_BREAK_PERMILLE, RAIL_CHARGE_TICKS, RAIL_FALLOFF_PERMILLE, RAIL_PIERCE, TILE } from './rules';
+import { RAIL_BREAK_PERMILLE, RAIL_CHARGE_TICKS, RAIL_FALLOFF_PERMILLE, RAIL_PIERCE, SHIELD_STRAIN_KINETIC, TILE } from './rules';
 import { elevationOf, rangeBonus } from './shell';
 import { shieldAbsorb, shieldBlock, shieldHit } from './shield';
 import type { Simulation } from './simulation';
@@ -137,7 +137,7 @@ function fire(sim: Simulation, e: number, t: number, range: number, damage: numb
   }
   if (shield >= 0) {
     shieldDamage = Math.max(1, Math.round(dealt));
-    shieldAbsorb(sim, shield, shieldDamage, owner, x1, y1);
+    shieldAbsorb(sim, shield, shieldDamage, owner, x1, y1, SHIELD_STRAIN_KINETIC);
   }
   sim.weaponStores[slot].f.cooldown[e] = cooldown;
   sim.charge.f.heading[e] = quantise(angle);

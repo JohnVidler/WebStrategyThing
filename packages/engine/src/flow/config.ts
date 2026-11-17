@@ -1,6 +1,6 @@
 import type { ConfigField } from './events';
-import { BLOCK_BY_NAME } from './blocks';
-import { EVENT_BY_NAME } from './events';
+import { hostBlocks } from './blocks';
+import { hostEvents } from './events';
 import type { FlowHost } from './host';
 import { FlowError, type ConfigValue } from './ir';
 
@@ -17,6 +17,82 @@ export const CONFIG_NAMES: Readonly<Record<string, readonly string[]>> = {
   'Message.link': ['RADIO', 'LASER'],
   'Visitor.reasons': ['PRODUCED', 'DOCKED'],
 };
+
+/** One entry in a setting's drop-down: `text` is what the text editor accepts for it (a constant such as MOVE, or a number), `label` what the graph editor shows. */
+export interface ConfigChoice {
+  readonly text: string;
+  readonly label: string;
+}
+
+const KINDS: readonly ConfigChoice[] = [
+  { text: 'ENEMY', label: 'Enemy (any unit or building)' },
+  { text: 'RESOURCE', label: 'Resource field' },
+  { text: 'DAMAGED_ALLY', label: 'Damaged ally' },
+  { text: 'MISSILE', label: 'Enemy missile' },
+  { text: 'FLIER', label: 'Enemy flier' },
+  { text: 'AIR', label: 'Missile or flier' },
+];
+const POLICY: readonly ConfigChoice[] = [
+  { text: 'QUEUE', label: 'Queue: wait their turn' },
+  { text: 'REPLACE', label: 'Replace: drop the plan' },
+];
+const YES_NO = (yes: string, no: string): readonly ConfigChoice[] => [{ text: '0', label: no }, { text: '1', label: yes }];
+
+/**
+ * The drop-downs (single choice) and tick lists (a setting that holds several, `ints`) of the graph editor, by
+ * `Event.field`. Every setting that is really a choice from a fixed set belongs here, so it is never typed as a bare
+ * number. The same names are accepted when typed (`CONFIG_NAMES`).
+ */
+export const CONFIG_CHOICES: Readonly<Record<string, readonly ConfigChoice[]>> = {
+  'Detected.watch': KINDS,
+  'EngageEnemies.watch': KINDS,
+  'Detected.sort': [
+    { text: 'NEAREST', label: 'Nearest first' },
+    { text: 'WEAKEST', label: 'Fewest hit points first' },
+    { text: 'STRONGEST', label: 'Most hit points first' },
+    { text: 'MOST_DAMAGED', label: 'Most damaged first' },
+  ],
+  'Order.types': [
+    { text: 'MOVE', label: 'Move' },
+    { text: 'ATTACK', label: 'Attack' },
+    { text: 'HARVEST', label: 'Harvest' },
+    { text: 'DOCK', label: 'Dock' },
+    { text: 'STOP', label: 'Stop' },
+    { text: 'CHARGE', label: 'Charge' },
+    { text: 'BUILD', label: 'Build' },
+    { text: 'SUPPLY', label: 'Supply' },
+    { text: 'REPAIR', label: 'Repair' },
+  ],
+  'TakeOrders.types': [
+    { text: 'MOVE', label: 'Move' },
+    { text: 'STOP', label: 'Stop' },
+    { text: 'CHARGE', label: 'Charge' },
+  ],
+  'Order.from': [
+    { text: '0', label: 'Anyone' },
+    { text: 'FROM_PLAYER', label: 'The player' },
+    { text: 'FROM_BUILDING', label: 'A building' },
+    { text: 'FROM_PLAYER | FROM_BUILDING', label: 'The player or a building' },
+  ],
+  'Order.urgent': POLICY,
+  'TakeOrders.urgent': POLICY,
+  'Message.link': [
+    { text: '0', label: 'Either' },
+    { text: 'RADIO', label: 'Radio' },
+    { text: 'LASER', label: 'Laser' },
+  ],
+  'Visitor.reasons': [
+    { text: 'PRODUCED', label: 'Produced here' },
+    { text: 'DOCKED', label: 'Docked here' },
+  ],
+  'Button.aim': YES_NO('Yes: the player picks a point or unit', 'No: acts at once'),
+  'EngageEnemies.orders': YES_NO('Yes: obeys ATTACK orders (units)', 'No: a turret'),
+};
+
+/** The fixed set a setting is chosen from, or undefined if it is a free number or text. */
+export function configChoices(event: string, field: ConfigField): readonly ConfigChoice[] | undefined {
+  return CONFIG_CHOICES[`${event}.${field.name}`];
+}
 
 /** One number of a setting, by its constant's name where it has one. */
 export function configNumberText(event: string, field: string, n: number, host: FlowHost): string {
@@ -56,7 +132,7 @@ const evalNumber = (text: string, host: FlowHost): number | undefined => {
 
 /** Reads what a player typed into a setting. Throws FlowError saying what is wrong. */
 export function configFromText(event: string, field: ConfigField, text: string, host: FlowHost): ConfigValue {
-  if (!EVENT_BY_NAME.has(event) && !BLOCK_BY_NAME.has(event)) throw new FlowError(`Unknown event ${event}`);
+  if (!hostEvents(host).byName.has(event) && !hostBlocks(host).byName.has(event)) throw new FlowError(`Unknown event ${event}`);
   if (field.type === 'string') return text;
   if (field.type === 'ints') {
     const items = text.split(',').map((s) => s.trim()).filter(Boolean);

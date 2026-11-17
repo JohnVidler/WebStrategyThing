@@ -1,10 +1,10 @@
 import { parser } from '@lezer/javascript';
 import type { SyntaxNode } from '@lezer/common';
-import { BLOCK_BY_NAME, blockContext, checkBlocks } from './blocks';
+import { blockContext, checkBlocks, hostBlocks } from './blocks';
 import { checkDoc, type MemoryUse } from './check';
 import { configNumberText } from './config';
 import { CONTROL_SETTINGS, controlFrom } from './controls';
-import { customEventDef, EVENT_BY_NAME, isCustomEventName, type EventDef } from './events';
+import { customEventDef, hostEvents, isCustomEventName, type EventDef } from './events';
 import { callSyntax, type BuiltinSig, type FlowHost } from './host';
 import { LIST_OP_BY_NAME } from './lists';
 import {
@@ -106,6 +106,7 @@ export function parseText(text: string, host: FlowHost, prev?: FlowDoc, reserved
   const next = idGenerator(prev, reserved);
   const apiByName = new Map(host.api.map((b) => [b.name, b]));
   const members = memberIndex(host);
+  const events = hostEvents(host);
   /** Where each node came from (its first line), so problems found later can point at the text. */
   const ranges = new Map<string, { from: number; to: number }>();
   const firstLine = (n: { from: number; to: number }) => {
@@ -522,9 +523,9 @@ export function parseText(text: string, host: FlowHost, prev?: FlowDoc, reserved
       err('on() needs an event name first, such as on(Idle, () => { ... })', call);
       return;
     }
-    const def = EVENT_BY_NAME.get(src(evNode)) ?? (isCustomEventName(src(evNode)) ? customEventDef(src(evNode)) : undefined);
+    const def = events.byName.get(src(evNode)) ?? (isCustomEventName(src(evNode), events) ? customEventDef(src(evNode)) : undefined);
     if (!def) {
-      err(`Unknown event '${src(evNode)}' (events: ${[...EVENT_BY_NAME.keys()].join(', ')}; or one of your own, starting with a capital letter)`, evNode);
+      err(`Unknown event '${src(evNode)}' (events: ${[...events.byName.keys()].join(', ')}${events.custom ? '; or one of your own, starting with a capital letter' : ''})`, evNode);
       return;
     }
     const fnNode = args.at(-1);
@@ -555,9 +556,9 @@ export function parseText(text: string, host: FlowHost, prev?: FlowDoc, reserved
       err('use() needs a block name first, such as use(HarvestLoop, { minMatter: 10 })', call);
       return;
     }
-    const def = BLOCK_BY_NAME.get(src(nameNode));
+    const def = hostBlocks(host).byName.get(src(nameNode));
     if (!def) {
-      err(`Unknown block '${src(nameNode)}' (blocks: ${[...BLOCK_BY_NAME.keys()].join(', ')})`, nameNode);
+      err(`Unknown block '${src(nameNode)}' (${hostBlocks(host).defs.length ? `blocks: ${[...hostBlocks(host).byName.keys()].join(', ')}` : 'this kind of script has no built-in blocks'})`, nameNode);
       return;
     }
     let settings: Record<string, ConfigValue> = {};
@@ -611,7 +612,7 @@ export function parseText(text: string, host: FlowHost, prev?: FlowDoc, reserved
   let doc: FlowDoc = { ...emptyDoc(), vars, handlers, ...(blocks.length ? { blocks } : {}), ...(controls.length ? { controls } : {}) };
   // Check the program too (with its blocks expanded), and turn each problem into a range in the text.
   const analysis = checkDoc(expandBlocks(doc, host), host, host.reservedKeys);
-  for (const e of [...checkBlocks(doc), ...analysis.errors]) {
+  for (const e of [...checkBlocks(doc, host), ...analysis.errors]) {
     const r = e.node ? ranges.get(e.node.split('~')[0]) : undefined;
     errors.push(r ? new FlowError(e.message, r.from, r.to, e.node) : e);
   }
@@ -679,7 +680,7 @@ const prefixed = (list: readonly Stmt[], prefix: string): Stmt[] =>
 
 /** The program text a block writes for its settings (what `Expand` turns it into). */
 export function blockText(use: BlockUse, host: FlowHost): string {
-  const def = BLOCK_BY_NAME.get(use.block);
+  const def = hostBlocks(host).byName.get(use.block);
   return def ? def.text(blockContext(def, use.settings, host.constants)) : '';
 }
 
@@ -693,7 +694,7 @@ export function expandBlocks(doc: FlowDoc, host: FlowHost): FlowDoc {
   const handlers = [...doc.handlers];
   const controls = [...(doc.controls ?? [])];
   for (const u of doc.blocks) {
-    if (!BLOCK_BY_NAME.has(u.block)) continue;
+    if (!hostBlocks(host).byName.has(u.block)) continue;
     const part = parseText(blockText(u, host), host);
     if (part.syntaxErrors) throw new Error(`Block ${u.block} wrote a program with errors: ${part.errors.map((e) => e.message).join('; ')}`);
     vars.push(...part.doc.vars);
@@ -855,7 +856,7 @@ export function printText(doc: FlowDoc, host: FlowHost): string {
   };
 
   const configText = (h: Handler): string => {
-    const def = EVENT_BY_NAME.get(h.event);
+    const def = hostEvents(host).byName.get(h.event);
     const keys = def ? def.config.map((f) => f.name).filter((k) => k in h.config) : Object.keys(h.config);
     for (const k of Object.keys(h.config)) if (!keys.includes(k)) keys.push(k);
     if (!keys.length) return '';

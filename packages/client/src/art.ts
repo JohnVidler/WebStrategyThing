@@ -46,7 +46,7 @@ export interface Look {
   readonly motor: 'none' | 'small' | 'large' | 'huge' | 'rotor' | 'legs';
   /** Legs, by the strongest pair fitted. */
   readonly legs: 'none' | 'light' | 'heavy' | 'colossus';
-  readonly weapon: 'none' | 'gun' | 'cannon' | 'laser' | 'tesla' | 'missile' | 'flak' | 'flame' | 'rail' | 'ion';
+  readonly weapon: 'none' | 'gun' | 'cannon' | 'laser' | 'tesla' | 'missile' | 'flak' | 'flame' | 'rail' | 'ion' | 'lob';
   /** Mass of the weapon module: heavier guns get bigger turret housings. */
   readonly weaponMass: number;
   /** How many weapon modules: a building shows one turret for each it has room for. */
@@ -63,6 +63,8 @@ export interface Look {
   readonly smokers: number;
   readonly defenders: number;
   readonly hangars: number;
+  /** A carrier's drone (the drone airframe): drawn as a small jet, not a quad-rotor. */
+  readonly drone: boolean;
   readonly sensor: 'none' | 'short' | 'long';
   readonly batteries: number;
   readonly cpu: 'none' | 'basic' | 'fast' | 'quantum';
@@ -128,6 +130,7 @@ export function lookOf(parts: readonly string[]): Look {
     smokers: count('smoke'),
     defenders: count('defence'),
     hangars: count('hangar'),
+    drone: parts.includes('chassis.drone'),
     sensor,
     batteries: count('battery'),
     cpu,
@@ -380,12 +383,39 @@ function hull(g: Graphics, l: Look, r: number, colour: number): void {
   shape.fill(colour).stroke({ width: 2, color: 0xffffff, alpha: 0.5 });
 }
 
+/**
+ * A drone: a small swept-wing jet facing up. A delta wing with a notched trailing edge, a darker spine, a canopy, wing-tip guns for an armed
+ * one and a nozzle at the tail. The engine's backwash is drawn live by the renderer (`drawDroneWash`), from where `droneNozzle` says.
+ */
+function drawDrone(g: Graphics, l: Look, colour: number, r: number): void {
+  const wing = [0, -1.45, 0.34, -0.7, 1.4, 0.75, 1.3, 0.95, 0.5, 0.7, 0.3, 0.95, -0.3, 0.95, -0.5, 0.7, -1.3, 0.95, -1.4, 0.75, -0.34, -0.7].map((v) => v * r);
+  g.poly(wing).fill(colour).stroke({ width: 1.5, color: 0xffffff, alpha: 0.55 });
+  // Spine and tail fins.
+  const dark = shade(colour, -0.4);
+  g.poly([0, -1.3, 0.2, -0.2, 0.16, 0.9, -0.16, 0.9, -0.2, -0.2].map((v) => v * r)).fill(dark);
+  for (const s of [-1, 1]) g.poly([s * 0.18, 0.35, s * 0.62, 0.95, s * 0.2, 0.9].map((v) => v * r)).fill(dark);
+  // Wing-tip guns.
+  if (l.weapon !== 'none') for (const s of [-1, 1]) g.rect(s * r * 0.82 - 1, -r * 0.35, 2, r * 0.7).fill(GUN).stroke({ width: 0.5, color: DARK });
+  // Canopy.
+  g.ellipse(0, -r * 0.55, r * 0.17, r * 0.34).fill(0x9be8ff).stroke({ width: 1, color: DARK, alpha: 0.7 });
+  // Nozzle.
+  g.rect(-r * 0.2, r * 0.82, r * 0.4, r * 0.2).fill(DARK).stroke({ width: 1, color: STEEL });
+}
+
+/** Where a drone's engine nozzle sits, as a share of its body radius behind its centre (the renderer draws the backwash from there). */
+export const DRONE_NOZZLE = 1.0;
+
 function drawUnit(g: Graphics, l: Look, colour: number, tex: number, gait?: number, separate = false): void {
   const r = unitRadius(l, tex);
   // Keeps every unit of a size class the same texture box, so sprites stay centred.
   const len = l.long ? LONG : 1;
   const box = r * 1.45;
   g.rect(-box, -box * len, box * 2, box * 2 * len).fill({ color: 0, alpha: 0.001 });
+
+  if (l.drone) {
+    drawDrone(g, l, colour, r);
+    return;
+  }
 
   // Drive, underneath the hull.
   if (l.motor === 'legs') drawLegs(g, l, r, len, colour, gait);
@@ -634,6 +664,19 @@ function drawTurret(g: Graphics, kind: Look['weapon'], r: number, mass = 0): voi
       for (const x of [-0.09, 0.09]) g.rect(x * r - 1.6, -len, 3.2, len - hr * 0.2).fill(GUN).stroke({ width: 1, color: DARK });
       for (const k of [0.35, 0.6, 0.85]) g.rect(-r * 0.2, -len * k - 1.5, r * 0.4, 3).fill(RAIL_BLUE);
       g.rect(-r * 0.14, -len - 1, r * 0.28, 3).fill(0xffffff);
+      break;
+    }
+    case 'lob': {
+      // A mortar: a broad base ring and one fat tube with a dark bore. A howitzer adds a muzzle brake and two recoil cylinders alongside.
+      const hr = housingRadius(r, mass, 0.34);
+      const w = r * (0.2 + 0.005 * mass);
+      const len = r * (mass >= 15 ? 1.45 : 1.0) * BARREL;
+      housing(g, hr, WARN);
+      if (mass >= 15) for (const x of [-1, 1]) g.rect(x * w * 1.7 - w * 0.3, -len * 0.7, w * 0.6, len * 0.7).fill(STEEL).stroke({ width: 1, color: DARK });
+      g.rect(-w, -len, w * 2, len).fill(GUN).stroke({ width: 1.5, color: DARK });
+      g.rect(-w * 1.35, -len, w * 2.7, r * 0.16).fill(WARN);
+      if (mass >= 15) g.rect(-w * 1.35, -len + r * 0.3, w * 2.7, r * 0.12).fill(WARN);
+      g.ellipse(0, -len, w * 0.7, Math.max(1.5, w * 0.4)).fill(0x05070a);
       break;
     }
     case 'ion': {
@@ -1100,7 +1143,7 @@ function drawBuilding(g: Graphics, l: Look, colour: number, tex: number, separat
 }
 
 /** Weapons that swing round to face their target (a tesla coil strikes everything around it, so it does not). */
-export const aims = (l: Pick<Look, 'weapon'>): boolean => l.weapon !== 'none' && l.weapon !== 'tesla';
+export const aims = (l: Pick<Look, 'weapon'> & Partial<Pick<Look, 'drone'>>): boolean => l.weapon !== 'none' && l.weapon !== 'tesla' && !l.drone;
 
 /** Where a turret sits on a class (texture pixels from its centre) and the size its art is drawn at; null if it has none that turns. */
 export function turretAnchor(l: Look, tex: number): { x: number; y: number; r: number } | null {
@@ -1113,32 +1156,78 @@ export function turretAnchor(l: Look, tex: number): { x: number; y: number; r: n
   return p ? { x: p.cx, y: p.cy, r: turretRadius(l, p) } : null;
 }
 
-/** A headlight: `side` is across the hull (-1 port edge to 1 starboard, as a share of the half width), `power` its brightness and reach (0 to 1). */
+/**
+ * A headlight: `side` is across the hull (-1 port edge to 1 starboard, as a share of the half width), `power` its brightness and reach (0 to 1).
+ * `reach` (default 1) lengthens or shortens the beam and `spread` (default 1) widens or narrows it: a long narrow driving beam, a short wide fog lamp.
+ */
 export interface Lamp {
   readonly side: number;
   readonly power: number;
+  readonly reach?: number;
+  readonly spread?: number;
 }
 
 const TWIN: readonly Lamp[] = [{ side: -0.4, power: 1 }, { side: 0.4, power: 1 }];
 
 /** Each body type has its own lamps: one to three, of different strength, some lopsided. */
+const MEDIUM_PLAIN: readonly Lamp[] = [{ side: -0.5, power: 0.9 }, { side: 0.5, power: 0.9 }];
+const LONG_MEDIUM_PLAIN: readonly Lamp[] = [{ side: -0.5, power: 1 }, { side: 0.4, power: 0.5 }];
+
+/**
+ * Medium bodies are the most common, so they come in several lamp layouts; which one a design gets follows its fitted parts
+ * (`variantOf`), so every tank, truck and walker of a design looks the same but different designs look different.
+ */
+const MEDIUM_VARIANTS: readonly (readonly Lamp[])[] = [
+  MEDIUM_PLAIN,
+  [{ side: 0, power: 1, reach: 1.25, spread: 0.7 }], // a single long driving beam
+  [{ side: -0.7, power: 0.8, reach: 0.7, spread: 1.4 }, { side: 0.7, power: 0.8, reach: 0.7, spread: 1.4 }], // wide-set short fog lamps
+  [{ side: -0.25, power: 1, reach: 1.2, spread: 0.75 }, { side: 0.25, power: 1, reach: 1.2, spread: 0.75 }], // close-set long beams
+  [{ side: -0.6, power: 0.7, reach: 0.8, spread: 1.2 }, { side: 0, power: 1, reach: 1.3, spread: 0.65 }, { side: 0.6, power: 0.7, reach: 0.8, spread: 1.2 }], // fogs either side of a main beam
+  [{ side: -0.55, power: 1, reach: 1.1 }, { side: 0.55, power: 0.45, reach: 0.6, spread: 1.3 }], // one good lamp, one weak
+  [{ side: 0.45, power: 1, reach: 1.15, spread: 0.8 }, { side: -0.2, power: 0.55, reach: 0.75, spread: 1.3 }], // lopsided to starboard
+];
+const LONG_MEDIUM_VARIANTS: readonly (readonly Lamp[])[] = [
+  LONG_MEDIUM_PLAIN,
+  [{ side: -0.5, power: 0.9, reach: 1.2, spread: 0.8 }, { side: 0.5, power: 0.9, reach: 1.2, spread: 0.8 }],
+  [{ side: -0.7, power: 0.7, reach: 0.7, spread: 1.4 }, { side: 0, power: 1, reach: 1.3, spread: 0.7 }, { side: 0.7, power: 0.7, reach: 0.7, spread: 1.4 }],
+  [{ side: 0.5, power: 1, reach: 1.1 }, { side: -0.4, power: 0.6, reach: 0.8, spread: 1.25 }],
+];
+const VARIANTS: Readonly<Record<string, readonly (readonly Lamp[])[]>> = {
+  'chassis.medium': MEDIUM_VARIANTS,
+  'chassis.long.medium': LONG_MEDIUM_VARIANTS,
+};
+
+/** A small stable number from the parts other than the chassis (FNV-1a over their ids, in the order fitted). */
+function variantOf(parts: readonly string[]): number {
+  let h = 2166136261;
+  for (const id of parts) {
+    if (id.startsWith('chassis.')) continue;
+    for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
+    h = Math.imul(h ^ 124, 16777619);
+  }
+  return h >>> 0;
+}
+
 const LAMPS: Readonly<Record<string, readonly Lamp[]>> = {
   'chassis.micro': [{ side: 0, power: 0.55 }],
   'chassis.drone': [{ side: 0, power: 0.55 }],
   'chassis.light': TWIN,
-  'chassis.medium': [{ side: -0.5, power: 0.9 }, { side: 0.5, power: 0.9 }],
+  'chassis.medium': MEDIUM_PLAIN,
   'chassis.heavy': [{ side: -0.5, power: 1 }, { side: 0.5, power: 1 }],
   'chassis.long.light': [{ side: -0.45, power: 0.9 }],
-  'chassis.long.medium': [{ side: -0.5, power: 1 }, { side: 0.4, power: 0.5 }],
+  'chassis.long.medium': LONG_MEDIUM_PLAIN,
   'chassis.long.heavy': [{ side: -0.6, power: 1 }, { side: 0.05, power: 0.6 }, { side: 0.6, power: 0.8 }],
   'chassis.superheavy': [{ side: -0.5, power: 0.7 }, { side: 0, power: 1 }, { side: 0.5, power: 0.7 }],
   'chassis.colossus': [{ side: 0.5, power: 1 }, { side: -0.2, power: 0.5 }],
 };
 
-/** The headlights a unit design carries (two matched lamps if the chassis is unknown). */
+/** The headlights a unit design carries (two matched lamps if the chassis is unknown; medium bodies pick a layout from the rest of their parts). */
 export function headlampsOf(parts: readonly string[]): readonly Lamp[] {
   const frame = parts.find((id) => id.startsWith('chassis.'));
-  return (frame && LAMPS[frame]) || TWIN;
+  if (!frame) return TWIN;
+  const variants = VARIANTS[frame];
+  if (variants && parts.length > 1) return variants[variantOf(parts) % variants.length];
+  return LAMPS[frame] || TWIN;
 }
 
 /** Every turret of a class: one for a unit, one per weapon module (that fits) for a building. */

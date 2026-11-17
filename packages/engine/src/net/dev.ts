@@ -35,6 +35,8 @@ export type DevCommand =
   | { kind: 'damage'; ids: number[]; amount: number }
   /** The new weapons and modules, on demand. `smoke` drops a volley of clouds round tile (x, y); the rest act on the listed units or buildings: `ion` holds a random module of each down for a few seconds, `rail` makes a railgun with a target fire at once, `fill` fills drone bays, `launch` and `recall` send the drones out and home. */
   | { kind: 'weapons'; action: DevWeaponAction; ids: number[]; x: number; y: number }
+  /** Drop a new HQ pod for `owner` with tile (x, y) as the HQ's top-left tile: the pod falls, the starting units come out and the Builder queues the starting base. */
+  | { kind: 'drop'; owner: number; x: number; y: number }
   /** Finish every construction site of an owner (-1 = everyone's) without paying for it. */
   | { kind: 'finish'; owner: number }
   /** Set fires: `ground` starts `count` fires scattered round tile (x, y); `burst` throws `count` fireballs all round it, like a dying flamethrower unit. */
@@ -50,9 +52,15 @@ export type DevCommand =
   /** The sender is out: shows the defeat choice (spectate or leave) without ending the match. */
   | { kind: 'defeat' }
   /** Let the normal victory check end the match again after a dev "end". */
-  | { kind: 'reopen' };
+  | { kind: 'reopen' }
+  /** Mission (campaign levels only): start the trigger of this name now, whether or not it is armed. */
+  | { kind: 'missionFire'; trigger: string }
+  /** Mission: set an objective (by key) to `hidden`, `shown`, `done` or `failed`. */
+  | { kind: 'missionObjective'; key: string; state: string }
+  /** Mission: switch immunity from damage on or off for a faction slot of the level, or for every faction (slot -1). */
+  | { kind: 'missionImmune'; slot: number; on: boolean };
 
-export const DEV_WEAPON_ACTIONS = ['smoke', 'ion', 'rail', 'fill', 'launch', 'recall'] as const;
+export const DEV_WEAPON_ACTIONS = ['smoke', 'ion', 'rail', 'fill', 'launch', 'recall', 'spot'] as const;
 export type DevWeaponAction = (typeof DEV_WEAPON_ACTIONS)[number];
 
 export const DEV_LIMITS = { spawnCount: 50, removeRadius: 200, amount: 1_000_000, coordinate: 4096, damageIds: 500, paintRadius: 20 } as const;
@@ -75,6 +83,9 @@ export function parseDevCommand(raw: unknown): DevCommand | null {
     case 'field':
       if (!isTile(m.x) || !isTile(m.y) || !inRange(m.amount, 1, 0xffff)) return null;
       return { kind: 'field', x: m.x, y: m.y, amount: m.amount };
+    case 'drop':
+      if (!inRange(m.owner, 1, 1_000_000) || !isTile(m.x) || !isTile(m.y)) return null;
+      return { kind: 'drop', owner: m.owner, x: m.x, y: m.y };
     case 'give':
       if (!inRange(m.owner, 0, 1_000_000) || !inRange(m.amount, 1, DEV_LIMITS.amount)) return null;
       return { kind: 'give', owner: m.owner, amount: m.amount };
@@ -111,6 +122,12 @@ export function parseDevCommand(raw: unknown): DevCommand | null {
     case 'defeat':
     case 'reopen':
       return { kind: m.kind };
+    case 'missionFire':
+      return typeof m.trigger === 'string' && m.trigger.length > 0 && m.trigger.length <= 32 ? { kind: 'missionFire', trigger: m.trigger } : null;
+    case 'missionObjective':
+      return typeof m.key === 'string' && m.key.length > 0 && m.key.length <= 32 && typeof m.state === 'string' && ['hidden', 'shown', 'done', 'failed'].includes(m.state) ? { kind: 'missionObjective', key: m.key, state: m.state } : null;
+    case 'missionImmune':
+      return inRange(m.slot, -1, 8) && typeof m.on === 'boolean' ? { kind: 'missionImmune', slot: m.slot, on: m.on } : null;
     default:
       return null;
   }

@@ -187,11 +187,11 @@ export function reachDistance(sim: Simulation, e: number, t: number): number {
  * Shield `e` stops `damage` from `attacker` at (x, y): its owner's battery pays. If the battery cannot, the shield
  * collapses (see `collapse`).
  */
-export function shieldAbsorb(sim: Simulation, e: number, damage: number, attacker: number, x: number, y: number): void {
+export function shieldAbsorb(sim: Simulation, e: number, damage: number, attacker: number, x: number, y: number, strain = 1000): void {
   const heading = quantise(Math.atan2(y - sim.pos.f.y[e], x - sim.pos.f.x[e]));
   sim.emit(SimEvent.ShieldHit, e, heading + 256 * Math.min(255, Math.max(1, Math.round(damage))));
   sim.lastHitBy[e] = attacker;
-  const cost = Math.ceil(damage * SHIELD_ENERGY_PER_DAMAGE);
+  const cost = Math.ceil((damage * SHIELD_ENERGY_PER_DAMAGE * strain) / 1000);
   const have = sim.energy.f.amount[e];
   if (have > cost) {
     sim.energy.f.amount[e] = have - cost;
@@ -220,7 +220,7 @@ let seekOwner = 0;
 const isThreat = (o: number): boolean => {
   // A shell has no Health (only a missile can be shot down), so only a missile's hit points are checked.
   if (seekSim.missile.has(o)) return seekSim.health.f.hp[o] > 0 && !seekSim.allied(seekSim.missile.f.owner[o], seekOwner);
-  return seekSim.shell.has(o) && seekSim.shell.f.state[o] === 0 && !seekSim.allied(seekSim.shell.f.owner[o], seekOwner);
+  return seekSim.shell.has(o) && seekSim.shell.f.state[o] === 0 && seekSim.shell.f.arc[o] === 0 && !seekSim.allied(seekSim.shell.f.owner[o], seekOwner);
 };
 
 let pairSim: Simulation;

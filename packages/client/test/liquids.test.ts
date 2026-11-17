@@ -45,7 +45,7 @@ describe('liquid outlines', () => {
   });
 
   it('every liquid cell centre is inside and every dry one outside, on generated maps', () => {
-    for (const id of ['lakeland', 'twin-rivers', 'cinder-fields', 'the-rift']) {
+    for (const id of ['mirrormere', 'twin-rivers', 'cauldron', 'faultline', 'sinkhole']) {
       const t = createMatch(7, id).terrain;
       const s = src(t);
       for (const [lo, hi] of [[1, 5], [6, 8], [9, 9]]) {
@@ -108,6 +108,16 @@ describe('liquid model', () => {
     expect(m.tiers.every((x) => x.nest.parent.length === x.fill.length)).toBe(true);
   });
 
+  it('marks the middle of every edge where lava touches water, and nowhere else', () => {
+    // Lava at (1,1) has water left and below, dry above, and rock right; the water diagonal at (2,2) does not count.
+    const t = map(['...', '27#', '.31']);
+    const m = buildLiquids(src(t));
+    const edges: string[] = [];
+    for (let i = 0; i < m.hiss.length; i += 2) edges.push(`${m.hiss[i]},${m.hiss[i + 1]}`);
+    expect(edges.sort()).toEqual(['1,1.5', '1.5,2']);
+    expect(buildLiquids(src(map(['.7.', '...', '.2.']))).hiss).toHaveLength(0); // apart: no steam
+  });
+
   it('a dry map costs nothing', () => {
     const t = new Terrain(40, 40);
     const m = buildLiquids(src(t));
@@ -117,7 +127,7 @@ describe('liquid model', () => {
   it('builds a big lake map in a few tens of milliseconds', () => {
     const big = MAPS.filter((m) => m.liquids).map((m) => ({ ...m, width: 160, height: 160 }));
     expect(big.length).toBeGreaterThan(0);
-    const t = createMatch(3, 'lakeland').terrain;
+    const t = createMatch(3, 'mirrormere').terrain;
     const wide = new Terrain(160, 160);
     for (let y = 0; y < 160; y++) for (let x = 0; x < 160; x++) wide.setElevation(x, y, t.elevationAt(x % t.width, y % t.height) < 0 ? t.elevationAt(x % t.width, y % t.height) : 0);
     const start = performance.now();

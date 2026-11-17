@@ -7,8 +7,12 @@
  * `display: none` (the game has taken over) stops the animation. Occasional sparks run along the grid
  * lines: a timer launches one every fraction of a second while the menu is showing (compositor-
  * animated elements, no per-frame work), and the timer is stopped whenever the backdrop is hidden.
+ * The same texture also carries structures and crystal fields drawn with the game's art (still pictures:
+ * no match, no sound), placed on clear ground as in the game. A CRT overlay of scanlines, strongest at the
+ * edges, sits on top.
  * Layout lives in style.css under `#menu-bg`.
  */
+import { HQ_CLASS, LASER_TURRET_CLASS, RADAR_TOWER_CLASS, SOLAR_CLASS, VEHICLE_FACTORY_CLASS, WIND_CLASS } from '@wst/engine';
 import { onReduceMotionChange, reduceMotion } from './settings';
 
 /** Cell edge length in texture pixels, and cells per texture side (the texture repeats seamlessly). */
@@ -39,19 +43,158 @@ const noise = (x: number, y: number, period: number): number => {
   return top * (1 - fy) + bottom * fy;
 };
 
-/** Paints the seamless grid-and-terrain texture once and returns it as a data URL. */
-function paintTexture(): string | undefined {
+/** A picture of a game class, drawn by the game's own art code: `w` x `h` CSS pixels. */
+interface Picture {
+  readonly url: string;
+  readonly w: number;
+  readonly h: number;
+}
+
+/** Structures standing on the tile; each is put on the first clear ground found from its own starting point. */
+const PROPS: readonly { parts: readonly string[] }[] = [
+  { parts: HQ_CLASS.parts },
+  { parts: SOLAR_CLASS.parts },
+  { parts: WIND_CLASS.parts },
+  { parts: LASER_TURRET_CLASS.parts },
+  { parts: VEHICLE_FACTORY_CLASS.parts },
+  { parts: RADAR_TOWER_CLASS.parts },
+];
+/** How many crystal clusters lie on the tile. */
+const CRYSTAL_FIELDS = 3;
+
+/** Rock: the filled cells. As in the game, nothing is built on it and nothing drives over it. */
+const rock = new Uint8Array(CELLS * CELLS);
+for (let iy = 0; iy < CELLS; iy++) {
+  for (let ix = 0; ix < CELLS; ix++) {
+    if (noise(ix * (NOISE_CELLS / CELLS) + 0.5, iy * (NOISE_CELLS / CELLS) + 0.5, NOISE_CELLS) > FILL_THRESHOLD) rock[iy * CELLS + ix] = 1;
+  }
+}
+/**
+ * Finds a `size` x `size` block of cells, with a free cell all round it, that is clear of rock and of what
+ * is already `taken`, scanning from a hashed starting point (so the layout is the same every time).
+ * Returns its top-left cell and marks it taken, or undefined if there is no room.
+ */
+function findSpot(size: number, seed: number, taken: Uint8Array): [number, number] | undefined {
+  const first = Math.floor(hash(seed, 91) * CELLS * CELLS);
+  for (let n = 0; n < CELLS * CELLS; n++) {
+    const at = (first + n) % (CELLS * CELLS);
+    const cx = at % CELLS;
+    const cy = Math.floor(at / CELLS);
+    if (cx < 1 || cy < 1 || cx + size > CELLS - 1 || cy + size > CELLS - 1) continue; // keep off the tile edge
+    let clear = true;
+    for (let y = cy - 1; clear && y <= cy + size; y++) for (let x = cx - 1; x <= cx + size; x++) if (taken[y * CELLS + x]) { clear = false; break; }
+    if (!clear) continue;
+    for (let y = cy; y < cy + size; y++) for (let x = cx; x < cx + size; x++) taken[y * CELLS + x] = 1;
+    return [cx, cy];
+  }
+  return undefined;
+}
+
+interface Art {
+  readonly props: readonly Picture[];
+}
+
+/**
+ * Draws the menu's structures with the game's own art code (so they look like the ones in a match)
+ * on a throwaway offscreen renderer that is destroyed again once the pictures exist. These are only
+ * pictures: no match, no audio, nothing that makes a sound. Returns undefined if drawing is not possible
+ * (the backdrop is then just the grid).
+ */
+async function renderArt(): Promise<Art | undefined> {
+  let renderer: import('pixi.js').Renderer | undefined;
+  try {
+    const [pixi, art, game] = await Promise.all([import('pixi.js'), import('./art'), import('./renderer')]);
+    renderer = await pixi.autoDetectRenderer({ width: 8, height: 8, backgroundAlpha: 0, preference: 'webgl' });
+    const draw = async (parts: readonly string[], colour: number): Promise<Picture> => {
+      const g = new pixi.Graphics();
+      art.drawLook(g, art.lookOf(parts), colour, CELL, true);
+      const tex = renderer!.generateTexture({ target: g, resolution: 2 });
+      g.destroy();
+      const sprite = new pixi.Sprite(tex);
+      try {
+        return { url: await renderer!.extract.base64({ target: sprite, resolution: 2 }), w: sprite.width, h: sprite.height };
+      } finally {
+        sprite.destroy();
+        tex.destroy(true);
+      }
+    };
+    const props: Picture[] = [];
+    for (const p of PROPS) props.push(await draw(p.parts, game.ownerColour(1)));
+    return { props };
+  } catch {
+    return undefined;
+  } finally {
+    renderer?.destroy();
+  }
+}
+
+const loadImage = (url: string): Promise<HTMLImageElement> =>
+  new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = url;
+  });
+
+/** A cluster of faceted crystal shards on a soft glow, in the colours of the in-game resource fields. */
+function paintCrystals(ctx: CanvasRenderingContext2D, cx: number, cy: number): void {
+  const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, CELL * 1.6);
+  glow.addColorStop(0, 'rgba(120, 235, 190, 0.22)');
+  glow.addColorStop(1, 'rgba(120, 235, 190, 0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(cx - CELL * 1.6, cy - CELL * 1.6, CELL * 3.2, CELL * 3.2);
+  for (let i = 0; i < 6; i++) {
+    const a = i * 2.399963 + 0.6;
+    const d = i === 0 ? 0 : CELL * (0.3 + 0.12 * i);
+    const x = cx + Math.cos(a) * d;
+    const y = cy + Math.sin(a) * d * 0.8;
+    const len = CELL * (i === 0 ? 0.62 : 0.38 + 0.04 * (i % 3));
+    const half = len * 0.2;
+    const lean = 0.35 * Math.sin(a * 2);
+    ctx.beginPath();
+    ctx.moveTo(x - half, y);
+    ctx.lineTo(x + lean * len, y - len);
+    ctx.lineTo(x + half, y);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(110, 225, 180, 0.55)';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + lean * len, y - len);
+    ctx.lineTo(x + half, y);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(196, 245, 222, 0.6)';
+    ctx.fill();
+  }
+}
+
+/** Paints the seamless grid-and-terrain texture and returns it as a data URL; `art` adds structures and crystals. */
+async function paintTexture(art?: Art): Promise<string | undefined> {
   const cv = document.createElement('canvas');
   cv.width = SIZE;
   cv.height = SIZE;
   const ctx = cv.getContext('2d');
   if (!ctx) return undefined;
   ctx.fillStyle = 'rgba(78, 161, 255, 0.16)';
-  const per = NOISE_CELLS / CELLS;
-  for (let iy = 0; iy < CELLS; iy++) {
-    for (let ix = 0; ix < CELLS; ix++) {
-      if (noise(ix * per + 0.5, iy * per + 0.5, NOISE_CELLS) > FILL_THRESHOLD) ctx.fillRect(ix * CELL, iy * CELL, CELL, CELL);
+  for (let i = 0; i < rock.length; i++) if (rock[i]) ctx.fillRect((i % CELLS) * CELL, Math.floor(i / CELLS) * CELL, CELL, CELL);
+  if (art) {
+    const taken = Uint8Array.from(rock);
+    for (let i = 0; i < CRYSTAL_FIELDS; i++) {
+      const spot = findSpot(1, 100 + i, taken);
+      if (spot) paintCrystals(ctx, (spot[0] + 0.5) * CELL, (spot[1] + 0.6) * CELL);
     }
+    ctx.globalAlpha = 0.6; // dimmed, so the menu stays the subject
+    for (let i = 0; i < PROPS.length; i++) {
+      const pic = art.props[i];
+      if (!pic) continue;
+      const size = Math.max(1, Math.round(pic.w / CELL));
+      const spot = findSpot(size, i, taken);
+      if (!spot) continue;
+      const img = await loadImage(pic.url);
+      // The art is centred on the middle of the building's tiles.
+      ctx.drawImage(img, (spot[0] + size / 2) * CELL - pic.w / 2, (spot[1] + size / 2) * CELL - pic.h / 2, pic.w, pic.h);
+    }
+    ctx.globalAlpha = 1;
   }
   // Grid lines sit on the texture edge, so each is split between opposite sides and rejoins when tiled.
   const lines = new Path2D();
@@ -157,20 +300,35 @@ export function startMenuBackground(root: HTMLElement): void {
     wakeSparks();
     return;
   }
-  const url = paintTexture();
+  if (starting) return;
+  starting = true;
+  void begin(root);
+}
+
+let starting = false;
+
+async function begin(root: HTMLElement): Promise<void> {
+  const url = await paintTexture();
   if (!url) return;
   const el = document.createElement('div');
   el.id = 'menu-bg';
   el.setAttribute('aria-hidden', 'true');
   el.style.setProperty('--menu-bg-tile', `${SIZE}px`);
-  el.innerHTML = '<div class="menu-bg-scroll"></div>';
-  el.querySelector<HTMLElement>('.menu-bg-scroll')!.style.backgroundImage = `url(${url})`;
+  el.innerHTML = '<div class="menu-bg-scroll"></div><div class="menu-bg-crt"></div>';
+  const scroll = el.querySelector<HTMLElement>('.menu-bg-scroll')!;
+  scroll.style.backgroundImage = `url(${url})`;
+  el.hidden = root.hidden;
   document.body.prepend(el);
   backdrop = el;
-  wakeSparks = startSparks(el, el.querySelector<HTMLElement>('.menu-bg-scroll')!);
+  wakeSparks = startSparks(el, scroll);
   // The game takes over by hiding the lobby; follow that without polling.
   new MutationObserver(() => {
     el.hidden = root.hidden;
     wakeSparks();
   }).observe(root, { attributes: true, attributeFilter: ['hidden'] });
+  // Structures and crystals arrive once their pictures are drawn; the grid shows meanwhile.
+  const art = await renderArt();
+  if (!art) return;
+  const withArt = await paintTexture(art);
+  if (withArt) scroll.style.backgroundImage = `url(${withArt})`;
 }

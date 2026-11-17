@@ -364,7 +364,7 @@ describe('starter classes and scripts', () => {
   });
 
   it('bots field hover units on a map with liquid, and the roster is unchanged on dry maps', () => {
-    const wet = createMatch(4, 'lakeland');
+    const wet = createMatch(4, 'mirrormere');
     const dry = createMatch(4, 'crossroads');
     const names = (sim: Simulation) => setUpBot(sim, 2, CORNERS[3], 1).classes.map((b) => b.name);
     expect(names(wet)).toContain('Skimmer');

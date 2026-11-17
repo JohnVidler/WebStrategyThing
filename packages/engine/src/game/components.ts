@@ -46,8 +46,9 @@ export const Missile = defineComponent('Missile', { owner: 'u8', size: 'u8', hea
 /**
  * A cannon shell in flight (Position only; its flight is in `Simulation.shellFlights`). `size` is its damage (capped),
  * `heading` as for Missile, `state` 0 = flying, 1 = spent (it stays one tick where it landed so clients can show the impact).
+ * `arc` is 0 for a flat cannon shell; a lobbed shell (see lob.ts) has 1 to 255, how far along its high arc it is.
  */
-export const Shell = defineComponent('Shell', { owner: 'u8', size: 'u8', heading: 'u8', state: 'u8' }, { networked: true });
+export const Shell = defineComponent('Shell', { owner: 'u8', size: 'u8', heading: 'u8', state: 'u8', arc: 'u8' }, { networked: true });
 
 /**
  * A flamethrower fireball in the air or the fire it left (Position only; the rest is in `Simulation.flameFlights`).
@@ -84,7 +85,10 @@ export const Smoke = defineComponent('Smoke', { radius: 'u8', life: 'u8' }, { ne
 export const Charge = defineComponent('Charge', { heading: 'u8', pct: 'u8', state: 'u8', len: 'u8' }, { networked: true });
 
 /** Drone bay contents (see hangar.ts), on a carrier: how many drones are docked, and how many its bays hold. */
-export const Hangar = defineComponent('Hangar', { docked: 'u8', capacity: 'u8' }, { networked: true });
+export const Hangar = defineComponent('Hangar', { docked: 'u8', capacity: 'u8', out: 'u8' }, { networked: true });
+
+/** Marks a drone in flight (see hangar.ts): not a player unit (no orders, not counted, not selectable). `bay` is the carrier's bay it came from. */
+export const Drone = defineComponent('Drone', { bay: 'u8' }, { networked: true });
 
 // Server-only.
 /** `arrived`: 1 = reached the end of the path to (tx, ty); 2 = stopped short by a crowd. */
@@ -155,4 +159,5 @@ export const GAME_COMPONENTS = [
   Weapon2,
   Weapon3,
   Weapon4,
+  Drone,
 ] as const;

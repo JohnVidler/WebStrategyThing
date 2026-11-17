@@ -9,11 +9,13 @@ import {
   SHELL_SPEED,
   SHELL_SPREAD,
   SHELL_UNIT_RADIUS,
+  SHIELD_STRAIN_KINETIC,
   TILE,
 } from './rules';
 import { shieldAbsorb, shieldBlock, shieldHit } from './shield';
 import type { Simulation } from './simulation';
 import type { BlueprintStats } from './blueprint';
+import { flyLob, type LobFlight } from './lob';
 
 /*
  * Cannon shells. A cannon does not hurt its target directly: it fires a shell, an entity with a
@@ -46,6 +48,8 @@ export interface ShellFlight {
   ignore: number;
   /** Landed this tick: removed at the start of the next. */
   spent: boolean;
+  /** A lobbed shell (see lob.ts) flies its own arc instead of the straight line above. */
+  lob?: LobFlight;
 }
 
 const TAU = Math.PI * 2;
@@ -85,7 +89,7 @@ export function launchShell(sim: Simulation, e: number, target: number, w: Canno
   const sx = x + Math.cos(aim) * out;
   const sy = y + Math.sin(aim) * out;
   sim.pos.add(id, { x: Math.round(sx), y: Math.round(sy) });
-  sim.shell.add(id, { owner, size: Math.min(255, w.damage), heading: quantise(aim), state: 0 });
+  sim.shell.add(id, { owner, size: Math.min(255, w.damage), heading: quantise(aim), state: 0, arc: 0 });
   sim.shellFlights[id] = {
     x: sx,
     y: sy,
@@ -156,6 +160,10 @@ export function shellSystem(sim: Simulation): void {
       sim.destroyEntity(e);
       continue;
     }
+    if (f.lob) {
+      flyLob(sim, e, f as ShellFlight & { lob: LobFlight });
+      continue;
+    }
     const steps = Math.max(1, Math.ceil(Math.hypot(f.vx, f.vy) / SUB_STEP));
     const sx = f.vx / steps;
     const sy = f.vy / steps;
@@ -191,7 +199,7 @@ export function shellSystem(sim: Simulation): void {
           f.x = shieldHit.x;
           f.y = shieldHit.y;
           finish(sim, e, f, SimEvent.ShellLand);
-          shieldAbsorb(sim, shield, f.damage, f.owner, f.x, f.y);
+          shieldAbsorb(sim, shield, f.damage, f.owner, f.x, f.y, SHIELD_STRAIN_KINETIC);
           break;
         }
       }

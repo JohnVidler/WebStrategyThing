@@ -64,9 +64,24 @@ const SKY_EFFECTS: readonly SkyEffect[] = [
   { solarCap: MIST_SOLAR_CAP, solarGain: 100, windFloor: 0, windCeil: 100, haze: MIST_HAZE },
 ];
 
-/** What a slot of SKY_SLOT_TICKS ticks holds: dry for most, else one kind of weather. */
-function skyOfSlot(seed: number, slot: number): Sky {
+/**
+ * A level's own limits on the sky (campaign missions). Every field is optional; absent means the natural behaviour.
+ * `skies` lists the weather a slot may hold (repeat a kind to make it likelier; `Sky.Dry` for clear spells), each slot picking
+ * one by the seed. `spellTicks` is how long a slot lasts (how often the weather changes; default `SKY_SLOT_TICKS`). The ranges clamp the wind and the sunlight that solar panels get, 0..100 (a heatwave can still lift solar above 100 unless `solarMax` holds it).
+ */
+export interface Climate {
+  readonly skies?: readonly Sky[];
+  readonly spellTicks?: number;
+  readonly windMin?: number;
+  readonly windMax?: number;
+  readonly solarMin?: number;
+  readonly solarMax?: number;
+}
+
+/** What a slot of SKY_SLOT_TICKS ticks holds: dry for most, else one kind of weather (or one of `skies`, when a level lists them). */
+function skyOfSlot(seed: number, slot: number, skies?: readonly Sky[]): Sky {
   if (slot < 0) return Sky.Dry;
+  if (skies && skies.length > 0) return skies[hash(seed ^ 0x51ed270b, slot) % skies.length];
   let r = hash(seed ^ 0x51ed270b, slot) % 100;
   if (r < STORM_PERCENT) return Sky.Storm;
   r -= STORM_PERCENT;
@@ -81,14 +96,14 @@ function skyOfSlot(seed: number, slot: number): Sky {
 }
 
 /** How many ticks the change into the weather of `slot` takes: between SKY_RAMP_MIN_TICKS and SKY_RAMP_MAX_TICKS, fixed by the seed. */
-export function skyRampTicks(seed: number, slot: number): number {
-  const span = Math.min(SKY_RAMP_MAX_TICKS, SKY_SLOT_TICKS) - SKY_RAMP_MIN_TICKS;
-  return SKY_RAMP_MIN_TICKS + (span > 0 ? hash(seed ^ 0x3c6ef372, slot) % (span + 1) : 0);
+export function skyRampTicks(seed: number, slot: number, slotTicks = SKY_SLOT_TICKS): number {
+  const span = Math.min(SKY_RAMP_MAX_TICKS, slotTicks) - SKY_RAMP_MIN_TICKS;
+  return span > 0 ? SKY_RAMP_MIN_TICKS + (hash(seed ^ 0x3c6ef372, slot) % (span + 1)) : Math.min(SKY_RAMP_MIN_TICKS, slotTicks);
 }
 
 /** The weather of the slot a tick falls in. Fixed by the seed and the tick, like the wind. */
-export function skyKind(seed: number, tick: number): Sky {
-  return skyOfSlot(seed, Math.floor(tick / SKY_SLOT_TICKS));
+export function skyKind(seed: number, tick: number, skies?: readonly Sky[], slotTicks = SKY_SLOT_TICKS): Sky {
+  return skyOfSlot(seed, Math.floor(tick / slotTicks), skies);
 }
 
 /**
@@ -108,6 +123,8 @@ export class Weather {
   /** The dev tools' forced `Sky` (-1: natural) and the strength of all weather 0..100 (100: as natural). */
   forced = -1;
   intensity = 100;
+  /** The level's limits on the sky, if any (`setClimate`). */
+  climate: Climate = {};
   /** Dev tools: ticks every change takes, or -1 for the natural lengths (`skyRampTicks`, `SKY_DEV_RAMP_TICKS`). 0 is instant. */
   changeTicks = -1;
   private changedAt = -1_000_000;
@@ -140,6 +157,12 @@ export class Weather {
     this.tick = -1; // recompute
   }
 
+  /** Apply a level's limits on the sky (when the match is made, and on the client from the welcome). */
+  setClimate(climate: Climate = {}): void {
+    this.climate = climate;
+    this.tick = -1; // recompute
+  }
+
   /** How wet the air is, percent: the share of rain and storm in the mix. Fires burn out faster the wetter it is. */
   get wetness(): number {
     return this.mix[Sky.Rain] + this.mix[Sky.Storm];
@@ -154,12 +177,14 @@ export class Weather {
     t.fill(0);
     if (this.forced >= 0) t[this.forced] = 100;
     else {
-      const slot = Math.floor(tick / SKY_SLOT_TICKS);
-      const f = tick - slot * SKY_SLOT_TICKS;
-      const cur = skyOfSlot(seed, slot);
-      const ramp = this.changeTicks >= 0 ? this.changeTicks : skyRampTicks(seed, slot);
+      const len = this.climate.spellTicks ?? SKY_SLOT_TICKS;
+      const slot = Math.floor(tick / len);
+      const f = tick - slot * len;
+      const skies = this.climate.skies;
+      const cur = skyOfSlot(seed, slot, skies);
+      const ramp = this.changeTicks >= 0 ? this.changeTicks : skyRampTicks(seed, slot, len);
       const a = f + 1 >= ramp ? 100 : Math.floor(((f + 1) * 100) / ramp);
-      t[skyOfSlot(seed, slot - 1)] += 100 - a;
+      t[skyOfSlot(seed, slot - 1, skies)] += 100 - a;
       t[cur] += a;
     }
     const since = tick - this.changedAt;
@@ -202,12 +227,19 @@ export class Weather {
 
   /** The sunlight panels get from `sun` 0..100: scaled by the gain, held to the cap. */
   solar(sun: number): number {
-    return Math.min(Math.floor((sun * this.solarGain) / 100), this.solarCap);
+    return this.clampSolar(Math.min(Math.floor((sun * this.solarGain) / 100), this.solarCap));
+  }
+
+  /** Held to the level's solar range, if it has one. */
+  clampSolar(v: number): number {
+    const { solarMin = 0, solarMax = Infinity } = this.climate;
+    return Math.min(Math.max(v, solarMin), solarMax);
   }
 
   /** The wind from the natural `air` 0..100: lifted to the floor, held to the ceiling. */
   windy(air: number): number {
-    return Math.min(Math.max(air, this.windFloor), this.windCeil);
+    const { windMin = 0, windMax = 100 } = this.climate;
+    return Math.min(Math.max(Math.min(Math.max(air, this.windFloor), this.windCeil), windMin), windMax);
   }
 
   /**

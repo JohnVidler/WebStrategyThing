@@ -14,6 +14,7 @@ export * from './flow/text';
 export * from './flow/compile';
 export * from './flow/run';
 
+export * from './game/botNames';
 export * from './game/parts';
 export * from './game/blueprint';
 export * from './game/components';
@@ -31,6 +32,7 @@ export * from './game/sensor';
 export * from './game/activity';
 export * from './game/content';
 export * from './game/features';
+export * from './game/drop';
 export * from './game/map';
 export * from './game/campaign';
 export * from './game/scenario';
@@ -53,6 +55,17 @@ export * from './game/simulation';
 export * from './game/sandbox';
 export * from './game/designs';
 export * from './game/dev';
+
+export * from './level/types';
+export * from './level/parse';
+export * from './level/serialise';
+export * from './level/build';
+export * from './level/migrate';
+export * from './level/briefingScript';
+
+export * from './mission/script';
+export * from './mission/host';
+export * from './mission/director';
 
 export * from './net/codec';
 export * from './net/protocol';

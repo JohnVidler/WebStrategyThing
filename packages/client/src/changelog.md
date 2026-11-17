@@ -5,6 +5,68 @@
 # one "- " line per change. Write for players: no file names or internals.
 # Other lines starting with # and blank lines are ignored.
 
+## 2026-11-17
+### A crusted-over look for lava
+Deep lava now wears a cooled, cracked crust: ragged dark plates with glowing seams, thickest in the deepest pools and absent in the shallows, in place of the old round dark patches.
+- Deeper lava is covered in rocky crust plates with glowing cracks between them.
+- Where lava meets water, fresh dark rock now forms along the line, with jagged chunks and a few glowing cracks.
+
+## 2026-11-16
+### Seven new maps, heavier guns, artillery, drone swarms and smoother crowds
+Weapons now feel weightier and fill different roles. Big guns kick back when they fire and throw up dust, lasers and shells each have a job, and a new family of lobbed artillery can reach across the whole battlefield, as long as someone can see where to aim it. Drone carriers have been reworked too: a drone bay now works like a weapon, and its drones swarm the target and fly home to rearm on their own. Units also flow past each other much better in crowds, especially on diagonal routes. The map list is now sorted into expandable size groups, and seven new maps join the roster, built so every corner gets the same chances: broad lakes, lava fields, chasms, a great pit, a bridged river and gusty skies. Lava feels more alive too: it glows in shifting patches and boils off in billowing steam wherever it runs into water, and scrolling around these big watery maps is now much smoother. The main menu looks livelier too, with a little base and crystal fields drifting behind it under a retro scanline glow, and computer opponents now arrive with names from science fiction. Lakeland, Cinder Fields and The Rift have been retired to make room for them.
+
+Laser weapons have been rebalanced, so check any designs and programs that lean on them: they now fire faster and cost less energy per shot, but shields soak them cheaply and armour plating turns them. Cannon shells and railgun shots now strain a shield harder than before. Your saved designs still work; their behaviour is simply different.
+
+Drone programs need a small update: the old calls for choosing and launching drones have been replaced (see the last drone notes below). The Wasp is now a drone design rather than a unit you build in a factory.
+- The map list is now sorted into expandable Small, Medium, Large and Extra large groups, with the group holding your chosen map open and the rest folded away, so a long list of maps is quick to browse. Campaign levels get a group of their own in multiplayer.
+- Seven new maps: Mirrormere (huge lakes that can leave little more than islands), Cauldron (wide lava fields under a scorching sky), Faultline (ridges split by great bottomless chasms), Sinkhole (a vast pit in the middle that only fliers cross), Broadwater (one wide river with three bridges and a lake either side), Lochkeep (rocky highlands cut by broad lochs) and Windswept (open ground with broad lakes under gusty dust and storm skies, good for wind power). Water, lava and chasms are laid out the same around every corner, so no start has an easier road.
+- Where lava meets water, the shoreline hisses: tall plumes and quick puffs of steam boil off the meeting line all the time, drifting with the wind and thickening in the rain. With Reduce motion on, a still haze marks the spot instead.
+- Lava now glows in patches: its hot seams brighten and fade out of step across the field, and at night its orange light flickers and swells in pools of different sizes, so a lava field shimmers instead of pulsing all at once.
+- Scrolling around the map is much smoother, especially on maps with lots of water and lava.
+- Lakeland, Cinder Fields and The Rift have been retired. Rooms that had picked one of them will fall back to the first map in the list, so pick a new one.
+- Computer players now go by the names of famous science-fiction robots and machine minds, like HAL 9000, Bender or TARS, instead of "Bot 1". Names are picked at random and never repeat within a game. You can still rename any of them in the waiting room.
+- The main menu backdrop comes alive: crystal fields and bases with towers, turbines and solar arrays sit on the drifting grid, just as they would on a real map. It is all scenery, so the menu stays quiet apart from its music.
+- A retro CRT look: faint scanlines frame the edges of the menu screen (switched off with Reduce motion).
+- Walking units now trade speed for their climbing: Striders, Walkers and Colossus legs move more slowly than wheeled units over open ground, so pick legs when the rock is where you need to be. Wheeled designs are the quick option on flat land. Existing designs with legs keep working, they are just a little slower.
+- Build menus are shorter and tidier: they show six tiles top to bottom, then continue in a new column beside them, so long lists no longer need scrolling. Factory menus group units by size, and long building categories split into labelled sections such as Weapons, Shields and Sensors.
+- Units now step round each other the right way: two units meeting head on or across a diagonal pass cleanly instead of shoving each other about, so groups, and heavy units in particular, cross the map far faster.
+- Weather now changes less often: each spell lasts longer and calmer stretches are more common. Day and night run at the same pace as before.
+- Drones now look the part: small swept-wing jets with a glowing engine backwash and a faint contrail that stretches as they speed up (a steady glow with Reduce motion).
+- Mortar and howitzer shells now fly a smooth, curving arc instead of climbing in steps.
+- Drone bays are weapons: give a target with fire() and the bay's drones swarm out, circling and weaving round it while they shoot, then fly home by themselves to recharge and mend. fire(target, n) sends at most n drones, so you can deploy part of a carrier's drones at a time.
+- Each drone bay on a vehicle holds drones of one design, so a carrier with two bays can field two kinds of drone. New script calls: buildDrone(bay, "Design") chooses what a bay makes, and bays(), dronesDocked(bay), dronesOut(bay) and droneCapacity(bay) tell your program how many drones are where.
+- Drones no longer count as units: you cannot select or order them, and they do not use up your unit cap. Enemies can still shoot them down, and the bay rebuilds them from the carrier's cargo.
+- The designer has a drone mode with a small set of parts (a drone airframe, a rotor, a light weapon and batteries); drone designs sit in their own Drones group.
+- Changed: config.droneClass("Name") is now config.buildDrone(0, "Name"), and launchDrones() is gone because fire() does the launching. Programs that used them need updating; the Hive's own program already has.
+- Heavy weapons visibly recoil: cannon, railgun, rocket and artillery barrels slide back with each shot, and the biggest guns kick dust out from under the vehicle or tower (not with Reduce motion).
+- New Mortar module (medium hulls and up) and Howitzer module (super-heavy and colossus hulls) lob shells in a high arc over rock and straight through enemy shields, bursting in a wide blast that hurts every enemy near the impact. The Mortar reaches 32 tiles and the Howitzer 60.
+- Lobbed shells take a few seconds to land and fall on where the target stood, so fast units can run out from under them, and point defence can shoot them down.
+- Artillery only fires at what your side can see (a scout, a sensor, a tower) or what a radar pulse just showed, so scouts and radar towers now have a real job. Give it an Attack order on something you can see.
+- New starter designs: the Mortar Truck, the Howitzer and the Mortar Tower.
+- Lasers now fire about twice as fast with less energy per shot and a slightly shorter reach. Energy shields soak a laser beam at half the usual cost and armour plating blocks part of it, so lasers shine against unarmoured, fast units and aircraft.
+- Cannon shells and railgun shots strain an energy shield half as hard again, making them the better choice against shielded targets.
+
+## 2026-11-07
+### Dropping in, richer fields, better spectating
+Matches now open with a drop: your HQ is flown in on a cargo pod, and its Builder, two Harvesters and two Scouts step out. The Builder already has your starting base lined up and the HQ lands with the matter to build it, so you can watch your base go up, then take over. Orders are held for the few seconds it takes to land and unload.
+
+Spectators get a lot more to look at: pick whose eyes you watch through, or follow the fight automatically as it moves round the map. Matter fields are bigger and richer, and you can watch them thin out as harvesters work. Medium vehicles now carry a wider mix of headlight layouts, and the flow editor offers drop-downs wherever a setting is a choice. Room links are now short and tidy, and an old or mistyped link takes you back to the menu with a friendly message.
+
+Matter patches hold more matter than before, so long games on the same map will feel a little different.
+- New drop-in start for people: a big cargo pod carries the HQ in, kicking up dust and lighting the ground at night, sets it down and lifts away, then the Builder, two Harvesters and two Scouts come out. The Builder builds the starting base on its own, from the matter the HQ lands with, and you get control as soon as the units are out. Computer players still begin with a ready-made base.
+- Because you now start with only an HQ and its battery pack, the first minute is about watching the base rise and sending the Scouts out; the Harvesters start mining straight away.
+- Room links are now just the room's name. Sharing a link always joins the room as it really is, and a link to a room that has closed lands you on the menu with a note that it was not found.
+- Rain and storms turn the ground to mud: wheeled and tracked vehicles leave dark tracks behind them and kick up mud, and the marks dry out and fade once the weather clears.
+- New Team drop-down in the waiting room: put yourself, your friends and any computer player on the same team to be allies who share sight and win together, or leave them on no team for a free-for-all. The host can set teams for everyone.
+- Computer players in Single Player and Co-op now fight each other as well as you, so a match with several bots is a proper free-for-all. Surrounded and Horde enemies still stand together.
+- Rain splashes now land on the ground and stay put as you scroll the map.
+- Spectators can choose to see through every player's sight at once, or through one player's (and their team's), instead of just seeing the whole map.
+- New Follow combat camera for spectators: the view glides to wherever the most fighting is. Move or zoom the map yourself to take control back.
+- Matter patches are larger, hold more matter, and are covered in more crystals that visibly thin out as they are mined.
+- The drifting patches in mist are gone, leaving the soft fog edge and glowing lights.
+- Medium vehicles have far more varied headlights: single driving beams, wide fog lamps, mixed pairs and more.
+- In the flow editor, settings with a fixed set of options (such as who an order may come from, what a sensor looks for, or message type) are now drop-downs or tick boxes.
+
 ## 2026-11-01
 ### More than one weapon
 Bigger hulls and buildings can now carry several weapons, each locking on and firing for itself. A micro hull still takes just one, light and medium hulls take two, heavy hulls three, and the very largest four; a building takes as many as its footprint is wide, up to four. All of a unit's weapons draw on the same cargo bay and battery, so a unit with a cannon and a flamethrower pays matter for both from the one hold.

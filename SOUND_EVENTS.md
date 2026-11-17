@@ -57,6 +57,10 @@ Naming: `group.event`. Falling back to a parent tag is automatic (see below), so
 | `lobby.ready` | Enough players, Start becomes enabled | msg |
 | `match.countdown` | Pre-start countdown tick (if added) | new |
 | `match.start` | `started` received | msg |
+| `match.drop_fall` | The opening cargo pod appears and starts its descent (not heard when joining after the HQ is down); the descent lasts 3 s | msg |
+| `match.drop_impact` | The HQ is set down and the pod's engines are at full burn as it lifts away (the pod hangs over the site for a moment first) | msg |
+| `match.drop_deploy` | The hatch opens and the first units come out, about 1.2 s later | msg |
+| `match.drop_ready` | Controls unlock, 3 s after landing | msg |
 | `match.pause` / `match.resume` | `pause` received / cleared | msg |
 | `match.player_away` | A player disconnects, reconnect timer starts | msg |
 | `match.player_back` | A player reconnects | msg |

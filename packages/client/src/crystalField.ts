@@ -4,12 +4,12 @@
  */
 
 /** Crystals closer than this (tiles) are joined into one field. */
-export const FIELD_LINK = 3.4;
+export const FIELD_LINK = 4.2;
 /** Half-width (tiles) of the filled field around a crystal and of the bridge between two, and of the fainter skirt outside it. */
-export const FIELD_CORE = 1.15;
-export const FIELD_SKIRT = 1.9;
+export const FIELD_CORE = 1.7;
+export const FIELD_SKIRT = 2.7;
 /** Ground within this many tiles of a live crystal is dusty. */
-export const DUST_REACH = 1.5;
+export const DUST_REACH = 2.2;
 /** Dust puffs per tile driven over crystals, the most alive at once, how long one lasts (ms) and the colour. */
 export const DUST_PER_TILE = 5;
 export const DUST_CAP = 192;
@@ -62,7 +62,7 @@ export interface Shards {
   readonly angle: Float32Array;
 }
 
-const SHARDS_PER_NODE = 6;
+const SHARDS_PER_NODE = 14;
 /** Tiles of bridge per shard. */
 const SHARD_SPACING = 0.55;
 
@@ -71,18 +71,20 @@ function unit(n: number): number {
   return s - Math.floor(s);
 }
 
-/** Scatters shards round each joined crystal and along each bridge, so the whole field looks seeded with crystal. The same field always gives the same scatter. */
-export function scatterShards(xs: ArrayLike<number>, ys: ArrayLike<number>, field: CrystalField): Shards {
+/** Scatters shards round each joined crystal and along each bridge, so the whole field looks seeded with crystal. The same field always gives the same scatter. `fill` (0..1 per node, how much is left) thins the shards round a node that is mined down. */
+export function scatterShards(xs: ArrayLike<number>, ys: ArrayLike<number>, field: CrystalField, fill?: ArrayLike<number>): Shards {
   const x: number[] = [], y: number[] = [], size: number[] = [], angle: number[] = [];
   const add = (px: number, py: number, k: number) => {
     x.push(px);
     y.push(py);
-    size.push(0.09 + 0.1 * unit(k + 5));
+    size.push(0.11 + 0.12 * unit(k + 5));
     angle.push(unit(k + 9) * Math.PI * 2);
   };
   for (let i = 0; i < xs.length; i++) {
     if (!field.member[i]) continue;
-    for (let s = 0; s < SHARDS_PER_NODE; s++) {
+    // A node that is mined down keeps fewer shards: the field thins out as it is used up.
+    const count = fill ? Math.round(SHARDS_PER_NODE * fill[i]) : SHARDS_PER_NODE;
+    for (let s = 0; s < count; s++) {
       const k = i * 31 + s * 7 + xs[i] * 3 + ys[i];
       const a = unit(k) * Math.PI * 2, r = (0.55 + 0.6 * unit(k + 1)) * FIELD_CORE;
       add(xs[i] + Math.cos(a) * r, ys[i] + Math.sin(a) * r, k);
@@ -121,6 +123,9 @@ type Blob = (x: number, y: number, radius: number, colour: number, alpha: number
 
 /** A fixed pool of dust puffs in tile coordinates; a full pool reuses the oldest rather than growing. */
 export class CrystalDust {
+  /** `colour`: the puffs' colour (crystal dust by default; the rain's mud tracks reuse the pool in brown, see `mudTracks.ts`). */
+  constructor(private readonly colour = DUST_COLOUR) {}
+
   private readonly x = new Float32Array(DUST_CAP);
   private readonly y = new Float32Array(DUST_CAP);
   private readonly vx = new Float32Array(DUST_CAP);
@@ -160,7 +165,7 @@ export class CrystalDust {
       }
       const t = (now - this.born[i]) / 1000;
       const radius = this.size[i] * (0.7 + 1.3 * age);
-      blob(offX + (this.x[i] + this.vx[i] * t) * scale, offY + (this.y[i] + this.vy[i] * t) * scale, radius * scale, DUST_COLOUR, 0.8 * (1 - age) * (1 - age));
+      blob(offX + (this.x[i] + this.vx[i] * t) * scale, offY + (this.y[i] + this.vy[i] * t) * scale, radius * scale, this.colour, 0.8 * (1 - age) * (1 - age));
       n++;
     }
     return n;
@@ -175,20 +180,20 @@ export interface Glows {
   readonly alpha: Float32Array;
 }
 
-export const GLOW_NODE_RADIUS = 2.4;
-export const GLOW_NODE_ALPHA = 0.2;
-export const GLOW_BRIDGE_RADIUS = 1.8;
+export const GLOW_NODE_RADIUS = 3.4;
+export const GLOW_NODE_ALPHA = 0.26;
+export const GLOW_BRIDGE_RADIUS = 2.5;
 export const GLOW_BRIDGE_ALPHA = 0.1;
 /** Tiles between the glows along a bridge. */
 export const GLOW_STEP = 0.8;
 
-export function glowPoints(xs: ArrayLike<number>, ys: ArrayLike<number>, field: CrystalField | null): Glows {
+export function glowPoints(xs: ArrayLike<number>, ys: ArrayLike<number>, field: CrystalField | null, fill?: ArrayLike<number>): Glows {
   const x: number[] = [], y: number[] = [], radius: number[] = [], alpha: number[] = [];
   for (let i = 0; i < xs.length; i++) {
     x.push(xs[i]);
     y.push(ys[i]);
     radius.push(GLOW_NODE_RADIUS);
-    alpha.push(GLOW_NODE_ALPHA);
+    alpha.push(fill ? GLOW_NODE_ALPHA * (0.35 + 0.65 * fill[i]) : GLOW_NODE_ALPHA);
   }
   if (field) {
     for (let l = 0; l < field.links.length; l += 2) {

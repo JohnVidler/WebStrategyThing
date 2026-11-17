@@ -33,7 +33,7 @@ describe('program controls over the wire', () => {
     match.join(sock as unknown as WebSocket);
     match.receive(sock as unknown as WebSocket, { t: 'startGame' });
     const tick = () => (match as unknown as { tick(): void }).tick();
-    for (let i = 0; i < 3; i++) tick();
+    for (let i = 0; i < 65; i++) tick();
     const id = sock.messages.find((m) => m.t === 'welcome')!.playerId as number;
     const sim = match.sim;
     const bp = sim.blueprints.all().find((b) => b.owner === id && b.name === 'Spotlight Tower')!;

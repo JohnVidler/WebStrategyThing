@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { WebSocket } from 'ws';
+import { DROP_LAND_TICKS, DROP_UNLOCK_TICKS, parseClientMessage } from '@wst/engine';
 import { Match } from '../src/match';
+import { BOT_NAMES } from '@wst/engine';
 
 class FakeSocket {
   readyState = 1;
@@ -23,11 +25,17 @@ function ticks(match: Match, n: number): void {
   for (let i = 0; i < n; i++) (match as unknown as { tick(): void }).tick();
 }
 
-/** The host (first to join) starts the match. */
-const begin = (match: Match, host: FakeSocket) => match.receive(asSocket(host), { t: 'startGame' });
+/** Ticks until every HQ pod has landed and unloaded, and orders are accepted. */
+const LANDED = Math.ceil((DROP_LAND_TICKS + DROP_UNLOCK_TICKS + 1) / 5) * 5; // a multiple of the scoreboard's 5 ticks, as the clock stands still while someone is away
 
-/** The computer players of a Single Player or Co-op match (team 2). */
-const botIdsOf = (match: Match) => [...match.sim.teams].filter(([, team]) => team === 2).map(([id]) => id);
+/** The host (first to join) starts the match, and the pods land. */
+const begin = (match: Match, host: FakeSocket) => {
+  match.receive(asSocket(host), { t: 'startGame' });
+  ticks(match, LANDED);
+};
+
+/** The computer players of a match. */
+const botIdsOf = (match: Match) => (match as unknown as { allBots: { id: number }[] }).allBots.map((b) => b.id);
 
 const ownedBy = (match: Match, id: number) => match.sim.unit.dense.filter((e) => match.sim.unit.f.owner[e] === id);
 
@@ -54,7 +62,7 @@ describe('match', () => {
       ticks(match, 3);
       expect(match.pauseReasons).toHaveLength(0); // one human is enough
       const roster = match.roster();
-      expect(roster.map((r) => r.name)).toContain('Bot 1');
+      expect(roster.map((r) => r.name).some((n) => BOT_NAMES.includes(n))).toBe(true);
       const botId = botIdsOf(match)[0];
       expect(ownedBy(match, botId).length).toBeGreaterThan(0);
       expect(match.sim.cheaters.has(botId)).toBe(false); // it plays by the same rules: it mines and pays for everything
@@ -118,6 +126,15 @@ describe('match', () => {
       ticks(match, 3);
       expect(ownedBy(match, id)).toHaveLength(0);
       expect(match.empty).toBe(true);
+    });
+
+    it('makes chosen bots hostile to each other as well as to the human', () => {
+      const solo = new Match({ mode: 'solo', mapId: 'small-basin', bots: [{ name: 'Ann', level: 0 }, { name: 'Bo', level: 5 }] });
+      const a = new FakeSocket();
+      solo.join(asSocket(a));
+      const [x, y] = botIdsOf(solo);
+      expect(solo.sim.allied(x, y)).toBe(false);
+      expect(solo.sim.allied(x, x)).toBe(true);
     });
 
     it('takes the opponents from the room options: names and levels, and a global difficulty for Surrounded', () => {
@@ -257,7 +274,8 @@ describe('match', () => {
         ticks(match, 2);
         expect(lobbyOf(host).minPlayers).toBe(2);
         send(match, host, { t: 'addBot', name: '', level: 0 });
-        expect(lobbyOf(host).bots).toMatchObject([{ name: 'Bot 1', level: 0 }]);
+        expect(lobbyOf(host).bots).toMatchObject([{ level: 0 }]);
+        expect(BOT_NAMES).toContain(lobbyOf(host).bots[0].name);
         expect(lobbyOf(host).minPlayers).toBe(1); // a bot is the second side
         expect(match.capacity).toBe(3); // humans that can still join
         const id = lobbyOf(host).bots[0].id;
@@ -319,6 +337,61 @@ describe('match', () => {
         match.join(asSocket(guest));
         expect(guest.readyState).toBe(1); // the kept seat
       });
+
+      describe('teams', () => {
+        const teamsOf = (s: FakeSocket) => {
+          const l = lobbyOf(s) as unknown as { players: { id: number; team: number }[]; bots: { id: number; team: number }[]; opposed: boolean };
+          return { players: l.players, bots: l.bots, opposed: l.opposed };
+        };
+        const room = (bots: number) => {
+          const match = new Match({ mapId: 'small-basin' });
+          const host = new FakeSocket();
+          match.join(asSocket(host));
+          for (let i = 0; i < bots; i++) send(match, host, { t: 'addBot', name: '', level: 1 });
+          return { match, host, hostId: host.messages.find((m) => m.t === 'welcome')!.playerId as number };
+        };
+
+        it('starts everyone on no team and lets the host ally anyone, while guests only pick for themselves', () => {
+          const { match, host, hostId } = room(2);
+          const [a, b] = teamsOf(host).bots;
+          expect([a.team, b.team, teamsOf(host).players[0].team]).toEqual([0, 0, 0]);
+          send(match, host, { t: 'setTeam', id: a.id, team: 3 });
+          send(match, host, { t: 'setTeam', id: hostId, team: 3 });
+          expect(match.sim.allied(hostId, a.id)).toBe(true);
+          expect(match.sim.allied(hostId, b.id)).toBe(false);
+          expect(match.sim.allied(a.id, b.id)).toBe(false);
+          expect(teamsOf(host).bots.map((x) => x.team)).toEqual([3, 0]);
+          const guest = new FakeSocket();
+          match.join(asSocket(guest));
+          ticks(match, 2);
+          const guestId = guest.messages.find((m) => m.t === 'welcome')!.playerId as number;
+          send(match, guest, { t: 'setTeam', id: b.id, team: 5 }); // not the host: ignored
+          send(match, guest, { t: 'setTeam', id: hostId, team: 5 });
+          expect(teamsOf(host).bots.map((x) => x.team)).toEqual([3, 0]);
+          send(match, guest, { t: 'setTeam', id: guestId, team: 3 });
+          expect(match.sim.allied(guestId, hostId)).toBe(true);
+          expect(parseClientMessage({ t: 'setTeam', id: 1, team: 99 })).toBeNull();
+        });
+
+        it('will not start with everyone allied, and ends when one alliance is left', () => {
+          const { match, host, hostId } = room(2);
+          const [a, b] = teamsOf(host).bots;
+          for (const id of [hostId, a.id, b.id]) send(match, host, { t: 'setTeam', id, team: 2 });
+          expect(teamsOf(host).opposed).toBe(false);
+          send(match, host, { t: 'startGame' });
+          expect(match.inLobby).toBe(true);
+          send(match, host, { t: 'setTeam', id: b.id, team: 0 });
+          expect(teamsOf(host).opposed).toBe(true);
+          send(match, host, { t: 'startGame' });
+          expect(match.inLobby).toBe(false);
+          ticks(match, 5);
+          for (const e of ownedBy(match, b.id)) match.sim.destroyEntity(e);
+          ticks(match, 5);
+          const over = host.messages.find((m) => m.t === 'matchOver');
+          expect(over).toBeDefined();
+          expect([...(over!.winners as number[])].sort()).toEqual([hostId, a.id].sort());
+        });
+      });
     });
 
     it('lets people join a match that is already under way', () => {
@@ -333,7 +406,7 @@ describe('match', () => {
       ticks(match, 2);
       const c = new FakeSocket();
       match.join(asSocket(c));
-      ticks(match, 3);
+      ticks(match, LANDED);
       expect(c.messages.find((m) => m.t === 'welcome')!.lobby).toBe(false);
       expect(ownedBy(match, c.messages.find((m) => m.t === 'welcome')!.playerId as number).length).toBeGreaterThan(0);
     });

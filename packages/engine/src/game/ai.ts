@@ -1,7 +1,8 @@
 import { Caps, type Blueprint } from './blueprint';
-import { BOT_SKILLS, HARD_BOT_LEVEL, type BotSkill } from './difficulty';
+import { DRONE_PRESETS, STARTER_CLASSES } from './content';
+import { BOT_SKILLS, DEFAULT_BOT_LEVEL, HARD_BOT_LEVEL, type BotSkill } from './difficulty';
 import { CommandError, type Simulation } from './simulation';
-import { flip, NEUTRAL, CORNERS, setUpPlayer, type Corner } from './map';
+import { defineClassOnce, flip, NEUTRAL, CORNERS, setUpPlayer, type Corner } from './map';
 import { TILE } from './parts';
 import { gap, type PowerNode } from './power';
 import { factoryCanBuild, MAX_UNITS_PER_PLAYER, STARTING_CREDITS } from './rules';
@@ -95,6 +96,16 @@ const ARMY: readonly Recipe[] = [
   { name: 'Rocket Artillery', weight: 1, from: 6000 },
 ];
 
+/**
+ * Where an AI is, for a level whose bases are not in the four corners: its home tile (used until it has buildings to
+ * average) and the tiles it should scout and attack before it has seen an enemy. Without one the AI guesses the other
+ * corners and the middle of the map, as it always has.
+ */
+export interface AiSite {
+  readonly home: { readonly x: number; readonly y: number };
+  readonly enemies: readonly { readonly x: number; readonly y: number }[];
+}
+
 export class AiPlayer implements BotController {
   private wave = 0;
   private nextAttack: number;
@@ -139,6 +150,8 @@ export class AiPlayer implements BotController {
     pace = 1,
     /** How well it plays (see `difficulty.ts`); the default is the AI as it was before levels. */
     private readonly skill: BotSkill = BOT_SKILLS[HARD_BOT_LEVEL],
+    /** Home and enemy positions given by a level (see `AiSite`); absent: the corners. */
+    private readonly site?: AiSite,
   ) {
     this.pace = pace * skill.pace;
     for (const bp of classes) this.classes.set(bp.name, bp);
@@ -181,10 +194,13 @@ export class AiPlayer implements BotController {
       } else this.clusters.push({ x, y, patches: 1, blockedUntil: 0 });
     }
     const hq = sim.unit.dense.find((e) => sim.unit.f.owner[e] === this.owner && sim.stats(e).structure && sim.stats(e).factory);
-    if (hq !== undefined) this.home = { x: sim.tileX(sim.pos.f.x[hq]), y: sim.tileY(sim.pos.f.y[hq]) };
+    if (this.site) this.home = { x: this.site.home.x, y: this.site.home.y };
+    else if (hq !== undefined) this.home = { x: sim.tileX(sim.pos.f.x[hq]), y: sim.tileY(sim.pos.f.y[hq]) };
     const { width, height } = sim.config;
-    const points = CORNERS.map((c) => ({ x: flip(c.flipX, 7, 1, width), y: flip(c.flipY, 8, 1, height) }));
-    points.push({ x: Math.floor(width / 2), y: Math.floor(height / 2) });
+    const points = this.site
+      ? this.site.enemies.map((p) => ({ x: p.x, y: p.y }))
+      : CORNERS.map((c) => ({ x: flip(c.flipX, 7, 1, width), y: flip(c.flipY, 8, 1, height) }));
+    if (!this.site) points.push({ x: Math.floor(width / 2), y: Math.floor(height / 2) });
     for (const p of points) if (Math.hypot(p.x - this.home.x, p.y - this.home.y) > 20) this.guesses.push({ ...p, cleared: false });
     // The cluster by home is the one already being mined.
     const own = this.clusters.reduce<Cluster | undefined>((b, c) => (!b || this.dist(c, this.home) < this.dist(b, this.home) ? c : b), undefined);
@@ -218,6 +234,7 @@ export class AiPlayer implements BotController {
         if (o !== NEUTRAL && sim.allied(this.owner, o)) this.allies.add(o);
         continue;
       }
+      if (sim.drone.has(e)) continue; // a drone in flight is ammunition, not army
       const s = sim.stats(e);
       const name = sim.blueprintOf(e)?.name ?? '';
       if (s.structure) {
@@ -949,4 +966,14 @@ export class AiPlayer implements BotController {
 export function setUpAi(sim: Simulation, owner: number, corner: Corner, pace = 1, level = HARD_BOT_LEVEL): { bot: AiPlayer; classes: Blueprint[] } {
   const classes = setUpPlayer(sim, owner, corner, STARTING_CREDITS);
   return { bot: new AiPlayer(sim, owner, classes, pace, BOT_SKILLS[level] ?? BOT_SKILLS[HARD_BOT_LEVEL]), classes };
+}
+
+/**
+ * An AI for an owner whose forces are already placed (a level): no base is built. It gets the starter classes
+ * (any it already has are kept), takes `site.home` as its base and scouts and attacks `site.enemies` until it has
+ * seen the real thing. Create it after placement: it adopts whatever its owner has when it first thinks.
+ */
+export function adoptAi(sim: Simulation, owner: number, site: AiSite, pace = 1, level = DEFAULT_BOT_LEVEL): { bot: AiPlayer; classes: Blueprint[] } {
+  const classes = [...STARTER_CLASSES.map((c) => defineClassOnce(sim, owner, c)), ...DRONE_PRESETS.map((c) => defineClassOnce(sim, owner, c))];
+  return { bot: new AiPlayer(sim, owner, classes, pace, BOT_SKILLS[level] ?? BOT_SKILLS[HARD_BOT_LEVEL], site), classes };
 }

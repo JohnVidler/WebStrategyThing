@@ -14,6 +14,8 @@ import { PART_LIST, PARTS, TILE } from './parts';
 import { routeEnergy, share, StorageMode, strikeIsAimed, strikeSpot } from './power';
 import { GENERATION_SCALE } from './parts';
 import { ACCEL_TICKS_BASE, ACCEL_TICKS_PER_TILE, BRAKE_FACTOR, CORNER_MIN_SPEED, BUILDER_ENERGY_RESERVE, CLIMB_SPEED_PERMILLE, LAVA_HEAT_DAMAGE, LAVA_HEAT_TICKS, LAVA_STRAND_DAMAGE, WADE_SPEED_PERMILLE, FLY_LOITER_RADIUS, FLY_LOITER_SPEED, FLY_LOITER_SPREAD, FLY_LOITER_TICKS, FLY_TURN_RADIUS, FLY_WEAVE, SEPARATION_GAP, DECAY_TICKS, MAX_TRANSMISSION_LOSS, MOBILE_SOLAR_EFFICIENCY_PERCENT, RESOURCE_REGEN_INTERVAL_TICKS, SOLAR_GENERATION_MULTIPLIER, STEAM_GENERATION_MULTIPLIER, STORAGE_DISCHARGE_FRACTION, STORAGE_RESERVE_FRACTION, LIGHTNING_RADIUS, LIGHTNING_STUN_TICKS, TESLA_SELF_STUN_FACTOR, TESLA_STUN_TICKS, TRANSMISSION_LOSS_PER_TILE, WIND_GENERATION_MULTIPLIER, buildEnergyCost } from './rules';
+import { launchLob, spotTarget, Spot } from './lob';
+import { LOB_BLIND_RETRY, LOB_MIN_RANGE, LASER_ARMOUR_BLOCK_PERMILLE, LASER_ARMOUR_MAX_BLOCK, SHIELD_STRAIN_KINETIC, SHIELD_STRAIN_LASER } from './rules';
 import { CHARGE_PAD_RATE_MULTIPLIER, CHARGE_RANGE, FLAK_AIR_DAMAGE, FLAK_BURST_RADIUS, FLAME_SHOTS_PER_MATTER, SMOKE_LASER_PERCENT, factoryCanBuild } from './rules';
 import { smokeBlocks, smokeCrosses } from './smoke';
 import { startRail } from './rail';
@@ -384,9 +386,11 @@ function sidestep(sim: Simulation, e: number, s: { radius: number; speed: number
     const look = s.radius + Math.max(maxRadius, TILE) + SEPARATION_GAP + step;
     const o = sim.spatial.nearest(x, y, look, inTheWay);
     if (o < 0) return false;
-    // Turn away from the side the blocker is on; dead ahead turns right.
+    // Turn away from the side the blocker is on (`side` is negative when it is on the +turn side: the heading is rotated by
+    // +turn below, so +1 swings towards +y when heading along +x); dead ahead both of two units meeting head on take -1,
+    // so they pass on opposite sides of the world rather than into each other.
     const side = (sim.pos.f.x[o] - x) * avoidHy - (sim.pos.f.y[o] - y) * avoidHx;
-    turn = side > 0 ? -1 : 1;
+    turn = side > 0 ? 1 : -1;
     sim.avoidTicks[e] = turn * AVOID_TICKS;
   }
   avoidHx = dx / d;
@@ -758,6 +762,20 @@ function fireWeapons(sim: Simulation, slot: number, store: Simulation['weapon'])
       continue;
     }
     if (reachDistance(sim, e, t) > stats.range + rangeBonus(sim, e, t, stats.kind)) continue;
+    // Lobbed artillery fires only at what its side can see (or a radar showed a moment ago), and not at anything very near or a missile.
+    let spot: Spot = Spot.Sight;
+    if (stats.kind === 'lob') {
+      if (sim.missile.has(t)) {
+        w.target[e] = -1;
+        continue;
+      }
+      if (reachDistance(sim, e, t) < LOB_MIN_RANGE * TILE) continue;
+      spot = spotTarget(sim, e, t);
+      if (spot === Spot.None) {
+        w.cooldown[e] = LOB_BLIND_RETRY;
+        continue;
+      }
+    }
     // A railgun charges first (see rail.ts): the energy goes when the charge starts, the shot comes from railSystem.
     if (stats.kind === 'rail') {
       startRail(sim, e, t, stats.use, slot);
@@ -796,6 +814,10 @@ function fireWeapons(sim: Simulation, slot: number, store: Simulation['weapon'])
       });
       continue;
     }
+    if (stats.kind === 'lob') {
+      launchLob(sim, e, t, stats, spot);
+      continue;
+    }
     // A flamethrower lobs a fireball at the spot; it can do nothing about a missile.
     if (stats.kind === 'flame' && !sim.missile.has(t)) {
       launchFlame(sim, e, t);
@@ -815,9 +837,15 @@ function fireWeapons(sim: Simulation, slot: number, store: Simulation['weapon'])
     if (sim.shieldList.length > 0 && !sim.missile.has(t)) {
       const shield = shieldBlock(sim, sim.unit.f.owner[e], sim.pos.f.x[e], sim.pos.f.y[e], sim.pos.f.x[t], sim.pos.f.y[t]);
       if (shield >= 0) {
-        shieldAbsorb(sim, shield, damage, sim.unit.f.owner[e], shieldHit.x, shieldHit.y);
+        // Shields soak a laser cheaply and are strained by a slug (see SHIELD_STRAIN_*).
+        shieldAbsorb(sim, shield, damage, sim.unit.f.owner[e], shieldHit.x, shieldHit.y, stats.kind === 'laser' ? SHIELD_STRAIN_LASER : stats.kind === 'cannon' ? SHIELD_STRAIN_KINETIC : 1000);
         continue;
       }
+    }
+    // Armour plating turns a laser: the more of the target's hit points are plating, the less of the beam gets through.
+    if (stats.kind === 'laser' && sim.unit.has(t)) {
+      const plating = sim.stats(t).armourShare;
+      if (plating > 0) damage = Math.max(1, Math.round((damage * (1000 - Math.min(LASER_ARMOUR_MAX_BLOCK, Math.round(plating * LASER_ARMOUR_BLOCK_PERMILLE)))) / 1000));
     }
     sim.damage(t, damage, sim.unit.f.owner[e], w.aim[e]);
   }

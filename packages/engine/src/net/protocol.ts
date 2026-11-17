@@ -1,6 +1,7 @@
 import type { BlueprintInfo } from '../game/blueprint';
 import { MAX_DESIGNS, type DesignEntry } from '../game/designs';
 import type { GameMode } from '../game/map';
+import type { Climate } from '../game/power';
 import type { CpuProfile } from '../flow/run';
 import { parseDevCommand, type DevCommand } from './dev';
 
@@ -33,6 +34,8 @@ export type ClientMessage =
   | { t: 'editBot'; id: number; name: string; level: number }
   /** The lobby host removes a computer player. */
   | { t: 'removeBot'; id: number }
+  /** Before the start of a Free for all or standard Co-op: puts a player (their own id) or, for the host, any player or computer player (`id`) on `team` (1 to `MAX_LOBBY_TEAM`; 0: on no team, allied to nobody). Same team means allied. */
+  | { t: 'setTeam'; id: number; team: number }
   /** A defeated player (or anyone once the match is over) switches to the spectator view: fog of war lifted, no orders. */
   | { t: 'spectate' }
   | { t: 'defineBlueprint'; name: string; parts: string[] }
@@ -78,6 +81,8 @@ export type ServerMessage =
       height: number;
       /** Needed to reproduce wind locally. */
       seed: number;
+      /** The level's limits on weather, wind and sunlight (campaign missions); the client applies them to its own weather. */
+      climate?: Climate;
       /** Terrain.encode(): one character per cell, row-major: '0' open ground, '1'-'9' rock height, 'a'-'i' liquid depth 1-9. */
       terrain: string;
       /** Fog of war: the client only receives what its units and buildings can see (never for spectators). */
@@ -88,9 +93,11 @@ export type ServerMessage =
       spectating: boolean;
     }
   /** The lobby's occupants; sent whenever it changes while the match has not started. */
-  | { t: 'lobby'; players: LobbyPlayer[]; bots: LobbyBot[]; botsAllowed: boolean; canAddBot: boolean; minBots: number; hostId: number; mode: GameMode; mapName: string; capacity: number; minPlayers: number }
+  | { t: 'lobby'; players: LobbyPlayer[]; bots: LobbyBot[]; botsAllowed: boolean; canAddBot: boolean; teamsAllowed: boolean; opposed: boolean; minBots: number; hostId: number; mode: GameMode; mapName: string; capacity: number; minPlayers: number }
   /** The host started the match: bases are being created. */
   | { t: 'started' }
+  /** Your HQ is dropping in: the pod comes down on tile (x, y) (top-left, `size` tiles wide) at server tick `land`, the units come out at `deploy`, and orders are refused until `unlock`. `tick` is now, `start` when the drop began. */
+  | { t: 'drop'; x: number; y: number; size: number; tick: number; start: number; land: number; deploy: number; unlock: number }
   /** The player has no forces left but the match goes on: offer to spectate or leave. */
   | { t: 'defeated' }
   | { t: 'blueprints'; list: BlueprintInfo[] }
@@ -141,7 +148,9 @@ export type ServerMessage =
   /** The outcome of a developer command: shown in the Dev Options menu. */
   | { t: 'devNote'; text: string; ok: boolean }
   /** Dev tools: sunlight and wind are fixed at these levels the sky forced to a `Sky` (-1: natural), all weather scaled to `intensity` 0..100, and changes taking `change` seconds (-1: natural). Sent to everyone when they change, and on joining. */
-  | { t: 'weather'; sun: number; wind: number; sky: number; intensity: number; change: number };
+  | { t: 'weather'; sun: number; wind: number; sky: number; intensity: number; change: number }
+  /** A campaign level's mission objectives and their states (`hidden`, `shown`, `done`, `failed`). Sent to the player when any changes, and on joining a level that has objectives. `triggers` (the trigger names) goes only to a server started with dev tools, for the Dev Options Mission tab. */
+  | { t: 'missionState'; objectives: { key: string; text: string; state: string }[]; triggers?: string[] };
 
 /**
  * Why a match ended: every other side was destroyed, every other player left,
@@ -153,7 +162,12 @@ export type MatchEndReason = 'eliminated' | 'last-player' | 'no-power';
 export interface LobbyPlayer {
   readonly id: number;
   readonly name: string;
+  /** Alliance picked in the waiting room: 0 for none, else 1 to `MAX_LOBBY_TEAM`. */
+  readonly team: number;
 }
+
+/** Highest team number the waiting room offers. */
+export const MAX_LOBBY_TEAM = 8;
 
 /** A computer player waiting in the lobby. */
 export interface LobbyBot {
@@ -161,6 +175,8 @@ export interface LobbyBot {
   readonly name: string;
   /** Index into `BOT_SKILLS`. */
   readonly level: number;
+  /** Alliance picked in the waiting room, as for `LobbyPlayer`. */
+  readonly team: number;
 }
 
 /** One player's line on the scoreboard. */
@@ -219,7 +235,7 @@ export type ClientPhase = 'lobby' | 'playing' | 'spectating';
 
 const ALWAYS: readonly ClientMessage['t'][] = ['setName', 'resign', 'leave'];
 // loadDesigns is let through so the server can answer that designs can't change yet.
-const BEFORE_START = new Set<ClientMessage['t']>([...ALWAYS, 'startGame', 'addBot', 'editBot', 'removeBot', 'loadDesigns']);
+const BEFORE_START = new Set<ClientMessage['t']>([...ALWAYS, 'startGame', 'addBot', 'editBot', 'removeBot', 'setTeam', 'loadDesigns']);
 const WATCHING = new Set<ClientMessage['t']>([...ALWAYS, 'loadDesigns', 'dev']);
 
 /** Whether a client in `phase` may send a message of type `t`: nothing is ordered before the start or while spectating. */
@@ -249,6 +265,9 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
     case 'removeBot':
       if (!isInt(m.id)) return null;
       return { t: m.t, id: m.id };
+    case 'setTeam':
+      if (!isInt(m.id) || !isInt(m.team) || m.team < 0 || m.team > MAX_LOBBY_TEAM) return null;
+      return { t: m.t, id: m.id, team: m.team };
     case 'defineBlueprint':
       if (typeof m.name !== 'string' || m.name.length < 1 || m.name.length > LIMITS.nameLength) return null;
       if (!Array.isArray(m.parts) || m.parts.length > LIMITS.partsPerClass) return null;

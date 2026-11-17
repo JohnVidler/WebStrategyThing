@@ -13,6 +13,8 @@ export interface CampaignLevelInfo {
   /** The map file's name, unique within the campaign. */
   readonly id: string;
   readonly name: string;
+  /** Static text for the campaign menu; the briefing is the timed text shown before the mission. */
+  readonly description: string;
   readonly briefing: Briefing;
   readonly width: number;
   readonly height: number;

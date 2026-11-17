@@ -12,7 +12,7 @@ import { VisitReason, type UnitContext } from './api';
 import { DEFAULT_DESIGNS, type DesignEntry } from './designs';
 import { SimEvent } from './events';
 import { FEATURES, FeatureKind } from './features';
-import { BlueprintError, BlueprintRegistry, Caps, CHASSIS_HIT, statsFor, type Blueprint, type BlueprintStats } from './blueprint';
+import { BlueprintError, BlueprintRegistry, isDroneDesign, Caps, CHASSIS_HIT, statsFor, type Blueprint, type BlueprintStats } from './blueprint';
 import {
   Builder,
   Repairer,
@@ -35,6 +35,7 @@ import {
   Smoke,
   Charge,
   Hangar,
+  Drone,
   Modules,
   Motion,
   Position,
@@ -63,7 +64,8 @@ import { addHangar, hangarSystem, type Bay } from './hangar';
 import { PARTS, SWITCHABLE, TILE } from './parts';
 import { findPath, searchWork } from './path';
 import { daylight, emptyNetwork, powerLinks, powerNetworks, powerTopology, wind, Weather, type PowerNetwork, type PowerNode } from './power';
-import { factoryCanBuild, FACTORY_TIER_NAMES, FLAME_VULNERABILITY, BASE_LINK_RANGE, BUILD_RANGE, BUILDING_BUILD_RANGE, BUILDING_TRANSFER_RANGE, DEMOLISH_REFUND, DOCK_RANGE, FLY_LOITER_RADIUS, HARVEST_RANGE, MAX_PRODUCTION_QUEUE, MAX_SITES_PER_PLAYER, MOONLIGHT, PLAN_WORK_PER_TICK, RADAR_COOLDOWN_TICKS, RADAR_ENERGY_PER_TILE, SITE_START_HP, STARTING_SHOTS, UNIT_TRANSFER_RANGE } from './rules';
+import { dropSystem, type DropPlan } from './drop';
+import { LOB_RADAR_TICKS, factoryCanBuild, FACTORY_TIER_NAMES, FLAME_VULNERABILITY, BASE_LINK_RANGE, BUILD_RANGE, BUILDING_BUILD_RANGE, BUILDING_TRANSFER_RANGE, DEMOLISH_REFUND, DOCK_RANGE, FLY_LOITER_RADIUS, HARVEST_RANGE, MAX_PRODUCTION_QUEUE, MAX_SITES_PER_PLAYER, MOONLIGHT, PLAN_WORK_PER_TICK, RADAR_COOLDOWN_TICKS, RADAR_ENERGY_PER_TILE, SITE_START_HP, STARTING_SHOTS, UNIT_TRANSFER_RANGE } from './rules';
 import { SpatialGrid } from './spatial';
 import { inSight, viewersOf, VisionGrid } from './vision';
 import {
@@ -267,6 +269,8 @@ export class Simulation {
   readonly radarPulses: RadarPulse[] = [];
   /** Tick at which each radar-carrying unit (by handle) may pulse again. */
   private readonly radarReady = new Map<number, number>();
+  /** Targets a radar pulse found, by handle: until which tick lobbed artillery may fire at them, and for whom (see lob.ts). */
+  readonly radarMarks = new Map<number, { until: number; owner: number }>();
 
   // Server-only per-entity side tables (never replicated).
   readonly flows: (FlowState | undefined)[] = [];
@@ -335,6 +339,11 @@ export class Simulation {
   readonly bays = new Map<number, Bay>();
   /** Entity -> owner of the last weapon that damaged it (0 = none). */
   readonly lastHitBy: number[] = [];
+  /** Mission support: owner id -> 1 while that owner's forces take no damage (`damage` returns at once). Set by the mission director only. */
+  readonly immune: number[] = [];
+  /** Units and finished buildings lost this tick as (entity, owner, blueprint id) triples, and construction sites finished this tick as the same; cleared by `commit`. Read by the mission director. */
+  readonly deaths: number[] = [];
+  readonly finishedSites: number[] = [];
   /** Building -> generation left over from last tick (in 1/100 of 1/GENERATION_SCALE energy). */
   readonly genCarry: number[] = [];
   /** Per building with steam turbines: how many vents its footprint covers (worked out when the networks are rebuilt). */
@@ -349,6 +358,8 @@ export class Simulation {
   readonly teams = new Map<number, number>();
   /** Buildings may only be placed within the owner's (or their team's) vision; off when fog of war is. */
   requirePlacementVision = false;
+  /** Pods still falling or unloading (see `drop.ts`); a player with one cannot give orders yet. */
+  readonly drops: DropPlan[] = [];
   /** Tiles each player (key: owner, or `-1 - team`) has seen so far; buildings may also go on these. Only kept while `requirePlacementVision`. */
   private readonly explored = new Map<number, Uint8Array>();
   /** Dev tools only: a fixed sunlight / wind level 0..100 for testing, or -1 for the natural cycle (see `sunNow`, `windNow`). */
@@ -444,6 +455,7 @@ export class Simulation {
   readonly smoke = this.world.store(Smoke);
   readonly charge = this.world.store(Charge);
   readonly hangar = this.world.store(Hangar);
+  readonly drone = this.world.store(Drone);
 
   constructor(
     readonly config: SimConfig,
@@ -525,6 +537,7 @@ export class Simulation {
     const building = this.stats(e).structure;
     const owner = this.unit.f.owner[e];
     const killer = this.lastHitBy[e] ?? 0;
+    this.deaths.push(e, owner, this.unit.f.blueprint[e]);
     if (building) {
       this.tally(owner).lostBuildings++;
       if (killer) this.tally(killer).destroyedBuildings++;
@@ -561,6 +574,7 @@ export class Simulation {
   private finishConstruction(e: number): void {
     const s = this.stats(e);
     if (this.construction.has(e)) {
+      this.finishedSites.push(e, this.unit.f.owner[e], this.unit.f.blueprint[e]);
       this.construction.remove(e);
       this.health.f.hp[e] = s.hp;
       this.health.markChanged(e);
@@ -811,6 +825,7 @@ export class Simulation {
    * otherwise any module at random (`aim` 0).
    */
   damage(t: number, amount: number, owner: number, aim = 0): void {
+    if (this.immune[this.unit.f.owner[t]] === 1) return; // mission immunity: one array read
     if (carriesFlame(this, t)) amount = Math.ceil(amount * FLAME_VULNERABILITY); // full of fuel
     this.health.f.hp[t] -= amount;
     this.lastHitBy[t] = owner;
@@ -1475,6 +1490,7 @@ export class Simulation {
     if (!bp || bp.owner !== owner) throw new CommandError('Not your class');
     if (bp.stats.structure) throw new CommandError('Buildings cannot be produced by a factory');
     if (bp.retired) throw new CommandError(`${bp.name} is retired`);
+    if (isDroneDesign(bp.parts)) throw new CommandError(`${bp.name} is a drone design: a drone bay builds it, not a factory`);
     if (!factoryCanBuild(this.stats(building).factoryTiers, bp.stats.size)) {
       const tier = FACTORY_TIER_NAMES[bp.stats.size] ?? `tier ${bp.stats.size}`;
       throw new CommandError(`${bp.name} is a ${tier} unit: ${host.name} has no ${tier} factory module`);
@@ -1791,6 +1807,7 @@ export class Simulation {
   step(): void {
     this.planWaitingRoutes();
     this.spatial.rebuild(this.pos.f.x, this.pos.f.y, this.pos.dense, this.world.capacity);
+    dropSystem(this);
     cheatSystem(this);
     powerSystem(this);
     unitSolarSystem(this);
@@ -1830,6 +1847,8 @@ export class Simulation {
   commit(): void {
     this.world.flush();
     this.events.length = 0;
+    this.deaths.length = 0;
+    this.finishedSites.length = 0;
     this.alerts.length = 0;
     this.notices.length = 0;
     this.radarPulses.length = 0;
@@ -1901,9 +1920,11 @@ export class Simulation {
     const contacts: RadarContact[] = [];
     this.spatial.forEachInRadius(x, y, range, (o) => {
       if (o === e || !this.unit.has(o) || this.isSite(o) || this.allied(this.unit.f.owner[o], owner)) return;
+      this.radarMarks.set(this.world.handle(o), { until: this.tick + LOB_RADAR_TICKS, owner });
       contacts.push({ x: Math.round(this.pos.f.x[o]), y: Math.round(this.pos.f.y[o]), owner: this.unit.f.owner[o], structure: this.stats(o).structure, blueprint: this.unit.f.blueprint[o] });
     });
     this.radarPulses.push({ owner, x: Math.round(x), y: Math.round(y), range, contacts });
+    if (this.radarMarks.size > 512) for (const [h, m] of this.radarMarks) if (m.until < this.tick) this.radarMarks.delete(h);
     return contacts.length;
   }
 
@@ -1916,7 +1937,7 @@ export class Simulation {
   }
 
   private ownedBlueprint(owner: number, e: number): Blueprint {
-    const bp = this.world.isAlive(e) && this.unit.f.owner[e] === owner ? this.blueprintOf(e) : undefined;
+    const bp = this.world.isAlive(e) && this.unit.f.owner[e] === owner && !this.drone.has(e) ? this.blueprintOf(e) : undefined; // drones take no orders
     if (!bp || !this.tasks[e]) throw new CommandError('Not your unit');
     return bp;
   }

@@ -12,12 +12,15 @@ import { MusicPlayer } from './music';
 import { getPlayerName, getSavedPlayerName } from './playerName';
 import { randomHex } from './random';
 import { Renderer } from './renderer';
+import { ObjectivesPanel } from './objectivesPanel';
 import { playSound, sound } from './sound';
 import { ClientState } from './state';
 import { showToast } from './toast';
 import { Ui } from './ui';
-import { briefingUrl, campaignUrl, fetchCampaigns } from './campaignMenu';
+import { briefingUrl, fetchCampaigns, startCampaignLevel } from './campaignMenu';
+import { fetchRoom } from './roomApi';
 import { completeLevel } from './campaignProgress';
+import { hideDropIntro, setDropCaption, showDropIntro } from './dropIntro';
 import { initSettings } from './settings';
 import { optionsMenuUrl, showFlashingWarning } from './flashingWarning';
 import { installUiSounds } from './uiSounds';
@@ -27,6 +30,12 @@ const COMBAT_MUSIC_SECONDS = 15;
 
 async function main(): Promise<void> {
   initSettings();
+  // Level editor (dev builds only): `?editor` replaces the game page with the editor; `?editor=<campaign>/<level>` is accepted too. The branch is a build-time constant, so other builds drop the editor module.
+  if (__WST_DEV_TOOLS__ && new URLSearchParams(location.search).has('editor')) return import('./leveleditor/editor').then(({ openLevelEditor }) => openLevelEditor(`${location.origin}/api/v1`, new URLSearchParams(location.search).get('editor') ?? '')).then(() => undefined);
+  // index.html paints this cover in advance (dark, with the same box), so the page never flashes white; the screen takes it over
+  // here and keeps it going: real steps as they finish, flavour text between them, then it fades once the page is ready.
+  const connecting = new ConnectingScreen(document.getElementById('connecting')!);
+  connecting.show();
   // The first time any part of the game loads, nothing flashes until the player has read this (it asks only once). Arriving
   // from "Go to Options Menu" skips it, so the settings can be changed in peace.
   const warned = new URLSearchParams(location.search).has('options') ? Promise.resolve('continue' as const) : showFlashingWarning();
@@ -34,31 +43,39 @@ async function main(): Promise<void> {
   const apiBase = `${location.origin}/api/v1`;
   const socketProtocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
   const socketBase = import.meta.env.VITE_SERVER_URL ?? `${socketProtocol}//${location.host}/api/v1/ws`;
-  // ?room=name picks a match; without it the page shows the room list instead of joining.
-  const room = new URLSearchParams(location.search).get('room');
-  // ?title= is what the room's creator called it (any characters); the id above is what identifies it.
-  const roomTitle = new URLSearchParams(location.search).get('title') ?? '';
-  const mapId = new URLSearchParams(location.search).get('map') ?? DEFAULT_MAP_ID;
-  const mode = parseGameMode(new URLSearchParams(location.search).get('mode'));
-  // Single Player scenario (horde, surrounded); the server ignores it in other modes.
-  const scenario = parseScenario(new URLSearchParams(location.search).get('scenario'));
-  // The opponents' skill for a new room, passed on as the lobby wrote it (the server reads it only when it opens the room).
-  const botsParam = new URLSearchParams(location.search).get('bots');
-  const difficultyParam = new URLSearchParams(location.search).get('difficulty');
+  // ?room=id picks a match; without it the page shows the room list instead of joining. Nothing else is in the address:
+  // the room's title, map, mode and campaign level are asked of the server, which opened the room when it was created.
+  const roomParam = new URLSearchParams(location.search).get('room');
+  const found = roomParam ? await fetchRoom(apiBase, roomParam) : undefined;
+  const info = typeof found === 'object' ? found : undefined;
+  const room = info ? roomParam : null;
+  let lobbyNotice = '';
+  if (roomParam && !info) {
+    lobbyNotice = found === 'missing' ? 'That room was not found. It may have closed, or the link may be wrong.' : 'The server could not be reached. Try again in a moment.';
+    history.replaceState(null, '', location.pathname);
+  }
+  const roomTitle = info?.title ?? '';
+  const mapId = info?.mapId ?? DEFAULT_MAP_ID;
+  const mode = parseGameMode(info?.mode);
+  const scenario = parseScenario(info?.scenario);
   // Campaign levels: which campaign and level (by file name), and its position in the campaign.
-  const campaignId = new URLSearchParams(location.search).get('campaign') ?? '';
-  const levelId = new URLSearchParams(location.search).get('level') ?? '';
-  const levelIndex = Number(new URLSearchParams(location.search).get('index') ?? 0) || 0;
+  const campaignId = info?.campaign?.id ?? '';
+  const levelId = info?.campaign?.level ?? '';
+  const levelIndex = info?.campaign?.index ?? 0;
   // Background music follows the game: menu tracks in the lobby, idle or combat tracks in a match.
   const music = new MusicPlayer(apiBase, !!room && !!getSavedPlayerName());
   const musicLoaded = music.load();
   // Sound effects: the manifest loads in the background, and every button on the page gets its click sound.
   installUiSounds();
   const soundLoaded = sound.load(apiBase);
+  void musicLoaded.then(() => connecting.step(STAGE.music));
+  void soundLoaded.then(() => connecting.step(STAGE.sound));
   if (!room || !getSavedPlayerName()) {
+    // The menu has no server link to wait for: the cover finishes (at 100%) once the music and sounds are in, or have failed.
+    void Promise.allSettled([musicLoaded, soundLoaded]).then(() => connecting.done('Menu ready'));
     sound.setAmbient('bed', 'ambient.menu');
     playSound('menu.enter');
-    showLobby(apiBase, room || undefined, mapId, mode);
+    showLobby(apiBase, room || undefined, mapId, mode, lobbyNotice);
     void warned.then((choice) => choice === 'options' && toOptions());
     return;
   }
@@ -68,11 +85,7 @@ async function main(): Promise<void> {
     return;
   }
 
-  // A cover over the whole page until the server has sent the map; real steps show as they finish.
-  const connecting = new ConnectingScreen(document.getElementById('connecting')!);
-  connecting.show();
-  void musicLoaded.then(() => connecting.step(STAGE.music));
-  void soundLoaded.then(() => connecting.step(STAGE.sound));
+  // The cover from the top of main() stays up until the server has sent the map.
 
   // The client keeps a mirror of the networked components only; it never runs unit scripts.
   const state = new ClientState();
@@ -112,6 +125,7 @@ async function main(): Promise<void> {
     addBot: (name, level) => send({ t: 'addBot', name, level }),
     editBot: (id, name, level) => send({ t: 'editBot', id, name, level }),
     removeBot: (id) => send({ t: 'removeBot', id }),
+    setTeam: (id, team) => send({ t: 'setTeam', id, team }),
     spectate: () => spectate(),
     leave: () => leave(),
     requestCpuProfile: (unit) => send({ t: 'cpuProfile', unit }),
@@ -177,7 +191,7 @@ async function main(): Promise<void> {
   const idleLabel = () => (state.spectating ? 'Leave' : 'Resign');
   let resignArmedUntil = 0;
   // Campaign levels: retrying starts the same level again, and a win saves progress and offers the next level.
-  const retryLevel = () => (location.href = campaignUrl(campaignId, levelId, levelIndex));
+  const retryLevel = () => void startCampaignLevel(apiBase, campaignId, levelId, levelIndex).catch((err: Error) => alert(err.message));
   if (mode === 'campaign') ui.setCampaign({ retry: retryLevel });
   const prepareCampaignEnd = async (winners: readonly number[]): Promise<void> => {
     if (!winners.includes(state.myId)) return;
@@ -225,6 +239,9 @@ async function main(): Promise<void> {
     ui.hideDefeat();
   };
 
+  // Mission objectives (campaign levels only): hidden until the server sends a `missionState` with a visible objective.
+  const objectives = new ObjectivesPanel(document.getElementById('map')!, (tag) => playSound(tag));
+
   // Dev Options: only in a client built with WST_DEV_TOOLS=1. The condition is a build-time constant, so any other build drops the branch and the module.
   let devTools: DevTools | undefined;
   if (__WST_DEV_TOOLS__) {
@@ -239,7 +256,11 @@ async function main(): Promise<void> {
       case 'welcome':
         state.myId = msg.playerId;
         state.resetSession();
+        objectives.reset();
+        devTools?.setMission(undefined);
+        hideDropIntro();
         state.seed = msg.seed;
+        state.setClimate(msg.climate);
         state.tickRate = msg.tickRate;
         state.terrain = Terrain.decode(msg.width, msg.height, msg.terrain);
         state.fog = msg.fog;
@@ -252,6 +273,7 @@ async function main(): Promise<void> {
         ui.setPlayer(getPlayerName(), roomTitle || room);
         send({ t: 'setName', name: getPlayerName() });
         renderer.configure(msg.tickRate);
+        renderer.onManualCamera = () => ui.setSpectatorCamera('free');
         connecting.step(STAGE.map);
         connecting.done();
         break;
@@ -300,6 +322,15 @@ async function main(): Promise<void> {
       case 'lobby':
         ui.showWaitingRoom(msg, location.href);
         break;
+      case 'drop': {
+        // Where the pod lands and when: show it falling, centre the view on the site and hold input until it has unloaded.
+        const tickMs = 1000 / state.tickRate;
+        state.drop = { x: msg.x, y: msg.y, size: msg.size, start: msg.start, land: msg.land, deploy: msg.deploy, unlock: msg.unlock, startMs: performance.now() - (msg.tick - msg.start) * tickMs };
+        state.tick = Math.max(state.tick, msg.tick);
+        renderer.frameSite(msg.x + msg.size / 2, msg.y + msg.size / 2, msg.size);
+        if (state.inputLocked) showDropIntro();
+        break;
+      }
       case 'started':
         state.inLobby = false;
         ui.hideWaitingRoom();
@@ -345,6 +376,10 @@ async function main(): Promise<void> {
         }
         break;
       }
+      case 'missionState':
+        objectives.update(msg.objectives);
+        devTools?.setMission(msg);
+        break;
       case 'devNote':
         devTools?.note(msg.text, msg.ok);
         break;
@@ -368,7 +403,7 @@ async function main(): Promise<void> {
   } catch {
     token = randomHex();
   }
-  const url = `${socketBase}${socketBase.includes('?') ? '&' : '?'}room=${encodeURIComponent(room)}&token=${token}&map=${encodeURIComponent(mapId)}&mode=${mode}${scenario !== 'standard' ? `&scenario=${scenario}` : ''}${botsParam ? `&bots=${encodeURIComponent(botsParam)}` : ''}${difficultyParam ? `&difficulty=${encodeURIComponent(difficultyParam)}` : ''}${roomTitle ? `&title=${encodeURIComponent(roomTitle)}` : ''}${mode === 'campaign' ? `&campaign=${encodeURIComponent(campaignId)}&level=${encodeURIComponent(levelId)}` : ''}`;
+  const url = `${socketBase}${socketBase.includes('?') ? '&' : '?'}room=${encodeURIComponent(room)}&token=${token}`;
   const conn = new Connection(url, {
     open: () => {
       ui.setStatus('connected');
@@ -385,10 +420,17 @@ async function main(): Promise<void> {
       const info = applyTick(state.world, data);
       state.tick = info.tick;
       state.afterTick();
+      if (state.drop) {
+        if (state.inputLocked) setDropCaption(state.tick >= state.drop.land ? 1 : 0);
+        else {
+          state.drop = null;
+          hideDropIntro();
+        }
+      }
       const inCombat = state.tick - state.lastCombatTick <= COMBAT_MUSIC_SECONDS * state.tickRate;
       music.setContext(inCombat ? 'combat' : 'idle');
       sound.setAmbient('combat', inCombat ? 'ambient.combat' : undefined);
-      if (state.fog) state.updateVision();
+      if (state.fog || state.spectating) state.updateVision();
       renderer.sync(info);
       const view = renderer.listener();
       sound.setListener(view.x, view.y, view.radius);
@@ -402,4 +444,7 @@ async function main(): Promise<void> {
   });
 }
 
-main().catch((err) => console.error(err));
+main().catch((err) => {
+  console.error(err);
+  document.getElementById('connecting')!.hidden = true; // never leave the cover over a page that failed to start
+});

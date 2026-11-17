@@ -1,6 +1,7 @@
 import {
   BLOCK_BY_NAME,
   COST,
+  configChoices,
   configToText,
   EVENT_BY_NAME,
   exprText,
@@ -13,6 +14,8 @@ import {
   VARIABLE_READ_COST,
   WIRED_NODE_COST,
   type BinOp,
+  type ConfigField,
+  type ConfigValue,
   type BuiltinSig,
   type Expr,
   type FlowHost,
@@ -59,10 +62,27 @@ export interface Port {
 export interface Control {
   readonly key: string;
   readonly label: string;
-  readonly type: 'number' | 'text' | 'select' | 'multiline';
+  /** `select` is a drop-down (of `options`, or of `choices` that show a label for a different value) and `multi` a set of tick boxes (the value is the ticked `choices`, comma separated). */
+  readonly type: 'number' | 'text' | 'select' | 'multi' | 'multiline';
   readonly value: string;
   readonly options?: readonly string[];
+  readonly choices?: readonly { readonly value: string; readonly label: string }[];
   readonly hint?: string;
+}
+
+/**
+ * The control for an event or block setting: a drop-down where the setting is one of a fixed set of choices, tick boxes
+ * where it is a list of them, else a text field. A value that is not one of the choices (a number typed into the text
+ * view) is kept as an extra entry so nothing is hidden.
+ */
+function settingControl(key: string, owner: string, f: ConfigField, value: ConfigValue | undefined, host: FlowHost): Control {
+  const text = configToText(owner, f, value, host);
+  const choices = configChoices(owner, f);
+  if (!choices || f.type === 'string') return { key, label: f.name, type: 'text', value: text, hint: f.doc };
+  const known = choices.map((c) => ({ value: c.text, label: c.label }));
+  if (f.type === 'ints') return { key, label: f.name, type: 'multi', value: text, choices: known, hint: f.doc };
+  if (!known.some((c) => c.value === text)) known.push({ value: text, label: text });
+  return { key, label: f.name, type: 'select', value: text, choices: known, hint: f.doc };
 }
 
 export interface GNode {
@@ -342,7 +362,7 @@ export function buildGraph(program: Program, host: FlowHost, problems: ReadonlyM
     const def = BLOCK_BY_NAME.get(u.block);
     nodes.push({
       id: u.id, kind: 'block', title: u.block, subtitle: def?.group ?? 'unknown block', inputs: [], outputs: [],
-      controls: (def?.settings ?? []).map((f) => ({ key: `set:${f.name}`, label: f.name, type: 'text' as const, value: configToText(u.block, f, u.settings[f.name], host), hint: f.doc })),
+      controls: (def?.settings ?? []).map((f) => settingControl(`set:${f.name}`, u.block, f, u.settings[f.name], host)),
       actions: [{ key: 'expand', label: 'Expand', title: 'Turn this block into the plain event blocks it is made of, so you can change anything (it cannot be turned back)' }],
       emits: def?.emits, cost: 0, loose: false, doc: def?.doc, problem: problems.get(u.id), worst: blockWorstCase(program, u.id, host),
     });
@@ -395,13 +415,7 @@ function eventNode(h: Handler, host: FlowHost, problem: string | undefined): GNo
         { key: 'evname', label: 'name', type: 'text', value: h.event, hint: 'The name of this event (renames it everywhere)' },
         { key: 'evparams', label: 'values', type: 'text', value: h.params.join(', '), hint: 'Names for the values an emit passes, up to four' },
       ];
-  const controls: Control[] = own.concat((def?.config ?? []).map((f) => ({
-    key: `cfg:${f.name}`,
-    label: f.name,
-    type: 'text' as const,
-    value: configToText(h.event, f, h.config[f.name], host),
-    hint: f.doc,
-  })));
+  const controls: Control[] = own.concat((def?.config ?? []).map((f) => settingControl(`cfg:${f.name}`, h.event, f, h.config[f.name], host)));
   return {
     id: h.id, kind: 'event', title: h.event,
     subtitle: def ? 'event' : 'own event',

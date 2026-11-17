@@ -5,6 +5,8 @@
  * Configuration is constants only and costs nothing to run; hardware limits clamp it.
  */
 
+import { TaskFlag } from '../game/tasks';
+
 export type ConfigType = 'int' | 'ints' | 'string';
 
 export interface ConfigField {
@@ -33,6 +35,12 @@ export const DetectKind = { Enemy: 1, Resource: 2, DamagedAlly: 3, Missile: 4, F
 export const OrderPolicy = { Queue: 0, Replace: 1 } as const;
 /** Which kind of link carried a Message. */
 export const CommsLink = { Radio: 1, Laser: 2 } as const;
+/** Which senders an Order block listens to (a mask: the player and a building together are 3). */
+export const OrderSource = { Anyone: 0, Player: TaskFlag.Player, Building: TaskFlag.Building } as const;
+/** An on/off setting stored as 0 or 1. */
+export const Toggle = { Off: 0, On: 1 } as const;
+/** The Message block's link setting when it listens to both radio and laser. */
+export const CommsAny = 0;
 export const DetectSort = { Nearest: 0, Weakest: 1, Strongest: 2, MostDamaged: 3 } as const;
 
 /** Constants usable in programs, besides the game's own (MOVE, ENEMY, ...). */
@@ -80,8 +88,8 @@ export const EVENTS: readonly EventDef[] = [
     id: 5, name: 'Order', params: ['type', 'tx', 'ty', 'target'], multi: true,
     config: [
       ints('types', [], 'Only these task types, such as MOVE (empty: any)'),
-      int('from', 0, 0, 3, 'Only orders from FROM_PLAYER (1), FROM_BUILDING (2) or both (3); 0 = anyone'),
-      int('urgent', 0, 0, 1, 'QUEUE (0): urgent orders wait their turn like any other. REPLACE (1): an urgent order drops every older order and cancels the current activity first'),
+      int('from', OrderSource.Anyone, 0, 3, 'Only orders from FROM_PLAYER (1), FROM_BUILDING (2) or both (3); 0 = anyone'),
+      int('urgent', OrderPolicy.Queue, 0, 1, 'QUEUE (0): urgent orders wait their turn like any other. REPLACE (1): an urgent order drops every older order and cancels the current activity first'),
     ],
     doc: 'An order reached the front of the unit\'s order list: the player or a building gave it while the unit was free, an urgent order replaced the plan, or nextOrder() moved on to it.',
   },
@@ -112,7 +120,7 @@ export const EVENTS: readonly EventDef[] = [
     config: [
       { name: 'label', type: 'string', default: 'Button', doc: 'Text on the button' },
       { name: 'key', type: 'string', default: '', doc: 'Hotkey: one upper-case letter' },
-      int('aim', 0, 0, 1, '1: the player picks a point or unit on the map after pressing it'),
+      int('aim', Toggle.Off, 0, 1, '1: the player picks a point or unit on the map after pressing it'),
       { name: 'name', type: 'string', default: '', doc: 'Identifier (defaults to the label)' },
     ],
     doc: 'The player pressed this button. Aimed buttons carry the picked tile and target handle (-1 if none); others the unit\'s own tile.',
@@ -131,7 +139,7 @@ export const EVENTS: readonly EventDef[] = [
     id: 14, name: 'Message', params: ['channel', 'value', 'sender', 'link'], multi: true,
     config: [
       ints('channels', [], 'Only these channels (empty: any)'),
-      int('link', 0, 0, 2, 'Only RADIO (1) or LASER (2) messages; 0 = either'),
+      int('link', CommsAny, 0, 2, 'Only RADIO (1) or LASER (2) messages; 0 = either'),
     ],
     doc: 'A radio or laser message from an allied unit or building reached this one. `channel` and `value` are what the sender passed to radioSend / laserSend, `sender` is its handle and `link` is RADIO or LASER. Needs a radio or laser module of the same kind.',
   },
@@ -158,10 +166,10 @@ export const customEventDef = (name: string, index = 0): EventDef => ({
 });
 
 /** The program's own event names, in order of first use (handlers, then emits). */
-export function customEventNames(doc: { readonly handlers: readonly { readonly event: string; readonly body: readonly unknown[] }[] }): string[] {
+export function customEventNames(doc: { readonly handlers: readonly { readonly event: string; readonly body: readonly unknown[] }[] }, table: EventTable = UNIT_EVENTS): string[] {
   const out: string[] = [];
   const add = (n: string) => {
-    if (isCustomEventName(n) && !out.includes(n)) out.push(n);
+    if (isCustomEventName(n, table) && !out.includes(n)) out.push(n);
   };
   type Walk = { k: string; event?: string; then?: Walk[]; else?: Walk[]; body?: Walk[]; outcomes?: Record<string, Walk[]> };
   const walk = (list: readonly Walk[]): void => {
@@ -177,9 +185,28 @@ export function customEventNames(doc: { readonly handlers: readonly { readonly e
   return out;
 }
 
-export const EVENT_BY_NAME: ReadonlyMap<string, EventDef> = new Map(EVENTS.map((e) => [e.name, e]));
-export const EVENT_BY_ID: ReadonlyMap<number, EventDef> = new Map(EVENTS.map((e) => [e.id, e]));
-export const isCustomEventName = (name: string): boolean => CUSTOM_NAME.test(name) && !EVENT_BY_NAME.has(name);
+/** The events one kind of script can handle (a host's event table), with the lookups the compiler and the editors use. */
+export interface EventTable {
+  readonly defs: readonly EventDef[];
+  readonly byName: ReadonlyMap<string, EventDef>;
+  readonly byId: ReadonlyMap<number, EventDef>;
+  /** Whether a program may make up events of its own (a capitalised name, `emit(Name)`, `on(Name)`). */
+  readonly custom: boolean;
+}
+
+export function makeEventTable(defs: readonly EventDef[], custom = true): EventTable {
+  return { defs, byName: new Map(defs.map((e) => [e.name, e])), byId: new Map(defs.map((e) => [e.id, e])), custom };
+}
+
+/** The unit script host's events (what `FLOW_HOST` carries). */
+export const UNIT_EVENTS: EventTable = makeEventTable(EVENTS);
+
+/** The event table a host compiles with: its own, or the unit one for a host that does not name any. */
+export const hostEvents = (host: { readonly events?: EventTable }): EventTable => host.events ?? UNIT_EVENTS;
+
+export const EVENT_BY_NAME: ReadonlyMap<string, EventDef> = UNIT_EVENTS.byName;
+export const EVENT_BY_ID: ReadonlyMap<number, EventDef> = UNIT_EVENTS.byId;
+export const isCustomEventName = (name: string, table: EventTable = UNIT_EVENTS): boolean => table.custom && CUSTOM_NAME.test(name) && !table.byName.has(name);
 export const EventId = Object.fromEntries(EVENTS.map((e) => [e.name, e.id])) as Record<
   'Spawned' | 'Idle' | 'Every' | 'Timer' | 'Order' | 'Arrived' | 'Damaged' | 'Detected' | 'Visitor' | 'Button' | 'EnergyLow' | 'EnergyFull' | 'Free' | 'Message',
   number

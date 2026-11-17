@@ -13,9 +13,14 @@ export const Fault = {
   BadOpcode: 4,
   /** One handler ran longer than COST.HANDLER_LIMIT cycles. */
   TooLong: 5,
+  /** A blocking call was made while MAX_PARKED handlers were already suspended. */
+  TooManySuspended: 6,
 } as const;
 
-export const FAULT_NAMES = ['none', 'stack overflow', 'stack underflow', 'division by zero', 'bad opcode', 'handler ran too long'];
+export const FAULT_NAMES = ['none', 'stack overflow', 'stack underflow', 'division by zero', 'bad opcode', 'handler ran too long', 'too many suspended handlers'];
+
+/** Most handlers one program may have suspended in blocking calls at once (a handler that runs again while an earlier run waits counts). */
+export const MAX_PARKED = 32;
 
 const EVENT_SLOTS = 5; // handler index, then up to four event arguments. A negative handler index is a continuation: -1 - slot in `pendings`.
 /** Pending one-shot timers (`after`) a unit may hold. */
@@ -27,6 +32,17 @@ export interface Pending {
   readonly entry: number;
   readonly frame: Int32Array;
   /** The call that ended was made while handling an order, so the chain is part of working that order. */
+  readonly order: boolean;
+  /** Set when a suspended blocking call is resumed: the value its statement gets as the call's result. */
+  readonly result?: number;
+}
+
+/** A handler suspended in a blocking call: it carries on at `entry`, in a copy of its locals, once the host resumes `token`. */
+export interface Parked {
+  readonly token: number;
+  readonly handler: number;
+  readonly entry: number;
+  readonly frame: Int32Array;
   readonly order: boolean;
 }
 
@@ -82,6 +98,11 @@ export interface FlowState {
   freeAt: number;
   /** The unit should be told it is Free the next time its handlers have all finished and nothing is running. */
   freePending: boolean;
+  /** Handlers suspended in blocking calls (see `resumeBlocked`). */
+  readonly parked: Parked[];
+  /** Tokens handed out so far, and the token of the blocking call being made right now (a builtin reads it to find the suspension again). */
+  blockSeq: number;
+  blockToken: number;
 }
 
 export function createFlow(program: FlowProgram, memSlots: number, queueCapacity: number, tick: number, reason = 0): FlowState {
@@ -120,6 +141,9 @@ export function createFlow(program: FlowProgram, memSlots: number, queueCapacity
     lowAt: 0,
     freeAt: 0,
     freePending: false,
+    parked: [],
+    blockSeq: 0,
+    blockToken: 0,
   };
   boot(fs, tick, reason);
   return fs;
@@ -149,6 +173,7 @@ export function boot(fs: FlowState, tick: number, reason: number): void {
   fs.lowAt = 0;
   fs.freeAt = 0;
   fs.pendings.length = 0;
+  fs.parked.length = 0;
   fs.freePending = handles(p, EventId.Free);
   for (const h of p.handlers) {
     if (h.event.id === EventId.Every) fs.nextDue[h.index] = tick + configInt(h, 'ticks');
@@ -214,6 +239,35 @@ export function enqueueContinuation(fs: FlowState, handler: number, entry: numbe
   if (enqueue(fs, -1 - slot, 0, 0, 0, 0)) return true;
   fs.pendings[slot] = undefined;
   return false;
+}
+
+/**
+ * Resumes the handler suspended in a blocking call, at the statement after it with its locals as they were (`result`
+ * is what the call's own result, if bound with `const`, becomes). It is queued like any event and runs in its own
+ * budget of COST.HANDLER_LIMIT cycles. Returns false, leaving it suspended so the host can try again, if the token is
+ * not (or no longer) suspended or the queue could not take it: never silent.
+ */
+export function resumeBlocked(fs: FlowState, token: number, result = 0): boolean {
+  const at = fs.parked.findIndex((p) => p.token === token);
+  if (at < 0) return false;
+  const p = fs.parked[at];
+  let slot = fs.pendings.findIndex((x) => x === undefined);
+  if (slot < 0) slot = fs.pendings.length;
+  fs.pendings[slot] = { handler: p.handler, entry: p.entry, frame: p.frame, order: p.order, result };
+  if (!enqueue(fs, -1 - slot, 0, 0, 0, 0)) {
+    fs.pendings[slot] = undefined;
+    return false;
+  }
+  fs.parked.splice(at, 1);
+  return true;
+}
+
+/** Abandons a suspended handler for good (the thing it waited for is gone). False if the token is not suspended. */
+export function cancelBlocked(fs: FlowState, token: number): boolean {
+  const at = fs.parked.findIndex((p) => p.token === token);
+  if (at < 0) return false;
+  fs.parked.splice(at, 1);
+  return true;
 }
 
 /** Raises an event for every block of `eventId` whose filter accepts it (`accept` sees the handler index). Returns how many blocks it was queued for (not those a full queue dropped). */
@@ -341,6 +395,8 @@ export function runFlow<Ctx>(fs: FlowState, api: HostApi<Ctx>, ctx: Ctx, cyclesP
           fs.orderContext = pending.order;
           fs.pc = pending.entry;
           fs.sp = 0;
+          // A resumed blocking call: its result is on the stack for the instruction after the call.
+          if (pending.result !== undefined) stack[fs.sp++] = pending.result;
           fs.handlerCycles = 0;
           locals.fill(0);
           locals.set(pending.frame.subarray(0, locals.length));
@@ -499,6 +555,31 @@ export function runFlow<Ctx>(fs: FlowState, api: HostApi<Ctx>, ctx: Ctx, cyclesP
             fs.handlerCycles += b.cost;
           }
           break;
+        }
+        case Op.Block: {
+          // A blocking call: file the rest of the handler (this frame, the next instruction) under a token, make the
+          // call (which keeps the token to resume it by), then end this run of the handler. Nothing else is affected.
+          const b = api[arg];
+          if (!b) { fault = Fault.BadOpcode; break run; }
+          const n = b.argc;
+          if (sp < n) { fault = Fault.StackUnderflow; break run; }
+          if (fs.parked.length >= MAX_PARKED) { fault = Fault.TooManySuspended; break run; }
+          sp -= n;
+          for (let k = 0; k < n; k++) ARGS[k] = stack[sp + k];
+          const token = ++fs.blockSeq;
+          fs.parked.push({ token, handler: fs.running, entry: pc, frame: locals.slice(0, Math.max(1, p.nLocals)), order: fs.orderContext });
+          fs.blockToken = token;
+          fs.pc = pc;
+          b.fn(ctx, ARGS);
+          fs.blockToken = 0;
+          if (b.cost) {
+            fs.balance -= b.cost;
+            used += b.cost;
+            fs.handlerCycles += b.cost;
+          }
+          sp = 0;
+          finished = true;
+          break run;
         }
         case Op.Concat: {
           const template = p.templates[arg];

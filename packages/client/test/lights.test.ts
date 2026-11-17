@@ -59,6 +59,27 @@ describe('headlamps', () => {
     expect(lopsided.length).toBeGreaterThan(0);
   });
 
+  it('medium bodies get a variety of lamp layouts by design, the same for every unit of one design', () => {
+    const designs = [
+      ['gun.cannon', 'motor.large'], ['flame.projector', 'motor.large'], ['laser.beam', 'motor.small'], ['missile.medium', 'motor.small'],
+      ['flak.cannon', 'motor.small'], ['shield.emitter', 'motor.large'], ['build.arm', 'motor.large'], ['repair.beam', 'motor.small'],
+    ].map((rest) => ['chassis.medium', 'cpu.basic', ...rest]);
+    const layouts = new Set(designs.map((d) => JSON.stringify(headlampsOf(d))));
+    expect(layouts.size).toBeGreaterThanOrEqual(4);
+    expect(JSON.stringify(headlampsOf(designs[0]))).toBe(JSON.stringify(headlampsOf([...designs[0]])));
+    for (const d of designs) {
+      const lamps = headlampsOf(d);
+      expect(lamps.length).toBeGreaterThanOrEqual(1);
+      expect(lamps.length).toBeLessThanOrEqual(3);
+      for (const l of lamps) {
+        expect(Math.abs(l.side)).toBeLessThanOrEqual(1);
+        expect(l.power).toBeLessThanOrEqual(1);
+        expect(l.reach ?? 1).toBeGreaterThan(0.4);
+        expect(l.spread ?? 1).toBeGreaterThan(0.4);
+      }
+    }
+  });
+
   it('an unknown chassis gets a matched pair', () => {
     const lamps = headlampsOf(['whatever']);
     expect(lamps.length).toBe(2);

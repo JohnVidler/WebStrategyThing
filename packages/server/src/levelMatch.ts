@@ -1,0 +1,164 @@
+import {
+  adoptAi,
+  BASE_ANCHOR,
+  createLevelMatch,
+  defineClassOnce,
+  DRONE_PRESETS,
+  MissionDirector,
+  scheduleDropAt,
+  setUpPlayer,
+  STARTER_CLASSES,
+  type AiPlayer,
+  type Blueprint,
+  type DropPlan,
+  type LevelBuild,
+  type LevelDoc,
+  type LevelFaction,
+} from '@wst/engine';
+
+/*
+ * What a campaign room needs from a level document beyond the world itself: which owner id each faction is, how the
+ * human starts, which factions are run by the computer, and when the level is won or lost. `Match` calls into this
+ * file so that its own code only has to say "this room plays a level".
+ */
+
+/** The human is always owner 1 (the first id a room hands out); the other factions follow in the order the level lists them. */
+export const HUMAN_OWNER = 1;
+
+/** A faction that fights the human: a computer opponent, or a scripted one (no AI, moved by the mission only). */
+export interface LevelOpponent {
+  readonly owner: number;
+  readonly faction: LevelFaction;
+}
+
+export interface LevelRoom {
+  readonly build: LevelBuild;
+  readonly doc: LevelDoc;
+  readonly human: LevelFaction;
+  /** Every `bot` and `scripted` faction. Neutral factions are never opponents. */
+  readonly opponents: readonly LevelOpponent[];
+  /** Runs the level's triggers; `Match` steps it once per tick, after the world and before the changes are committed. */
+  readonly director: MissionDirector;
+}
+
+/** Slot to owner id: the player is owner 1, the others take 2, 3, ... in the order of the level's list (slot 0 stays the neutral owner 0). */
+export function ownersOf(doc: LevelDoc): Map<number, number> {
+  const owners = new Map<number, number>();
+  let next = HUMAN_OWNER + 1;
+  for (const f of doc.factions) {
+    if (f.slot === 0) continue;
+    owners.set(f.slot, f.kind === 'player' ? HUMAN_OWNER : next++);
+  }
+  return owners;
+}
+
+/** Builds the world of a level (nothing is stepped) and sorts its factions. */
+export function buildLevelRoom(doc: LevelDoc): LevelRoom {
+  const build = createLevelMatch(doc, { owners: ownersOf(doc) });
+  for (const p of build.problems) console.warn(`[campaign] ${doc.meta.name}: ${p}`);
+  const human = doc.factions.find((f) => f.kind === 'player')!;
+  const opponents = doc.factions.filter((f) => f.kind === 'bot' || f.kind === 'scripted').map((faction) => ({ owner: build.owners.get(faction.slot)!, faction }));
+  const director = new MissionDirector(doc, build);
+  for (const p of director.problems) console.warn(`[campaign] ${doc.meta.name}: mission: ${p}`);
+  return { build, doc, human, opponents, director };
+}
+
+/**
+ * How the mission ends the match, if it has: `win()` and `lose()` end it whatever the victory preset says. The
+ * winners are the human, or (for a loss) the opposition. Returns undefined while the mission has not ended.
+ */
+export function missionResult(room: LevelRoom): { winners: number[] } | undefined {
+  const { outcome } = room.director;
+  if (outcome === 'won') return { winners: [HUMAN_OWNER] };
+  if (outcome === 'lost') return { winners: room.opponents.map((o) => o.owner) };
+  return undefined;
+}
+
+/** A level whose victory preset is `script` ends only by the mission's `win()` and `lose()`: the elimination rule does not apply. */
+export const endsByScript = (room: LevelRoom): boolean => room.doc.victory.type === 'script';
+
+/** The classes an owner has (for telling clients their shapes, and the owner their programs). */
+const classesOf = (room: LevelRoom, owner: number): Blueprint[] => room.build.sim.blueprints.ownedBy(owner).filter((b) => !b.retired);
+
+/**
+ * Starts the human as the level says: `drop` schedules the pod (the plan is returned for the client), `base` builds the
+ * starter base, `none` leaves what is placed. Either way the starter classes exist afterwards, once.
+ */
+export function setUpHuman(room: LevelRoom): { classes: Blueprint[]; plan?: DropPlan } {
+  const { sim } = room.build;
+  const { start, matter } = room.human;
+  if (start.type === 'drop') {
+    const { plan } = scheduleDropAt(sim, HUMAN_OWNER, start.x, start.y);
+    return { classes: classesOf(room, HUMAN_OWNER), plan };
+  }
+  if (start.type === 'base') {
+    setUpPlayer(sim, HUMAN_OWNER, { flipX: false, flipY: false, offsetX: start.x - BASE_ANCHOR.x, offsetY: start.y - BASE_ANCHOR.y }, matter);
+  } else {
+    for (const c of [...STARTER_CLASSES, ...DRONE_PRESETS]) defineClassOnce(sim, HUMAN_OWNER, c);
+  }
+  return { classes: classesOf(room, HUMAN_OWNER) };
+}
+
+/** Where an enemy of `of` is thought to be before anyone has seen it: the start tile it was given, else the middle of what it has placed. */
+export function enemyPoints(room: LevelRoom, of: LevelFaction): { x: number; y: number }[] {
+  const { doc, build } = room;
+  const points: { x: number; y: number }[] = [];
+  for (const f of doc.factions) {
+    if (f.slot === of.slot || f.kind === 'neutral' || (f.team > 0 && f.team === of.team)) continue;
+    if (f.start.type !== 'none') {
+      points.push({ x: f.start.x, y: f.start.y });
+      continue;
+    }
+    const mine = doc.objects.filter((o) => o.type === 'unit' && o.owner === f.slot);
+    if (!mine.length) continue;
+    const sum = mine.reduce((s, o) => ({ x: s.x + (o as { x: number }).x, y: s.y + (o as { y: number }).y }), { x: 0, y: 0 });
+    points.push({ x: Math.round(sum.x / mine.length), y: Math.round(sum.y / mine.length) });
+  }
+  if (!points.length) points.push({ x: Math.floor(build.sim.config.width / 2), y: Math.floor(build.sim.config.height / 2) });
+  return points;
+}
+
+/** The middle of a faction's placed objects, or its start tile, or the middle of the map: where its AI considers home. */
+function homeOf(room: LevelRoom, f: LevelFaction): { x: number; y: number } {
+  if (f.bot?.home) return f.bot.home;
+  if (f.start.type !== 'none') return { x: f.start.x, y: f.start.y };
+  const mine = room.doc.objects.filter((o) => o.type === 'unit' && o.owner === f.slot);
+  if (mine.length) {
+    const sum = mine.reduce((s, o) => ({ x: s.x + (o as { x: number }).x, y: s.y + (o as { y: number }).y }), { x: 0, y: 0 });
+    return { x: Math.round(sum.x / mine.length), y: Math.round(sum.y / mine.length) };
+  }
+  return { x: Math.floor(room.build.sim.config.width / 2), y: Math.floor(room.build.sim.config.height / 2) };
+}
+
+/** An AI for a `bot` faction, created after everything is placed (it adopts what its owner has). */
+export function setUpOpponent(room: LevelRoom, opponent: LevelOpponent): { bot: AiPlayer; classes: Blueprint[] } {
+  const f = opponent.faction;
+  return adoptAi(room.build.sim, opponent.owner, { home: homeOf(room, f), enemies: enemyPoints(room, f) }, f.bot?.pace ?? 1, f.bot?.skill);
+}
+
+/** What the scoreboard knows of a side. */
+export interface LevelSide {
+  readonly id: number;
+  /** Has owned a unit or building at some point (so a side still being set up is not counted out). */
+  readonly hadForces: boolean;
+  readonly eliminated: boolean;
+}
+
+/**
+ * Victory is "eliminate". The human wins when every `bot` and `scripted` faction that started with forces has none
+ * left (an opponent allied with the human, or one that never had forces, is not counted; neutral factions never are);
+ * the human loses when they have none left, and the opposition that still stands wins. Nothing happens until the
+ * human and at least one opponent have had forces.
+ */
+export function levelOutcome(room: LevelRoom, sides: readonly LevelSide[], allied: (a: number, b: number) => boolean): { winners: number[] } | undefined {
+  const byId = new Map(sides.map((s) => [s.id, s]));
+  const human = byId.get(HUMAN_OWNER);
+  const enemies = room.opponents.filter((o) => !allied(HUMAN_OWNER, o.owner)).flatMap((o) => (byId.get(o.owner)?.hadForces ? [byId.get(o.owner)!] : []));
+  if (!human?.hadForces || !enemies.length) return undefined;
+  if (human.eliminated) {
+    const standing = enemies.filter((e) => !e.eliminated);
+    return { winners: (standing.length ? standing : enemies).map((e) => e.id) };
+  }
+  if (enemies.every((e) => e.eliminated)) return { winners: [HUMAN_OWNER] };
+  return undefined;
+}

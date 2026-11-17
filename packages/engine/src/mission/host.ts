@@ -1,0 +1,161 @@
+import { makeBlockTable } from '../flow/blocks';
+import { makeEventTable, type ConfigField, type EventDef } from '../flow/events';
+import type { FlowHost, HostApi } from '../flow/host';
+import { Sky } from '../game/power';
+import { TaskType } from '../game/tasks';
+
+/*
+ * The mission script host: the events, calls and constants of a level's triggers. It shares nothing with the unit
+ * script host (`FLOW_HOST`): a unit program cannot name these calls and a trigger cannot name `fire` or `Detected`.
+ * Everything is a whole number; things a level names (regions, markers, objects, factions, ...) are constants the
+ * level adds when its script is compiled (`levelNames` in script.ts).
+ *
+ * Event ids: `Every` (3) and `Timer` (4) reuse the ids the unit host gives them, because the flow runtime drops
+ * those two kinds first when a queue is full (they come round again); every other mission event is 20 or above. The
+ * ids are only ever read through this host's table, so they cannot be confused with the unit events.
+ */
+
+export const MissionEvent = { Every: 3, Timer: 4, Start: 20, Entered: 21, Left: 22, Destroyed: 23, Built: 24, Held: 25 } as const;
+
+const int = (name: string, def: number, min: number, max: number, doc: string): ConfigField => ({ name, type: 'int', default: def, min, max, doc });
+const ints = (name: string, def: readonly number[], doc: string): ConfigField => ({ name, type: 'ints', default: def, doc });
+const ANY = -1;
+const CONST_MAX = 1_000_000_000;
+
+/** A setting that names a thing of the level by its constant (-1 = any). */
+const which = (name: string, doc: string): ConfigField => int(name, ANY, -1, 100_000, doc);
+
+export const MISSION_EVENTS: readonly EventDef[] = [
+  { id: MissionEvent.Every, name: 'Every', params: [], config: [int('ticks', 10, 1, 6000, 'Period in game ticks (10 a second)')], multi: true, doc: 'A repeating timer.' },
+  { id: MissionEvent.Timer, name: 'Timer', params: ['id'], config: [ints('ids', [], 'Only these timer ids (empty: any)')], multi: true, doc: 'A one-shot timer set by `after(ticks, id)` went off.' },
+  { id: MissionEvent.Start, name: 'Start', params: [], config: [], multi: true, doc: 'The match has begun (raised once, on the first step of the mission).' },
+  {
+    id: MissionEvent.Entered, name: 'Entered', params: ['unit', 'faction'], multi: true,
+    config: [which('region', 'The region (R_...) to watch'), which('faction', 'Only units of this faction (F_...); -1: any')],
+    doc: 'A unit came into the region. `unit` is its name constant (U_...) or -1 if it has none, `faction` its faction. Units already inside when the match starts do not count. Checked every few ticks.',
+  },
+  {
+    id: MissionEvent.Left, name: 'Left', params: ['unit', 'faction'], multi: true,
+    config: [which('region', 'The region (R_...) to watch'), which('faction', 'Only units of this faction (F_...); -1: any')],
+    doc: 'A unit went out of the region (or died there). Same settings and parameters as Entered.',
+  },
+  {
+    id: MissionEvent.Destroyed, name: 'Destroyed', params: ['unit', 'faction'], multi: true,
+    config: [which('unit', 'Only this named object (U_...)'), which('class', 'Only this class (C_...)'), which('faction', 'Only this faction (F_...)')],
+    doc: 'A unit or finished building was destroyed. `unit` is its name constant or -1, `faction` its faction. Sites and missiles do not count.',
+  },
+  {
+    id: MissionEvent.Built, name: 'Built', params: ['faction'], multi: true,
+    config: [which('class', 'Only this class (C_...)'), which('faction', 'Only this faction (F_...)')],
+    doc: 'A construction site was finished into a building. Buildings placed ready-made do not count.',
+  },
+  {
+    id: MissionEvent.Held, name: 'Held', params: [], multi: true,
+    config: [
+      which('faction', 'The faction (F_...) to watch'),
+      int('what', 0, 0, 1, 'MATTER (0): matter in its silos. UNITS (1): how many of its units and buildings (of `class`, if given) it has'),
+      int('atLeast', 1, 0, CONST_MAX, 'Fires when the amount reaches this'),
+      which('class', 'UNITS only: count just this class (C_...)'),
+    ],
+    doc: 'The faction\'s matter or unit count rose to the threshold. Raised when it passes the threshold, and again only after it has dropped below and passed it again. Checked every second.',
+  },
+];
+
+export const MISSION_EVENT_TABLE = makeEventTable(MISSION_EVENTS, false);
+
+/** Constants every level's script has, besides the level's own R_, MK_, P_, U_, F_, T_, C_, S_ and O_ names. */
+export const MISSION_CONSTANT_DOCS: readonly (readonly [string, number, string])[] = [
+  ['HIDDEN', 0, 'Objective state: not shown to the player'],
+  ['SHOWN', 1, 'Objective state: shown, still to do'],
+  ['DONE', 2, 'Objective state: completed'],
+  ['FAILED', 3, 'Objective state: failed'],
+  ['OFF', 0, 'Switch off'],
+  ['ON', 1, 'Switch on'],
+  ['ALL', -1, 'Every faction (immune)'],
+  ['ANY', -1, 'Any faction, class or region (count, event settings)'],
+  ['MATTER', 0, 'Held: watch matter in silos'],
+  ['UNITS', 1, 'Held: watch the number of units and buildings'],
+  ['MOVE', TaskType.Move, 'Order: go to the marker'],
+  ['ATTACK', TaskType.Attack, 'Order: attack-move to the marker'],
+  ['HARVEST', TaskType.Harvest, 'Order: harvest the nearest field to the marker'],
+  ['STOP', TaskType.Stop, 'Order: stop'],
+  ['CHARGE', TaskType.Charge, 'Order: recharge at a charging pad'],
+  ['DOCK', TaskType.Dock, 'Order: unload at a depot'],
+  ['REPAIR', TaskType.Repair, 'Order: repair'],
+  ['DRY', Sky.Dry, 'Weather: dry'],
+  ['RAIN', Sky.Rain, 'Weather: rain'],
+  ['STORM', Sky.Storm, 'Weather: storm'],
+  ['HEAT', Sky.Heat, 'Weather: heatwave'],
+  ['DUST', Sky.Dust, 'Weather: dust'],
+  ['MIST', Sky.Mist, 'Weather: mist'],
+  ['NATURAL', -1, 'Weather: the natural cycle'],
+];
+
+export const MISSION_CONSTANTS: ReadonlyMap<string, number> = new Map(MISSION_CONSTANT_DOCS.map(([n, v]) => [n, v]));
+
+/** What the calls do. The director implements it; every method is bounded and returns a whole number. */
+export interface MissionCalls {
+  spawn(cls: number, faction: number, marker: number, count: number): number;
+  remove(obj: number): number;
+  give(faction: number, matter: number): number;
+  field(marker: number, amount: number): number;
+  weather(sky: number, intensity: number): number;
+  order(obj: number, type: number, marker: number): number;
+  setOwner(obj: number, faction: number): number;
+  setHp(obj: number, percent: number): number;
+  setEnergy(obj: number, percent: number): number;
+  hold(obj: number, on: number): number;
+  immune(faction: number, on: number): number;
+  immuneNow(faction: number): number;
+  count(faction: number, cls: number, region: number): number;
+  alive(obj: number): number;
+  inRegion(obj: number, region: number): number;
+  pool(faction: number): number;
+  time(): number;
+  objective(obj: number, state: number): number;
+  win(): number;
+  lose(): number;
+  enable(trigger: number): number;
+  disable(trigger: number): number;
+  after(ticks: number, id: number): number;
+  wait(ticks: number): number;
+}
+
+/** Cycle costs: every call is bounded work, and a scan costs more than a flag. */
+export const MISSION_API: HostApi<MissionCalls> = [
+  { name: 'spawn', argc: 4, kind: 'action', cost: 30, group: 'World', args: ['class', 'faction', 'marker', 'count'], doc: 'Makes up to `count` (at most 16) of a class for a faction near a marker, finished and charged. Returns how many appeared.', fn: (c, a) => c.spawn(a[0], a[1], a[2], a[3]) },
+  { name: 'remove', argc: 1, kind: 'action', cost: 5, group: 'World', args: ['object'], doc: 'Removes a named object from the world without a death. Returns 1 if it was there.', fn: (c, a) => c.remove(a[0]) },
+  { name: 'give', argc: 2, kind: 'action', cost: 5, group: 'World', args: ['faction', 'matter'], doc: 'Puts matter into the faction\'s silos, as far as they have room. Returns how much fitted.', fn: (c, a) => c.give(a[0], a[1]) },
+  { name: 'field', argc: 2, kind: 'action', cost: 5, group: 'World', args: ['marker', 'amount'], doc: 'A new resource field at a marker (amount 1 to 65535).', fn: (c, a) => c.field(a[0], a[1]) },
+  { name: 'weather', argc: 2, kind: 'action', cost: 5, group: 'World', args: ['sky', 'intensity'], doc: 'Forces the weather: DRY, RAIN, STORM, HEAT, DUST, MIST (or NATURAL), at an intensity of 0 to 100 (-1: full).', fn: (c, a) => c.weather(a[0], a[1]) },
+  { name: 'order', argc: 3, kind: 'action', cost: 10, group: 'Units', args: ['object', 'type', 'marker'], doc: 'Gives a named unit an order, as if its owner had: MOVE, ATTACK, HARVEST, STOP, CHARGE, DOCK or REPAIR to a marker. Returns 1 if it was accepted.', fn: (c, a) => c.order(a[0], a[1], a[2]) },
+  { name: 'setOwner', argc: 2, kind: 'action', cost: 10, group: 'Units', args: ['object', 'faction'], doc: 'Hands a named unit or building to another faction (as a class of the same name; 0 if that faction has none).', fn: (c, a) => c.setOwner(a[0], a[1]) },
+  { name: 'setHp', argc: 2, kind: 'action', cost: 3, group: 'Units', args: ['object', 'percent'], doc: 'Sets hit points as a percent of the maximum (1 to 100).', fn: (c, a) => c.setHp(a[0], a[1]) },
+  { name: 'setEnergy', argc: 2, kind: 'action', cost: 3, group: 'Units', args: ['object', 'percent'], doc: 'Sets stored energy as a percent of the capacity (0 to 100).', fn: (c, a) => c.setEnergy(a[0], a[1]) },
+  { name: 'hold', argc: 2, kind: 'action', cost: 5, group: 'Units', args: ['object', 'on'], doc: 'ON: the unit stops and its own program does not run until released with OFF.', fn: (c, a) => c.hold(a[0], a[1]) },
+  { name: 'immune', argc: 2, kind: 'action', cost: 3, group: 'World', args: ['faction', 'on'], doc: 'ON: nothing the faction (or ALL factions) owns loses hit points or modules to hits, until switched OFF. Never switched on or off by anything else.', fn: (c, a) => c.immune(a[0], a[1]) },
+  { name: 'immuneNow', argc: 1, kind: 'query', cost: 1, group: 'World', args: ['faction'], doc: '1 if the faction (or, for ALL, every faction) is immune now.', fn: (c, a) => c.immuneNow(a[0]) },
+  { name: 'count', argc: 3, kind: 'query', cost: 20, group: 'Queries', args: ['faction', 'class', 'region'], doc: 'Finished units and buildings of a faction and class inside a region; ANY for any of the three.', fn: (c, a) => c.count(a[0], a[1], a[2]) },
+  { name: 'alive', argc: 1, kind: 'query', cost: 2, group: 'Queries', args: ['object'], doc: '1 if the named object is still in the world.', fn: (c, a) => c.alive(a[0]) },
+  { name: 'inRegion', argc: 2, kind: 'query', cost: 3, group: 'Queries', args: ['object', 'region'], doc: '1 if the named object stands inside the region.', fn: (c, a) => c.inRegion(a[0], a[1]) },
+  { name: 'pool', argc: 1, kind: 'query', cost: 15, group: 'Queries', args: ['faction'], doc: 'Matter in the faction\'s silos.', fn: (c, a) => c.pool(a[0]) },
+  { name: 'time', argc: 0, kind: 'query', cost: 1, group: 'Queries', args: [], doc: 'Game ticks since the match began (10 a second).', fn: (c) => c.time() },
+  { name: 'objective', argc: 2, kind: 'action', cost: 3, group: 'Mission', args: ['objective', 'state'], doc: 'Sets an objective to HIDDEN, SHOWN, DONE or FAILED.', fn: (c, a) => c.objective(a[0], a[1]) },
+  { name: 'win', argc: 0, kind: 'action', cost: 2, group: 'Mission', args: [], doc: 'The player wins the level now.', fn: (c) => c.win() },
+  { name: 'lose', argc: 0, kind: 'action', cost: 2, group: 'Mission', args: [], doc: 'The player loses the level now.', fn: (c) => c.lose() },
+  { name: 'enable', argc: 1, kind: 'action', cost: 2, group: 'Mission', args: ['trigger'], doc: 'Arms a trigger (also one that fired as a `once`).', fn: (c, a) => c.enable(a[0]) },
+  { name: 'disable', argc: 1, kind: 'action', cost: 2, group: 'Mission', args: ['trigger'], doc: 'Disarms a trigger: its event no longer starts it (a run already under way finishes).', fn: (c, a) => c.disable(a[0]) },
+  { name: 'after', argc: 2, kind: 'action', cost: 3, group: 'Mission', args: ['ticks', 'id'], doc: 'Raises Timer with this id after the given ticks (at most 16 pending). Returns 0 when full.', fn: (c, a) => c.after(a[0], a[1]) },
+  { name: 'wait', argc: 1, kind: 'action', cost: 2, blocking: true, group: 'Mission', args: ['ticks'], doc: 'Pauses this trigger for the given ticks of the mission clock, then carries on with the next statement. Other triggers keep running.', fn: (c, a) => c.wait(a[0]) },
+];
+
+/** The mission script host without the level's own names (`levelNames` adds them as constants). */
+export const MISSION_HOST: FlowHost = {
+  api: MISSION_API,
+  constants: MISSION_CONSTANTS,
+  events: MISSION_EVENT_TABLE,
+  blocks: makeBlockTable([]),
+};
+
+/** The host for one level: the mission host with the level's constants. */
+export const missionHostFor = (constants: ReadonlyMap<string, number>): FlowHost => ({ ...MISSION_HOST, constants });

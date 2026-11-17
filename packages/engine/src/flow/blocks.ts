@@ -1,5 +1,6 @@
 import { configProblem } from './check';
-import type { ConfigField } from './events';
+import { TaskType } from '../game/tasks';
+import { DetectKind, OrderPolicy, Toggle, type ConfigField } from './events';
 import { FlowError, type BlockUse, type ConfigValue, type FlowDoc } from './ir';
 
 /**
@@ -70,8 +71,8 @@ export const BLOCKS: readonly BlockDef[] = [
     name: 'TakeOrders', group: 'Orders',
     doc: 'Obeys the player\'s MOVE, STOP and CHARGE orders: starts the right activity for each, and when it ends takes the next order. An urgent order replaces the plan (or waits its turn, with urgent: QUEUE).',
     settings: [
-      ints('types', [1, 5, 6], 'Which orders to obey: MOVE, STOP, CHARGE'),
-      int('urgent', 1, 0, 1, 'REPLACE (1): an urgent order drops the plan and starts at once. QUEUE (0): it waits its turn'),
+      ints('types', [TaskType.Move, TaskType.Stop, TaskType.Charge], 'Which orders to obey: MOVE, STOP, CHARGE'),
+      int('urgent', OrderPolicy.Replace, 0, 1, 'REPLACE (1): an urgent order drops the plan and starts at once. QUEUE (0): it waits its turn'),
     ],
     text: (c) => {
       const has = (name: string) => c.list('types').includes(c.c(name));
@@ -246,10 +247,10 @@ on(Free, { repeat: ${c.num('interval')} }, () => {
     name: 'EngageEnemies', group: 'Combat',
     doc: 'Shoots what the sensor finds (without chasing it), with a Hold fire button; and with orders on, closes in on an ATTACK target only until it is in weapon range (an enemy shield arc counts) and fights it until it is dead, or heads for where it was if it slips away. On an attack-move (ATTACK with no target) it stops to fight the first enemy its sensor finds, then marches on.',
     settings: [
-      ints('watch', [1], 'What to look for, in priority order: ENEMY, MISSILE, ...'),
+      ints('watch', [DetectKind.Enemy], 'What to look for, in priority order: ENEMY, MISSILE, ...'),
       int('interval', 5, 1, 600, 'Ticks between sensor sweeps'),
       text('holdFireKey', 'F', 'Hotkey of the Hold fire button: one upper-case letter, or empty for no button'),
-      int('orders', 1, 0, 1, '1: obey ATTACK orders (units); 0: turrets, which cannot move'),
+      int('orders', Toggle.On, 0, 1, '1: obey ATTACK orders (units); 0: turrets, which cannot move'),
       int('spareAllies', 0, 0, 20, 'Tiles: do not open fire while another own unit is this close to the target (for weapons whose fire burns friends too); 0 = always fire'),
     ],
     text: (c) => {
@@ -421,29 +422,19 @@ on(Every, { ticks: ${c.num('interval')} }, () => {
   },
   {
     name: 'DroneBay', group: 'Combat',
-    doc: 'Runs a drone bay: it builds the named small unit class (a micro or light unit of yours) and, when its sensor finds an enemy, launches every docked drone. When the enemy has been gone for a while it calls them home to recharge and mend. Needs a drone bay module and a sensor.',
+    doc: 'Runs a drone bay: the first bay builds the named drone design (a small unit design of yours) and, when its sensor finds an enemy, the drones swarm it. They come home by themselves when the enemy is gone. Send at most "Drones at once" out (0 sends them all). Needs a drone bay module and a sensor.',
     settings: [
-      text('class', 'Wasp', 'Name of your unit class the bay builds (a micro or light unit)'),
-      int('interval', 10, 1, 100, 'Ticks between looks'),
-      int('calm', 8, 1, 100, 'Looks without an enemy before the drones are called home'),
+      text('class', 'Wasp', 'Name of your drone design the first bay builds (a micro or light unit)'),
+      int('interval', 5, 1, 100, 'Ticks between looks'),
+      int('count', 0, 0, 100, 'Most drones out at once (0 = all of them)'),
     ],
-    text: (c) => {
-      const quiet = c.v('quiet');
-      return `let ${quiet} = 0;
-on(Every, { ticks: ${c.num('interval')} }, () => {
-  config.droneClass(${quote(c.str('class'))});
+    text: (c) => `on(Every, { ticks: ${c.num('interval')} }, () => {
+  config.buildDrone(0, ${quote(c.str('class'))});
   const foe = scan();
   if (foe >= 0) {
-    ${quiet} = 0;
-    launchDrones();
-  } else {
-    ${quiet} = ${quiet} + 1;
-    if (${quiet} >= ${c.num('calm')}) {
-      recallDrones();
-    }
+    fire(foe, ${c.num('count')});
   }
-});`;
-    },
+});`,
   },
   {
     name: 'Spotlight', group: 'Combat',
@@ -479,7 +470,21 @@ on(Every, { ticks: ${c.num('interval')} }, () => {
   },
 ];
 
-export const BLOCK_BY_NAME: ReadonlyMap<string, BlockDef> = new Map(BLOCKS.map((b) => [b.name, b]));
+/** The built-in blocks one kind of script has (a host's block table). */
+export interface BlockTable {
+  readonly defs: readonly BlockDef[];
+  readonly byName: ReadonlyMap<string, BlockDef>;
+}
+
+export const makeBlockTable = (defs: readonly BlockDef[]): BlockTable => ({ defs, byName: new Map(defs.map((b) => [b.name, b])) });
+
+/** The unit script host's blocks (what `FLOW_HOST` carries). */
+export const UNIT_BLOCKS: BlockTable = makeBlockTable(BLOCKS);
+
+/** The block table a host compiles with: its own, or the unit one for a host that does not name any. */
+export const hostBlocks = (host: { readonly blocks?: BlockTable }): BlockTable => host.blocks ?? UNIT_BLOCKS;
+
+export const BLOCK_BY_NAME: ReadonlyMap<string, BlockDef> = UNIT_BLOCKS.byName;
 
 /** The value of a setting: what the program wrote, else the schema's default. */
 export const settingValue = (def: BlockDef, settings: Settings, name: string): ConfigValue => settings[name] ?? def.settings.find((f) => f.name === name)!.default;
@@ -497,14 +502,15 @@ export function blockContext(def: BlockDef, settings: Settings, constants: Reado
 }
 
 /** Problems with the `use` statements of a document: unknown blocks, used twice, bad settings. */
-export function checkBlocks(doc: FlowDoc): FlowError[] {
+export function checkBlocks(doc: FlowDoc, host?: { readonly blocks?: BlockTable }): FlowError[] {
+  const blocks = host ? hostBlocks(host) : UNIT_BLOCKS;
   const errors: FlowError[] = [];
   const fail = (message: string, node: string) => errors.push(new FlowError(message, undefined, undefined, node));
   const seen = new Set<string>();
   for (const u of doc.blocks ?? []) {
-    const def = BLOCK_BY_NAME.get(u.block);
+    const def = blocks.byName.get(u.block);
     if (!def) {
-      fail(`Unknown block '${u.block}' (blocks: ${BLOCKS.map((b) => b.name).join(', ')})`, u.id);
+      fail(blocks.defs.length ? `Unknown block '${u.block}' (blocks: ${blocks.defs.map((b) => b.name).join(', ')})` : `Unknown block '${u.block}' (this kind of script has no built-in blocks)`, u.id);
       continue;
     }
     if (seen.has(u.block)) fail(`${u.block} is used twice: one is enough (its settings say how it behaves)`, u.id);

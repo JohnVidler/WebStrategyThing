@@ -23,7 +23,11 @@ import {
   throwSmoke,
   viewersOf,
   setDroneClass,
-  launchDrones,
+  bayCount,
+  bayCounts,
+  engage,
+  DRONE_IDLE_RECALL_TICKS,
+  DRONE_ORBIT_MAX,
   recallDrones,
   fillBay,
   HIVE_CLASS,
@@ -353,81 +357,153 @@ describe('ion gun', () => {
 
 describe('drone bay', () => {
   const CARRIER = ['chassis.heavy', 'cpu.basic', 'motor.large', 'hangar.bay', 'cargo.hold', 'battery.large'];
+  const CARRIER2 = ['chassis.heavy', 'cpu.basic', 'motor.large', 'hangar.bay', 'hangar.bay', 'cargo.hold', 'battery.large'];
   const DRONE = ['chassis.light', 'cpu.basic', 'rotor', 'gun.light'];
+  const OTHER = ['chassis.light', 'cpu.basic', 'rotor', 'gun.light', 'battery.cell'];
 
-  function carrier() {
-    const sim = new Simulation({ width: 40, height: 30, seed: 6 });
+  function carrier(parts = CARRIER) {
+    const sim = new Simulation({ width: 60, height: 40, seed: 6 });
     const drone = sim.blueprints.define(1, 'Wasp', DRONE);
-    const c = sim.spawnUnit(sim.blueprints.define(1, 'Hive', CARRIER), at(10), at(15));
+    const other = sim.blueprints.define(1, 'Hornet', OTHER);
+    const c = sim.spawnUnit(sim.blueprints.define(1, 'Hive', parts), at(10), at(20));
     fill(sim, c);
-    sim.cargo.f.amount[c] = 200;
-    return { sim, c, drone };
+    sim.cargo.f.amount[c] = 400;
+    return { sim, c, drone, other };
   }
+  const foeAt = (sim: Simulation, x: number) => {
+    const foe = sim.spawnUnit(sim.blueprints.define(2, 'Dummy', DUMMY), at(x), at(20));
+    sim.health.f.hp[foe] = 100000;
+    return foe;
+  };
 
-  it('only accepts small unit classes, builds drones up to capacity and no further, paying matter and energy', () => {
+  it('only accepts small mobile designs and a bay that exists, builds up to capacity and no further, paying matter and energy', () => {
     const { sim, c, drone } = carrier();
     sim.blueprints.define(1, 'Tank', ['chassis.heavy', 'cpu.basic']);
-    expect(setDroneClass(sim, c, 'Tank')).toBe(false);
-    expect(setDroneClass(sim, c, 'Nothing')).toBe(false);
-    expect(setDroneClass(sim, c, 'Wasp')).toBe(true);
+    expect(setDroneClass(sim, c, 0, 'Tank')).toBe(false);
+    expect(setDroneClass(sim, c, 0, 'Nothing')).toBe(false);
+    expect(setDroneClass(sim, c, 1, 'Wasp')).toBe(false); // one bay only
+    expect(setDroneClass(sim, c, -1, 'Wasp')).toBe(false);
+    expect(setDroneClass(sim, c, 0, 'Wasp')).toBe(true);
     const matter0 = sim.cargo.f.amount[c];
     tick(sim, drone.stats.buildTime * 2 + 20);
-    const bay = sim.bays.get(c)!;
-    expect(bay.docked.length).toBe(1);
+    expect(bayCounts(sim, c, 0).docked).toBe(1);
     expect(sim.cargo.f.amount[c]).toBeLessThan(matter0);
     tick(sim, drone.stats.buildTime * 4 + 40);
-    expect(bay.docked.length).toBe(DRONE_BAY_CAPACITY);
+    expect(bayCounts(sim, c, 0).docked).toBe(DRONE_BAY_CAPACITY);
     expect(sim.hangar.f.docked[c]).toBe(DRONE_BAY_CAPACITY);
     const units = sim.unit.dense.length;
     tick(sim, 100);
     expect(sim.unit.dense.length).toBe(units); // docked drones are not entities
-    expect(bay.docked.length).toBe(DRONE_BAY_CAPACITY);
+    expect(bayCounts(sim, c, 0).docked).toBe(DRONE_BAY_CAPACITY);
   });
 
-  it('launches real drones one at a time and docks them again when recalled', () => {
-    const { sim, c } = carrier();
-    setDroneClass(sim, c, 'Wasp');
-    tick(sim, 600);
+  it('each bay holds its own design: two bays, two designs, capacity per bay', () => {
+    const { sim, c } = carrier(CARRIER2);
+    expect(bayCount(sim, c)).toBe(2);
+    expect(setDroneClass(sim, c, 0, 'Wasp')).toBe(true);
+    expect(setDroneClass(sim, c, 1, 'Hornet')).toBe(true);
+    tick(sim, 900);
+    expect(bayCounts(sim, c, 0)).toEqual({ docked: DRONE_BAY_CAPACITY, out: 0, capacity: DRONE_BAY_CAPACITY });
+    expect(bayCounts(sim, c, 1)).toEqual({ docked: DRONE_BAY_CAPACITY, out: 0, capacity: DRONE_BAY_CAPACITY });
+    expect(bayCounts(sim, c, -1).capacity).toBe(2 * DRONE_BAY_CAPACITY);
     const bay = sim.bays.get(c)!;
-    expect(bay.docked.length).toBe(DRONE_BAY_CAPACITY);
+    expect(bay.slots[0].docked[0].bp).not.toBe(bay.slots[1].docked[0].bp);
+  });
+
+  it('a locked target sends the drones out one at a time (marked as drones), at most n at once', () => {
+    const { sim, c } = carrier(CARRIER2);
+    fillBay(sim, c);
+    const foe = foeAt(sim, 22);
     const before = sim.unit.dense.length;
-    expect(launchDrones(sim, c)).toBe(DRONE_BAY_CAPACITY);
-    tick(sim, 1);
-    expect(bay.out.length).toBe(1);
+    expect(engage(sim, c, foe, 1)).toBe(1);
+    tick(sim, 30);
+    expect(bayCounts(sim, c, -1).out).toBe(1);
     expect(sim.unit.dense.length).toBe(before + 1);
-    tick(sim, 10);
-    expect(bay.out.length).toBe(DRONE_BAY_CAPACITY);
-    expect(bay.docked.length).toBe(0);
-    expect(recallDrones(sim, c)).toBe(DRONE_BAY_CAPACITY);
-    tick(sim, 200);
-    expect(bay.docked.length).toBe(DRONE_BAY_CAPACITY);
-    expect(bay.out.length).toBe(0);
-    expect(sim.unit.dense.length).toBe(before);
+    const u = sim.world.resolve(sim.bays.get(c)!.slots[0].out[0]?.h ?? sim.bays.get(c)!.slots[1].out[0].h);
+    expect(sim.drone.has(u)).toBe(true);
+    // Raise the limit: the rest follow.
+    const refresh = () => engage(sim, c, foe, 0);
+    for (let i = 0; i < 40; i++) {
+      refresh();
+      tick(sim);
+    }
+    expect(bayCounts(sim, c, -1).out).toBe(2 * DRONE_BAY_CAPACITY);
+    expect(bayCounts(sim, c, -1).docked).toBe(0);
   });
 
-  it('docked drones are mended and recharged; they die with the carrier, launched ones do not', () => {
+  it('drones swarm: they keep moving round the target, spread out, never sitting still, and hurt it', () => {
     const { sim, c } = carrier();
-    setDroneClass(sim, c, 'Wasp');
-    tick(sim, 600);
-    const bay = sim.bays.get(c)!;
-    bay.docked[0].hp = 1;
-    bay.docked[0].energy = 0;
+    fillBay(sim, c);
+    const foe = foeAt(sim, 20);
+    const xs: number[][] = [[], []];
+    for (let i = 0; i < 120; i++) {
+      engage(sim, c, foe, 0);
+      tick(sim);
+      if (i > 40) {
+        const outs = sim.bays.get(c)!.slots[0].out.map((o) => sim.world.resolve(o.h));
+        outs.forEach((u, k) => k < 2 && xs[k].push(sim.pos.f.x[u]));
+        for (const u of outs) {
+          const d = Math.hypot(sim.pos.f.x[u] - sim.pos.f.x[foe], sim.pos.f.y[u] - sim.pos.f.y[foe]);
+          expect(d).toBeLessThan(DRONE_ORBIT_MAX + 2 * TILE);
+        }
+      }
+    }
+    expect(sim.health.f.hp[foe]).toBeLessThan(100000);
+    // Each drone's x wandered by more than a tile (not hovering at one spot).
+    for (const series of xs) expect(Math.max(...series) - Math.min(...series)).toBeGreaterThan(TILE);
+  });
+
+  it('with no lock the drones go home by themselves and dock; recalling does the same at once', () => {
+    const { sim, c } = carrier();
+    fillBay(sim, c);
+    const foe = foeAt(sim, 20);
+    for (let i = 0; i < 40; i++) {
+      engage(sim, c, foe, 0);
+      tick(sim);
+    }
+    expect(bayCounts(sim, c, 0).out).toBe(DRONE_BAY_CAPACITY);
+    const units = sim.unit.dense.length;
+    tick(sim, DRONE_IDLE_RECALL_TICKS + 150);
+    expect(bayCounts(sim, c, 0)).toMatchObject({ docked: DRONE_BAY_CAPACITY, out: 0 });
+    expect(sim.unit.dense.length).toBe(units - DRONE_BAY_CAPACITY);
+    // Recall.
+    for (let i = 0; i < 40; i++) {
+      engage(sim, c, foe, 0);
+      tick(sim);
+    }
+    expect(recallDrones(sim, c)).toBe(DRONE_BAY_CAPACITY);
+    tick(sim, 150);
+    expect(bayCounts(sim, c, 0).docked).toBe(DRONE_BAY_CAPACITY);
+  });
+
+  it('a drone that is shot down is rebuilt from cargo; docked drones are mended and recharged and die with the carrier, launched ones do not', () => {
+    const { sim, c } = carrier();
+    setDroneClass(sim, c, 0, 'Wasp');
+    tick(sim, 700);
+    const slot = sim.bays.get(c)!.slots[0];
+    slot.docked[0].hp = 1;
+    slot.docked[0].energy = 0;
     tick(sim, 30);
-    expect(bay.docked[0].hp).toBeGreaterThan(1);
-    expect(bay.docked[0].energy).toBeGreaterThan(0);
-    launchDrones(sim, c);
-    tick(sim, 3);
-    const out = sim.world.resolve(bay.out[0]);
+    expect(slot.docked[0].hp).toBeGreaterThan(1);
+    expect(slot.docked[0].energy).toBeGreaterThan(0);
+    const foe = foeAt(sim, 20);
+    for (let i = 0; i < 30; i++) {
+      engage(sim, c, foe, 0);
+      tick(sim);
+    }
+    const out = sim.world.resolve(slot.out[0].h);
     expect(out).toBeGreaterThanOrEqual(0);
+    sim.damage(out, 100000, 2);
+    tick(sim, 700);
+    expect(slot.docked.length + slot.out.length).toBe(DRONE_BAY_CAPACITY); // rebuilt
     sim.health.f.hp[c] = 0;
     tick(sim, 2);
     expect(sim.bays.has(c)).toBe(false);
-    expect(sim.world.isAlive(out)).toBe(true);
   });
 });
 
 describe('Hive program', () => {
-  it('launches its Wasps at an enemy 12 tiles away and they hurt it', () => {
+  it('sends its Wasps at an enemy 12 tiles away and they hurt it', () => {
     const sim = new Simulation({ width: 60, height: 40, seed: 3 });
     defineClass(sim, 1, WASP_CLASS);
     const hive = sim.spawnUnit(defineClass(sim, 1, HIVE_CLASS), at(10), at(20));

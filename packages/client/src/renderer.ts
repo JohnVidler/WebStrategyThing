@@ -1,6 +1,7 @@
 import type { DevGlow, EffectSinks } from './devEffects';
 import { drawShot, SHOT_LIFE_MS, shotKindOf, shotPower, type ShotKind } from './beams';
 import { ARC_REACH, drawDischarge, flickerFrame, hopStrength, makeDischarge, type Hop } from './discharge';
+import { drawDropPod, podLayout } from './dropPod';
 import { drawBlast, energyRadius, hasBatteryPart, makeBlast, SHIELD_IMPLODE, shieldRadius, type Blast, type BlastKind } from './blasts';
 import { buildSparksDone, drawBuildSparks, makeBuildSparks, type BuildSparks } from './buildSparks';
 import {
@@ -46,7 +47,7 @@ import {
   type TickInfo,
 } from '@wst/engine';
 import { AlphaFilter, Application, Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
-import { buildingHalf, dishAnchor, drawDish, drawLook, drawRotor, drawTurretSprite, drawWall, factoryAnchor, GAIT_FRAMES, gaitLength, headlampsOf, isWall, lookOf, turretAnchors, WALL_E, WALL_N, WALL_NE, WALL_NW, WALL_S, WALL_SE, WALL_SW, WALL_W, windAnchor, type Lamp, type Look } from './art';
+import { DRONE_NOZZLE, buildingHalf, dishAnchor, drawDish, drawLook, drawRotor, drawTurretSprite, drawWall, factoryAnchor, GAIT_FRAMES, gaitLength, headlampsOf, isWall, lookOf, turretAnchors, WALL_E, WALL_N, WALL_NE, WALL_NW, WALL_S, WALL_SE, WALL_SW, WALL_W, windAnchor, type Lamp, type Look } from './art';
 import { contourSegments } from './contours';
 import { buildLiquids, type Liquids, type Loop } from './liquids';
 import { DEBRIS_VARIANTS, debrisStage, drawDebris } from './debris';
@@ -61,8 +62,11 @@ import { BEAM_RAYS, BeamHeadings, beamReach, drawBeam } from './spotBeam';
 import { arcIntersections, drawBloom, drawShield, easeAngle, easeBy, FLASH_MS, MAX_CROSSING_BLOOMS, MAX_FLASHES, MAX_INTERFERING, shieldLevel, type ShieldDraw, type ShieldFlash } from './shields';
 import { burstSparks, drawSparks, expireSparks, type Spark } from './sparks';
 import { drawIonHold, drawRailBeam, drawRailCharge, drawSmokeCloud, RAIL_BEAM_MS, SMOKE_SWELL_MS } from './weaponFx';
+import type { Hotspot } from './combatFocus';
+import { MUD_COLOUR, MUD_PER_TILE, MudTracks, TRACK_MIN_WET } from './mudTracks';
+import { kickOf, kickOffset, NO_KICK, type Kick } from './recoil';
 import { buildField, CrystalDust, DUST_PER_TILE, dustMask, FIELD_SKIRT, glowPoints, scatterShards, type CrystalField, type Shards } from './crystalField';
-import { DAMAGE_SMOKE_BELOW, drawDamage, drawFire, drawFireball, MAX_TONGUES, fireStrength, flicker, FIRE_LIGHT, FIRE_YELLOW, lobHeight } from './flames';
+import { DAMAGE_SMOKE_BELOW, drawDamage, drawFire, drawFireball, MAX_TONGUES, fireStrength, flicker, FIRE_LIGHT, FIRE_YELLOW, LOB_HEIGHT, lobHeight } from './flames';
 import { landWrecks, wreckFireMs, wreckFlameSize, wreckThrowsFragments, MAX_WRECKS, shouldCrash, SMOKE_EVERY_MS, startWreck, wreckGround, wreckHeight, wreckProgress, wreckRotation, type Wreck } from './wrecks';
 import { drawShrapnel, emberChance, emberLife, landShrapnel, throwShrapnel, type Shrapnel } from './shrapnel';
 import { renderClassImage, TEX, TEX_RESOLUTION } from './artstudio';
@@ -71,6 +75,17 @@ import type { ClientState } from './state';
 /** Textures are drawn at this many pixels per tile, then scaled to the current zoom. */
 const OWNER_COLOURS = [0x8a8f98, 0x4ea1ff, 0xff6b5b, 0x5bd68a, 0xf5c542, 0xc77dff, 0x4fd1c5, 0xff9f43];
 const RESOURCE_COLOUR = 0x7ee0b5;
+/** How many looks a matter node has as it is mined down, from full to nearly spent (a spent node is a further, bare look). */
+const RESOURCE_STAGES = 8;
+/** How much of the fog's darkness a spectator sees over ground that no player can see (0..1). */
+const SPECTATOR_FOG = 0.55;
+/** Follow-combat camera: how often (ms) the busiest spot is looked for, how quickly the view eases to it (per second), the fewest tiles it frames, and the margin added round a fight. */
+const FOLLOW_REFRESH_MS = 600;
+const FOLLOW_EASE = 1.4;
+const FOLLOW_MIN_SPAN = 22;
+const FOLLOW_MARGIN = 12;
+/** How much bigger than a tile's worth of art a full matter node is drawn: crystals reach out this much further. */
+const PATCH_GROWTH = 1.5;
 /** Sparks off a resource being mined: bright, with a few white-hot. */
 /** Fire thrown off by a falling wreck. */
 const WRECK_SPARK_COLOURS = [0xff9a2e, 0xffe08a, 0xff6a1a];
@@ -92,6 +107,8 @@ const SHRAPNEL_BLAST_RADIUS = 0.3;
 const SHRAPNEL_SPARK_COLOURS = [0xfff2a0, 0xffb347, 0xff9a2e];
 /** Never run more blasts than this at once, so a big battle does not pile up fragment blasts. */
 const MAX_EXPLOSIONS = 160;
+/** The dust a heavy gun's kick blows out from under its mount. */
+const GUN_DUST_COLOUR = 0xb9ab91;
 /** A turret keeps tracking its last target this long after the last shot. */
 const AIM_LINGER_MS = 1500;
 /** An idle turret looks about: a new heading within this angle of the front every so often, turning at a share of the aiming speed. */
@@ -188,13 +205,6 @@ const LAMPS_SWITCH_BELOW = LIGHTS_ON_BELOW - 0.15 * (LIGHTS_ON_BELOW - LIGHTS_FU
 /** Headlight beam length in tiles, and its warm colour. */
 const BEAM_LENGTH = 2.4;
 const BEAM_COLOUR = 0xfff0c0;
-/** Mist wisps: how many, their pale colour, the alpha of each at full mist, their radius range in tiles (they are wider than tall) and their drift in tiles per second (the wind adds to it). */
-const MIST_WISPS = 44;
-const MIST_WISP_COLOUR = 0xe9eff2;
-const MIST_WISP_ALPHA = 0.16;
-const MIST_WISP_RADIUS = 4.5;
-const MIST_WISP_STRETCH = 1.7;
-const MIST_WISP_DRIFT = 0.12;
 /** The halo a light throws on the mist: its radius is the light's times this, and its alpha is the light's times this and the thickness of the mist (at most HALO_MAX_ALPHA). At most HALO_CAP are drawn a frame. */
 const HALO_RADIUS = 2.6;
 const HALO_ALPHA = 0.55;
@@ -229,10 +239,21 @@ const STEAM_CAP = 22;
 const STEAM_ALPHA = 0.07;
 const STEAM_WET_ALPHA = 0.1;
 const STEAM_COLOUR = 0xe9eff2;
+/**
+ * Boiling steam where lava touches water (`Liquids.hiss`): every edge on screen gets a tall plume and a quick puff, thick and always
+ * on (Simple weather too, like vent steam). Past `HISS_CAP` wisps only every n-th edge boils, picked by its place in the map's
+ * list, so wisps stay put while the camera pans. Reduce motion leaves one still puff per edge.
+ */
+const HISS_CAP = 64;
+const HISS_ALPHA = 0.3;
+const HISS_WET_ALPHA = 0.08;
 /** Water, by depth step: the first is the shallows' colour, the rest darken what is under them. [colour, alpha] */
 const WATER_TIERS: readonly (readonly [number, number])[] = [[0x2f8a9b, 0.92], [0x123c66, 0.16], [0x0f3260, 0.18], [0x0c2a55, 0.2], [0x0a2248, 0.24]];
 /** Lava, by depth step: crust, glowing rock, white-hot core. */
 const LAVA_TIERS: readonly (readonly [number, number])[] = [[0x4c1707, 1], [0xb8360f, 0.9], [0xf47a1e, 0.9]];
+/** The lava's hot lines: how many layers breathe apart, and how many outline points (roughly half a tile each) go in one run. */
+const LAVA_PULSE_GROUPS = 6;
+const LAVA_PULSE_RUN = 10;
 
 /** A cheap deterministic hash of a counter and a cycle, for scattering glints without any state. */
 function cellHash(a: number, b: number): number {
@@ -364,6 +385,15 @@ interface Route {
  */
 export class Renderer {
   private readonly backdrop = new Graphics();
+  /**
+   * The backdrop and the rock mask, together. The map's geometry (backdrop, rock mask, foam, lava glow) is built in screen space for
+   * the camera at `geoOffX`/`geoOffY`; when only the camera moves, `layout` slides this and the foam and glow layers instead of
+   * rebuilding them (a rebuild tessellates every rock tile and liquid outline on the map).
+   */
+  private readonly mapGeo = new Container();
+  private geometryFor = '';
+  private geoOffX = 0;
+  private geoOffY = 0;
   /** Water, lava and voids (`liquids.ts`): outlines built once per map shape; the shore foam and lava glow are their own Graphics so their alpha can breathe without a redraw, and the glints, bubbles and wakes are redrawn each frame (a handful of shapes). */
   private liquids: Liquids | null = null;
   private liquidsFor = '';
@@ -371,7 +401,9 @@ export class Renderer {
   private readonly foamG = new Graphics();
   /** Every rock cell, as drawn: the liquid effects layer is masked by its inverse so foam, glow and glints never show on rock. */
   private readonly rockMask = new Graphics();
-  private readonly lavaG = new Graphics();
+  /** The lava's hot lines, cut into short runs dealt at random over `LAVA_PULSE_GROUPS` layers that each breathe on their own, so the glow moves in patches. */
+  private readonly lavaG = new Container();
+  private readonly lavaHot: Graphics[] = Array.from({ length: LAVA_PULSE_GROUPS }, () => new Graphics());
   private readonly glintG = new Graphics();
   /** Contour line segments in tiles (`contours.ts`), and the map they were made for. */
   private contours: Float32Array = new Float32Array(0);
@@ -384,14 +416,30 @@ export class Renderer {
   /** Small shards strewn over the field, so it looks seeded with crystal and not just tinted. */
   private readonly fieldShards = new Graphics();
   private shards: Shards | null = null;
-  private readonly fieldLive = new Map<number, boolean>();
+  /** Per crystal node, the look stage it was last drawn at (-1 spent, 0 .. RESOURCE_STAGES - 1); the field is rebuilt when one changes. */
+  private readonly fieldStage = new Map<number, number>();
   private fieldDirty = true;
   private fieldX: number[] = [];
   private fieldY: number[] = [];
+  /** How full each node in the field is, 0..1 (see `fieldStage`). */
+  private fieldFill: number[] = [];
   private field: CrystalField | null = null;
   /** Tiles near a live crystal (where vehicles kick up dust), the dust itself, and how far each unit has driven since its last puff. */
   private dustTiles: Uint8Array | null = null;
   private readonly crystalDust = new CrystalDust();
+  /** Rain: muddy tracks that ground vehicles leave (`trackLayer`, flat on the ground), the mud they throw up, and per entity the mud puffs owed. */
+  private readonly mudTracks = new MudTracks();
+  private readonly mudDust = new CrystalDust(MUD_COLOUR);
+  /** Heavy guns: the barrel kicks back (`recoils`, per firing entity, with where each turret sprite is mounted) and the biggest throw dust (`gunDust`). See `recoil.ts`. */
+  private readonly recoils = new Map<number, { born: number; kick: Kick }>();
+  private readonly turretMount = new WeakMap<Sprite, { x: number; y: number }>();
+  private readonly gunDust = new CrystalDust(GUN_DUST_COLOUR);
+  private readonly trackLayer = new Graphics();
+  private mudOwed = new Float32Array(1024);
+  /** Per blueprint: whether its vehicles run on wheels or tracks (hover, legs, rotors and the like leave none). */
+  private readonly trackedKind = new Map<number, boolean>();
+  /** How wet the ground is this frame, 0..100, or 0 when the weather is Simple (set at the start of `frame`). */
+  private mudWet = 0;
   // Same starting size as curX: ensureCapacity only grows these together once that is exceeded.
   private dustOwed = new Float32Array(1024);
   private readonly layer = new Container();
@@ -402,6 +450,9 @@ export class Renderer {
   /** Soft steam over lava (`drawLiquidFx`), under the night shade and the fog. */
   private readonly lavaSteam = new Container();
   private readonly steamWisps: Sprite[] = [];
+  /** Steam boiling off where lava meets water (`drawHissSteam`): over the lava haze, under the night shade and the fog. */
+  private readonly hissSteam = new Container();
+  private readonly hissWisps: Sprite[] = [];
   /** Night: a screen-sized white sprite, multiplied over the map and tinted darker as daylight falls. */
   private readonly nightLayer = new Sprite(Texture.WHITE);
   /** Headlights and nav lights, added on top of the night tint. */
@@ -440,11 +491,6 @@ export class Renderer {
     s.alpha = Math.min(1, alpha);
   };
   private readonly glowTexture = Texture.from(makeGlowTexture());
-  /**
-   * Mist: soft wisps that live in the world (they drift over the ground and move with the camera's view of it), drawn over
-   * the units and every effect so it can tone what is under it. Lights shine through it: see `haloLayer`.
-   */
-  private readonly mistLayer = new Container();
   /** Soft additive halos on top of the mist, one for each light (`glow`), so in mist every muzzle flash, laser, fire and lamp lights up the air round it. */
   private readonly haloLayer = new Container();
   private readonly halos: Sprite[] = [];
@@ -452,7 +498,6 @@ export class Renderer {
   /** How thick the mist is now, 0..1 (set by `drawMist` each frame). */
   private mistAmount = 0;
   private readonly mistTexture = Texture.from(makeMistTexture());
-  private readonly mistWisps: Sprite[] = [];
   /** The fog of war: a picture one pixel per tile, stretched over the map with smoothing so its edge is soft (see `fogmap.ts`). */
   private readonly fogView = new Sprite();
   private fogCanvas: HTMLCanvasElement | undefined;
@@ -491,6 +536,12 @@ export class Renderer {
     visible: (sx, sy) => this.state.tileVisible(Math.floor((sx - this.offX) / this.scale), Math.floor((sy - this.offY) / this.scale)),
     tileVisible: (tx, ty) => this.state.tileVisible(tx, ty),
     tileToScreen: (tx, ty) => this.tileToScreen(tx, ty),
+    viewTiles: (out) => {
+      out.x0 = -this.offX / this.scale;
+      out.y0 = -this.offY / this.scale;
+      out.x1 = (this.app.screen.width - this.offX) / this.scale;
+      out.y1 = (this.app.screen.height - this.offY) / this.scale;
+    },
   };
   /** Floating damage numbers; they rise and fade over DAMAGE_NUMBER_MS. */
   private readonly damageLayer = new Container();
@@ -563,6 +614,9 @@ export class Renderer {
   private flameDirY = new Float32Array(1024);
   private flameArcPrev = new Float32Array(1024);
   private flameArcCur = new Float32Array(1024);
+  /** A lobbed shell's progress along its arc, the last two replicated values, eased between so it climbs and falls smoothly. */
+  private shellArcPrev = new Float32Array(1024);
+  private shellArcCur = new Float32Array(1024);
   private prevX = new Float32Array(1024);
   private prevY = new Float32Array(1024);
   private curX = new Float32Array(1024);
@@ -615,6 +669,12 @@ export class Renderer {
   private camY = NaN;
   /** Set on joining a match: the first frame with own forces on the map frames them, unless the player moved the view first. */
   private frameOwnBase = false;
+  /** Follow-combat camera (spectators): the busiest spot found last, when it was looked for, and whether there is one. */
+  private readonly combatSpot: Hotspot = { x: 0, y: 0, spread: 0, weight: 0 };
+  private combatAt = -1e9;
+  private combatHave = false;
+  /** Called when the player takes the camera back from the follow-combat mode by panning or zooming. */
+  onManualCamera: (() => void) | undefined;
 
   private constructor(
     private readonly app: Application,
@@ -625,15 +685,19 @@ export class Renderer {
     this.ghost.alpha = 0.55;
     this.ghost.visible = false;
     this.zoneLayer.filters = [new AlphaFilter({ alpha: CHARGE_ZONE_ALPHA })];
+    // The filter's texture is sized from the layer's bounds, which can lag a redraw (and the rock mask) and clip a disc to a stale rectangle: use the live screen rectangle instead.
+    this.zoneLayer.filterArea = app.screen;
     this.nightLayer.blendMode = 'multiply';
     this.nightLayer.visible = false;
     this.lightLayer.blendMode = 'add';
     this.shieldLayer.blendMode = 'add';
     this.spotBeamLayer.blendMode = 'add';
+    this.lavaG.addChild(...this.lavaHot);
     this.liquidFx.addChild(this.foamG, this.lavaG, this.glintG);
+    this.mapGeo.addChild(this.backdrop, this.rockMask); // the mask rides along when the camera slides the map (a mask is not drawn)
     this.liquidFx.setMask({ mask: this.rockMask, inverse: true });
     this.zoneLayer.setMask({ mask: this.rockMask, inverse: true }); // the charge zone lies on the ground, never over rock
-    app.stage.addChild(this.backdrop, this.liquidFx, this.zoneLayer, this.linkLayer, this.shadowLayer, this.fieldGlow, this.fieldShards, this.groundLayer, this.beamLayer, this.layer, this.steamLayer, this.smokeLayer, this.lavaSteam, this.nightLayer, this.lightLayer, this.spotBeamLayer, this.shieldLayer, this.fogView, this.precipitation.view, this.radarLayer, this.softLayer, this.glowLayer, this.overlay, this.mistLayer, this.haloLayer, this.damageLayer, this.bubbleLayer, this.powerLabelLayer, this.ghost);
+    app.stage.addChild(this.mapGeo, this.liquidFx, this.zoneLayer, this.trackLayer, this.linkLayer, this.shadowLayer, this.fieldGlow, this.fieldShards, this.groundLayer, this.beamLayer, this.layer, this.steamLayer, this.smokeLayer, this.lavaSteam, this.hissSteam, this.nightLayer, this.lightLayer, this.spotBeamLayer, this.shieldLayer, this.fogView, this.precipitation.view, this.radarLayer, this.softLayer, this.glowLayer, this.overlay, this.haloLayer, this.damageLayer, this.bubbleLayer, this.powerLabelLayer, this.ghost);
     app.ticker.add(() => this.frame());
   }
 
@@ -653,7 +717,9 @@ export class Renderer {
 
   configure(tickRate: number): void {
     this.tickMs = 1000 / tickRate;
+    this.mudTracks.clear();
     this.laidOutFor = '';
+    this.geometryFor = '';
     this.resetView();
     this.frameOwnBase = true;
   }
@@ -686,10 +752,23 @@ export class Renderer {
     return true;
   }
 
+  /** Zooms and pans to a building site that has no units yet (the HQ pod's landing), as `frameBase` does for a base. */
+  frameSite(x: number, y: number, size: number): void {
+    this.takeCamera();
+    const span = Math.max(START_MIN_SPAN, size + 2 * START_MARGIN);
+    const { width, height } = this.app.screen;
+    this.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.min(width, height) / span / this.fitScale()));
+    this.camX = x;
+    this.camY = y;
+    this.frameOwnBase = false;
+    this.laidOutFor = '';
+  }
+
   // --- camera -------------------------------------------------------------------------
 
   /** Zooms by `factor`, keeping the tile under (sx, sy) fixed on screen. */
   zoomAt(sx: number, sy: number, factor: number): void {
+    this.takeCamera();
     const before = this.screenToTile(sx, sy);
     const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, this.zoom * factor));
     if (zoom === this.zoom) return;
@@ -702,16 +781,91 @@ export class Renderer {
     this.laidOutFor = '';
   }
 
+  /** A spectator who moves the view themselves leaves the follow-combat camera. */
+  private takeCamera(): void {
+    if (this.state.spectatorCamera === 'free') return;
+    this.state.spectatorCamera = 'free';
+    this.onManualCamera?.();
+  }
+
+  /**
+   * The follow-combat camera: every so often finds the place with the most recent damage and eases the view to it,
+   * zoomed to take in the whole fight. With no fighting the view stays where it is. Reduce motion cuts to the new spot
+   * at each look instead of gliding.
+   */
+  private followCombat(now: number): void {
+    if (!this.state.spectating || this.state.spectatorCamera !== 'combat') return;
+    const dt = Math.min(0.25, (now - (this.lastFrameAt || now)) / 1000);
+    let fresh = false;
+    if (now - this.combatAt >= FOLLOW_REFRESH_MS) {
+      this.combatAt = now;
+      this.combatHave = this.state.combat.hotspot(this.state.tick, this.state.tickRate, this.combatSpot);
+      fresh = true;
+    }
+    if (!this.combatHave) return;
+    const still = reduceMotion();
+    if (still && !fresh) return;
+    const k = still || Number.isNaN(this.camX) ? 1 : 1 - Math.exp(-dt * FOLLOW_EASE);
+    const { width, height } = this.app.screen;
+    const span = Math.max(FOLLOW_MIN_SPAN, this.combatSpot.spread * 2 + FOLLOW_MARGIN);
+    const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.min(width / span, height / span) / this.fitScale()));
+    const camX = Number.isNaN(this.camX) ? this.combatSpot.x : this.camX;
+    const camY = Number.isNaN(this.camY) ? this.combatSpot.y : this.camY;
+    this.camX = camX + (this.combatSpot.x - camX) * k;
+    this.camY = camY + (this.combatSpot.y - camY) * k;
+    this.zoom += (zoom - this.zoom) * k;
+    this.laidOutFor = '';
+  }
+
   /** Pans by a screen-space delta (drag the map with the pointer). */
   panBy(dx: number, dy: number): void {
+    this.takeCamera();
     this.frameOwnBase = false;
     this.camX -= dx / this.scale;
     this.camY -= dy / this.scale;
     this.laidOutFor = '';
   }
 
+  /** The cargo pod bringing the HQ at the start of a match, and flying away again. */
+  private drawDrop(g: Graphics, now: number, still: boolean): void {
+    const drop = this.state.drop;
+    if (!drop) return;
+    drawDropPod(g, drop, now, 1000 / this.state.tickRate, this.offX, this.offY, this.scale, still);
+  }
+
+  /**
+   * The cargo pod's light: each thruster lights the ground under it (a lot when the pod is low, and a hint from high up),
+   * a pool of hot light spreads over the site while it hovers, and its running lights blink. `level` is the strength the
+   * fire lights use: strongest at night.
+   */
+  private dropGlows(now: number, level: number): void {
+    const drop = this.state.drop;
+    if (!drop) return;
+    const still = reduceMotion();
+    const L = podLayout(drop, now, 1000 / this.state.tickRate, this.offX, this.offY, this.scale, still);
+    const f = L.flight;
+    const flick = still ? 1 : 0.9 + 0.1 * Math.sin(now / 41);
+    for (let c = 0; c < 4; c++) {
+      const sx = c & 1 ? 1 : -1;
+      const sy = c & 2 ? 1 : -1;
+      // On the ground under the nozzle, and at the nozzle itself.
+      this.glow(L.cx + (sx * L.groundLen) / 2, L.cy + (sy * L.groundWid) / 2 + L.r * 0.1, L.r * (0.7 + 1.1 * L.heat), 0xffa43a, (0.12 + 0.5 * L.heat) * level * flick * L.alpha);
+      this.glow(L.px + (sx * L.len) / 2, L.py + (sy * L.wid) / 2, L.nr * 4, 0xffd9a0, 0.55 * f.throttle * level * flick * L.alpha);
+    }
+    this.glow(L.cx, L.cy, L.r * 2.6, 0xffb066, 0.35 * L.heat * level * flick * L.alpha);
+    if (!still && L.sinceLand > 0 && L.sinceLand < 8) this.glow(L.cx, L.cy, L.r * (1.5 + 0.2 * L.sinceLand), 0xffffff, 0.5 * level * (1 - L.sinceLand / 8));
+    // Running lights: red on the left corners, green on the right, blinking together.
+    const strobe = still || Math.sin(now / 260) > 0.4 ? 1 : 0;
+    for (let c = 0; c < 4; c++) {
+      const sx = c & 1 ? 1 : -1;
+      const sy = c & 2 ? 1 : -1;
+      this.glow(L.px + (sx * L.len) / 2 - sx * L.nr * 2, L.py + (sy * L.wid) / 2, L.nr * 2.2, sx < 0 ? 0xff4a3a : 0x4aff7a, 0.5 * strobe * level * L.alpha);
+    }
+  }
+
   /** Moves the camera to a tile position, keeping the zoom. */
   centreOn(x: number, y: number): void {
+    this.takeCamera();
     this.frameOwnBase = false;
     this.camX = x;
     this.camY = y;
@@ -721,6 +875,7 @@ export class Renderer {
   /** The ground changed shape (painted by a developer command): redraw it, and plan routes again. */
   terrainChanged(): void {
     this.laidOutFor = '';
+    this.geometryFor = '';
     this.routes.clear();
   }
 
@@ -940,9 +1095,12 @@ export class Renderer {
       this.turrets.delete(e); // destroyed with its parent sprite
       this.noTurret.delete(e);
       this.aimAt.delete(e);
+      this.recoils.delete(e);
       this.rotors.delete(e);
       this.noRotor.delete(e);
       this.lastCargo.delete(e);
+      this.mudTracks.forget(e);
+      this.mudOwed[e] = 0;
       const sprite = this.sprites.get(e);
       const shadow = this.shadows.get(e);
       const crashed = !!sprite && !!shadow && dying.has(e) && this.crashes(e, sprite);
@@ -1017,7 +1175,14 @@ export class Renderer {
       this.blastKind.set(e, 'missile');
     }
     const shells = world.store(Shell);
-    for (const e of shells.changed) if (shells.has(e)) this.flying.add(e); // interpolated like missiles
+    for (const e of shells.changed) {
+      if (!shells.has(e)) continue;
+      this.flying.add(e); // interpolated like missiles
+      // The arc advances once a tick: keep the last two values (a new shell, or a reused slot, starts from where it is).
+      const arc = shells.f.arc[e];
+      this.shellArcPrev[e] = this.shellArcCur[e] > arc || this.shellArcCur[e] === 0 ? arc : this.shellArcCur[e];
+      this.shellArcCur[e] = arc;
+    }
     const smokes = world.store(Smoke);
     for (const e of smokes.changed) {
       if (!smokes.has(e)) continue;
@@ -1057,13 +1222,13 @@ export class Renderer {
         this.ensureSprite(e, this.texture(`debris.${look}.${stage}.${e % DEBRIS_VARIANTS}`, (g) => drawDebris(g, look, stage, e % DEBRIS_VARIANTS, TEX)), this.groundLayer);
         continue;
       }
-      // Shards drop away as the node is mined: five looks, from full down to a bare patch.
+      // Shards drop away as the node is mined: eight looks, from full down to a bare patch.
       const amount = res.f.amount[e];
       const full = Math.max(amount, patches.has(e) ? patches.f.maximum[e] : RESOURCE_PATCH_AMOUNT);
-      const stage = amount <= 0 ? -1 : Math.min(4, Math.floor((amount / full) * 5));
+      const stage = amount <= 0 ? -1 : Math.min(RESOURCE_STAGES - 1, Math.floor((amount / full) * RESOURCE_STAGES));
       this.ensureSprite(e, this.resourceTexture(stage), this.groundLayer);
-      if (this.fieldLive.get(e) !== amount > 0) {
-        this.fieldLive.set(e, amount > 0);
+      if (this.fieldStage.get(e) !== stage) {
+        this.fieldStage.set(e, stage);
         this.fieldDirty = true;
       }
     }
@@ -1254,12 +1419,14 @@ export class Renderer {
       if (info.events[i] !== SimEvent.Shot) continue;
       const a = info.events[i + 1];
       this.aimAt.set(a, { target: info.events[i + 2], until: now + AIM_LINGER_MS });
+      this.kickBack(a, now);
       if (this.state.stats(a)?.weapon?.kind === 'flame') {
         // The fireball is the shot: a puff of flame at the muzzle.
         this.launches.push({ e: a, born: now });
         continue;
       }
-      if (this.state.stats(a)?.weapon?.kind === 'cannon' && !world.store(Missile).has(info.events[i + 2])) {
+      const heavyKind = this.state.stats(a)?.weapon?.kind;
+      if ((heavyKind === 'cannon' || heavyKind === 'lob') && !world.store(Missile).has(info.events[i + 2])) {
         // No instant line: the shell itself is the shot. A flash and a few sparks at the muzzle.
         this.launches.push({ e: a, born: now });
         if (this.sprites.has(a) && !reduceMotion()) {
@@ -1320,7 +1487,14 @@ export class Renderer {
     if (!shells.has(e)) return;
     const x = this.curX[e], y = this.curY[e];
     const colour = () => SHELL_SPARK_COLOURS[Math.floor(Math.random() * SHELL_SPARK_COLOURS.length)];
-    if (type === SimEvent.ShellHit) {
+    if (shells.f.arc[e] > 0 && type !== SimEvent.ShellBounce) {
+      // A lobbed shell burst: a wide blast with rolling smoke even when it hit nothing, a ring of sparks and a kick of dust.
+      const size = shells.f.size[e];
+      const radius = 0.9 + 0.012 * size;
+      if (this.explosions.length < MAX_EXPLOSIONS) this.explosions.push(makeBlast('missile', x, y, radius, now));
+      burstSparks(this.sparks, x, y, 10 + Math.round(size / 12), now, { colour: colour(), reach: [0.4, radius + 0.6], ms: [220, 520], width: 2 });
+      if (!reduceMotion()) for (let i = 0; i < 3 + Math.round(size / 40); i++) this.gunDust.puff(x, y, now, Math.random(), Math.random(), radius * 0.8);
+    } else if (type === SimEvent.ShellHit) {
       this.explosions.push(makeBlast('shell', x, y, 0.3 + 0.004 * shells.f.size[e], now));
       burstSparks(this.sparks, x, y, 8, now, { colour: colour(), reach: [0.3, 0.8], ms: [200, 420] });
     } else if (type === SimEvent.ShellBounce) {
@@ -1580,6 +1754,8 @@ export class Renderer {
       drawFire(g, this.softBlob, this.offX + m.x * this.scale, this.offY + m.y * this.scale, this.scale * m.size, 1 - age, now, m.seed, still);
     }
     if (this.dustTiles) this.crystalDust.draw(now, this.softBlob, this.offX, this.offY, this.scale);
+    this.mudDust.draw(now, this.softBlob, this.offX, this.offY, this.scale);
+    this.gunDust.draw(now, this.softBlob, this.offX, this.offY, this.scale);
     // Damaged buildings and units smoulder, then burn. Drawn last so a crowded screen drops these before the fires of a fight.
     const health = this.state.world.store(Health);
     const w = this.app.screen.width;
@@ -1625,6 +1801,37 @@ export class Renderer {
     return a / 255;
   }
 
+  /**
+   * The backwash of every drone in flight: a hot cone out of the nozzle (orange, then yellow, then a white core) that lengthens and
+   * flickers with how fast the drone is going, a soft glow where it burns, and a faint contrail that fades behind. With Reduce motion the
+   * cone is steady. Drones are small and few, so this is a few lines each, with nothing kept between frames.
+   */
+  private drawDroneWash(g: Graphics, now: number, still: boolean): void {
+    for (const [e, s] of this.sprites) {
+      if (!s.visible || !this.state.isDrone(e)) continue;
+      const st = this.state.stats(e);
+      const body = ((st?.radius ?? 0.2 * TILE) / TILE) * this.scale * 0.7; // the drone's body radius on screen
+      const moved = Math.hypot(this.curX[e] - this.prevX[e], this.curY[e] - this.prevY[e]) * TILE;
+      const thrust = st && st.speed > 0 ? Math.min(1, 0.35 + (0.65 * moved) / st.speed) : 0.5;
+      // The sprite faces up at rotation 0, so forward is (sin, -cos) and the tail is the other way.
+      const fx = Math.sin(s.rotation), fy = -Math.cos(s.rotation);
+      const nx = s.x - fx * body * DRONE_NOZZLE, ny = s.y - fy * body * DRONE_NOZZLE;
+      const flick = still ? 0.9 : 0.8 + 0.2 * Math.sin(now / 38 + e * 1.7) + 0.1 * Math.sin(now / 17 + e);
+      const len = body * (1.3 + 2.4 * thrust) * flick;
+      const wid = body * 0.3;
+      const sx = -fy, sy = fx; // across the drone
+      // Contrail: a thin fading line far behind the flame.
+      g.moveTo(nx - fx * len, ny - fy * len).lineTo(nx - fx * len * 2.6, ny - fy * len * 2.6).stroke({ width: Math.max(1, wid * 0.7), color: 0xe8edf5, alpha: 0.12 * thrust });
+      g.circle(nx - fx * len * 0.3, ny - fy * len * 0.3, body * (0.9 + 0.5 * thrust)).fill({ color: 0xff8a2a, alpha: 0.16 });
+      const cone = (w: number, l: number, colour: number, alpha: number): void => {
+        g.moveTo(nx + sx * w, ny + sy * w).lineTo(nx - fx * l, ny - fy * l).lineTo(nx - sx * w, ny - sy * w).closePath().fill({ color: colour, alpha });
+      };
+      cone(wid, len, 0xff7a1f, 0.55);
+      cone(wid * 0.7, len * 0.7, 0xffc247, 0.8);
+      cone(wid * 0.35, len * 0.4, 0xfff4d6, 0.95);
+    }
+  }
+
   /** Cannon shells in flight: a bright dot with a short streak behind it, above a small shadow. */
   private drawShells(g: Graphics): void {
     const store = this.state.world.store(Shell);
@@ -1633,6 +1840,20 @@ export class Renderer {
       if (!store.has(e) || store.f.state[e] !== 0) continue;
       const p = this.screenOf(e);
       const angle = (store.f.heading[e] / 256) * Math.PI * 2;
+      if (store.f.arc[e] > 0) {
+        // A lobbed shell climbs and falls along a high arc: a shadow on the ground, the shell above it, a streak back along the arc.
+        // Its position is eased between ticks, so its height is too (the replicated progress only moves ten times a second).
+        const arc = Math.min(255, this.shellArcPrev[e] + (this.shellArcCur[e] - this.shellArcPrev[e]) * this.alpha);
+        const peak = 2 + store.f.size[e] / 60;
+        const hNow = this.scale * lobHeight(arc / 255) * (peak / LOB_HEIGHT);
+        const hBack = this.scale * lobHeight(Math.max(0, arc - 14) / 255) * (peak / LOB_HEIGHT);
+        const rr = Math.max(2.4, this.scale * 0.09);
+        const back = this.scale * 0.45;
+        g.circle(p.x, p.y, rr).fill({ color: 0x000000, alpha: 0.3 * (1 - hNow / (this.scale * peak * 1.4)) });
+        g.moveTo(p.x - Math.cos(angle) * back, p.y - hBack - Math.sin(angle) * back).lineTo(p.x, p.y - hNow).stroke({ width: Math.max(1.5, rr * 0.8), color: ownerColour(store.f.owner[e]), alpha: 0.5 });
+        g.circle(p.x, p.y - hNow, rr).fill(SHELL_COLOUR);
+        continue;
+      }
       const r = Math.max(1.8, this.scale * 0.06);
       const len = this.scale * 0.55;
       g.circle(p.x, p.y, r * 0.8).fill({ color: 0x000000, alpha: 0.3 });
@@ -1845,6 +2066,7 @@ export class Renderer {
         const t = new Sprite(tex);
         t.anchor.set(0.5);
         t.position.set(a.x, a.y);
+        this.turretMount.set(t, { x: a.x, y: a.y });
         s.addChild(t);
         return t;
       });
@@ -1884,6 +2106,41 @@ export class Renderer {
       const diff = Math.atan2(Math.sin(goal - t.rotation), Math.cos(goal - t.rotation));
       t.rotation += diff * rate;
     }
+    // A heavy gun's barrel slides back along its own line after a shot (the turret sprite points up at rotation 0).
+    const kick = this.recoils.get(e);
+    if (kick) {
+      const age = now - kick.born;
+      if (age >= kick.kick.ms || reduceMotion()) {
+        this.recoils.delete(e);
+        for (const t of ts) {
+          const m = this.turretMount.get(t);
+          if (m) t.position.set(m.x, m.y);
+        }
+      } else {
+        for (const t of ts) {
+          const m = this.turretMount.get(t);
+          if (!m) continue;
+          const o = kickOffset(kick.kick, age, Math.sin(t.rotation), -Math.cos(t.rotation));
+          t.position.set(m.x + o.x * TEX, m.y + o.y * TEX);
+        }
+      }
+    }
+  }
+
+  /** A heavy weapon fired: start its barrel's kick and, for the biggest, blow dust out from under the mount (not with Reduce motion). */
+  private kickBack(e: number, now: number): void {
+    if (reduceMotion()) return;
+    const st = this.state.stats(e);
+    const w = st?.weapon;
+    if (!st || !w) return;
+    const kick = kickOf(w.kind, w.damage);
+    if (kick === NO_KICK) return;
+    this.recoils.set(e, { born: now, kick });
+    const s = this.sprites.get(e);
+    if (kick.puffs === 0 || !s || !s.visible || st.flying) return;
+    const size = Math.min(2.4, Math.max(0.7, st.structure ? st.footprint * 0.6 : (st.radius * 2) / TILE));
+    const x = this.tileX(e), y = this.tileY(e);
+    for (let i = 0; i < kick.puffs; i++) this.gunDust.puff(x, y, now, Math.random(), Math.random(), size);
   }
 
   /** Spins the rotor of a wind turbine building: `step` is the angle for this frame, already scaled by the wind. */
@@ -1962,13 +2219,15 @@ export class Renderer {
       const debris = world.store(Debris);
       this.fieldX = [];
       this.fieldY = [];
+      this.fieldFill = [];
       for (const e of res.dense) {
         if (debris.has(e) || res.f.amount[e] <= 0 || !this.sprites.has(e)) continue;
         this.fieldX.push(this.tileX(e));
         this.fieldY.push(this.tileY(e));
+        this.fieldFill.push(((this.fieldStage.get(e) ?? RESOURCE_STAGES - 1) + 1) / RESOURCE_STAGES);
       }
       this.field = this.fieldX.length > 1 ? buildField(this.fieldX, this.fieldY) : null;
-      this.shards = this.field ? scatterShards(this.fieldX, this.fieldY, this.field) : null;
+      this.shards = this.field ? scatterShards(this.fieldX, this.fieldY, this.field, this.fieldFill) : null;
       this.buildFieldGlow();
       const t = this.state.terrain;
       this.dustTiles = this.fieldX.length > 0 ? dustMask(this.fieldX, this.fieldY, t.width, t.height) : null;
@@ -1998,7 +2257,7 @@ export class Renderer {
 
   /** One soft glow sprite for each crystal and along each bridge (see `glowPoints`): built when the field changes, then only moved with the camera. */
   private buildFieldGlow(): void {
-    const g = glowPoints(this.fieldX, this.fieldY, this.field);
+    const g = glowPoints(this.fieldX, this.fieldY, this.field, this.fieldFill);
     const kids = this.fieldGlow.children as Sprite[];
     for (let i = 0; i < g.x.length; i++) {
       let sp = kids[i];
@@ -2031,6 +2290,48 @@ export class Renderer {
     let owed = this.dustOwed[e] + moved * DUST_PER_TILE * size;
     for (; owed >= 1; owed--) this.crystalDust.puff(x, y, now, Math.random(), Math.random(), size);
     this.dustOwed[e] = owed;
+  }
+
+  /** Whether a design's vehicles leave tracks: on wheels or tracks, not hovering, walking or flying. Looked up once per design. */
+  private leavesTracks(blueprint: number): boolean {
+    let v = this.trackedKind.get(blueprint);
+    if (v === undefined) {
+      const bp = this.state.blueprints.get(blueprint);
+      if (!bp) return false; // class info not here yet: do not cache
+      const motor = lookOf(bp.parts).motor;
+      v = (motor === 'small' || motor === 'large' || motor === 'huge') && !bp.parts.includes('motor.hover');
+      this.trackedKind.set(blueprint, v);
+    }
+    return v;
+  }
+
+  /**
+   * In rain a moving ground vehicle leaves a pair of muddy tracks (see `mudTracks.ts`) and throws up a little mud, more
+   * the wetter it is. Water, flyers, buildings, hovering and walking units leave nothing. Mud puffs are motion, so not
+   * with Reduce motion; the tracks are still marks on the ground and stay.
+   */
+  private layMud(e: number, s: Sprite, dt: number, now: number): void {
+    if (!s.visible || !this.state.world.store(Unit).has(e)) return;
+    const stats = this.state.stats(e);
+    if (!stats || stats.structure || stats.flying || !this.leavesTracks(this.state.world.store(Unit).f.blueprint[e])) return;
+    const x = this.tileX(e), y = this.tileY(e);
+    const t = this.state.terrain;
+    const tx = Math.floor(x), ty = Math.floor(y);
+    if (tx < 0 || ty < 0 || tx >= t.width || ty >= t.height || t.depth[ty * t.width + tx] > 0) return;
+    const size = Math.min(2, Math.max(0.6, (stats.radius * 2) / TILE));
+    this.mudTracks.lay(e, x, y, size, this.mudWet, now);
+    if (reduceMotion()) return;
+    const moved = Math.hypot(this.curX[e] - this.prevX[e], this.curY[e] - this.prevY[e]) / (this.tickMs / 1000) * dt;
+    if (moved < 1e-4) return;
+    let owed = this.mudOwed[e] + moved * MUD_PER_TILE * size * (this.mudWet / 100);
+    for (; owed >= 1; owed--) this.mudDust.puff(x, y, now, Math.random(), Math.random(), size * 0.6);
+    this.mudOwed[e] = owed;
+  }
+
+  /** Draws the mud tracks, which dry out and fade once the rain stops. */
+  private drawMudTracks(now: number): void {
+    const g = this.trackLayer.clear();
+    this.mudTracks.draw(g, now, this.state.weather.wetness, this.offX, this.offY, this.scale, this.app.screen.width, this.app.screen.height);
   }
 
   /** Keeps the drop shadow under a sprite: the same art in black, nudged away from the light; bigger things cast longer shadows. */
@@ -2171,6 +2472,7 @@ export class Renderer {
   private frame(): void {
     const now = performance.now();
     if (this.frameOwnBase && !this.state.spectating && this.frameBase()) this.frameOwnBase = false;
+    this.followCombat(now);
     this.layout();
     this.alpha = Math.min(1, (now - this.lastTickAt) / this.tickMs);
     const k = this.scale / TEX;
@@ -2178,6 +2480,7 @@ export class Renderer {
     const spin = ((now - (this.lastFrameAt || now)) / 1000) * (this.state.wind / 100) * ROTOR_MAX_SPEED;
     const dt = (now - (this.lastFrameAt || now)) / 1000;
     this.lastFrameAt = now;
+    this.mudWet = weatherDetail() === 'fancy' ? Math.min(100, this.state.weather.wetness) : 0;
     for (const [e, s] of this.sprites) {
       this.spinDish(e, s, now);
       this.walk(e, s, now);
@@ -2185,8 +2488,9 @@ export class Renderer {
       this.spinRotor(e, s, spin);
       const p = this.screenOf(e);
       s.position.set(p.x, p.y);
-      s.scale.set(k);
+      s.scale.set(this.state.isDrone(e) ? k * 0.7 : k); // drones in flight are small marks
       if (this.dustTiles) this.kickDust(e, s, dt, now);
+      if (this.mudWet >= TRACK_MIN_WET) this.layMud(e, s, dt, now);
       const want = this.facing.get(e);
       if (want !== undefined) {
         // Shortest way round.
@@ -2195,13 +2499,14 @@ export class Renderer {
       }
       this.updateShadow(e, s, k, dt);
     }
+    this.drawMudTracks(now);
     this.drawCrystalField();
     this.drawWrecks(now, k);
     this.drawLiquidFx(now);
     this.halosUsed = 0;
     this.glowsUsed = 0; // drawNight (spotlights) and drawGlows (fire) both add to the pool
     this.drawNight(now, k);
-    this.drawMist(now);
+    this.drawMist();
     this.precipitation.update(this.state, this.skyProbe, now, this.app.screen.width, this.app.screen.height, reduceMotion(), flashesAllowed(), weatherDetail() === 'fancy');
     this.drawSteam(now);
     this.drawChargeZones();
@@ -2550,8 +2855,8 @@ export class Renderer {
         const b = this.beamSprite(used++);
         b.position.set(s.x + fx * half * 0.75 + rx * half * lamp.side, s.y + fy * half * 0.75 + ry * half * lamp.side);
         b.rotation = s.rotation;
-        const along = beamScale * (0.7 + 0.3 * lamp.power);
-        b.scale.set(along * (1 + HAZE_BEAM_WIDEN * spill), along);
+        const along = beamScale * (0.7 + 0.3 * lamp.power) * (lamp.reach ?? 1);
+        b.scale.set(along * (lamp.spread ?? 1) * (1 + HAZE_BEAM_WIDEN * spill), along);
         b.alpha = Math.min(1, lit * lamp.power * (1 + HAZE_BEAM_BRIGHTEN * spill));
       }
       // Light scattered by the haze: a pale pool round the vehicle, a little ahead of it.
@@ -2582,50 +2887,10 @@ export class Renderer {
     }
   }
 
-  /**
-   * Mist: soft, wide wisps of pale haze that belong to the ground. Each has a place on the map and drifts slowly across
-   * it with the wind, so it moves with the world when the camera does, not with the screen. They are drawn over the
-   * units, buildings and effects, have no hard edge, and are only a faint tint; lights halo through them (`glow`). The fog of war turns pale and
-   * soft in mist as well (`drawFog`). Still with Reduce motion; left out entirely with the weather set to Simple.
-   */
-  private drawMist(now: number): void {
+  /** Mist: sets how thick it is now. It has no sprites of its own: it shows as the pale fog edge (`drawFog`) and as halos round lights (`halo`). Left out with the weather set to Simple. */
+  private drawMist(): void {
     const mist = this.state.weather.mix[Sky.Mist] / 100;
-    const layer = this.mistLayer;
     this.mistAmount = mist < 0.01 || weatherDetail() !== 'fancy' ? 0 : mist;
-    if (this.mistAmount === 0) {
-      layer.visible = false;
-      return;
-    }
-    layer.visible = true;
-    const { width, height } = this.state.terrain;
-    const t = reduceMotion() ? 0 : now / 1000;
-    const drift = MIST_WISP_DRIFT + (this.state.wind / 100) * 0.3;
-    const sc = this.scale;
-    const screenW = this.app.screen.width, screenH = this.app.screen.height;
-    for (let i = 0; i < MIST_WISPS; i++) {
-      let sp = this.mistWisps[i];
-      if (!sp) {
-        sp = new Sprite(this.mistTexture);
-        sp.anchor.set(0.5);
-        sp.tint = MIST_WISP_COLOUR;
-        layer.addChild(sp);
-        this.mistWisps[i] = sp;
-      }
-      const radius = MIST_WISP_RADIUS * (0.7 + 0.8 * hash01(i, 2));
-      const span = width + 2 * radius * MIST_WISP_STRETCH;
-      const x = ((hash01(i, 1) * span + t * drift * (0.5 + hash01(i, 3))) % span) - radius * MIST_WISP_STRETCH;
-      const y = hash01(i, 4) * height + Math.sin(t * 0.2 + i) * 0.6;
-      const sx = this.offX + x * sc, sy = this.offY + y * sc;
-      const rx = radius * MIST_WISP_STRETCH * sc, ry = radius * sc;
-      if (sx + rx < 0 || sy + ry < 0 || sx - rx > screenW || sy - ry > screenH) {
-        sp.visible = false;
-        continue;
-      }
-      sp.visible = true;
-      sp.position.set(sx, sy);
-      sp.scale.set((rx * 2) / GLOW_SIZE, (ry * 2) / GLOW_SIZE);
-      sp.alpha = MIST_WISP_ALPHA * mist * (0.6 + 0.4 * hash01(i, 5));
-    }
   }
 
   /** The daylight that decides when lamps are on: the sun, cut by haze, so mist and dust bring the headlights on by day. */
@@ -2807,11 +3072,30 @@ export class Renderer {
       this.glow(cx, cy, r * 1.6, 0xffffff, 0.8 * level * flash);
       if (x.discharge.length > 0) this.hopGlows(x.discharge, x.kind === 'shield' ? (t - SHIELD_IMPLODE) / (1 - SHIELD_IMPLODE) : t, x.kind === 'shield' ? x.colour : x.palette.ring, level);
     }
-    // Lava lights the night: a faint orange pool over every few cells of it.
+    // Lava lights the night: a faint orange pool over every few cells of it. Each pool has its own size (0.8x to 1.25x), and
+    // flickers and swells at its own pace and phase (all from a hash of its index), so the lava glows in patches, not as one.
     const lava = this.liquids?.lava;
     if (lava && lava.length > 0 && this.state.daylight < 85) {
-      const flicker = reduceMotion() ? 1 : 0.85 + 0.15 * Math.sin(now / 500);
-      for (let i = 0; i < lava.length; i += 2) this.glow(this.offX + lava[i] * sc, this.offY + lava[i + 1] * sc, sc * 2.4, 0xff7a1f, 0.3 * level * flicker * (i % 3 ? 1 : 0.8));
+      const still = reduceMotion();
+      const reach = sc * 3.3; // the biggest pool's radius
+      const sw = this.app.screen.width;
+      const shh = this.app.screen.height;
+      for (let i = 0; i < lava.length; i += 2) {
+        const px = this.offX + lava[i] * sc;
+        const py = this.offY + lava[i + 1] * sc;
+        if (px < -reach || py < -reach || px > sw + reach || py > shh + reach) continue;
+        const h = cellHash(i, 5) >>> 0;
+        const size = 0.8 + ((h & 0xff) / 255) * 0.45;
+        const strength = 0.75 + (((h >>> 8) & 0xff) / 255) * 0.25;
+        let flicker = 1;
+        let swell = 1;
+        if (!still) {
+          const phase = ((h >>> 16) & 0xff) / 40;
+          flicker = 0.8 + 0.2 * Math.sin(now / (380 + ((h >>> 24) & 0x7f) * 3) + phase);
+          swell = 1 + 0.08 * Math.sin(now / (1700 + (h & 0x3ff)) + phase * 1.3);
+        }
+        this.glow(px, py, sc * 2.4 * size * swell, 0xff7a1f, 0.3 * level * strength * flicker);
+      }
     }
     if (this.devGlows.length > 0) {
       this.devGlows = this.devGlows.filter((d) => now - d.born < d.ms);
@@ -2820,6 +3104,7 @@ export class Renderer {
         this.glow(this.offX + d.x * sc, this.offY + d.y * sc, d.radius * sc, d.colour, 0.9 * level * (1 - t) ** 1.6);
       }
     }
+    this.dropGlows(now, level);
     for (const s of this.shots) {
       const age = (now - s.born) / s.ms;
       const size = Math.min(1.6, 0.35 + 0.07 * Math.sqrt(s.damage));
@@ -2880,13 +3165,14 @@ export class Renderer {
     const v = this.state.vision;
     const { width, height } = this.state.terrain;
     const view = this.fogView;
-    if (!this.state.fog || v.length !== width * height) {
+    const spectating = this.state.spectating;
+    if (!(this.state.fog || spectating) || v.length !== width * height) {
       view.visible = false;
       return;
     }
     // In mist the fog turns pale and its edge widens; the amount is rounded so the picture is redrawn in steps while mist comes and goes.
     const mist = Math.round(this.state.weather.mix[Sky.Mist] / 5) / 20;
-    const key = `${this.state.visionVersion}|${width}x${height}|${mist}`;
+    const key = `${this.state.visionVersion}|${width}x${height}|${mist}|${spectating}`;
     if (key !== this.fogDrawnFor) {
       this.fogDrawnFor = key;
       if (!this.fogCanvas || this.fogCanvas.width !== width || this.fogCanvas.height !== height) {
@@ -2901,6 +3187,8 @@ export class Renderer {
       const ctx = this.fogCanvas.getContext('2d')!;
       const img = ctx.createImageData(width, height);
       fogImage(v, width, height, img.data, mist);
+      // A spectator is not blind to what nobody sees: the fog only tints it.
+      if (spectating) for (let i = 3; i < img.data.length; i += 4) img.data[i] = img.data[i] * SPECTATOR_FOG;
       ctx.putImageData(img, 0, 0);
       this.fogTexture!.source.update();
     }
@@ -3155,6 +3443,7 @@ export class Renderer {
 
     this.explosions = this.explosions.filter((x) => now - x.born < x.ms);
     const still = reduceMotion();
+    this.drawDrop(g, now, still);
     for (const x of this.explosions) drawBlast(g, x, now, this.offX, this.offY, this.scale, still);
     landShrapnel(this.shrapnel, now, this.landFragment);
     drawShrapnel(g, this.shrapnel, now, this.offX, this.offY, this.scale);
@@ -3162,6 +3451,7 @@ export class Renderer {
     drawSparks(g, this.sparks, now, this.offX, this.offY, this.scale);
 
     this.drawMissiles(g, now);
+    this.drawDroneWash(g, now, still);
     this.drawShells(g);
     this.drawFlames(g, now, still);
     this.drawWeaponFx(g, now, still);
@@ -3378,6 +3668,23 @@ export class Renderer {
     this.offY = height / 2 - this.camY * this.scale;
     this.laidOutFor = `${width}x${height}:${t.width}x${t.height}:${this.state.seed}:${this.zoom}:${this.camX}:${this.camY}`;
 
+    // Only the camera moved: slide what was built rather than build it again.
+    const geo = `${width}x${height}:${t.width}x${t.height}:${this.state.seed}:${this.scale}:${t.version}:${t.shape}`;
+    if (geo === this.geometryFor) {
+      const dx = this.offX - this.geoOffX;
+      const dy = this.offY - this.geoOffY;
+      this.mapGeo.position.set(dx, dy);
+      this.foamG.position.set(dx, dy);
+      this.lavaG.position.set(dx, dy);
+      return;
+    }
+    this.geometryFor = geo;
+    this.geoOffX = this.offX;
+    this.geoOffY = this.offY;
+    this.mapGeo.position.set(0, 0);
+    this.foamG.position.set(0, 0);
+    this.lavaG.position.set(0, 0);
+
     const g = this.backdrop.clear();
     g.rect(this.offX, this.offY, t.width * this.scale, t.height * this.scale).fill(0x161c24);
     for (let x = 0; x <= t.width; x += 8) {
@@ -3404,10 +3711,13 @@ export class Renderer {
     const PI = Math.PI;
     const open = (x: number, y: number) => !t.isRock(x, y); // liquid is open to the eye: only rock is drawn solid
     this.drawLiquids(g, t);
-    const fillShape = (inShape: (x: number, y: number) => boolean, out: Graphics = g) => {
+    // Returns whether it drew anything: Pixi's `fill()` on an empty path refills the previous stroke (a map with no rock would turn its lava shore grey).
+    const fillShape = (inShape: (x: number, y: number) => boolean, out: Graphics = g): boolean => {
+      let drew = false;
       for (let y = 0; y < t.height; y++) {
         for (let x = 0; x < t.width; x++) {
           if (!inShape(x, y)) continue;
+          drew = true;
           const up = !inShape(x, y - 1);
           const down = !inShape(x, y + 1);
           const lf = !inShape(x - 1, y);
@@ -3435,21 +3745,18 @@ export class Renderer {
           out.closePath();
         }
       }
+      return drew;
     };
-    fillShape((x, y) => !open(x, y));
-    g.fill(0x343b47);
+    if (fillShape((x, y) => !open(x, y))) g.fill(0x343b47);
     this.rockMask.clear();
     fillShape((x, y) => !open(x, y), this.rockMask);
     this.rockMask.fill(0xffffff);
 
     // Rock height (the terrain's height map: 1 at an outcrop's rim, higher inside it, cliffs high from
     // the edge) shown as lighter tiers. The map edge counts as solid.
-    fillShape((x, y) => t.heightAt(x, y) >= 2);
-    g.fill(0x414a58);
-    fillShape((x, y) => t.heightAt(x, y) >= 3);
-    g.fill(0x4d5767);
-    fillShape((x, y) => t.heightAt(x, y) >= 5);
-    g.fill(0x596476);
+    if (fillShape((x, y) => t.heightAt(x, y) >= 2)) g.fill(0x414a58);
+    if (fillShape((x, y) => t.heightAt(x, y) >= 3)) g.fill(0x4d5767);
+    if (fillShape((x, y) => t.heightAt(x, y) >= 5)) g.fill(0x596476);
 
     // Only the sides of solid tiles that face open ground are outlined, so walls read as shapes, not a grid.
     const s = this.scale;
@@ -3507,12 +3814,38 @@ export class Renderer {
       this.liquids = t.hasLiquid ? buildLiquids(t) : null;
     }
     const foam = this.foamG.clear();
-    const hot = this.lavaG.clear();
+    for (const h of this.lavaHot) h.clear();
     const L = this.liquids;
     if (!L || L.tiers.length === 0) return;
     const s = this.scale;
     const ox = this.offX;
     const oy = this.offY;
+    // Hot lines go out in runs of LAVA_PULSE_RUN points, each run to a layer picked by hash (`salt` keeps the tiers apart), so
+    // neighbouring stretches of one shore breathe out of step. Round caps hide the joins. A loop shorter than a run stays whole.
+    const strokeHot = (loops: Loop[], width: number, colour: number, alpha: number, salt: number) => {
+      for (let gi = 0; gi < LAVA_PULSE_GROUPS; gi++) {
+        const gg = this.lavaHot[gi];
+        for (let li = 0; li < loops.length; li++) {
+          const loop = loops[li];
+          const n = loop.length / 2;
+          const runs = Math.ceil(n / LAVA_PULSE_RUN);
+          for (let r = 0; r < runs; r++) {
+            if ((cellHash(salt * 1009 + li, r) >>> 0) % LAVA_PULSE_GROUPS !== gi) continue;
+            if (runs === 1) {
+              trace(gg, loop);
+              continue;
+            }
+            const start = r * LAVA_PULSE_RUN;
+            gg.moveTo(ox + loop[start * 2] * s, oy + loop[start * 2 + 1] * s);
+            for (let k = start + 1; k <= Math.min(n, start + LAVA_PULSE_RUN); k++) {
+              const p = (k % n) * 2;
+              gg.lineTo(ox + loop[p] * s, oy + loop[p + 1] * s);
+            }
+          }
+        }
+        gg.stroke({ width, color: colour, alpha, join: 'round', cap: 'round' });
+      }
+    };
     const trace = (gg: Graphics, loop: Loop) => {
       gg.moveTo(ox + loop[0] * s, oy + loop[1] * s);
       for (let i = 2; i < loop.length; i += 2) gg.lineTo(ox + loop[i] * s, oy + loop[i + 1] * s);
@@ -3552,28 +3885,94 @@ export class Renderer {
         const [colour, alpha] = LAVA_TIERS[index];
         fill(o.fill, o.nest, colour, alpha);
         if (index > 0) strokeAll(g, o.fill, s * 0.3, colour, alpha * 0.5);
-        if (index === 1) strokeAll(hot, o.fill, Math.max(1, s * 0.07), 0xffa347, 0.6);
-        if (index === 2) strokeAll(hot, o.fill, Math.max(1, s * 0.1), 0xffe29a, 0.5);
+        if (index === 1) strokeHot(o.fill, Math.max(1, s * 0.07), 0xffa347, 0.6, 1);
+        if (index === 2) strokeHot(o.fill, Math.max(1, s * 0.1), 0xffe29a, 0.5, 2);
       } else {
         fill(o.fill, o.nest, 0x06080c, 1);
         strokeAll(g, o.fill, s * 0.35, 0x06080c, 0.5);
       }
     }
-    // Cooler, darker patches in the lava: overlapping blotches on interior cells (so none spill past a shore), plus a few big, faint
-    // ones every other cell for the broad variation. Drawn once with the terrain, not per frame.
-    const isLava = (x: number, y: number) => { const d = t.depthAt(x, y); return d >= 6 && d <= 8; };
+    // Crust over the deeper lava: ragged, angular plates of cooled rock with a glowing crack round each, thickest in the deepest cells
+    // and absent in the shallows. Only interior cells (so no plate spills past a shore). Drawn once with the terrain, not per frame.
+    const lavaDepth = (x: number, y: number) => { const d = t.depthAt(x, y); return d >= 6 && d <= 8 ? d : 0; };
     for (let y = 0; y < t.height; y++) {
       for (let x = 0; x < t.width; x++) {
-        if (!isLava(x, y) || !isLava(x - 1, y) || !isLava(x + 1, y) || !isLava(x, y - 1) || !isLava(x, y + 1)) continue;
+        const d = lavaDepth(x, y);
+        if (d < 7 || !lavaDepth(x - 1, y) || !lavaDepth(x + 1, y) || !lavaDepth(x, y - 1) || !lavaDepth(x, y + 1)) continue;
         const h = cellHash(x * 7919 + 3, y * 104729 + 11);
-        const broad = cellHash(x >> 1, y >> 1) % 100 < 40; // 2x2 clumps share a roll, so the dark comes in patches
-        if (broad) {
-          g.circle(ox + (x + 0.5 + ((h >>> 4) % 50) / 250 - 0.1) * s, oy + (y + 0.5 + ((h >>> 12) % 50) / 250 - 0.1) * s, s * (0.38 + ((h >>> 20) % 25) / 100))
-            .fill({ color: 0x1c0803, alpha: 0.22 + ((h >>> 8) % 20) / 100 });
+        const patch = cellHash(x >> 1, y >> 1) % 100; // 2x2 clumps share a roll, so the crust forms in fields, not dots
+        const cover = d === 8 ? 78 : 38;
+        if (patch >= cover || h % 100 >= 85) continue;
+        const cx = ox + (x + 0.5 + ((h >>> 4) % 60) / 100 - 0.3) * s;
+        const cy = oy + (y + 0.5 + ((h >>> 12) % 60) / 100 - 0.3) * s;
+        const r = s * (0.32 + ((h >>> 20) % 30) / 100);
+        const sides = 6 + (h % 3);
+        const a0 = ((h >>> 8) % 628) / 100;
+        const plate: number[] = []; // Pixi keeps the array it is given, so each plate needs its own
+        for (let k = 0; k < sides; k++) {
+          const a = a0 + (k + (cellHash(h, k) % 40) / 100 - 0.2) * ((Math.PI * 2) / sides);
+          const rr = r * (0.7 + (cellHash(h + 17, k) % 45) / 100); // ragged: each corner at its own distance
+          plate.push(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
         }
-        if (h % 100 < 22) {
-          g.circle(ox + (x + 0.5 + ((h >>> 6) % 50) / 160 - 0.15) * s, oy + (y + 0.5 + ((h >>> 14) % 50) / 160 - 0.15) * s, s * (0.15 + ((h >>> 22) % 20) / 100))
-            .fill({ color: 0x2a0d04, alpha: 0.35 });
+        g.poly(plate, true).fill({ color: 0x2b1108, alpha: d === 8 ? 0.92 : 0.8 });
+        g.poly(plate, true).stroke({ width: Math.max(1, s * 0.07), color: 0xff7a22, alpha: 0.4, join: 'round' }); // glowing crack
+        // A paler, flatter top toward one side, so each plate reads as a slab and not a hole.
+        const slab: number[] = [];
+        for (let k = 0; k < sides; k++) {
+          const a = a0 + (k / sides) * Math.PI * 2;
+          const rr = r * 0.55 * (0.7 + (cellHash(h + 17, k) % 45) / 100);
+          slab.push(cx - s * 0.03 + Math.cos(a) * rr, cy - s * 0.04 + Math.sin(a) * rr);
+        }
+        g.poly(slab, true).fill({ color: 0x4a2310, alpha: 0.55 });
+      }
+    }
+    // Rock forming where lava meets water: walks the rounded lava shore, and along every stretch with water just across it lays a dark
+    // chilled rim and lodges jagged chunks of new basalt on the lava side, some glowing at the edges. Drawn once with the terrain; the
+    // steam above it is `drawHissSteam`.
+    const isWet = (px: number, py: number) => { const x = Math.floor(px); const y = Math.floor(py); const d = x < 0 || y < 0 || x >= t.width || y >= t.height ? 0 : t.depthAt(x, y); return d >= 1 && d <= 5; };
+    for (const o of L.tiers) {
+      if (o.tier.kind !== 'lava' || o.tier.index !== 0) continue;
+      for (let li = 0; li < o.shore.length; li++) {
+        const loop = o.shore[li];
+        const n = loop.length / 2;
+        const chunks: number[][] = [];
+        let rim = false; // an empty stroke would redo the last fill in Pixi
+        for (let i = 0; i < n; i++) {
+          const j = (i + 1) % n;
+          const x0 = loop[2 * i], y0 = loop[2 * i + 1], x1 = loop[2 * j], y1 = loop[2 * j + 1];
+          const len = Math.hypot(x1 - x0, y1 - y0);
+          if (len < 1e-4) continue;
+          const tx = (x1 - x0) / len, ty = (y1 - y0) / len;
+          const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+          // Which side is water (if either): sample a little way either side of the segment.
+          const wetA = isWet(mx - ty * 0.4, my + tx * 0.4);
+          const wetB = isWet(mx + ty * 0.4, my - tx * 0.4);
+          if (wetA === wetB) continue;
+          const wx = wetA ? -ty : ty, wy = wetA ? tx : -tx; // unit vector pointing into the water
+          g.moveTo(ox + x0 * s, oy + y0 * s).lineTo(ox + x1 * s, oy + y1 * s);
+          rim = true;
+          const h = cellHash(li * 4099 + i, 71);
+          if (h % 100 >= 75) continue;
+          const along = 0.2 + ((h >>> 8) % 60) / 100;
+          const into = 0.03 + ((h >>> 16) % 20) / 100; // out into the lava, away from the water
+          const cx = ox + (x0 + tx * len * along - wx * into) * s;
+          const cy = oy + (y0 + ty * len * along - wy * into) * s;
+          const r = s * (0.07 + ((h >>> 22) % 10) / 100);
+          const sides = 5 + (h % 2);
+          const ang = Math.atan2(ty, tx); // chunks lie along the shore
+          const chunk: number[] = [];
+          for (let k = 0; k < sides; k++) {
+            const a = (k / sides) * Math.PI * 2 + ((h >>> 3) % 30) / 100;
+            const rr = r * (0.65 + (cellHash(h, k + 9) % 55) / 100);
+            const ex = Math.cos(a) * rr * 1.5, ey = Math.sin(a) * rr;
+            chunk.push(cx + ex * Math.cos(ang) - ey * Math.sin(ang), cy + ex * Math.sin(ang) + ey * Math.cos(ang));
+          }
+          chunks.push(chunk, [(h >>> 20) % 3 === 0 ? 1 : 0]);
+        }
+        if (rim) g.stroke({ width: Math.max(1.5, s * 0.2), color: 0x1c0d08, alpha: 0.85, join: 'round', cap: 'round' });
+        for (let c = 0; c < chunks.length; c += 2) {
+          g.poly(chunks[c], true).fill({ color: 0x1f0f09, alpha: 0.95 });
+          g.poly(chunks[c], true).stroke({ width: Math.max(1, s * 0.04), color: 0xff7a22, alpha: chunks[c + 1][0] ? 0.6 : 0.25, join: 'round' });
         }
       }
     }
@@ -3585,7 +3984,7 @@ export class Renderer {
         strokeAll(foam, o.shore, Math.max(1, s * 0.06), 0xe3f6fa, 0.65);
       } else if (o.tier.kind === 'lava') {
         strokeAll(g, o.shore, Math.max(1.5, s * 0.16), 0x24100a, 0.85); // cooled crust
-        strokeAll(hot, o.shore, Math.max(1, s * 0.05), 0xff8a2a, 0.45);
+        strokeHot(o.shore, Math.max(1, s * 0.05), 0xff8a2a, 0.45, 3);
       } else {
         strokeAll(g, o.shore, Math.max(1.5, s * 0.22), 0x4a586e, 0.3); // crumbling lip
         strokeAll(g, o.shore, Math.max(1, s * 0.07), 0x9fb0c8, 0.3);
@@ -3603,12 +4002,15 @@ export class Renderer {
     const t = this.state.terrain;
     if (!this.liquids || this.liquids.tiers.length === 0) {
       this.lavaSteam.visible = false;
+      this.hissSteam.visible = false;
       return;
     }
     const still = reduceMotion();
     this.foamG.alpha = still ? 0.85 : 0.7 + 0.2 * Math.sin(now / 900);
-    this.lavaG.alpha = still ? 0.85 : 0.65 + 0.35 * Math.sin(now / 650 + 1);
+    // Each layer of hot lines breathes at its own pace and phase (the runs are dealt over them at random), so the glow drifts in patches.
+    for (let gi = 0; gi < LAVA_PULSE_GROUPS; gi++) this.lavaHot[gi].alpha = still ? 0.85 : 0.65 + 0.35 * Math.sin(now / (520 + gi * 97) + gi * 1.9);
     this.lavaSteam.visible = false;
+    this.drawHissSteam(now, still);
     if (still || weatherDetail() !== 'fancy') return;
     const s = this.scale;
     const X = (tx: number) => this.offX + tx * s;
@@ -3735,6 +4137,66 @@ export class Renderer {
     }
   }
 
+  /** Steam where lava meets water: see `HISS_CAP`. Two passes over the edge list (count those on screen, then draw), no allocation once the wisps exist. */
+  private drawHissSteam(now: number, still: boolean): void {
+    const pts = this.liquids?.hiss;
+    const n = pts ? pts.length / 2 : 0;
+    let used = 0;
+    if (pts && n > 0) {
+      const s = this.scale;
+      // Steam rises, so take edges a little below the screen too.
+      const x0 = -this.offX / s - 2;
+      const y0 = -this.offY / s - 1;
+      const x1 = (this.app.screen.width - this.offX) / s + 2;
+      const y1 = (this.app.screen.height - this.offY) / s + 3;
+      let seen = 0;
+      for (let i = 0; i < pts.length; i += 2) if (pts[i] >= x0 && pts[i] <= x1 && pts[i + 1] >= y0 && pts[i + 1] <= y1) seen++;
+      const per = still ? 1 : 2;
+      const stride = Math.max(1, Math.ceil((seen * per) / HISS_CAP));
+      const wind = this.state.wind / 100;
+      const peak = HISS_ALPHA + HISS_WET_ALPHA * Math.min(1, this.state.weather.wetness / 100);
+      for (let e = 0; e < n && used < HISS_CAP; e += stride) {
+        const ex = pts[e * 2];
+        const ey = pts[e * 2 + 1];
+        if (ex < x0 || ex > x1 || ey < y0 || ey > y1) continue;
+        for (let j = 0; j < per && used < HISS_CAP; j++) {
+          let sp = this.hissWisps[used];
+          if (!sp) {
+            sp = new Sprite(this.mistTexture);
+            sp.anchor.set(0.5);
+            sp.tint = STEAM_COLOUR;
+            this.hissSteam.addChild(sp);
+            this.hissWisps[used] = sp;
+          }
+          used++;
+          sp.visible = true;
+          if (still) {
+            const r = 0.9 * s;
+            sp.position.set(this.offX + ex * s, this.offY + (ey - 0.5) * s);
+            sp.scale.set((r * 2.2) / GLOW_SIZE, (r * 2) / GLOW_SIZE);
+            sp.alpha = peak * 0.6;
+            continue;
+          }
+          // j 0: a tall slow plume; j 1: a quick low puff. Each edge has its own offset so neighbours do not pulse together.
+          const plume = j === 0;
+          const period = plume ? 2600 + (cellHash(e, 7) % 900) : 900 + (cellHash(e, 11) % 400);
+          const u = now / period + (cellHash(e, j) % 1000) / 1000;
+          const phase = u % 1;
+          const h = cellHash(e * 2 + j + 613, Math.floor(u));
+          const r = (plume ? 0.6 + 1.4 * phase : 0.3 + 0.5 * phase) * s;
+          const fade = phase < 0.15 ? phase / 0.15 : (1 - phase) / 0.85;
+          const x = ex + (((h >>> 8) % 100) / 100 - 0.5) * 0.6 + wind * phase * (plume ? 1.8 : 0.6);
+          const y = ey - phase * (plume ? 2.4 : 0.9);
+          sp.position.set(this.offX + x * s, this.offY + y * s);
+          sp.scale.set((r * 2.2) / GLOW_SIZE, (r * 2) / GLOW_SIZE);
+          sp.alpha = peak * (plume ? 1 : 0.8) * fade;
+        }
+      }
+    }
+    for (let k = used; k < this.hissWisps.length; k++) this.hissWisps[k].visible = false;
+    this.hissSteam.visible = used > 0;
+  }
+
   private ensureSprite(e: number, tex: Texture, parent: Container = this.layer): Sprite {
     let s = this.sprites.get(e);
     if (!s) {
@@ -3799,14 +4261,15 @@ export class Renderer {
    */
   private resourceTexture(stage: number): Texture {
     return this.texture(`resource.${stage}`, (g) => {
-      const rich = Math.max(0, stage) / 4; // 0 .. 1
+      const rich = Math.max(0, stage) / (RESOURCE_STAGES - 1); // 0 .. 1
+      const core = Math.min(4, Math.floor(Math.max(0, stage) / 2)); // how many of the five main shards are left, 0 (one) .. 4 (all)
       // Deterministic wobble, so every node (and every reload) looks the same.
       const wob = (a: number, k: number) => Math.sin(a * 3 + k) * 0.5 + Math.sin(a * 5 + k * 2.3) * 0.3 + Math.sin(a * 2 + k * 0.7) * 0.2;
       /** Spreads index `i` round a disc: a point at distance `rr` at the golden angle. */
       const onDisc = (i: number, rr: number): [number, number] => [Math.cos(i * 2.399963) * rr, Math.sin(i * 2.399963) * rr];
       // No slab or brackets round the crystals: the soft glow of the field (see drawCrystalField) lights the ground instead, so no square edge shows.
-      for (let i = 0; i < 8 + Math.round(14 * rich); i++) {
-        const ga = i * 2.399963, gr = (0.5 + 0.5 * ((i * 0.618) % 1)) * TEX;
+      for (let i = 0; i < 12 + Math.round(26 * rich); i++) {
+        const ga = i * 2.399963, gr = (0.7 + 0.9 * ((i * 0.618) % 1)) * TEX;
         const [gx, gy] = [Math.cos(ga) * gr, Math.sin(ga) * gr];
         const sz = 1.2 + (i % 3) * 0.6;
         g.rect(gx - sz / 2, gy - sz / 2, sz, sz).fill({ color: i % 4 === 0 ? 0xffffff : RESOURCE_COLOUR, alpha: 0.22 });
@@ -3832,7 +4295,7 @@ export class Renderer {
         g.moveTo(ax, ay).lineTo(tipX, tipY).stroke({ width: 0.8, color: 0xffffff, alpha: 0.3 });
       };
       // Mined out shard by shard: the small outer ones go first, the tall centre one is last, and what is left shrinks.
-      const u = TEX * (0.7 + 0.3 * rich);
+      const u = TEX * PATCH_GROWTH * (0.6 + 0.4 * rich);
       const shards: [number, number, number, number, number][] = [
         [-0.12, -0.04, 2.7, 0.27, 0.08],
         [0.02, 0.12, 1.35, 0.26, 0.08],
@@ -3841,15 +4304,15 @@ export class Renderer {
         [0, 0.04, -1.45, 0.5, 0.13],
       ];
       // Small sub-crystals sprouting across the patch: the ones nearest the cluster stay longest, so the field empties from the edges in.
-      const subs = stage < 0 ? 0 : [3, 7, 11, 15, 19][stage];
+      const subs = stage < 0 ? 0 : 4 + stage * 6;
       for (let i = 0; i < subs; i++) {
-        const t = i / 19;
-        const [sx, sy] = onDisc(i + 0.25, (0.42 + 0.7 * t + 0.05 * wob(i, 5)) * TEX);
-        const size = (0.17 - 0.06 * t + 0.03 * wob(i, 2)) * TEX;
+        const t = i / (4 + (RESOURCE_STAGES - 1) * 6 - 1);
+        const [sx, sy] = onDisc(i + 0.25, (0.42 + 0.7 * t + 0.05 * wob(i, 5)) * TEX * PATCH_GROWTH);
+        const size = (0.17 - 0.06 * t + 0.03 * wob(i, 2)) * TEX * PATCH_GROWTH;
         shard(sx, sy, i * 2.399963 + 0.6 + 1.9 * Math.sin(i * 1.3 + 1), size, size * 0.3);
       }
-      if (stage >= 0) for (const [x, y, a, l, w] of shards.slice(4 - stage)) shard(x * u, y * u, a, l * u, w * u);
-      if (stage >= 0) g.circle(0, -0.3 * u * (stage === 0 ? 0.5 : 1), 1.6).fill({ color: 0xffffff, alpha: 0.7 });
+      if (stage >= 0) for (const [x, y, a, l, w] of shards.slice(4 - core)) shard(x * u, y * u, a, l * u, w * u);
+      if (stage >= 0) g.circle(0, -0.3 * u * (core === 0 ? 0.5 : 1), 1.6).fill({ color: 0xffffff, alpha: 0.7 });
     });
   }
 
@@ -3880,7 +4343,10 @@ export class Renderer {
     this.flameDirX = grow(this.flameDirX);
     this.flameDirY = grow(this.flameDirY);
     this.flameArcCur = grow(this.flameArcCur);
+    this.shellArcPrev = grow(this.shellArcPrev);
+    this.shellArcCur = grow(this.shellArcCur);
     this.dustOwed = grow(this.dustOwed);
+    this.mudOwed = grow(this.mudOwed);
     const state = new Uint8Array(n);
     state.set(this.lampState);
     this.lampState = state;
