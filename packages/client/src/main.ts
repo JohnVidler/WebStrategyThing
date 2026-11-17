@@ -309,6 +309,7 @@ async function main(): Promise<void> {
   const scene = new SceneView(document.body, {
     skip: () => send({ t: 'skipScene' }),
     camera: (x, y, zoom, ms) => renderer.sceneCamera(x, y, zoom, ms),
+    follow: (unit, x, y, zoom, ms) => renderer.sceneCamera(x, y, zoom, ms, unit),
     releaseCamera: () => renderer.releaseSceneCamera(),
     setLocked: (on) => (state.sceneOn = on),
     tickRate: () => state.tickRate,

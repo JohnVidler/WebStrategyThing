@@ -57,6 +57,7 @@ import { BEAM_H, BEAM_LAMP_Y, GLOW_SIZE, lampDaylight, lampLevel, makeBeamTextur
 import { unit as hash01 } from './precipitation';
 import { fogImage } from './fogmap';
 import { poiBob } from './poi';
+import { edgeSpot, type EdgeSpot } from './edgeArrow';
 import { arrowBob, highlightPulse } from './overlays';
 import { Precipitation, type SkyProbe } from './precipitation';
 import { flashesAllowed, flickerAllowed, reduceMotion, weatherDetail } from './settings';
@@ -152,6 +153,9 @@ const healthColour = (f: number) => (f > 0.6 ? 0x5bd68a : f > 0.3 ? 0xf5c542 : 0
 const LAUNCH_MS = 220;
 /** Missiles leave a trail of this many past positions, so their wide turns can be read. */
 const TRAIL_POINTS = 14;
+/** Edge arrows (mission markers off screen): distance in pixels from the screen edge to the arrow's centre, and its half-length. */
+const EDGE_ARROW_MARGIN = 22;
+const EDGE_ARROW_SIZE = 11;
 /** Drop shadows of units and buildings: opacity, and the offset as a fraction of the sprite's size. */
 const SHADOW_ALPHA = 0.4;
 const SHADOW_OFFSET = 0.02;
@@ -690,7 +694,7 @@ export class Renderer {
   /** Called when the player takes the camera back from the follow-combat mode by panning or zooming. */
   onManualCamera: (() => void) | undefined;
   /** A mission cutscene holds the camera: where it was before (to go back to), and the move under way (positions in tiles, zoom as a multiple of "whole map fits"). Null when the player has it. */
-  private sceneCam: { saved: { x: number; y: number; zoom: number }; fx: number; fy: number; fz: number; tx: number; ty: number; tz: number; start: number; ms: number } | null = null;
+  private sceneCam: { saved: { x: number; y: number; zoom: number }; fx: number; fy: number; fz: number; tx: number; ty: number; tz: number; start: number; ms: number; follow: number } | null = null;
 
   private constructor(
     private readonly app: Application,
@@ -840,11 +844,11 @@ export class Renderer {
    * milliseconds, easing in and out; 0 ms or Reduce motion cuts. The player's panning and zooming are off until
    * `releaseSceneCamera`, which puts the view back where it was.
    */
-  sceneCamera(x: number, y: number, zoom: number, ms: number): void {
+  sceneCamera(x: number, y: number, zoom: number, ms: number, follow = -1): void {
     const tz = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
     const fx = Number.isNaN(this.camX) ? x : this.camX;
     const fy = Number.isNaN(this.camY) ? y : this.camY;
-    this.sceneCam = { saved: this.sceneCam?.saved ?? { x: this.camX, y: this.camY, zoom: this.zoom }, fx, fy, fz: this.zoom, tx: x, ty: y, tz, start: performance.now(), ms: reduceMotion() ? 0 : ms };
+    this.sceneCam = { saved: this.sceneCam?.saved ?? { x: this.camX, y: this.camY, zoom: this.zoom }, fx, fy, fz: this.zoom, tx: x, ty: y, tz, start: performance.now(), ms: reduceMotion() ? 0 : ms, follow };
     this.frameOwnBase = false;
     this.stepSceneCamera(this.sceneCam.start);
   }
@@ -869,6 +873,11 @@ export class Renderer {
   private stepSceneCamera(now: number): void {
     const cam = this.sceneCam;
     if (!cam) return;
+    // Following a unit: the target is where it is now (when this client cannot see it, the camera stays at the last spot it knew).
+    if (cam.follow >= 0 && this.sprites.has(cam.follow)) {
+      cam.tx = this.tileX(cam.follow);
+      cam.ty = this.tileY(cam.follow);
+    }
     const t = cam.ms <= 0 ? 1 : Math.min(1, Math.max(0, (now - cam.start) / cam.ms));
     const k = t * t * (3 - 2 * t); // smoothstep: eases in and out
     const x = cam.fx + (cam.tx - cam.fx) * k;
@@ -3386,10 +3395,15 @@ export class Renderer {
     const still = reduceMotion();
     const w = 10;
     const h = 17;
+    // Edge arrows for what is off screen: not during a cutscene (the interface is hidden then).
+    const edges = !this.state.sceneOn;
+    const sw = this.app.screen.width;
+    const sh = this.app.screen.height;
     // Mission overlays: a pulsing outline round a region, a bobbing arrow over a unit the player can see (or a spot).
     for (const o of overlays) {
       if (o.w > 0 && o.h > 0) {
         const k = highlightPulse(now, o.id, still);
+        if (edges) this.drawEdgeArrow(g, this.offX + (o.x + o.w / 2) * this.scale, this.offY + (o.y + o.h / 2) * this.scale, sw, sh, 0x7fe8ff, 0.5 + 0.4 * k);
         const x0 = this.offX + o.x * this.scale;
         const y0 = this.offY + o.y * this.scale;
         g.rect(x0, y0, o.w * this.scale, o.h * this.scale).fill({ color: 0x7fe8ff, alpha: 0.06 + 0.08 * k }).stroke({ width: 2, color: 0x7fe8ff, alpha: 0.35 + 0.5 * k });
@@ -3406,14 +3420,33 @@ export class Renderer {
         ax = this.offX + o.x * this.scale;
         ay = this.offY + o.y * this.scale - 6;
       }
+      if (edges) this.drawEdgeArrow(g, ax, ay, sw, sh, 0x7fe8ff, 0.9);
       const tip = ay - arrowBob(now, o.id, still);
       g.poly([ax - w, tip - h, ax + w, tip - h, ax, tip]).fill({ color: 0x7fe8ff, alpha: 0.95 }).stroke({ width: 2, color: 0x00252b, alpha: 0.9, join: 'round' });
     }
     for (const p of pois) {
       const x = this.offX + p.x * this.scale;
       const tip = this.offY + p.y * this.scale - 6 - poiBob(now, p.id, still);
+      if (edges) this.drawEdgeArrow(g, x, this.offY + p.y * this.scale, sw, sh, 0xffc247, 0.9);
       g.poly([x - w, tip - h, x + w, tip - h, x, tip]).fill({ color: 0xffc247, alpha: 0.95 }).stroke({ width: 2, color: 0x2a1c00, alpha: 0.9, join: 'round' });
     }
+  }
+
+  private readonly edgeOut: EdgeSpot = { x: 0, y: 0, angle: 0 };
+
+  /** A small arrow on the screen edge pointing at an off-screen mission marker (nothing when it is on screen). No allocation: the path is built with moveTo and lineTo. Static (no animation), so Reduce motion needs nothing more. */
+  private drawEdgeArrow(g: Graphics, px: number, py: number, sw: number, sh: number, colour: number, alpha: number): void {
+    const s = this.edgeOut;
+    if (!edgeSpot(px, py, sw, sh, EDGE_ARROW_MARGIN, s)) return;
+    const c = Math.cos(s.angle);
+    const n = Math.sin(s.angle);
+    const r = EDGE_ARROW_SIZE;
+    g.moveTo(s.x + c * r, s.y + n * r)
+      .lineTo(s.x - c * r * 0.7 - n * r * 0.8, s.y - n * r * 0.7 + c * r * 0.8)
+      .lineTo(s.x - c * r * 0.7 + n * r * 0.8, s.y - n * r * 0.7 - c * r * 0.8)
+      .closePath()
+      .fill({ color: colour, alpha })
+      .stroke({ width: 2, color: 0x10161a, alpha: 0.85, join: 'round' });
   }
 
   private drawOverlay(now: number): void {

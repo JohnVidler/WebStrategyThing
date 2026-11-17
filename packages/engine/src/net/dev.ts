@@ -65,6 +65,8 @@ export type DevCommand =
   | { kind: 'missionImmune'; slot: number; on: boolean }
   /** Mission: skip the cutscene that is on (as the player's Skip does), or end it at once (`end`). */
   | { kind: 'missionScene'; action: 'skip' | 'end' }
+  /** Mission: the camera follows the unit nearest to a spot (tile coordinates) at a zoom in percent, as `follow` does; starts a running scene if none is on. */
+  | { kind: 'missionFollow'; x: number; y: number; zoom: number; ticks: number }
   /** Mission: mark a spot (tile coordinates) as a point of interest, or clear every one. */
   | { kind: 'missionPoi'; action: 'add'; x: number; y: number }
   | { kind: 'missionPoi'; action: 'clear' }
@@ -162,6 +164,10 @@ export function parseDevCommand(raw: unknown): DevCommand | null {
       return typeof m.key === 'string' && m.key.length > 0 && m.key.length <= 32 && typeof m.state === 'string' && ['hidden', 'shown', 'done', 'failed'].includes(m.state) ? { kind: 'missionObjective', key: m.key, state: m.state } : null;
     case 'missionScene':
       return m.action === 'skip' || m.action === 'end' ? { kind: 'missionScene', action: m.action } : null;
+    case 'missionFollow':
+      return inRange(m.x, 0, 4096) && inRange(m.y, 0, 4096) && inRange(m.zoom, 0, 800) && inRange(m.ticks, 0, 600) && Number.isInteger(m.ticks)
+        ? { kind: 'missionFollow', x: m.x, y: m.y, zoom: m.zoom, ticks: m.ticks }
+        : null;
     case 'missionPoi':
       if (m.action === 'clear') return { kind: 'missionPoi', action: 'clear' };
       return m.action === 'add' && inRange(m.x, 0, 4096) && inRange(m.y, 0, 4096) ? { kind: 'missionPoi', action: 'add', x: m.x, y: m.y } : null;

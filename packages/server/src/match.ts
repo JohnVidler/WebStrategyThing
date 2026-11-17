@@ -1422,6 +1422,12 @@ export class Match {
         note(done ? (cmd.action === 'skip' ? 'The scene is being skipped.' : 'The scene was ended.') : director ? 'No scene is on.' : 'This match has no mission script (only campaign levels do).', done);
         return;
       }
+      case 'missionFollow': {
+        const director = this.levelRoom?.director;
+        const done = director ? director.devFollow(cmd.x, cmd.y, cmd.zoom, cmd.ticks) : false;
+        note(done ? 'The camera follows the unit (End the scene to let go).' : director ? 'No unit within 4 tiles of the target.' : 'This match has no mission script (only campaign levels do).', done);
+        return;
+      }
       case 'missionAi': {
         const director = this.levelRoom?.director;
         if (!director) {

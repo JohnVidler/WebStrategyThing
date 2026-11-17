@@ -756,6 +756,35 @@ describe('cutscenes in a campaign match', () => {
     expect(director(off.match).scene).toBe('paused');
   });
 
+  it('the Follow unit dev command sends a follow cue for the unit near the target, in a running scene, and End lets go', () => {
+    const { match, socket, run, last } = scene();
+    run({ kind: 'missionScene', action: 'end' });
+    expect(director(match).scene).toBeUndefined();
+    ticks(match, 80); // the pod's units come out
+    const e = match.sim.unit.dense.find((u) => !match.sim.isSite(u))!;
+    expect(e).toBeDefined();
+    const tx = match.sim.pos.f.x[e] / 1024;
+    const ty = match.sim.pos.f.y[e] / 1024;
+    socket.messages.length = 0;
+    run({ kind: 'missionFollow', x: Math.floor(tx), y: Math.floor(ty), zoom: 200, ticks: 20 });
+    expect(last('devNote')).toMatchObject({ ok: true });
+    expect(director(match).scene).toBe('running');
+    const cue = socket.messages.filter((m) => m.t === 'cue').map((m) => m.cue as { kind: string; unit: number; zoom: number }).find((c) => c.kind === 'follow');
+    expect(cue).toMatchObject({ kind: 'follow', zoom: 200 });
+    expect(typeof cue!.unit).toBe('number');
+    run({ kind: 'missionScene', action: 'end' });
+    expect(director(match).scene).toBeUndefined();
+    // Nothing near the target: refused.
+    run({ kind: 'missionFollow', x: 90, y: 90, zoom: 100, ticks: 0 });
+    expect(last('devNote')).toMatchObject({ ok: false });
+    const off = scene(false);
+    off.run({ kind: 'missionFollow', x: 6, y: 6, zoom: 100, ticks: 0 });
+    expect(off.last('devNote')).toMatchObject({ ok: false });
+    expect(parseClientMessage({ t: 'dev', cmd: { kind: 'missionFollow', x: 5, y: 5, zoom: 100, ticks: 10 } })).not.toBeNull();
+    expect(parseClientMessage({ t: 'dev', cmd: { kind: 'missionFollow', x: -1, y: 5, zoom: 100, ticks: 10 } })).toBeNull();
+    expect(parseClientMessage({ t: 'dev', cmd: { kind: 'missionFollow', x: 5, y: 5, zoom: 100, ticks: 1.5 } })).toBeNull();
+  });
+
   it('are validated before they reach the match', () => {
     expect(parseClientMessage({ t: 'skipScene' })).toEqual({ t: 'skipScene' });
     expect(parseClientMessage({ t: 'dev', cmd: { kind: 'missionScene', action: 'skip' } })).not.toBeNull();

@@ -41,7 +41,28 @@ export function parseCampaignText(text: string): CampaignJson | undefined {
 }
 
 /** The optional media part of campaign.json as typed values (`epilogue`, `music`, `levels.<id>.image/music`); fields of the wrong type read as empty. */
-export const epilogueOf = (c: CampaignJson): string[] => (Array.isArray(c.epilogue) ? c.epilogue.filter((s): s is string => typeof s === 'string') : []);
+/**
+ * The campaign-wide part limits (`limits` in campaign.json) as short read-only lines for the pane: one per kind that is set. Empty when none is
+ * set. Anything malformed is skipped (the server drops it with a warning), and nothing is edited here.
+ */
+export function limitLines(c: CampaignJson): string[] {
+  const l = c.limits;
+  if (!l || typeof l !== 'object' || Array.isArray(l)) return [];
+  const r = l as Record<string, unknown>;
+  const names = (v: unknown): string[] => (Array.isArray(v) ? v.filter((s): s is string => typeof s === 'string') : []);
+  const out: string[] = [];
+  if (Array.isArray(r.chassis)) out.push(`Chassis and frames allowed: ${names(r.chassis).join(', ') || 'none'}`);
+  if (Array.isArray(r.modules)) out.push(`Modules allowed: ${names(r.modules).join(', ') || 'none'}`);
+  if (Array.isArray(r.starters)) out.push(`Starter classes allowed: ${names(r.starters).join(', ') || 'none'}`);
+  if (r.counts && typeof r.counts === 'object' && !Array.isArray(r.counts)) {
+    const caps = Object.entries(r.counts as Record<string, unknown>).filter((e): e is [string, number] => typeof e[1] === 'number');
+    if (caps.length) out.push(`At most per design: ${caps.map(([k, n]) => `${k} ${n}`).join(', ')}`);
+  }
+  if (typeof r.designs === 'number') out.push(`Designs the player may hold: ${r.designs}`);
+  return out;
+}
+
+export const epilogueOf =(c: CampaignJson): string[] => (Array.isArray(c.epilogue) ? c.epilogue.filter((s): s is string => typeof s === 'string') : []);
 export const levelMediaOf = (c: CampaignJson, id: string): LevelMedia => {
   const m = c.levels && typeof c.levels === 'object' ? (c.levels as Record<string, Record<string, unknown> | undefined>)[id] : undefined;
   return { ...(typeof m?.image === 'string' && { image: m.image }), ...(typeof m?.music === 'string' && { music: m.music }) };

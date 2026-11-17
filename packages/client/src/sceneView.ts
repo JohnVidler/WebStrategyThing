@@ -20,6 +20,8 @@ export interface SceneHost {
   /** Camera control (the renderer): move to a tile position at a zoom (multiple of "whole map fits") over some milliseconds, and give the camera back. */
   camera(x: number, y: number, zoom: number, ms: number): void;
   releaseCamera(): void;
+  /** Like `camera`, but keeps the unit with this entity index centred (`x`, `y`: where it was when the cue was made). */
+  follow(unit: number, x: number, y: number, zoom: number, ms: number): void;
   /** Sets `ClientState.sceneOn`. */
   setLocked(on: boolean): void;
   tickRate(): number;
@@ -151,6 +153,9 @@ export class SceneView {
         break;
       case 'camera':
         if (this.scene && !this.scene.skipping) this.api.camera(cue.x, cue.y, cue.zoom / 100, ms);
+        break;
+      case 'follow':
+        if (this.scene && !this.scene.skipping) this.api.follow(cue.unit, cue.x, cue.y, cue.zoom / 100, ms);
         break;
       case 'fade':
         if (this.scene && !this.scene.skipping) this.setFade(cue.to, ms);
