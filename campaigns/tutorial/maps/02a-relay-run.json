@@ -1,0 +1,395 @@
+{
+  "format": "wst-level",
+  "version": 2,
+  "seed": 404,
+  "meta": {
+    "name": "Relay Run",
+    "briefing": {
+      "title": "Training Range: Relay Run (bonus)",
+      "story": [
+        "A bonus course for a commander who builds a real economy. The relay beacon sits in the far corner of the range, behind two rock walls and the drones that guard them.",
+        "You only need to get one unit to the relay, but the clock is running: the range closes after eight minutes."
+      ],
+      "objectives": [
+        "Move a unit of yours into the relay zone",
+        "Optional: silence every turret on the range"
+      ],
+      "tips": [
+        "Both walls have a single gap. The corridor between them is a long walk: a fast unit pays for itself.",
+        "You win the moment a unit stands in the zone, fighting or not."
+      ]
+    }
+  },
+  "terrain": {
+    "width": 40,
+    "height": 40,
+    "rows": [
+      "0000000000000000000000000000000000000000",
+      "0000000000000000000000000000000000000000",
+      "0000000000000000000000000000000000000000",
+      "0000000000000000000000000000000000000000",
+      "0000000000000000000000000000000000000000",
+      "0000000000000000000000000000000000000000",
+      "0000000000000000000000000000000000000000",
+      "0000000000000000000000000000000000000000",
+      "0000000000000000000000000000000000000000",
+      "0000000000000000000000000000000000000000",
+      "0000000000000000000000000000000000000000",
+      "0000000000000000000000000000000000000000",
+      "0000000000000000000000000000000000000000",
+      "0000000000000000000000000000000000000000",
+      "0000000000000000000000000000000000000000",
+      "1111111111111111111100001111111111111111",
+      "3333333333333333333300003333333333333333",
+      "1111111111111111111100001111111111111111",
+      "0000000000000000000000000000000000000000",
+      "0000000000000000000000000000000000000000",
+      "0000000000000000000000000000000000000000",
+      "0000000000000000000000000000000000000000",
+      "0000000000000000000000000000000000000000",
+      "0000000000000000000000000000000000000000",
+      "0000000000000000000000000000000000000000",
+      "0000000000000000000000000000000000000000",
+      "1111111111000011111111111111111111111111",
+      "3333333333000033333333333333333333333333",
+      "1111111111000011111111111111111111111111",
+      "0000000000000000000000000000000000000000",
+      "0000000000000000000000000000000000000000",
+      "0000000000000000000000000000000000000000",
+      "0000000000000000000000000000000000000000",
+      "0000000000000000000000000000000000000000",
+      "0000000000000000000000000000000000000000",
+      "0000000000000000000000000000000000000000",
+      "0000000000000000000000000000000000000000",
+      "0000000000000000000000000000000000000000",
+      "0000000000000000000000000000000000000000",
+      "0000000000000000000000000000000000000000"
+    ]
+  },
+  "features": [
+    {
+      "kind": "vent",
+      "x": 8,
+      "y": 20
+    },
+    {
+      "kind": "shack",
+      "x": 30,
+      "y": 22
+    },
+    {
+      "kind": "tank",
+      "x": 28,
+      "y": 21
+    }
+  ],
+  "factions": [
+    {
+      "slot": 1,
+      "name": "You",
+      "colour": 5154815,
+      "kind": "player",
+      "team": 0,
+      "matter": 0,
+      "start": {
+        "type": "drop",
+        "x": 6,
+        "y": 6
+      }
+    },
+    {
+      "slot": 2,
+      "name": "Training Drones",
+      "colour": 16739163,
+      "kind": "scripted",
+      "team": 0,
+      "matter": 0,
+      "start": {
+        "type": "none"
+      }
+    }
+  ],
+  "objects": [
+    {
+      "type": "field",
+      "x": 12,
+      "y": 11,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 13,
+      "y": 11,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 11,
+      "y": 12,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 12,
+      "y": 12,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 13,
+      "y": 13,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 12,
+      "y": 13,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 6,
+      "y": 32,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 7,
+      "y": 32,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 7,
+      "y": 33,
+      "amount": 3000
+    },
+    {
+      "type": "unit",
+      "owner": 0,
+      "class": "Wanderer",
+      "x": 22,
+      "y": 21,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 0,
+      "class": "Wanderer",
+      "x": 30,
+      "y": 21,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Laser Turret",
+      "x": 18,
+      "y": 19,
+      "hp": 100,
+      "energy": 100,
+      "name": "Gate_Turret_West"
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Laser Turret",
+      "x": 26,
+      "y": 19,
+      "hp": 100,
+      "energy": 100,
+      "name": "Gate_Turret_East"
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Training Drone",
+      "x": 24,
+      "y": 23,
+      "hp": 100,
+      "energy": 100,
+      "name": "Corridor_Drone"
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Laser Turret",
+      "x": 28,
+      "y": 31,
+      "hp": 100,
+      "energy": 100,
+      "name": "Relay_Turret"
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Training Drone",
+      "x": 32,
+      "y": 34,
+      "hp": 100,
+      "energy": 100,
+      "name": "Relay_Drone_One"
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Training Drone",
+      "x": 34,
+      "y": 33,
+      "hp": 100,
+      "energy": 100,
+      "name": "Relay_Drone_Two"
+    }
+  ],
+  "regions": [
+    {
+      "name": "Relay",
+      "x": 31,
+      "y": 31,
+      "w": 7,
+      "h": 7
+    },
+    {
+      "name": "Gate_One",
+      "x": 17,
+      "y": 18,
+      "w": 10,
+      "h": 8
+    },
+    {
+      "name": "Corridor",
+      "x": 3,
+      "y": 18,
+      "w": 34,
+      "h": 8
+    }
+  ],
+  "markers": [
+    {
+      "name": "Drop",
+      "x": 6,
+      "y": 6
+    },
+    {
+      "name": "Relay",
+      "x": 34,
+      "y": 34
+    },
+    {
+      "name": "Gate_One",
+      "x": 22,
+      "y": 17
+    }
+  ],
+  "paths": [],
+  "classes": [
+    {
+      "name": "Training Drone",
+      "parts": [
+        "chassis.light",
+        "cpu.basic",
+        "motor.small",
+        "sensor.short",
+        "gun.light"
+      ],
+      "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"TakeOrders\",\"note\":\"Follows MOVE / ATTACK / STOP / CHARGE orders. Its sensor sweeps every 5 ticks and it shoots the nearest\\nenemy in range without chasing it. ATTACK without a target (the Attack button on open ground) is an\\nattack-move. The \\\"Hold fire\\\" button toggles shooting at things that wander into range.\",\"settings\":{\"types\":[1,5,6],\"urgent\":1}},{\"id\":\"n2\",\"block\":\"RechargeWhenLow\",\"settings\":{\"below\":25}},{\"id\":\"n3\",\"block\":\"ReviveFlatUnits\",\"settings\":{}},{\"id\":\"n4\",\"block\":\"EngageEnemies\",\"settings\":{\"holdFireKey\":\"F\",\"interval\":5,\"watch\":[1]}}],\"handlers\":[],\"vars\":[]}",
+      "owners": [
+        2
+      ],
+      "playerMay": false,
+      "required": false,
+      "lock": "both"
+    }
+  ],
+  "limits": {
+    "chassis": [
+      "chassis.light",
+      "chassis.medium"
+    ],
+    "modules": [
+      "cpu.basic",
+      "motor.small",
+      "motor.large",
+      "motor.turbo",
+      "sensor.short",
+      "sensor.long",
+      "gun.light",
+      "gun.cannon",
+      "armor.plate",
+      "cargo.bay",
+      "battery.cell",
+      "build.arm"
+    ]
+  },
+  "fog": true,
+  "victory": {
+    "type": "reach-region",
+    "region": "Relay"
+  },
+  "defeat": {
+    "type": "survive",
+    "seconds": 480
+  },
+  "triggers": {
+    "script": "// Relay Run: the presets decide the level (reach the zone to win, eight minutes is the limit); this script only guides.\non(Landed, { faction: F_YOU }, () => {\n  comms(S_BRIEFING, BOTTOM);\n  objective(O_REACH, SHOWN);\n  objective(O_TURRETS, SHOWN);\n  poi(MK_RELAY);\n  highlight(R_RELAY);\n  after(3000, 1);\n});\n\non(Entered, { region: R_GATE_ONE, faction: F_YOU }, () => {\n  hint(S_GATE);\n});\n\non(Entered, { region: R_RELAY, faction: F_YOU }, () => {\n  objective(O_REACH, DONE);\n  comms(S_REACHED, BOTTOM);\n});\n\non(Destroyed, { class: C_LASER_TURRET, faction: F_TRAINING_DRONES }, () => {\n  if (count(F_TRAINING_DRONES, C_LASER_TURRET, ANY) === 0) {\n    objective(O_TURRETS, DONE);\n  }\n});\n\non(Timer, { ids: [1] }, () => {\n  hint(S_TWO_MINUTES);\n  sound(SND_ALARM);\n});\n",
+    "triggers": [
+      {
+        "name": "landed",
+        "enabled": true,
+        "once": true
+      },
+      {
+        "name": "gate_one",
+        "enabled": true,
+        "once": true
+      },
+      {
+        "name": "relay_reached",
+        "enabled": true,
+        "once": true
+      },
+      {
+        "name": "turrets_down",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "two_minutes",
+        "enabled": true,
+        "once": true
+      }
+    ],
+    "objectives": [
+      {
+        "key": "reach",
+        "text": "Move a unit of yours into the relay zone",
+        "state": "hidden"
+      },
+      {
+        "key": "turrets",
+        "text": "Optional: silence every turret on the range",
+        "state": "hidden"
+      }
+    ]
+  },
+  "strings": {
+    "briefing": {
+      "speaker": "Instructor",
+      "text": "Bonus course, Commander. The relay is in the far corner: get one unit into the zone before the range closes."
+    },
+    "gate": {
+      "speaker": "Instructor",
+      "text": "The gate turrets cover the first wall. Take them out, or run the gap."
+    },
+    "two_minutes": {
+      "speaker": "Instructor",
+      "text": "Two minutes left on the clock."
+    },
+    "reached": {
+      "speaker": "Instructor",
+      "text": "Relay reached. That is how you run a range."
+    }
+  }
+}
