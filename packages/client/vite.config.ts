@@ -27,8 +27,11 @@ export default defineConfig({
   define: { __GIT_HASH__: JSON.stringify(gitHash()), __GIT_BRANCH__: JSON.stringify(gitBranch()), __WST_DEV_TOOLS__: JSON.stringify(process.env.WST_DEV_TOOLS === '1') },
   server: {
     port: 5173,
+    // Vite's default binds whatever `localhost` resolves to first, which on macOS is often IPv6 only ([::1]), so
+    // http://127.0.0.1:5173 and v4-only resolvers fail. `true` listens on every address, v4 and v6.
+    host: true,
     proxy: {
-      '/api/v1': { target: 'http://localhost:8080', changeOrigin: true, ws: true },
+      '/api/v1': { target: 'http://127.0.0.1:8080', changeOrigin: true, ws: true },
     },
   },
   build: {
