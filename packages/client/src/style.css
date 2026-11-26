@@ -1151,6 +1151,11 @@ html[data-reduce-motion] .menu-online-dot { animation: none; }
 .campaign-panel .menu-buttons { width: 100%; }
 .campaign-story, .briefing { width: 100%; box-sizing: border-box; }
 .campaign-story p { margin: 0 0 10px; line-height: 1.5; }
+/* Campaign and briefing pictures: the box has a fixed 16:9 shape from the start, so nothing jumps when the file arrives. */
+.camp-image { display: block; width: 100%; max-width: 640px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; margin: 0 0 12px; background: rgba(255, 255, 255, 0.04); }
+.camp-image[hidden] { display: none; }
+.campaign-panel > .camp-progress { color: #7ee0b5; margin: 0 0 8px; }
+.campaign-ending > button { margin-right: 8px; }
 #camp-story, .le-preview { white-space: normal; }
 .le-preview { margin-top: 8px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; min-height: 3em; }
 #camp-story { cursor: pointer; min-height: 3em; }

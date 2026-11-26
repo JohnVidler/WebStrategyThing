@@ -1,4 +1,4 @@
-import { CAMPAIGN_ID } from '@wst/engine';
+import { CAMPAIGN_ID, ENDING_CAPS, isImageName, isMusicId } from '@wst/engine';
 
 /**
  * The logic of the Campaign pane, with no DOM: what a campaign.json holds, the table that drives the pane's form, the checks the form
@@ -28,23 +28,44 @@ export interface CampaignField {
   readonly required?: boolean;
   /** The value when campaign.json has none. */
   readonly empty: string | number | string[];
+  /** Text: a non-empty value must pass this (the problem says `invalid`). */
+  readonly valid?: (value: string) => boolean;
+  readonly invalid?: string;
 }
 
 /** Limits the server enforces too (`devLevels.ts`). */
-export const LIMITS = { name: 60, summary: 200, storyItems: 40, storyLine: 2000, maps: 100, order: 1e6 } as const;
+export const LIMITS = { name: 60, summary: 200, storyItems: 40, storyLine: 2000, maps: 100, order: 1e6, music: 80, image: 64, endingTitle: ENDING_CAPS.title, endingItems: ENDING_CAPS.paragraphs, endingLine: ENDING_CAPS.paragraph } as const;
+
+const IMAGE_HINT = 'A file name in the campaign\'s images folder: .png, .jpg or .webp, no folders.';
 
 export const CAMPAIGN_FIELDS: readonly CampaignField[] = [
   { key: 'name', label: 'Name', kind: 'text', max: LIMITS.name, required: true, empty: '', hint: 'Shown in the campaign list.' },
   { key: 'order', label: 'Order', kind: 'number', min: -LIMITS.order, max: LIMITS.order, empty: 100, hint: 'Position in the list: lower comes first.' },
   { key: 'summary', label: 'Summary', kind: 'text', max: LIMITS.summary, empty: '', hint: 'One line under the name in the list.' },
   { key: 'story', label: 'Story', kind: 'paragraphs', max: LIMITS.storyLine, maxItems: LIMITS.storyItems, empty: [], hint: 'The introduction on the campaign page: plain paragraphs.' },
+  { key: 'music', label: 'Music', kind: 'text', max: LIMITS.music, empty: '', valid: isMusicId, invalid: 'Music is a track file name from the music manifest, with no folders.', hint: 'Optional: a track (its file name) that plays on the campaign screens and levels. An unknown name plays nothing special.' },
+  { key: 'image', label: 'Image', kind: 'text', max: LIMITS.image, empty: '', placeholder: 'banner.jpg', valid: isImageName, invalid: 'Image is a file name ending in .png, .jpg or .webp, with no folders.', hint: `Optional banner on the campaign page. ${IMAGE_HINT}` },
+  { key: 'ending.title', label: 'Ending title', kind: 'text', max: LIMITS.endingTitle, empty: '', hint: 'Shown on the Campaign complete screen after the last level (blank: "Campaign complete").' },
+  { key: 'ending.story', label: 'Ending story', kind: 'paragraphs', max: LIMITS.endingLine, maxItems: LIMITS.endingItems, empty: [], hint: 'Typed out like a briefing (the same [wait] and [play] tags work). Blank: a short default.' },
+  { key: 'ending.image', label: 'Ending image', kind: 'text', max: LIMITS.image, empty: '', placeholder: 'victory.jpg', valid: isImageName, invalid: 'Ending image is a file name ending in .png, .jpg or .webp, with no folders.', hint: IMAGE_HINT },
 ];
+
+/** The form holds the ending as three flat fields (`ending.title`, `ending.story`, `ending.image`); campaign.json holds one `ending` object. */
+const ENDING_KEYS = ['ending.title', 'ending.story', 'ending.image'] as const;
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
 /** campaign.json as a form can hold it: every known field present and of the right type, every other field kept as it is. */
 export function withDefaults(fields: CampaignFields): CampaignFields {
   const out: CampaignFields = clone(fields);
+  const e = out.ending;
+  if (e && typeof e === 'object' && !Array.isArray(e)) {
+    const o = e as Record<string, unknown>;
+    if (typeof o.title === 'string') out['ending.title'] = o.title;
+    if (Array.isArray(o.story)) out['ending.story'] = o.story;
+    if (typeof o.image === 'string') out['ending.image'] = o.image;
+    delete out.ending;
+  }
   for (const f of CAMPAIGN_FIELDS) {
     const v = out[f.key];
     const ok = f.kind === 'number' ? typeof v === 'number' && Number.isFinite(v) : f.kind === 'text' ? typeof v === 'string' : Array.isArray(v) && v.every((s) => typeof s === 'string');
@@ -65,6 +86,7 @@ export function campaignProblems(fields: CampaignFields, existing: readonly stri
       const s = typeof v === 'string' ? v.trim() : '';
       if (f.required && !s) problems[f.key] = `${f.label} is needed.`;
       else if (f.max !== undefined && s.length > f.max) problems[f.key] = `${f.label} is at most ${f.max} characters.`;
+      else if (s && f.valid && !f.valid(s)) problems[f.key] = f.invalid ?? `${f.label} is not valid.`;
     } else if (f.kind === 'number') {
       if (typeof v !== 'number' || !Number.isFinite(v)) problems[f.key] = `${f.label} is a number.`;
       else if ((f.min !== undefined && v < f.min) || (f.max !== undefined && v > f.max)) problems[f.key] = `${f.label} is between ${f.min} and ${f.max}.`;
@@ -98,6 +120,16 @@ export function toSave(fields: CampaignFields): CampaignFields {
     const v = out[f.key];
     if (f.kind === 'text' && typeof v === 'string') out[f.key] = v.trim();
     else if (f.kind === 'paragraphs' && Array.isArray(v)) out[f.key] = (v as string[]).map((s) => s.trim()).filter(Boolean);
+  }
+  // Optional text fields that are empty are left out of the file.
+  for (const k of ['music', 'image'] as const) if (out[k] === '') delete out[k];
+  if (ENDING_KEYS.some((k) => k in out)) {
+    const title = typeof out['ending.title'] === 'string' ? (out['ending.title'] as string) : '';
+    const story = Array.isArray(out['ending.story']) ? (out['ending.story'] as string[]) : [];
+    const image = typeof out['ending.image'] === 'string' ? (out['ending.image'] as string) : '';
+    for (const k of ENDING_KEYS) delete out[k];
+    if (title || story.length || image) out.ending = { title, story, ...(image && { image }) };
+    else delete out.ending;
   }
   return out;
 }

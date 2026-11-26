@@ -277,18 +277,33 @@ describe('dev campaign.json endpoints', () => {
   it('write validated fields, keep unknown fields, and return the new hash', async () => {
     await put('/dev/levels/alpha/one', levelText('One'));
     await put('/dev/levels/alpha/two', levelText('Two'));
-    await writeFile(join(dir, 'alpha', 'campaign.json'), JSON.stringify({ name: 'Alpha', order: 3, summary: 'First', maps: ['one'], music: { track: 'x' } }));
+    await writeFile(join(dir, 'alpha', 'campaign.json'), JSON.stringify({ name: 'Alpha', order: 3, summary: 'First', maps: ['one'], palette: { track: 'x' } }));
     const [before] = await list();
     const res = await putCampaign('alpha', { ...before.fields, name: ' Alpha 2 ', order: -5, story: ['One', '', ' Two '], maps: ['two', 'one'] }, before.hash);
     expect(res.status).toBe(200);
     const body = (await res.json()) as { hash: string; fields: Record<string, unknown> };
     const onDisk = JSON.parse(await rawJson());
-    expect(onDisk).toEqual({ name: 'Alpha 2', order: -5, summary: 'First', story: ['One', 'Two'], maps: ['two', 'one'], music: { track: 'x' } });
+    expect(onDisk).toEqual({ name: 'Alpha 2', order: -5, summary: 'First', story: ['One', 'Two'], maps: ['two', 'one'], palette: { track: 'x' } });
     expect(body.fields).toEqual(onDisk);
     expect(body.hash).toBe(hashOf(await rawJson()));
     // The saved file is read by the loader as the editor meant.
     const { normaliseCampaignJson } = await import('../src/campaign');
     expect(normaliseCampaignJson(onDisk, 'alpha')).toMatchObject({ name: 'Alpha 2', order: -5, maps: ['two', 'one'] });
+  });
+
+  it('save music, image and the ending, and drop them when emptied', async () => {
+    const [before] = await list();
+    const ending = { title: ' Done ', story: ['A', ' ', 'B'], image: 'end.png' };
+    const res = await putCampaign('alpha', { ...before.fields, maps: [], music: ' calm.ogg ', image: 'b.jpg', ending }, before.hash);
+    expect(res.status).toBe(200);
+    expect(JSON.parse(await rawJson())).toMatchObject({ music: 'calm.ogg', image: 'b.jpg', ending: { title: 'Done', story: ['A', 'B'], image: 'end.png' } });
+    const [now] = await list();
+    const cleared = await putCampaign('alpha', { ...now.fields, music: '', image: '', ending: { title: '', story: [] } }, now.hash);
+    expect(cleared.status).toBe(200);
+    const onDisk = JSON.parse(await rawJson());
+    expect(onDisk).not.toHaveProperty('music');
+    expect(onDisk).not.toHaveProperty('image');
+    expect(onDisk).not.toHaveProperty('ending');
   });
 
   it('refuse a stale hash, and a missing one', async () => {
@@ -315,6 +330,14 @@ describe('dev campaign.json endpoints', () => {
       { ...before.fields, story: ['x'.repeat(2001)] },
       { ...before.fields, maps: ['../escape'] },
       { ...before.fields, maps: ['one'] }, // no file
+      { ...before.fields, music: '../x.mp3' },
+      { ...before.fields, image: 'a/b.png' },
+      { ...before.fields, image: 'a.gif' },
+      { ...before.fields, ending: 'text' },
+      { ...before.fields, ending: { title: 'x'.repeat(81) } },
+      { ...before.fields, ending: { story: Array.from({ length: 13 }, () => 'a') } },
+      { ...before.fields, ending: { story: ['x'.repeat(1001)] } },
+      { ...before.fields, ending: { image: '../e.png' } },
     ];
     for (const fields of bad) {
       const res = await putCampaign('alpha', { story: [], summary: '', ...(fields as object) }, before.hash);

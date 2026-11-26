@@ -1,3 +1,4 @@
+import { isImageName } from '../game/campaign';
 import { DRONE_PRESETS, NEUTRAL_CLASS, STARTER_CLASSES } from '../game/content';
 import { DEFAULT_BOT_LEVEL, parseBotLevel } from '../game/difficulty';
 import { FEATURES, FeatureKind } from '../game/features';
@@ -152,6 +153,11 @@ function read(json: unknown, warnings: string[], errors: string[]): LevelDoc | u
   const meta = rec(root.meta) ?? {};
   const brief = rec(meta.briefing) ?? {};
   const levelName = text(meta.name, LEVEL_CAPS.levelNameLength) || 'Untitled level';
+  let image: string | undefined;
+  if (brief.image !== undefined) {
+    if (isImageName(brief.image)) image = brief.image;
+    else warnings.push('meta.briefing.image must be a file name ending in .png, .jpg or .webp (no folders); dropping it.');
+  }
 
   const factions = readFactions(root.factions, point, warnings);
   if (!factions.some((f) => f.kind === 'player')) {
@@ -227,6 +233,7 @@ function read(json: unknown, warnings: string[], errors: string[]): LevelDoc | u
         story: lines(brief.story, LEVEL_CAPS.briefingLines, LEVEL_CAPS.lineLength),
         objectives: lines(brief.objectives, LEVEL_CAPS.briefingLines, LEVEL_CAPS.lineLength),
         tips: lines(brief.tips, LEVEL_CAPS.briefingLines, LEVEL_CAPS.lineLength),
+        ...(image && { image }),
       },
     },
     terrain,

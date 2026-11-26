@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { lstat, mkdir, readdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join, resolve, sep } from 'node:path';
-import { CAMPAIGN_ID, parseLevel, serialiseLevel } from '@wst/engine';
+import { CAMPAIGN_ID, ENDING_CAPS, isImageName, isMusicId, parseLevel, serialiseLevel } from '@wst/engine';
 import { CAMPAIGNS_DIR, normaliseCampaignJson } from './campaign';
 import { devToolsEnabled } from './devTools';
 
@@ -320,6 +320,19 @@ function campaignErrors(fields: Json, hasLevel: (id: string) => boolean): string
   if (fields.story !== undefined && (!Array.isArray(fields.story) || fields.story.some((s) => typeof s !== 'string'))) errors.push('The story is a list of paragraphs.');
   else if (Array.isArray(fields.story) && fields.story.length > MAX_STORY_LINES) errors.push(`The story has at most ${MAX_STORY_LINES} paragraphs.`);
   else if (Array.isArray(fields.story) && fields.story.some((s) => (s as string).length > MAX_STORY_LINE)) errors.push(`A story paragraph is at most ${MAX_STORY_LINE} characters.`);
+  if (fields.music !== undefined && (typeof fields.music !== 'string' || (fields.music.trim() !== '' && !isMusicId(fields.music.trim())))) errors.push('The music is a track file name (up to 80 characters, no folders).');
+  if (fields.image !== undefined && (typeof fields.image !== 'string' || (fields.image.trim() !== '' && !isImageName(fields.image.trim())))) errors.push('The image is a file name ending in .png, .jpg or .webp (no folders).');
+  if (fields.ending !== undefined) {
+    const e = record(fields.ending);
+    if (!e) errors.push('The ending is an object with a title, a story and an optional image.');
+    else {
+      if (e.title !== undefined && (typeof e.title !== 'string' || e.title.trim().length > ENDING_CAPS.title)) errors.push(`The ending title is text of at most ${ENDING_CAPS.title} characters.`);
+      if (e.story !== undefined && (!Array.isArray(e.story) || e.story.some((s) => typeof s !== 'string'))) errors.push('The ending story is a list of paragraphs.');
+      else if (Array.isArray(e.story) && e.story.length > ENDING_CAPS.paragraphs) errors.push(`The ending has at most ${ENDING_CAPS.paragraphs} paragraphs.`);
+      else if (Array.isArray(e.story) && e.story.some((s) => (s as string).length > ENDING_CAPS.paragraph)) errors.push(`An ending paragraph is at most ${ENDING_CAPS.paragraph} characters.`);
+      if (e.image !== undefined && (typeof e.image !== 'string' || (e.image.trim() !== '' && !isImageName(e.image.trim())))) errors.push('The ending image is a file name ending in .png, .jpg or .webp (no folders).');
+    }
+  }
   if (fields.maps !== undefined && (!Array.isArray(fields.maps) || fields.maps.some((m) => !isId(m)))) errors.push('The levels are a list of level ids (letters, digits, - and _).');
   else if (Array.isArray(fields.maps) && fields.maps.length > MAX_CAMPAIGN_MAPS) errors.push(`A campaign lists at most ${MAX_CAMPAIGN_MAPS} levels.`);
   else if (Array.isArray(fields.maps)) {
@@ -357,7 +370,10 @@ async function writeCampaignFile(dir: string, campaign: string, body: Json): Pro
     if (current === undefined) throw new Refusal(409, 'campaign.json no longer exists', { currentHash: null });
     const now = hashOf(current);
     if (baseHash !== now) throw new Refusal(409, 'campaign.json changed since it was opened', { currentHash: now });
-    const merged: Json = { ...fields, ...normaliseCampaignJson(fields, campaign) };
+    const normal = normaliseCampaignJson(fields, campaign);
+    const merged: Json = { ...fields, ...normal };
+    // An emptied optional field is dropped from the file rather than kept as "".
+    for (const k of ['music', 'image', 'ending'] as const) if (!(k in normal)) delete merged[k];
     const text = `${JSON.stringify(merged, null, 2)}\n`;
     const out = current.includes('\r\n') ? text.replace(/\n/g, '\r\n') : text;
     await writeAtomic(path, out);

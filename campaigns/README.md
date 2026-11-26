@@ -19,6 +19,15 @@ campaigns/
 | `summary` | One line under the name in the list |
 | `story` | Paragraphs shown on the campaign's own page |
 | `maps` | Map ids **in play order**. Levels are unlocked one after another; a missing map file is skipped with a warning |
+| `music` | Optional: a track of the client's music manifest, by its **file name** (up to 80 characters, no `/` or `\`). It plays on the campaign's page, briefings, ending and levels instead of the usual choice by situation, and the usual choice returns when the player leaves the campaign. The server only checks the shape; a name the music manifest does not have changes nothing. Music files are not part of the repository |
+| `image` | Optional banner for the campaign page: an image file name (below) |
+| `ending` | Optional, shown after the last level is won (and from "Watch the ending" once the campaign is completed): `title` (up to 80 characters; blank shows "Campaign complete"), `story[]` (up to 12 paragraphs of up to 1000 characters; typed out like a briefing, so the `[wait]` and `[play]` tags work; blank shows a short default) and `image` (optional file name). Without an `ending` a short default screen is shown |
+
+Unknown fields are kept when the Campaign pane saves. A bad `music`, `image` or `ending` value is dropped with a `[campaign]` warning when the server loads the campaign (the dev save refuses it with a 422 instead).
+
+### Images
+
+Pictures live in `campaigns/<campaign-id>/images/` and are named by **file name only**: letters, digits, `_` and `-`, then `.png`, `.jpg`, `.jpeg` or `.webp` (up to 64 characters; no folders, no other dots). They are used by `image` in `campaign.json`, `ending.image`, and `meta.briefing.image` in a level. The server serves them read-only from `GET /api/v1/campaigns/<campaign-id>/images/<file>`: only those extensions, only a regular file inside that folder (links that leave it are refused), at most 1 MB (413 beyond that), no directory listing, `Content-Type` from the extension, `X-Content-Type-Options: nosniff`, and an `ETag` so the browser re-checks it cheaply (an edited picture shows at once). The page shows each picture in a fixed 16:9 box (cropped to fit) with lazy loading, and hides it if it does not load. The image route is not behind the dev gate (the campaign list is not either); the campaign screens themselves are dev-only for now.
 
 ## maps/<map-id>.json
 
@@ -26,7 +35,7 @@ Each level is one **level document** (`"format": "wst-level"`, `"version": 2`): 
 
 | Part | Meaning |
 |---|---|
-| `meta` | The level `name` and its `briefing` (`title`, `story[]`, `objectives[]`, `tips[]`: the screen shown before the level) |
+| `meta` | The level `name` and its `briefing` (`title`, `story[]`, `objectives[]`, `tips[]`, optional `image`: the screen shown before the level) |
 | `terrain` | `width`, `height` and `rows`: one string per row, `0` open ground, `1`-`9` rock height, `a`-`i` water, lava and voids. Nothing is forced open |
 | `features`, `objects` | Steam vents and scenery; resource fields (`type: "field"`, tile and amount); units and buildings of any faction (`type: "unit"`, owner slot, class, tile) |
 | `factions` | Slot, name, `kind` (`player`, `bot`, `scripted`, `neutral`), team, starting matter and `start` (`drop`, `base` or `none`). The player's `drop` start is where the pod lands; each `bot` faction is run by the computer AI, and its `bot.home` tile tells the AI where its base is |

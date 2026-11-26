@@ -23,6 +23,8 @@ export interface LevelBriefing {
   story: string[];
   objectives: string[];
   tips: string[];
+  /** An image file name (png, jpg or webp) in the campaign's `images/` folder, shown on the briefing. */
+  image?: string;
 }
 
 export interface LevelMeta {

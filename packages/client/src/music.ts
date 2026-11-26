@@ -1,9 +1,9 @@
+import { musicCandidates, type MusicContext } from './musicChoice';
 import { playSound, sound } from './sound';
 
-/** What the background music should suit. */
-export type MusicContext = 'menu' | 'idle' | 'combat';
+export type { MusicContext } from './musicChoice';
 
-interface Track {
+export interface Track {
   file: string;
   name: string;
   composer: string;
@@ -61,6 +61,8 @@ export class MusicPlayer {
   private tracks: Track[] = [];
   private context: MusicContext = 'menu';
   private current: Track | undefined;
+  /** A campaign's track (file name), when one is on screen. */
+  private campaignFile: string | undefined;
   /** Every sounding voice; the last is the newest, the others are fading out. */
   private voices: Voice[] = [];
   private readonly saved = loadSaved();
@@ -166,7 +168,8 @@ export class MusicPlayer {
     if (context === this.context) return;
     this.context = context;
     if (!this.tracks.length) return;
-    if (this.current?.tags.includes(context)) return; // it still fits: keep it
+    const own = this.campaignTrack();
+    if (own ? this.current === own : this.current?.tags.includes(context)) return; // it still fits: keep it
     this.playNext();
   }
 
@@ -184,9 +187,29 @@ export class MusicPlayer {
   }
 
   private candidates(): Track[] {
-    // Fall back to idle music if nothing carries the tag (e.g. no combat tracks).
-    const fit = this.tracks.filter((t) => t.tags.includes(this.context));
-    return fit.length ? fit : this.tracks.filter((t) => t.tags.includes('idle'));
+    return musicCandidates(this.tracks, this.context, this.campaignFile);
+  }
+
+  /** The campaign's own track while one is set and the manifest has it. */
+  private campaignTrack(): Track | undefined {
+    return this.campaignFile === undefined ? undefined : this.tracks.find((t) => t.file === this.campaignFile);
+  }
+
+  /**
+   * Plays a campaign's own track (a manifest file name) in place of the usual choice by context, until called with undefined, which
+   * restores the usual choice. An id the manifest does not have changes nothing. Volume, mute and the autoplay rules are unchanged.
+   */
+  setCampaignTrack(file: string | undefined): void {
+    if (file === this.campaignFile) return;
+    const was = this.campaignTrack();
+    this.campaignFile = file;
+    if (!this.tracks.length) return;
+    const now = this.campaignTrack();
+    if (now) {
+      if (this.current !== now) this.playNext(true);
+    } else if (was && this.current === was) {
+      this.playNext();
+    }
   }
 
   /**

@@ -44,7 +44,7 @@ function ordered(doc: LevelDoc): unknown {
     meta: {
       name: doc.meta.name,
       ...(doc.meta.description && { description: doc.meta.description }),
-      briefing: { title: doc.meta.briefing.title, story: doc.meta.briefing.story, objectives: doc.meta.briefing.objectives, tips: doc.meta.briefing.tips },
+      briefing: { title: doc.meta.briefing.title, story: doc.meta.briefing.story, objectives: doc.meta.briefing.objectives, tips: doc.meta.briefing.tips, ...(doc.meta.briefing.image && { image: doc.meta.briefing.image }) },
     },
     terrain: { width: doc.terrain.width, height: doc.terrain.height, rows: doc.terrain.rows },
     features: doc.features.map((f) => ({ kind: f.kind, x: f.x, y: f.y })),

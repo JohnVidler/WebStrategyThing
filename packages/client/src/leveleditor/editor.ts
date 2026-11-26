@@ -1,5 +1,5 @@
 import './editor.css';
-import { parseBriefingScript, serialiseLevel, type LevelDoc, type TerrainLayout } from '@wst/engine';
+import { isImageName, parseBriefingScript, serialiseLevel, type LevelDoc, type TerrainLayout } from '@wst/engine';
 import { ownerColourOverrides, Renderer, type ViewState } from '../renderer';
 import { ClientState } from '../state';
 import { installUiSounds } from '../uiSounds';
@@ -564,6 +564,7 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
       <h3>Briefing</h3>
       <label class="block">Level name<input id="le-b-name" maxlength="60" value="${esc(session.doc.meta.name)}" /></label>
       <label class="block">Briefing title<input id="le-b-title" maxlength="80" value="${esc(briefing.title)}" /></label>
+      <label class="block">Briefing image <small class="muted">a file name in the campaign's images folder (.png, .jpg or .webp); optional</small><input id="le-b-image" maxlength="64" placeholder="gate.jpg" value="${esc(briefing.image ?? '')}" /></label>
       <label class="block">Description (static text on the campaign menu)<input id="le-b-desc" maxlength="300" value="${esc(session.doc.meta.description ?? "")}" /></label>
       <label class="block">Story <small class="muted">typed out before the mission: <code>[wait 2s]</code> <code>[play ui.confirm]</code> <code>[[</code> = literal bracket; blank line = new paragraph; <code>[wait]</code> also starts a new paragraph. Type <code>[</code> for suggestions.</small><textarea id="le-b-story" rows="8">${esc(textOfParagraphs(briefing.story))}</textarea></label>
       <p class="muted" id="le-b-problems"></p>
@@ -574,7 +575,8 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
     const v = (id: string) => page.querySelector<HTMLInputElement | HTMLTextAreaElement>(`#${id}`)!.value;
     const apply = () => {
       preview?.stop();
-      commit(withBriefing(session.doc, v('le-b-name').trim() || 'Untitled level', { title: v('le-b-title').trim(), story: paragraphsOf(v('le-b-story')), objectives: linesOf(v('le-b-objectives')), tips: linesOf(v('le-b-tips')) }, v('le-b-desc').trim()));
+      const image = v('le-b-image').trim();
+      commit(withBriefing(session.doc, v('le-b-name').trim() || 'Untitled level', { title: v('le-b-title').trim(), story: paragraphsOf(v('le-b-story')), objectives: linesOf(v('le-b-objectives')), tips: linesOf(v('le-b-tips')), ...(isImageName(image) && { image }) }, v('le-b-desc').trim()));
     };
     page.querySelectorAll('input, textarea').forEach((e) => e.addEventListener('change', apply));
 
@@ -583,9 +585,14 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
     // scrolls as the text types in; Continue (the in-game "Begin mission" button) just closes it.
     const problems = q('le-b-problems');
     richStoryEditor(q<HTMLTextAreaElement>('le-b-story'), { soundTags: () => sound.tags() });
-    const check = () => (problems.textContent = parseBriefingScript(paragraphsOf(v('le-b-story'))).problems.join(' '));
+    const check = () => {
+      const image = v('le-b-image').trim();
+      const bad = image && !isImageName(image) ? 'The image must be a file name ending in .png, .jpg or .webp, with no folders; it is not saved until it is.' : '';
+      problems.textContent = [parseBriefingScript(paragraphsOf(v('le-b-story'))).problems.join(' '), bad].filter(Boolean).join(' ');
+    };
     check();
     page.querySelector('#le-b-story')!.addEventListener('input', check);
+    page.querySelector('#le-b-image')!.addEventListener('input', check);
     q('le-b-preview').onclick = () => {
       const modal = document.createElement('div');
       modal.className = 'le-modal';

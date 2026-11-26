@@ -6,6 +6,7 @@ import { WebSocketServer, type WebSocket } from 'ws';
 import { Match } from './match';
 import { traffic } from './traffic';
 import { campaignLevel, campaignMap, refreshCampaigns } from './campaign';
+import { sendCampaignImage } from './campaignImages';
 import { devToolsEnabled } from './devTools';
 import { handleDevLevels } from './devLevels';
 import { handleDevPlaytest, playtestLevel, TEST_CAMPAIGN } from './devPlaytest';
@@ -138,6 +139,18 @@ const http = createServer((req, res) => {
         res.end(JSON.stringify(info));
       })
       .catch(() => failed(res));
+    return;
+  }
+  if ((req.method === 'GET' || req.method === 'HEAD') && path.startsWith(`${CAMPAIGNS_PATH}/`)) {
+    // /campaigns/<campaign>/images/<file>: read-only pictures; anything else under /campaigns/ is a 404.
+    let parts: string[] = [];
+    try {
+      parts = decodeURIComponent(path.slice(CAMPAIGNS_PATH.length + 1)).split('/');
+    } catch {
+      // malformed escape: falls through to 404
+    }
+    if (parts.length === 3 && parts[1] === 'images') void sendCampaignImage(req, res, parts[0], parts[2]);
+    else res.writeHead(404).end();
     return;
   }
   if ((req.method === 'GET' || req.method === 'HEAD') && path === SOUND_PATH) {

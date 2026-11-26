@@ -1,6 +1,6 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { CAMPAIGN_ID, climateOf, parseLevel, type Briefing, type CampaignInfo, type CampaignLevelInfo, type LevelDoc, type MapDefinition } from '@wst/engine';
+import { CAMPAIGN_ID, ENDING_CAPS, climateOf, isImageName, isMusicId, parseLevel, type Briefing, type CampaignEnding, type CampaignInfo, type CampaignLevelInfo, type LevelDoc, type MapDefinition } from '@wst/engine';
 
 /** Where the campaign folders live (see campaigns/README.md for the file formats). */
 export const CAMPAIGNS_DIR = resolve(process.env.CAMPAIGNS_DIR ?? resolve(import.meta.dirname, '../../../campaigns'));
@@ -38,14 +38,38 @@ const clamp = (v: unknown, lo: number, hi: number, fallback: number): number =>
   typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : fallback;
 
 /** What a campaign.json means, as the loader reads it: trimmed text, blank story lines dropped, order clamped (default 100). The editor's dev endpoints use the same reading. Map ids are trimmed but not checked here. */
-export function normaliseCampaignJson(json: Record<string, unknown>, id: string): { name: string; order: number; summary: string; story: string[]; maps: string[] } {
+export function normaliseCampaignJson(
+  json: Record<string, unknown>,
+  id: string,
+): { name: string; order: number; summary: string; story: string[]; maps: string[]; music?: string; image?: string; ending?: CampaignEnding } {
+  const music = text(json.music);
+  const image = text(json.image);
+  const ending = normaliseEnding(json.ending);
+  if (music && !isMusicId(music)) warn(`${id}: music "${String(music).slice(0, 40)}" is not a track file name; ignoring it.`);
+  if (image && !isImageName(image)) warn(`${id}: image "${String(image).slice(0, 40)}" must be a file name ending in .png, .jpg or .webp; ignoring it.`);
   return {
     name: text(json.name) || id,
     order: clamp(json.order, -1e6, 1e6, 100),
     summary: text(json.summary),
     story: lines(json.story),
     maps: Array.isArray(json.maps) ? json.maps.map(text) : [],
+    ...(isMusicId(music) && { music }),
+    ...(isImageName(image) && { image }),
+    ...(ending && { ending }),
   };
+}
+
+/** The ending block: a title (<= 80), up to 12 paragraphs of up to 1000 characters and an optional image; undefined when there is nothing to show. */
+function normaliseEnding(v: unknown): CampaignEnding | undefined {
+  const e = record(v);
+  if (!e) return undefined;
+  const title = text(e.title).slice(0, ENDING_CAPS.title);
+  const story = lines(e.story)
+    .slice(0, ENDING_CAPS.paragraphs)
+    .map((s) => s.slice(0, ENDING_CAPS.paragraph));
+  const image = text(e.image);
+  if (!title && !story.length) return undefined;
+  return { title, story, ...(isImageName(image) && { image }) };
 }
 
 async function readJson(path: string): Promise<Record<string, unknown> | undefined> {
@@ -94,8 +118,8 @@ export function readLevel(campaign: string, id: string, json: Record<string, unk
   const doc = parsed.doc;
   if (!doc.meta.briefing.story.length) warn(`${where}: briefing.story is empty.`);
   if (doc.victory.type !== 'eliminate' && doc.victory.type !== 'script') warn(`${where}: victory type "${doc.victory.type}" is not supported yet; using "eliminate".`);
-  const { title, story, objectives, tips } = doc.meta.briefing;
-  const briefing: Briefing = { title, story, objectives, tips };
+  const { title, story, objectives, tips, image } = doc.meta.briefing;
+  const briefing: Briefing = { title, story, objectives, tips, ...(image && { image }) };
   const map = mapOf(campaign, id, doc);
   const playerSlot = doc.factions.find((f) => f.kind === 'player')?.slot;
   const missionClasses = doc.classes.filter((c) => playerSlot !== undefined && c.owners.includes(playerSlot)).map((c) => c.name);
@@ -152,7 +176,7 @@ export async function loadCampaigns(dir = CAMPAIGNS_DIR): Promise<LoadedCampaign
     }
     found.push({
       order: meta.order,
-      info: { id, name: meta.name, summary: meta.summary, story: meta.story, levels: list },
+      info: { id, name: meta.name, summary: meta.summary, story: meta.story, ...(meta.music && { music: meta.music }), ...(meta.image && { image: meta.image }), ...(meta.ending && { ending: meta.ending }), levels: list },
     });
   }
   found.sort((a, b) => a.order - b.order || a.info.name.localeCompare(b.info.name));

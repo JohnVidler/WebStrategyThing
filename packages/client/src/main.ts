@@ -68,6 +68,8 @@ async function main(): Promise<void> {
   // Background music follows the game: menu tracks in the lobby, idle or combat tracks in a match.
   const music = new MusicPlayer(apiBase, !!room && !!getSavedPlayerName());
   const musicLoaded = music.load();
+  // A campaign level plays its campaign's own track, when it names one the music manifest has.
+  if (mode === 'campaign') void fetchCampaigns(apiBase).then((all) => music.setCampaignTrack(all?.find((c) => c.id === campaignId)?.music));
   // Sound effects: the manifest loads in the background, and every button on the page gets its click sound.
   installUiSounds();
   const soundLoaded = sound.load(apiBase);
@@ -211,7 +213,7 @@ async function main(): Promise<void> {
     const campaign = (await fetchCampaigns(apiBase))?.find((c) => c.id === campaignId);
     const next = campaign?.levels[levelIndex + 1];
     if (next) ui.setCampaign({ retry: retryLevel, next: { label: `Next mission: ${next.name}`, go: () => (location.href = briefingUrl(campaignId, levelIndex + 1)) } });
-    else ui.setCampaign({ retry: retryLevel, next: { label: 'Campaign complete: back to campaigns', go: () => (location.href = location.pathname + '?campaign=' + encodeURIComponent(campaignId) + '&level=-1') } });
+    else ui.setCampaign({ retry: retryLevel, next: { label: 'Campaign complete: continue', go: () => (location.href = location.pathname + '?campaign=' + encodeURIComponent(campaignId) + '&level=-1&ending=1') } });
   };
   let resignFallback: number | undefined;
   /** Goes back to the menu: the server frees the seat first, with a fallback if it never answers. */

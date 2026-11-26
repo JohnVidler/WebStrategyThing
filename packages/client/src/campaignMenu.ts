@@ -5,6 +5,8 @@ import { playBriefing, type BriefingPlayback } from './briefingPlayer';
 import { bringFromLibrary, campaignDeck, libraryNow, missionRefusal, resetCampaign } from './campaignDesigns';
 import { openLibraryPicker, pickerRows } from './designer/libraryPicker';
 import { dialog } from './designs';
+import { hideBrokenImages, imageHtml, endingView, mayShowEnding } from './campaignEnding';
+import { musicPlayer } from './music';
 import { createRoom, roomUrl } from './roomApi';
 import { revealScreen, swapContent } from './transition';
 
@@ -46,17 +48,20 @@ export async function fetchCampaigns(apiBase: string): Promise<CampaignInfo[] | 
  * Draws the campaign list, or goes straight to a level's briefing when `target` is given (the
  * "Continue" after a won mission). The caller has already swapped the page in; later steps animate themselves.
  */
-export async function showCampaigns(host: CampaignHost, target?: { campaign: string; level: number }): Promise<void> {
+export async function showCampaigns(host: CampaignHost, target?: { campaign: string; level: number; ending?: boolean }): Promise<void> {
   const { view } = host;
+  // A campaign's own music plays on its screens; the usual choice returns on the list and the main menu.
+  const campaignMusic = (c: CampaignInfo | undefined) => musicPlayer()?.setCampaignTrack(c?.music);
+  const leave = () => (campaignMusic(undefined), host.back());
   view.innerHTML = `<div class="section-head"><button id="lobby-back" data-sound="menu.back">← Main menu</button><h2>Campaigns</h2></div><div class="muted">Loading…</div>`;
-  view.querySelector<HTMLButtonElement>('#lobby-back')!.onclick = host.back;
+  view.querySelector<HTMLButtonElement>('#lobby-back')!.onclick = leave;
   const campaigns = await fetchCampaigns(host.apiBase);
 
   // The first screen replaces the "Loading…" placeholder in place (a second slide would look like a glitch);
   // later screens slide as usual.
   let first = true;
   const screen = (html: string, dir: 1 | -1, wire: () => void) => {
-    const draw = () => ((view.innerHTML = html), wire());
+    const draw = () => ((view.innerHTML = html), wire(), hideBrokenImages(view));
     if (first) draw();
     else void swapContent(view, draw, dir);
     first = false;
@@ -71,13 +76,15 @@ export async function showCampaigns(host: CampaignHost, target?: { campaign: str
   };
   const list = (dir: 1 | -1) => {
     if (!campaigns?.length) {
+      campaignMusic(undefined);
       screen(`${head('← Main menu', 'Campaigns')}<section class="campaign-panel"><p class="muted">${campaigns ? 'No campaigns are installed on this server.' : 'Can’t reach the server.'}</p>${editorButton}</section>`, dir, () => {
-        view.querySelector<HTMLButtonElement>('#camp-back')!.onclick = host.back;
+        view.querySelector<HTMLButtonElement>('#camp-back')!.onclick = leave;
         openEditor();
       });
       return;
     }
     const wasFirst = first;
+    campaignMusic(undefined);
     const cards = campaigns
       .map((c, i) => {
         const done = Math.min(completedLevels(c.id), c.levels.length);
@@ -86,7 +93,7 @@ export async function showCampaigns(host: CampaignHost, target?: { campaign: str
       })
       .join('');
     screen(`${head('← Main menu', 'Campaigns')}<section class="campaign-panel"><nav class="menu-buttons campaign-list" aria-label="Campaigns">${cards}${editorButton}</nav></section>`, dir, () => {
-      view.querySelector<HTMLButtonElement>('#camp-back')!.onclick = host.back;
+      view.querySelector<HTMLButtonElement>('#camp-back')!.onclick = leave;
       openEditor();
       view.querySelectorAll<HTMLButtonElement>('.campaign-list button[data-i]').forEach((b) => (b.onclick = () => overview(campaigns[Number(b.dataset.i)], 1)));
       if (wasFirst) revealScreen(view);
@@ -97,7 +104,8 @@ export async function showCampaigns(host: CampaignHost, target?: { campaign: str
     const done = completedLevels(c.id);
     const open = unlockedLevels(c.id, c.levels.length);
     const next = Math.min(done, c.levels.length - 1);
-    const finished = done >= c.levels.length;
+    const finished = mayShowEnding(c, done);
+    campaignMusic(c);
     const rows = c.levels
       .map((l, i) => {
         const state = i < done ? 'Completed' : i < open ? 'Ready' : 'Locked';
@@ -109,14 +117,19 @@ export async function showCampaigns(host: CampaignHost, target?: { campaign: str
     screen(
       `${head('← Campaigns', c.name)}
        <section class="campaign-panel">
+       ${imageHtml(host.apiBase, c.id, c.image, c.name)}
+       ${finished ? '<p class="camp-progress">Completed</p>' : ''}
        <div class="campaign-story">${paragraphs(c.story)}</div>
        <button id="camp-continue" class="primary" data-sound="ui.confirm">${finished ? 'Replay from the last level' : done ? `Continue: ${esc(c.levels[next].name)}` : 'Start campaign'}</button>
+       ${finished ? '<button id="camp-ending" data-sound="menu.click">Watch the ending</button>' : ''}
        <h3>Levels</h3><ol class="campaign-levels">${rows}</ol>
        <button id="camp-reset" data-sound="menu.click" title="Start this campaign again">Reset progress…</button></section>`,
       dir,
       () => {
         view.querySelector<HTMLButtonElement>('#camp-back')!.onclick = () => list(-1);
         view.querySelector<HTMLButtonElement>('#camp-continue')!.onclick = () => briefing(c, next, 1);
+        const watch = view.querySelector<HTMLButtonElement>('#camp-ending');
+        if (watch) watch.onclick = () => ending(c, 1);
         view.querySelector<HTMLButtonElement>('#camp-reset')!.onclick = async () => {
           const { value, form } = await dialog(
             'Reset campaign progress?',
@@ -136,11 +149,13 @@ export async function showCampaigns(host: CampaignHost, target?: { campaign: str
   const briefing = (c: CampaignInfo, index: number, dir: 1 | -1) => {
     const level = c.levels[index];
     const b = level.briefing;
+    campaignMusic(c);
     const section = (title: string, items: readonly string[]) => (items.length ? `<h3>${title}</h3><ul>${items.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : '');
     screen(
       `${head(`← ${c.name}`, b.title)}
        <section class="campaign-panel"><div class="briefing">
          <p class="muted">${esc(c.name)} · Level ${index + 1} of ${c.levels.length} · ${esc(level.name)} · ${level.width} × ${level.height}</p>
+         ${imageHtml(host.apiBase, c.id, b.image, b.title)}
          <div class="campaign-story briefing-text" id="camp-story" title="Click to skip the typing"></div>
          <div id="camp-after" hidden>${section('Objectives', b.objectives)}${section('Tips', b.tips)}</div>
          <div class="briefing-designs">
@@ -185,8 +200,37 @@ export async function showCampaigns(host: CampaignHost, target?: { campaign: str
     );
   };
 
+  /** "Campaign complete": the ending, typed out like a briefing (all at once with Reduce motion). Only reachable once every level is done. */
+  const ending = (c: CampaignInfo, dir: 1 | -1) => {
+    if (!mayShowEnding(c, completedLevels(c.id))) return overview(c, dir);
+    const v = endingView(c);
+    campaignMusic(c);
+    screen(
+      `${head(`← ${c.name}`, v.title)}
+       <section class="campaign-panel"><div class="briefing campaign-ending">
+         <p class="muted">${esc(c.name)} · ${esc(v.summary)}</p>
+         ${imageHtml(host.apiBase, c.id, v.image, v.title)}
+         <div class="campaign-story briefing-text" id="camp-end-story" title="Click to skip the typing"></div>
+         <button id="camp-end-back" class="primary" data-sound="ui.confirm">Back to campaigns</button>
+         <button id="camp-end-replay" data-sound="menu.click">Replay the last level</button>
+       </div></section>`,
+      dir,
+      () => {
+        const story = view.querySelector<HTMLElement>('#camp-end-story')!;
+        let playing: BriefingPlayback | undefined;
+        view.querySelector<HTMLButtonElement>('#camp-back')!.onclick = () => (playing?.stop(), overview(c, -1));
+        view.querySelector<HTMLButtonElement>('#camp-end-back')!.onclick = () => (playing?.stop(), list(-1));
+        view.querySelector<HTMLButtonElement>('#camp-end-replay')!.onclick = () => (playing?.stop(), briefing(c, c.levels.length - 1, 1));
+        story.onclick = () => playing?.skip();
+        playing = playBriefing(story, v.story);
+      },
+    );
+  };
+
   const wanted = target && campaigns?.find((c) => c.id === target.campaign);
-  if (wanted && target.level >= 0 && target.level < wanted.levels.length && target.level < unlockedLevels(wanted.id, wanted.levels.length)) {
+  if (wanted && target.ending) {
+    ending(wanted, 1);
+  } else if (wanted && target.level >= 0 && target.level < wanted.levels.length && target.level < unlockedLevels(wanted.id, wanted.levels.length)) {
     briefing(wanted, target.level, 1);
   } else if (wanted) {
     overview(wanted, 1);

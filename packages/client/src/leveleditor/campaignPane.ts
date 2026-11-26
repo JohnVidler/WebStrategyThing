@@ -1,5 +1,6 @@
-import type { LevelDoc } from '@wst/engine';
+import { plainBriefing, type LevelDoc } from '@wst/engine';
 import { playBriefing, type BriefingPlayback } from '../briefingPlayer';
+import { hideBrokenImages } from '../campaignEnding';
 import { reduceMotion } from '../settings';
 import { SaveConflict, levelIdFromName, type DevCampaignFile, type DevServerStore } from './devStore';
 import {
@@ -274,6 +275,12 @@ export function openCampaignPane(root: HTMLElement, store: DevServerStore, host:
   // --- preview -----------------------------------------------------------------------------
   const section = (title: string, items: readonly string[]): string => (items.length ? `<h3>${title}</h3><ul>${items.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : '');
 
+  /** A picture from the campaign's images folder as the menu shows it; nothing for a missing or invalid name. */
+  const pic = (name: unknown, alt: string): string => {
+    const url = cur && typeof name === 'string' ? store.imageUrl(cur.id, name.trim()) : undefined;
+    return url ? `<img class="camp-image" src="${esc(url)}" alt="${esc(alt)}" loading="lazy" decoding="async" />` : '';
+  };
+
   async function drawPreview(): Promise<void> {
     playing?.stop();
     playing = undefined;
@@ -295,7 +302,12 @@ export function openCampaignPane(root: HTMLElement, store: DevServerStore, host:
       showing = -1;
       const story = (fields.story as string[]).map((s) => s.trim()).filter(Boolean);
       const rows = maps.map((id, i) => `<li><button type="button" tabindex="-1" disabled><span class="camp-num">${i + 1}</span><b>${esc(info.get(id)?.name ?? id)}</b><small>${i === 0 ? 'Ready' : 'Locked'}</small></button></li>`).join('');
-      preview.innerHTML = `${head}<div class="campaign-panel le-cp-sample"><h2>${esc(name)}</h2><div class="campaign-story">${story.map((s) => `<p>${esc(s)}</p>`).join('') || '<p class="muted">(no story yet)</p>'}</div><button type="button" class="primary" tabindex="-1" disabled>Start campaign</button><h3>Levels</h3><ol class="campaign-levels">${rows}</ol></div>`;
+      const endStory = plainBriefing((fields['ending.story'] as string[]).map((s) => s.trim()).filter(Boolean));
+      const endTitle = String(fields['ending.title'] ?? '').trim() || 'Campaign complete';
+      const music = String(fields.music ?? '').trim();
+      const ending = `<h3>Ending</h3><div class="campaign-ending"><h4>${esc(endTitle)}</h4>${pic(fields['ending.image'], endTitle)}<div class="campaign-story">${endStory.map((s) => `<p>${esc(s)}</p>`).join('') || '<p class="muted">(no ending story: players see a short default)</p>'}</div></div>`;
+      preview.innerHTML = `${head}<div class="campaign-panel le-cp-sample"><h2>${esc(name)}</h2>${pic(fields.image, name)}${music ? `<p class="muted">Music: ${esc(music)}</p>` : ''}<div class="campaign-story">${story.map((s) => `<p>${esc(s)}</p>`).join('') || '<p class="muted">(no story yet)</p>'}</div><button type="button" class="primary" tabindex="-1" disabled>Start campaign</button><h3>Levels</h3><ol class="campaign-levels">${rows}</ol>${ending}</div>`;
+      hideBrokenImages(preview);
       return wirePick();
     }
     const id = maps[showing];
@@ -319,11 +331,13 @@ export function openCampaignPane(root: HTMLElement, store: DevServerStore, host:
     const b = doc.meta.briefing;
     preview.innerHTML = `${head}<div class="campaign-panel le-cp-sample"><div class="briefing">
       <h2>${esc(b.title || doc.meta.name)}</h2>
+      ${pic(b.image, b.title || doc.meta.name)}
       <p class="muted">${esc(name)} · Level ${showing + 1} of ${maps.length} · ${esc(doc.meta.name)} · ${doc.terrain.width} × ${doc.terrain.height}</p>
       <div class="campaign-story briefing-text" data-story></div>
       <div>${section('Objectives', b.objectives)}${section('Tips', b.tips)}</div>
       <div class="le-row"><button type="button" data-play>Play the typing</button><small class="muted">${reduceMotion() ? 'Reduce motion is on: shown at once.' : 'Plays as in the game, without sounds.'}</small></div></div></div>`;
     wirePick();
+    hideBrokenImages(preview);
     const storyEl = preview.querySelector<HTMLElement>('[data-story]')!;
     playBriefing(storyEl, b.story, { instant: true, sounds: false });
     preview.querySelector<HTMLButtonElement>('[data-play]')!.onclick = () => {

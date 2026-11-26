@@ -20,9 +20,29 @@ const base = { name: 'Alpha', order: 3, summary: 'First', story: ['One', 'Two'],
 
 describe('campaign.json in the form', () => {
   it('fills what is missing and keeps what it does not know', () => {
-    const f = withDefaults({ music: { track: 'x' }, name: 7 });
-    expect(f).toMatchObject({ name: '', order: 100, summary: '', story: [], maps: [], music: { track: 'x' } });
-    expect(withDefaults(base)).toEqual(base);
+    const f = withDefaults({ palette: { track: 'x' }, name: 7 });
+    expect(f).toMatchObject({ name: '', order: 100, summary: '', story: [], maps: [], palette: { track: 'x' } });
+    expect(withDefaults(base)).toMatchObject(base);
+  });
+
+  it('holds music, image and the ending, the ending as flat form fields that save as one object', () => {
+    const f = withDefaults({ ...base, music: 'calm.mp3', image: 'b.jpg', ending: { title: 'Done', story: ['A', 'B'], image: 'e.png' } });
+    expect(f).toMatchObject({ music: 'calm.mp3', image: 'b.jpg', 'ending.title': 'Done', 'ending.story': ['A', 'B'], 'ending.image': 'e.png' });
+    expect(f.ending).toBeUndefined();
+    expect(toSave(f)).toEqual({ ...base, music: 'calm.mp3', image: 'b.jpg', ending: { title: 'Done', story: ['A', 'B'], image: 'e.png' } });
+    // Emptied fields leave the file.
+    expect(toSave(withDefaults(base))).toEqual(base);
+    expect(toSave({ ...f, music: '', 'ending.title': '', 'ending.story': [' '], 'ending.image': '' })).toEqual({ ...base, image: 'b.jpg' });
+    expect(isDirty(f, withDefaults({ ...base, music: 'calm.mp3', image: 'b.jpg', ending: { title: 'Done', story: ['A', 'B'], image: 'e.png' } }))).toBe(false);
+    expect(isDirty({ ...f, 'ending.title': 'Other' }, f)).toBe(true);
+  });
+
+  it('refuses a bad image name, music id and long ending text', () => {
+    const f = withDefaults(base);
+    const p = campaignProblems({ ...f, image: '../x.png', music: 'a/b.mp3', 'ending.image': 'x.gif', 'ending.story': Array.from({ length: 13 }, () => 'p') }, ['a', 'b']);
+    expect(Object.keys(p).sort()).toEqual(['ending.image', 'ending.story', 'image', 'music']);
+    expect(campaignProblems({ ...f, image: 'ok_1.PNG', music: 'Track 1.ogg', 'ending.story': ['y'.repeat(1001)] }, ['a', 'b'])['ending.story']).toContain('1000');
+    expect(campaignProblems({ ...f, image: 'ok_1.PNG', music: 'Track 1.ogg' }, ['a', 'b'])).toEqual({});
   });
 
   it('saves known fields cleaned and every other field untouched', () => {
@@ -31,9 +51,9 @@ describe('campaign.json in the form', () => {
   });
 
   it('has a table row for each form field, so a new field is one row', () => {
-    expect(CAMPAIGN_FIELDS.map((f) => f.key)).toEqual(['name', 'order', 'summary', 'story']);
-    const extra = { ...base, music: 'calm' };
-    expect(Object.keys(toSave(withDefaults(extra)))).toContain('music');
+    expect(CAMPAIGN_FIELDS.map((f) => f.key)).toEqual(['name', 'order', 'summary', 'story', 'music', 'image', 'ending.title', 'ending.story', 'ending.image']);
+    const extra = { ...base, palette: 'calm' };
+    expect(Object.keys(toSave(withDefaults(extra)))).toContain('palette');
   });
 
   it('is dirty only when something that is saved changed', () => {
@@ -41,7 +61,7 @@ describe('campaign.json in the form', () => {
     expect(isDirty({ ...base, story: ['One', 'Two', ''] }, base)).toBe(false);
     expect(isDirty({ ...base, name: 'Alpha ' }, base)).toBe(false);
     expect(isDirty({ ...base, maps: ['b', 'a'] }, base)).toBe(true);
-    expect(isDirty({ ...base, music: 'x' }, base)).toBe(true);
+    expect(isDirty({ ...base, palette: 'x' }, base)).toBe(true);
   });
 });
 

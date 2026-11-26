@@ -30,7 +30,7 @@ The code lives in `packages/engine/src/level/`:
 | `format` | `"wst-level"` | required | Must be exactly this |
 | `version` | `2` | required | Newer versions are refused |
 | `seed` | integer 0 to 2147483647 | `24301` (`0x5eed`) | Seeds the weather and the simulation's random stream. Not used to build the level |
-| `meta` | object | | `name` (up to 60 characters, default `Untitled level`); `description` (up to 300, optional: static text on the campaign menu); `briefing`: `title` (up to 80, default the name), `story[]` (the briefing script: typed out before the mission; inline `[wait 2s]`, `[wait 400ms]`, `[play sound.tag]`, `[[` for a literal bracket; tags are never shown; see `engine/src/level/briefingScript.ts`), `objectives[]`, `tips[]` (each up to 40 lines of up to 1000 characters) |
+| `meta` | object | | `name` (up to 60 characters, default `Untitled level`); `description` (up to 300, optional: static text on the campaign menu); `briefing`: `title` (up to 80, default the name), `story[]` (the briefing script: typed out before the mission; inline `[wait 2s]`, `[wait 400ms]`, `[play sound.tag]`, `[[` for a literal bracket; tags are never shown; see `engine/src/level/briefingScript.ts`), `objectives[]`, `tips[]` (each up to 40 lines of up to 1000 characters), `image` (optional, added without a version change: an image file name, letters, digits, `_` and `-` then `.png`, `.jpg`, `.jpeg` or `.webp`, up to 64 characters, in the campaign's `images/` folder; a bad value is dropped with a warning; written after `tips`, and left out when absent so existing files are unchanged) |
 | `terrain` | object | required | `width`, `height`, `rows` (below) |
 | `features` | array | `[]` | up to 2048 |
 | `factions` | array | required | up to 9 (slots 0 to 8); exactly one `player` |
@@ -203,7 +203,7 @@ The v1 map file (`campaigns/<id>/maps/<map>.json`, see `campaigns/README.md`) de
 | v1 | v2 |
 |---|---|
 | `name` | `meta.name` |
-| `briefing.title`, `story`, `objectives`, `tips` | `meta.briefing` (same fields) |
+| `briefing.title`, `story`, `objectives`, `tips`, `image` | `meta.briefing` (same fields) |
 | `map.terrain` (digits) | `terrain.rows` (same alphabet; liquids add `a` to `i`) |
 | `map.layout`, `width`, `height`, `density`, `outposts`, `seed` | generated terrain written as `terrain.rows`; `seed` kept as `seed` |
 | the four forced-open start areas | open ground in the rows |

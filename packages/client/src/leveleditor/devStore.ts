@@ -1,4 +1,5 @@
 import { CAMPAIGN_ID, serialiseLevel, type LevelDoc } from '@wst/engine';
+import { campaignImageUrl } from '../campaignEnding';
 import { readLevelText, type LevelRef, type LevelStore, type OpenedLevel } from './store';
 
 /**
@@ -83,6 +84,11 @@ export class DevServerStore implements LevelStore {
     private readonly apiBase: string,
     private readonly fetcher: Fetch = (input, init) => fetch(input, init),
   ) {}
+
+  /** The address of a picture in a campaign's images folder, for the previews (undefined for a name that is not a plain image file name). */
+  imageUrl(campaign: string, name: string | undefined): string | undefined {
+    return campaignImageUrl(this.apiBase, campaign, name);
+  }
 
   /** Makes the next save of `id` check against `hash` (a restored draft keeps the hash of the file it began from, so a newer file is reported, not overwritten). */
   rebase(id: string, hash: string): void {
