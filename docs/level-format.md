@@ -38,7 +38,8 @@ The code lives in `packages/engine/src/level/`:
 | `regions` / `markers` / `paths` | arrays | `[]` | up to 128 / 256 / 64 |
 | `classes` | array | `[]` | up to 64 |
 | `limits` | object | absent: no limit | The player's part limits |
-| `climate` | object | absent: natural sky | Weather limits |
+| `unitCap` | number | absent: the game's limit | Most units the player may own (see "unitCap") |
+| `climate` | object | absent: natural sky | Weather limits, time of day, light range, opening sky |
 | `fog` | boolean | `true` | Fog of war (and building only within sight) |
 | `victory` | condition | `{ "type": "eliminate" }` | |
 | `defeat` | condition | `{ "type": "eliminate" }` | |
@@ -94,15 +95,41 @@ Designs that belong to the level: `{ name, parts[], program, owners[], playerMay
 - `program`: the stored flow program as in a design file (up to 32000 characters; empty for none). A program that does not compile is dropped at build and reported.
 - `owners`: faction slots that have this class (it is defined once for each).
 - `playerMay`, `required`: only meaningful when the player is an owner; otherwise stored as `false`. `playerMay`: the player may produce it; `required`: it is always available in this level.
-- `lock`: `none`, `design`, `script` or `both`: what the player may not change. These four fields are data for later packages (design stores, limits, locks); building does not act on them.
+- `lock`: `none`, `design`, `script` or `both`: what the player may not change.
+
+Every class is defined with `origin: level` (a flag on the class and in the class list the client gets, with `lock`, `required` and `playerMay`), and what that means is enforced by the server whatever the client sends:
+
+- It is never part of the player's saved designs: the client leaves it out of the design file, loading a saved set never matches, replaces or retires it (a saved class with the same name is listed as not available in this mission), and a campaign match does not autosave designs at all (until the design stores of M3c).
+- `lock` `script` or `both`: `setProgram` for the class is refused (the program is still sent to the player, who may read it). `design` or `both`: the class cannot be retired and the player cannot define a class of the same name (parts are fixed per class, so editing means replacing). `required` also forbids retiring and replacing it.
+- `playerMay: false`: producing or placing the class is refused for the player (the mission and computer factions still can).
+- A class owned by an enemy, neutral or scripted faction is announced to everyone by shape only; its program is never sent to the player.
+- A level class is exempt from `limits`, so a story unit may use parts the player may not.
 
 ### limits
 
-`{ "chassis"?: [part ids], "modules"?: [part ids], "starters"?: [starter class names] }`: what the player may use. The whole section absent means no limit; a list left out means no limit on that. Unknown ids are dropped with a warning. Parsed and kept; not enforced yet.
+`{ "chassis"?: [part ids], "modules"?: [part ids], "starters"?: [starter class names] }`: what the player may use. The whole section absent means no limit; a list left out means no limit on that. Unknown ids are dropped with a warning. Enforced for the player (the owner of the `player` faction) from the moment the player's starter classes exist:
+
+- `BlueprintRegistry.define` refuses a design with a chassis not in `chassis` or any other part not in `modules` ("... is not available in this mission"); a list left out means no limit on that kind. Every route goes through it (the Designer, a restored session, an upload). Built-in content (starter classes) and level classes are exempt; other factions are never limited.
+- `starters` lists the starter classes (and the Wasp drone) the player begins with. The others are still defined (a drop or base start needs the whole set) but are retired, and cannot be brought back. Absent: all starters.
+- Bringing back a retired class whose parts are forbidden is refused.
+- The welcome carries `partLimits` (`chassis`, `modules`) so the Designer offers only allowed parts; a saved class that uses a forbidden part is listed as "not available in this mission" when designs are loaded, not as an error.
 
 ### climate
 
 As in v1 (`campaigns/README.md`): `skies[]` (`dry`, `clear`, `rain`, `storm`, `heat`, `heatwave`, `dust`, `mist`), `spellSeconds` (10 to 1800), `windMin` / `windMax` / `solarMin` / `solarMax` (0 to 100; a reversed pair is swapped). Any part may be left out.
+
+Time of day, light and the opening sky (all optional; the client works them out from the seed and the tick, so they travel with the welcome data and use no random numbers):
+
+| Field | Range | Meaning |
+|---|---|---|
+| `dayStart` | whole seconds 0 to 119 | Where in the 120 s day cycle the level opens (0 sunrise, 42 midday, 84 to 119 night). Default 0 |
+| `dayFixed` | boolean | `true` stops the cycle at `dayStart` (a level held at night or dusk). Default `false` |
+| `lightMin` / `lightMax` | 0 to 100 | The light at full dark and at full sun, for what units see by and the look of the map (a reversed pair is swapped). Default 0 and 100. Solar panels still follow the sun itself, limited by `solarMin` / `solarMax` |
+| `startSky` | a sky name as in `skies` | The weather of the first spell (the first `spellSeconds`, from the first tick); the normal spells follow |
+
+### unitCap
+
+Top level, optional whole number 1 up to the game's own limit (256): the most units the player may own (buildings and drones do not count). A value at or above the limit is dropped. Production past it is refused with "Unit cap (n) reached".
 
 ### victory and defeat
 
@@ -136,11 +163,15 @@ Plain JSON, at most about 262144 characters of JSON and 32 levels deep (anything
 
 **Events** (`on(Name, { settings }, (params) => { ... })`): `Start`; `Every { ticks }`; `Timer { ids }` (from `after`); `Entered` and `Left { region, faction }` (params `unit`, `faction`; membership is checked every 5 ticks, only for regions a trigger names, at most 16; units already inside at the start do not count); `Destroyed { unit, class, faction }` (params `unit`, `faction`); `Built { class, faction }` (a construction site finished; param `faction`); `Held { faction, what, atLeast, class }` (matter in silos or unit count reaches the threshold; checked every second; fires again only after it dropped below). Settings left out mean "any".
 
-**Calls** (all whole numbers; each has a cycle cost, and a trigger run may use at most 4096 cycles): `spawn(class, faction, marker, count)` (count up to 16), `remove(object)`, `give(faction, matter)`, `field(marker, amount)`, `weather(sky, intensity)`; `order(object, type, marker)` (the owner's own order path), `setOwner`, `setHp`, `setEnergy`, `hold(object, on)`; `immune(faction | ALL, on)`, `immuneNow(faction)`; queries `count(faction, class, region)`, `alive`, `inRegion`, `pool(faction)`, `time()`; `objective(O_X, state)`, `win()`, `lose()`, `enable(T_X)`, `disable(T_X)`, `after(ticks, id)`; and the blocking `wait(ticks)`, which pauses that trigger and carries on at the next statement. A call that returns a value is bound with `const x = spawn(...)`.
+**Calls** (all whole numbers; each has a cycle cost, and a trigger run may use at most 4096 cycles): `spawn(class, faction, marker, count)` (count up to 16; returns a list of the new units), `remove(object)`, `give(faction, matter)`, `field(marker, amount)`, `weather(sky, intensity)`; `order(object, type, marker)` (the owner's own order path), `setOwner`, `setHp`, `setEnergy`, `hold(object, on)` (every call that takes an object also takes a list and acts on each live member, returning how many it reached); `immune(faction | ALL, on)`, `immuneNow(faction)`; queries `count(faction, class, region)`, `alive`, `inRegion` (for a list: how many members), `pool(faction)`, `time()`; lists: `find(faction, class, region)` (a list of the matching units, up to 64), `newList()`, `listAdd(list, other)`, `listCount(list)`, `listAt(list, i)` (the unit at a position, as an object number), `listFree(list)` (a list is a whole number, at most 64 at a time, 64 members each; lists whose members have all died are reclaimed when the pool is full), and the unchanged `objective(O_X, state)`, `win()`, `lose()`, `enable(T_X)`, `disable(T_X)`, `after(ticks, id)`; and the blocking `wait(ticks)`, which pauses that trigger and carries on at the next statement. A call that returns a value is bound with `const x = spawn(...)`.
+
+**Text** (mission scripts only): text in quotes is a value here, so it can be joined (`'T_BOSS_' + n`), kept in a variable across statements and waits, and passed to calls that take text. Joined text is cut at 40 characters, and a script keeps at most 128 pieces of joined text alive at once (the oldest is dropped first, and its old value then reads as empty text). `lookup(name)` returns the number a level name stands for, written as its constant (`T_BOSS`, `R_NORTH_GATE`, `MK_GATE`, `U_CHIEF`, `F_FOES`, `C_GRUNT`, `S_INTRO`, `O_CLEAR`, or a built-in such as `RAIN`) in any case; the prefix picks one small table, so the lookup costs the same on a big level. A name that does not exist gives `NOT_FOUND` (-2, never `ANY`, so a bad name cannot act on everything). `strEq(a, b)` compares text (`==` on text is refused) and `strLen(text)` counts characters, `substr(text, start, length)` cuts a piece (0 is the first character; the length may be left out to run to the end; out-of-range values are trimmed) and `indexOf(text, part)` gives where a part first appears, or -1. Example: `enable(lookup('T_WAVE_' + n));`.
 
 **Immunity** (`immune`, `Simulation.immune`): while on for a faction, `Simulation.damage` returns at once for anything it owns, so nothing loses hit points or modules to a hit (shots, missiles, shells, fire, lava and the void all arrive through that one call; nothing else lowers hit points). It does not cover things that remove a unit without a hit: demolishing, `remove()`, the dev commands and `setHp`. `ALL` means every faction of the level. Nothing switches it on or off but the script (and the dev tool).
 
 **Ending the level.** `win()` and `lose()` end the match whatever the `victory` preset says (the human wins, or the opposition does). With `victory: script` the level ends only that way; with another preset the usual rule also applies.
+
+**Scenes and cues.** A scene is a stretch of the script the player watches: `cutscene()` starts one that holds the world (`PAUSING`, the default), `cutscene(RUNNING)` one that lets it run, `endCutscene()` ends either (a scene also ends when the trigger that started it finishes, and is skipped if it runs over 3000 scene ticks). The director keeps its own **scene clock**, one count per server tick whether or not the world steps; `wait`, `say`, `camera`, `follow` and `fade` are blocking calls that wait on it, while `Every`, `Timer` and `time()` count world ticks and do not fire while a scene holds the world. `say(S_KEY)` shows the string's speaker and text and waits `clamp(30 + 0.8 * characters, 40, 450)` ticks; `camera(marker, ticks, zoom)` and `follow(object, ticks, zoom)` move the view (`zoom` is how many tiles span the shorter screen side, 0 keeps the zoom; only inside a scene); `fade(level, ticks)` goes to `level` percent black; `ping(marker)`, `highlight(region, ticks)` and `arrow(object, ticks)` mark the map and do not wait. At most 8 cues are sent per step; a blocking call whose cue is dropped returns at once, as every blocking call of a scene does while it is **skipped** (the player's Skip, or the dev tool): then the scene's cues are not sent but its world calls still run, so the world ends up as if it had been watched. Wire format: `cue { id, ticks, body }` and `missionState.scene { on, pausing, cues: [{ id, ticks, left, body }] }`; client message `skipScene`.
 
 ### strings
 

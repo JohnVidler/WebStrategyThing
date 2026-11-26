@@ -1,4 +1,4 @@
-import { deriveStats, isDroneDesign, NEW_CLASS_TEXT, type BlueprintStats } from '@wst/engine';
+import { deriveStats, isDroneDesign, locksDesign, locksScript, NEW_CLASS_TEXT, PARTS, type BlueprintStats } from '@wst/engine';
 import type { Draft } from '../flow/FlowDocument';
 import { placeMusic } from '../music';
 import type { ClientState } from '../state';
@@ -6,6 +6,7 @@ import { isShown, setShown } from '../transition';
 import { CodeTab } from './CodeTab';
 import { ClassLibrary } from './ClassLibrary';
 import { DesignTab } from './DesignTab';
+import { badgesHtml } from './levelBadges';
 import { ProgramHistory, type DesignerActions, type DesignerModel } from './shared';
 
 type TabName = 'design' | 'code';
@@ -82,10 +83,12 @@ export class Designer implements DesignerModel {
           </nav>
           <div class="class-chip-wrap">
             <button data-role="class-chip" class="class-chip" title="Back to all your classes"><span aria-hidden="true">▦</span><img alt=""><span class="class-chip-name"></span></button>
+            <span class="class-badges" data-role="class-badges"></span>
           </div>
         </div>
         <div class="designer-centre" data-role="context"></div>
         <div class="designer-right">
+          <span class="designer-held" data-role="held" hidden>Game paused while you design</span>
           <span data-role="meta"></span>
           <span class="designer-music"></span>
           <details class="designer-files" data-role="files" hidden>
@@ -185,12 +188,20 @@ export class Designer implements DesignerModel {
     return isShown(this.root);
   }
 
+  /** Shows or hides the "Game paused while you design" label: the server says whether it is holding the game. */
+  setHeld(held: boolean): void {
+    this.root.querySelector<HTMLElement>('[data-role="held"]')!.hidden = !held;
+  }
+
   /** Called when the overlay goes from open to closed, by whatever means. */
   onClose?: () => void;
 
   toggle(open: boolean): void {
+    // Hook for cutscenes (not built yet): input is locked during one, so the designer stays shut and the two pauses never overlap.
+    if (open && this.actions.blocked?.()) return;
     const wasOpen = this.isOpen;
     setShown(this.root, open);
+    if (open !== wasOpen) this.actions.designing?.(open);
     // The music widget lives in the top bar while the designer covers the page.
     placeMusic(open ? this.root.querySelector<HTMLElement>('.designer-music') : null);
     if (wasOpen && !open) {
@@ -302,9 +313,13 @@ export class Designer implements DesignerModel {
     for (const btn of this.tabButtons) if (btn.dataset.tab === 'code') btn.hidden = drone;
     if (drone && this.tab === 'code') this.setTab('design');
     this.createBtn.hidden = !editable;
-    this.uploadBtn.hidden = editable;
+    // A mission's own class: the server refuses what its lock forbids; here the controls are simply not offered.
+    const mission = bp?.origin === 'level' ? bp : undefined;
+    const scriptLocked = !!mission && locksScript(mission);
+    this.uploadBtn.hidden = editable || scriptLocked;
     this.copyBtn.hidden = editable;
-    this.retireBtn.hidden = editable;
+    this.retireBtn.hidden = editable || (!!mission && (locksDesign(mission) || mission.required === true));
+    this.codeTab.setLocked(scriptLocked);
     this.retireBtn.textContent = bp?.retired ? 'Restore class' : 'Retire class';
     this.designTab.render();
     this.renderChip();
@@ -316,6 +331,7 @@ export class Designer implements DesignerModel {
     const bp = this.state.blueprints.get(this.selected);
     const name = bp ? bp.name : `${this.draftName || 'New design'} (new)`;
     this.classChip.querySelector('.class-chip-name')!.textContent = name;
+    this.root.querySelector<HTMLElement>('[data-role="class-badges"]')!.innerHTML = bp ? badgesHtml(bp) : '';
     const img = this.classChip.querySelector('img')!;
     img.hidden = !bp;
     if (bp) this.actions.iconFor(bp.id).then((src) => (img.src = src)).catch(() => (img.hidden = true));
@@ -342,6 +358,13 @@ export class Designer implements DesignerModel {
     this.applyTab();
     this.refresh();
     if (this.tab === 'code') this.codeTab.shown();
+  }
+
+  /** Goes straight to the workspace on a class, or on a new design when no id is given (the level editor's Edit and New buttons). */
+  showClass(id?: number): void {
+    if (id === undefined) this.newDesign();
+    else this.select(id);
+    this.showWork();
   }
 
   select(id: number): void {
@@ -374,6 +397,11 @@ export class Designer implements DesignerModel {
       return;
     }
     const name = this.draftName.trim() || 'Unnamed';
+    const bad = this.state.blueprints.forbiddenPart(this.state.myId, this.draft);
+    if (bad) {
+      this.showResult(`${PARTS[bad]?.name ?? bad} is not available in this mission.`, false);
+      return;
+    }
     this.awaiting = { name, source, draft: this.codeTab.draft() };
     this.actions.defineClass(name, [...this.draft]);
     this.showResult(`Creating ${name}…`, true);

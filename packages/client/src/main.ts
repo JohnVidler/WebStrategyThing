@@ -13,6 +13,7 @@ import { getPlayerName, getSavedPlayerName } from './playerName';
 import { randomHex } from './random';
 import { Renderer } from './renderer';
 import { ObjectivesPanel } from './objectivesPanel';
+import { SceneView } from './scene';
 import { playSound, sound } from './sound';
 import { ClientState } from './state';
 import { showToast } from './toast';
@@ -99,7 +100,7 @@ async function main(): Promise<void> {
     produce: (building, blueprint, count) => {
       for (let i = 0; i < count; i++) send({ t: 'produce', building, blueprint });
       // The server refuses a unit past the cap; say so straight away.
-      if (state.ownUnitCount() >= MAX_UNITS_PER_PLAYER) {
+      if (state.ownUnitCount() >= state.unitCap) {
         playSound('produce.rejected');
         playSound('alert.unit_cap');
       } else {
@@ -173,6 +174,10 @@ async function main(): Promise<void> {
           retireClass: (blueprint, retired) => send({ t: 'retireClass', blueprint, retired }),
           preview: (parts, pxPerTile, rival, fit) => renderer.previewImage(parts, pxPerTile, rival ? (state.myId === 1 ? 2 : 1) : state.myId, fit),
           iconFor: (blueprint) => renderer.iconFor(state.blueprints.get(blueprint)!),
+          // Single Player holds the game while the designer is open (the server decides; other rooms ignore this).
+          designing: (on) => conn.send({ t: 'designing', on }),
+          // A cutscene has locked input: the designer cannot be opened under it.
+          blocked: () => state.sceneOn,
         })),
     );
     (await loading).toggle(true);
@@ -241,6 +246,17 @@ async function main(): Promise<void> {
 
   // Mission objectives (campaign levels only): hidden until the server sends a `missionState` with a visible objective.
   const objectives = new ObjectivesPanel(document.getElementById('map')!, (tag) => playSound(tag));
+  // Cutscenes and cues (campaign levels): letterbox, dialogue, fade (`scene.ts`), the camera and overlays (renderer). Presentation only.
+  const scene = new SceneView({
+    skip: () => send({ t: 'skipScene' }),
+    sceneChanged: (on) => {
+      state.sceneOn = on;
+      renderer.holdCamera(on);
+      if (on && designer?.isOpen) designer.toggle(false);
+    },
+    camera: (x, y, span, follow, ms) => renderer.moveCamera(x, y, span, follow, ms),
+  });
+  state.sceneMarks = scene.model.marks;
 
   // Dev Options: only in a client built with WST_DEV_TOOLS=1. The condition is a build-time constant, so any other build drops the branch and the module.
   let devTools: DevTools | undefined;
@@ -257,10 +273,15 @@ async function main(): Promise<void> {
         state.myId = msg.playerId;
         state.resetSession();
         objectives.reset();
+        scene.model.setTickRate(msg.tickRate);
+        scene.model.reset();
         devTools?.setMission(undefined);
         hideDropIntro();
         state.seed = msg.seed;
         state.setClimate(msg.climate);
+        state.unitCap = msg.unitCap ?? MAX_UNITS_PER_PLAYER;
+        state.campaign = msg.campaign === true;
+        state.blueprints.restrict(state.myId, msg.partLimits); // the level's part limits: the Designer offers only these parts
         state.tickRate = msg.tickRate;
         state.terrain = Terrain.decode(msg.width, msg.height, msg.terrain);
         state.fog = msg.fog;
@@ -318,6 +339,7 @@ async function main(): Promise<void> {
       case 'pause':
         // A match waiting for another player offers the invite link again.
         ui.showPause(msg.reasons, msg.away, msg.reasons.some((reason) => reason.includes('Waiting for another player')) ? location.href : undefined);
+        designer?.setHeld(msg.designing === true); // the quiet pause: a label in the Designer, not the notice
         break;
       case 'lobby':
         ui.showWaitingRoom(msg, location.href);
@@ -363,6 +385,10 @@ async function main(): Promise<void> {
         state.devWind = msg.wind;
         state.setSky(msg.sky, msg.intensity, msg.change);
         break;
+      case 'levelRules':
+        state.setClimate(msg.climate);
+        state.unitCap = msg.unitCap;
+        break;
       case 'terrainPatch': {
         // Cells the server changed (a developer command paints them): apply them exactly and redraw the ground.
         const t = state.terrain;
@@ -378,7 +404,11 @@ async function main(): Promise<void> {
       }
       case 'missionState':
         objectives.update(msg.objectives);
+        scene.model.apply(state.spectating ? undefined : msg.scene, performance.now());
         devTools?.setMission(msg);
+        break;
+      case 'cue':
+        if (!state.spectating) scene.model.cue(msg.id, msg.ticks, msg.body, performance.now());
         break;
       case 'devNote':
         devTools?.note(msg.text, msg.ok);
@@ -408,6 +438,8 @@ async function main(): Promise<void> {
     open: () => {
       ui.setStatus('connected');
       connecting.step(STAGE.link);
+      // The server clears the flag when a socket closes: say it again if the designer is still open after a reconnect.
+      if (designer?.isOpen) conn.send({ t: 'designing', on: true });
     },
     close: (retrying) => {
       if (retrying) connecting.retrying('Server not answering, retrying');
@@ -430,6 +462,7 @@ async function main(): Promise<void> {
       const inCombat = state.tick - state.lastCombatTick <= COMBAT_MUSIC_SECONDS * state.tickRate;
       music.setContext(inCombat ? 'combat' : 'idle');
       sound.setAmbient('combat', inCombat ? 'ambient.combat' : undefined);
+      if (scene.model.marks.length > 0 || scene.model.say) scene.model.expire(performance.now());
       if (state.fog || state.spectating) state.updateVision();
       renderer.sync(info);
       const view = renderer.listener();

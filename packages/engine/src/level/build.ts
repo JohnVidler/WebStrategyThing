@@ -8,7 +8,7 @@ import { Simulation } from '../game/simulation';
 import { Terrain } from '../game/terrain';
 import { TICK_RATE } from '../net/protocol';
 import { FEATURE_KIND_OF, SKY_BY_NAME } from './parse';
-import type { LevelClimate, LevelDoc, LevelFaction, LevelPlaced } from './types';
+import type { LevelClimate, LevelDoc, LevelFaction, LevelLimits, LevelPlaced } from './types';
 
 /** How the level's faction slots become owner ids: slot n is owner n (the neutral slot 0 is the neutral owner 0), unless `owners` says otherwise. */
 export interface LevelBuildOptions {
@@ -38,6 +38,20 @@ export interface LevelBuild {
   readonly problems: readonly string[];
 }
 
+/**
+ * Applies a level's `limits` to the player's owner id: from now on the owner may only define designs from the allowed
+ * parts, and the starter classes the level does not list are held back (retired, and they cannot be brought back).
+ * Call it after the starter classes are defined (classes already made are not removed, only the held-back ones are retired).
+ * With no limits it does nothing.
+ */
+export function applyLevelLimits(sim: Simulation, owner: number, limits: LevelLimits | undefined): void {
+  if (!limits) return;
+  const listed = limits.starters;
+  const held = listed ? [...STARTER_CLASSES, ...DRONE_PRESETS].map((c) => c.name).filter((n) => !listed.includes(n)) : [];
+  for (const bp of sim.blueprints.ownedBy(owner)) if (bp.origin !== 'level' && held.includes(bp.name)) bp.retired = true;
+  sim.blueprints.restrict(owner, limits, held);
+}
+
 /** The base's top-left layout puts its clear patch on tile (8, 9); a `base` start at (x, y) moves that to the tile. */
 export const BASE_ANCHOR = { x: 8, y: 9 } as const;
 
@@ -49,6 +63,11 @@ export const climateOf = (c: LevelClimate): Climate => ({
   ...(c.windMax !== undefined && { windMax: c.windMax }),
   ...(c.solarMin !== undefined && { solarMin: c.solarMin }),
   ...(c.solarMax !== undefined && { solarMax: c.solarMax }),
+  ...(c.dayStart !== undefined && { dayStart: c.dayStart * TICK_RATE }),
+  ...(c.dayFixed !== undefined && { dayFixed: c.dayFixed }),
+  ...(c.lightMin !== undefined && { lightMin: c.lightMin }),
+  ...(c.lightMax !== undefined && { lightMax: c.lightMax }),
+  ...(c.startSky !== undefined && SKY_BY_NAME[c.startSky] !== undefined && { startSky: SKY_BY_NAME[c.startSky] }),
 });
 
 const BUILT_IN: readonly ClassTemplate[] = [...STARTER_CLASSES, ...DRONE_PRESETS, NEUTRAL_CLASS];
@@ -110,7 +129,8 @@ export function createLevelMatch(doc: LevelDoc, options: LevelBuildOptions = {})
       const owner = owners.get(slot);
       if (owner === undefined) continue;
       try {
-        const bp = sim.blueprints.define(owner, c.name, c.parts);
+        // A level class is flagged as the level's own (never part of the player's saved designs) and carries its rules.
+        const bp = sim.blueprints.define(owner, c.name, c.parts, { level: { lock: c.lock, required: c.required, playerMay: c.playerMay } });
         classes.set(key(owner, c.name), bp);
         if (c.program) {
           try {

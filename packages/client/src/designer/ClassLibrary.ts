@@ -1,4 +1,5 @@
 import { DRONE_CHASSIS, isDroneDesign, TIER_NAMES } from '@wst/engine';
+import { badgesHtml } from './levelBadges';
 import { esc, type DesignerModel } from './shared';
 
 type Kind = 'units' | 'buildings';
@@ -113,6 +114,8 @@ export class ClassLibrary {
       const drone = document.createElement('button');
       drone.className = 'library-card library-new';
       drone.innerHTML = '<span class="library-plus" aria-hidden="true">＋</span><b>New drone design</b><small>A small flyer for a drone bay on a carrier</small>';
+      // A mission that limits the parts may leave the drone airframe out.
+      drone.hidden = !!m.state.blueprints.forbiddenPart(m.state.myId, [DRONE_CHASSIS]);
       drone.onclick = () => {
         m.newDesign([DRONE_CHASSIS, 'rotor', 'gun.light', 'battery.cell', 'battery.cell'], 'New drone');
         this.onPick();
@@ -145,7 +148,7 @@ export class ClassLibrary {
             })
             .catch(() => img.remove());
         const info = document.createElement('span');
-        info.innerHTML = `<b>${esc(bp.name)}</b><small>${bp.stats.cyclesPerTick ? `${bp.stats.cyclesPerTick} c/t` : 'no CPU'} · ◆${bp.stats.cost}${bp.retired ? ' · retired' : ''}</small>`;
+        info.innerHTML = `<b>${esc(bp.name)}</b><small>${bp.stats.cyclesPerTick ? `${bp.stats.cyclesPerTick} c/t` : 'no CPU'} · ◆${bp.stats.cost}${bp.retired ? ' · retired' : ''}</small>${badgesHtml(bp)}`;
         card.append(img, info);
         card.onclick = () => {
           m.select(bp.id);

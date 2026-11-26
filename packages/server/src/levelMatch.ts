@@ -1,5 +1,6 @@
 import {
   adoptAi,
+  applyLevelLimits,
   BASE_ANCHOR,
   createLevelMatch,
   defineClassOnce,
@@ -77,8 +78,8 @@ export function missionResult(room: LevelRoom): { winners: number[] } | undefine
 /** A level whose victory preset is `script` ends only by the mission's `win()` and `lose()`: the elimination rule does not apply. */
 export const endsByScript = (room: LevelRoom): boolean => room.doc.victory.type === 'script';
 
-/** The classes an owner has (for telling clients their shapes, and the owner their programs). */
-const classesOf = (room: LevelRoom, owner: number): Blueprint[] => room.build.sim.blueprints.ownedBy(owner).filter((b) => !b.retired);
+/** The classes an owner has, held-back starters included (for telling clients their shapes, and the owner their programs). */
+const classesOf = (room: LevelRoom, owner: number): Blueprint[] => room.build.sim.blueprints.ownedBy(owner);
 
 /**
  * Starts the human as the level says: `drop` schedules the pod (the plan is returned for the client), `base` builds the
@@ -87,8 +88,10 @@ const classesOf = (room: LevelRoom, owner: number): Blueprint[] => room.build.si
 export function setUpHuman(room: LevelRoom): { classes: Blueprint[]; plan?: DropPlan } {
   const { sim } = room.build;
   const { start, matter } = room.human;
+  // The level's part limits take hold once the starter set exists (the starters are the level's own content and are exempt).
   if (start.type === 'drop') {
     const { plan } = scheduleDropAt(sim, HUMAN_OWNER, start.x, start.y);
+    applyLevelLimits(sim, HUMAN_OWNER, room.doc.limits);
     return { classes: classesOf(room, HUMAN_OWNER), plan };
   }
   if (start.type === 'base') {
@@ -96,6 +99,7 @@ export function setUpHuman(room: LevelRoom): { classes: Blueprint[]; plan?: Drop
   } else {
     for (const c of [...STARTER_CLASSES, ...DRONE_PRESETS]) defineClassOnce(sim, HUMAN_OWNER, c);
   }
+  applyLevelLimits(sim, HUMAN_OWNER, room.doc.limits);
   return { classes: classesOf(room, HUMAN_OWNER) };
 }
 

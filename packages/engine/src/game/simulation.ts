@@ -12,7 +12,7 @@ import { VisitReason, type UnitContext } from './api';
 import { DEFAULT_DESIGNS, type DesignEntry } from './designs';
 import { SimEvent } from './events';
 import { FEATURES, FeatureKind } from './features';
-import { BlueprintError, BlueprintRegistry, isDroneDesign, Caps, CHASSIS_HIT, statsFor, type Blueprint, type BlueprintStats } from './blueprint';
+import { BlueprintError, BlueprintRegistry, isDroneDesign, locksDesign, Caps, CHASSIS_HIT, statsFor, type Blueprint, type BlueprintStats } from './blueprint';
 import {
   Builder,
   Repairer,
@@ -63,7 +63,7 @@ import { ionSystem } from './ion';
 import { addHangar, hangarSystem, type Bay } from './hangar';
 import { PARTS, SWITCHABLE, TILE } from './parts';
 import { findPath, searchWork } from './path';
-import { daylight, emptyNetwork, powerLinks, powerNetworks, powerTopology, wind, Weather, type PowerNetwork, type PowerNode } from './power';
+import { emptyNetwork, powerLinks, powerNetworks, powerTopology, wind, Weather, type PowerNetwork, type PowerNode } from './power';
 import { dropSystem, type DropPlan } from './drop';
 import { LOB_RADAR_TICKS, factoryCanBuild, FACTORY_TIER_NAMES, FLAME_VULNERABILITY, BASE_LINK_RANGE, BUILD_RANGE, BUILDING_BUILD_RANGE, BUILDING_TRANSFER_RANGE, DEMOLISH_REFUND, DOCK_RANGE, FLY_LOITER_RADIUS, HARVEST_RANGE, MAX_PRODUCTION_QUEUE, MAX_SITES_PER_PLAYER, MOONLIGHT, PLAN_WORK_PER_TICK, RADAR_COOLDOWN_TICKS, RADAR_ENERGY_PER_TILE, SITE_START_HP, STARTING_SHOTS, UNIT_TRANSFER_RANGE } from './rules';
 import { SpatialGrid } from './spatial';
@@ -109,6 +109,8 @@ export interface DesignLoadReport {
   updated: number;
   retired: number;
   readonly errors: string[];
+  /** Names of entries left out because this mission does not allow them (a forbidden part, a held-back starter, or a name its own class uses). Not errors. */
+  readonly unavailable: string[];
 }
 
 export class CommandError extends Error {
@@ -175,7 +177,7 @@ export function loadDesignsInto(
   maxActive: number,
   merge = false,
 ): DesignLoadReport {
-  const report: DesignLoadReport = { changed: [], programs: [], defined: 0, updated: 0, retired: 0, errors: [] };
+  const report: DesignLoadReport = { changed: [], programs: [], defined: 0, updated: 0, retired: 0, errors: [], unavailable: [] };
   const changed = new Set<Blueprint>();
   const used = new Set<Blueprint>();
   const active = () => host.blueprints.ownedBy(owner).filter((b) => !b.retired).length;
@@ -201,9 +203,21 @@ export function loadDesignsInto(
   const sameParts = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((p, i) => p === b[i]);
 
   for (const entry of entries) {
-    const mine = host.blueprints.ownedBy(owner).filter((b) => b.name === entry.name && !used.has(b));
+    const all = host.blueprints.ownedBy(owner);
+    // A level's own class is never matched, replaced or retired by a saved one of the same name.
+    if (all.some((b) => b.origin === 'level' && b.name === entry.name)) {
+      report.unavailable.push(entry.name);
+      continue;
+    }
+    const mine = all.filter((b) => b.name === entry.name && !used.has(b));
     const match = mine.find((b) => !b.retired && sameParts(b.parts, entry.parts)) ?? mine.find((b) => sameParts(b.parts, entry.parts));
     const retired = entry.retired === true;
+    // Parts this mission does not allow: listed as unavailable, not as a load error.
+    if (match ? match.retired && !retired && host.blueprints.refuseRestore(match) : host.blueprints.forbiddenPart(owner, entry.parts)) {
+      report.unavailable.push(entry.name);
+      if (match) used.add(match);
+      continue;
+    }
     if (match) {
       used.add(match);
       const before = match.program?.source ?? '';
@@ -241,7 +255,7 @@ export function loadDesignsInto(
   }
   const named = new Set(entries.map((e) => e.name));
   for (const bp of host.blueprints.ownedBy(owner)) {
-    if (used.has(bp) || bp.retired || merge) continue; // merging leaves classes the set doesn't mention alone
+    if (used.has(bp) || bp.retired || merge || bp.origin === 'level') continue; // merging leaves classes the set doesn't mention alone; a level's class is never retired by a saved set
     if (!named.has(bp.name) && DEFAULT_DESIGNS.has(bp.name)) continue; // a default this set predates
     retire(bp);
   }
@@ -373,7 +387,7 @@ export class Simulation {
   }
   /** Sunlight 0..100 now: the natural cycle, unless the dev tools fixed it. */
   sunNow(): number {
-    return this.devSun >= 0 ? this.devSun : daylight(this.tick);
+    return this.devSun >= 0 ? this.devSun : this.weather.light(this.tick);
   }
 
   /**
@@ -399,8 +413,7 @@ export class Simulation {
 
   /** Sunlight that solar panels get now: `sunNow` scaled and capped by the weather (a heatwave lifts it above 100; the dev tools' fixed level is used as is). */
   solarNow(): number {
-    const sun = this.sunNow();
-    return this.devSun >= 0 ? sun : this.weatherNow().solar(sun);
+    return this.devSun >= 0 ? this.devSun : this.weatherNow().solar(this.weather.sunRaw(this.tick));
   }
 
   /** Haze 0..100 now (mist, dust and the like), which shrinks every viewer's sight. */
@@ -607,6 +620,11 @@ export class Simulation {
   retireClass(owner: number, blueprintId: number, retired: boolean): Blueprint {
     const bp = this.blueprints.get(blueprintId);
     if (!bp || bp.owner !== owner) throw new CommandError('Not your class');
+    if (bp.origin === 'level' && retired && (locksDesign(bp) || bp.required)) throw new CommandError(`${bp.name} is part of this mission and cannot be retired`);
+    if (!retired && bp.retired) {
+      const why = this.blueprints.refuseRestore(bp);
+      if (why) throw new CommandError(why);
+    }
     bp.retired = retired;
     return bp;
   }

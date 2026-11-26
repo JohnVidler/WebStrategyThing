@@ -5,6 +5,17 @@
 # one "- " line per change. Write for players: no file names or internals.
 # Other lines starting with # and blank lines are ignored.
 
+## 2026-11-24
+### Cutscenes in the campaign, and time to think in the Designer
+First Steps now opens with a short scene: the camera shows your base and the crystal fields while your instructor briefs you, and a closing line wraps up the range once the drone is down. Campaign missions can now tell their story this way, and in Single Player and campaign missions the game holds still while the Designer is open, so you can build a class, write its program and test your ideas without the match running on behind you.
+
+- Missions can play scenes: letterbox bars, a dialogue box with the speaker and typed-out text, camera moves, fades and markers on the map. Click the text to read faster, and press Esc or Skip to jump to the end of a scene; the mission carries on exactly as if you had watched it.
+- Scenes respect Reduce motion: text appears whole and the camera cuts instead of gliding.
+- The Designer cannot be opened while a scene is playing.
+- Opening the Designer pauses a Single Player or campaign game, and closing it picks up exactly where you left off. A small note in the Designer's top bar tells you the game is paused while you design.
+- Saving a design or uploading a program still takes effect straight away, and your units reboot into the new program when the game resumes.
+- Matches with other players are not paused: the game keeps running for everyone else, as before.
+
 ## 2026-11-17
 ### A crusted-over look for lava
 Deep lava now wears a cooled, cracked crust: ragged dark plates with glowing seams, thickest in the deepest pools and absent in the shallows, in place of the old round dark patches.

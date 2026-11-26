@@ -96,4 +96,10 @@ export interface FlowHost {
   readonly events?: EventTable;
   /** The built-in blocks (`use(Name)`) this kind of script has. A host that names none gets the unit blocks; `makeBlockTable([])` means none. */
   readonly blocks?: BlockTable;
+  /**
+   * Text (`'T_TIMER' + n`) may be used as a value, kept in variables and passed to any argument a call marks as text.
+   * The host must give the runtime a `TextPool` (`running.pool`). Unit programs leave this off: text there is only
+   * allowed where a call takes it, and lasts one statement.
+   */
+  readonly textValues?: boolean;
 }

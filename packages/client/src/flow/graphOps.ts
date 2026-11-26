@@ -1,9 +1,10 @@
 import {
-  BLOCK_BY_NAME,
   checkBlocks,
   customEventNames,
   expandOne,
-  EVENT_BY_NAME,
+  FLOW_HOST,
+  hostBlocks,
+  hostEvents,
   isCustomEventName,
   MAX_CUSTOM_PARAMS,
   MAX_TEXT,
@@ -510,7 +511,7 @@ export function suggestResultName(program: Program, stmtId: string): string {
 // --- variables ---------------------------------------------------------------------------------------------
 
 export function addVariable(program: Program, name: string, init: number, host: FlowHost): Program {
-  if (!isIdentifier(name) || host.constants.has(name) || host.api.some((b) => b.name === name) || EVENT_BY_NAME.has(name)) {
+  if (!isIdentifier(name) || host.constants.has(name) || host.api.some((b) => b.name === name) || hostEvents(host).byName.has(name)) {
     throw new OpError(`'${name}' cannot be used as a variable name`);
   }
   if (program.doc.vars.some((v) => v.name === name)) throw new OpError(`There is already a variable '${name}'`);
@@ -598,9 +599,10 @@ export function addExpression(program: Program, what: NewExpr): { program: Progr
 }
 
 /** Adds an event block with its default settings (and no code). */
-export function addHandler(program: Program, event: string): { program: Program; id: string } {
-  const def = EVENT_BY_NAME.get(event);
-  const own = !def && isCustomEventName(event);
+export function addHandler(program: Program, event: string, host: FlowHost = FLOW_HOST): { program: Program; id: string } {
+  const table = hostEvents(host);
+  const def = table.byName.get(event);
+  const own = !def && isCustomEventName(event, table);
   if (!def && !own) throw new OpError(`Unknown event '${event}'`);
   if (def && !def.multi && program.doc.handlers.some((h) => h.event === event)) throw new OpError(`A class can only have one ${event} block`);
   const p = cloneProgram(program);
@@ -612,18 +614,18 @@ export function addHandler(program: Program, event: string): { program: Program;
 // --- events of the program's own -------------------------------------------------------------------------------
 
 /** The names of the events this program makes up. */
-export const ownEvents = (program: Program): string[] => {
-  const names = customEventNames(program.doc);
+export const ownEvents = (program: Program, host: FlowHost = FLOW_HOST): string[] => {
+  const names = customEventNames(program.doc, hostEvents(host));
   // What the blocks in use raise can be hooked too.
-  for (const u of program.doc.blocks ?? []) for (const e of BLOCK_BY_NAME.get(u.block)?.emits ?? []) if (!names.includes(e)) names.push(e);
+  for (const u of program.doc.blocks ?? []) for (const e of hostBlocks(host).byName.get(u.block)?.emits ?? []) if (!names.includes(e)) names.push(e);
   return names;
 };
 
 // --- built-in blocks -------------------------------------------------------------------------------------------
 
 /** Adds a built-in block with its default settings. Each block can be used once. */
-export function addBlock(program: Program, name: string): { program: Program; id: string } {
-  if (!BLOCK_BY_NAME.has(name)) throw new OpError(`Unknown block '${name}'`);
+export function addBlock(program: Program, name: string, host: FlowHost = FLOW_HOST): { program: Program; id: string } {
+  if (!hostBlocks(host).byName.has(name)) throw new OpError(`Unknown block '${name}'`);
   if (program.doc.blocks?.some((b) => b.block === name)) throw new OpError(`${name} is already in the program: change its settings instead`);
   const p = cloneProgram(program);
   const id = freshIdIn(p);
@@ -632,12 +634,12 @@ export function addBlock(program: Program, name: string): { program: Program; id
 }
 
 /** Changes one setting of a block. */
-export function setBlockSetting(program: Program, id: string, key: string, value: ConfigValue): Program {
+export function setBlockSetting(program: Program, id: string, key: string, value: ConfigValue, host: FlowHost = FLOW_HOST): Program {
   const p = cloneProgram(program);
   const u = (p.doc.blocks ?? []).find((b: { id: string }) => b.id === id);
   if (!u) throw new OpError('That block no longer exists');
   u.settings = { ...u.settings, [key]: value };
-  const problem = checkBlocks(p.doc as FlowDoc)[0];
+  const problem = checkBlocks(p.doc as FlowDoc, host)[0];
   if (problem) throw new OpError(problem.message);
   return tidy(p);
 }
@@ -654,17 +656,18 @@ export function expandBlock(program: Program, id: string, host: FlowHost): Progr
 }
 
 /** A name for a new event of the program's own that nothing uses yet (`MyEvent`, `MyEvent2`, ...). */
-export function newEventName(program: Program): string {
-  const used = new Set(ownEvents(program));
+export function newEventName(program: Program, host: FlowHost = FLOW_HOST): string {
+  const used = new Set(ownEvents(program, host));
   let name = 'MyEvent';
   for (let i = 2; used.has(name); i++) name = `MyEvent${i}`;
   return name;
 }
 
 /** Points an emit node at another event of the program's own. */
-export function setEmitEvent(program: Program, id: string, event: string): Program {
-  if (EVENT_BY_NAME.has(event)) throw new OpError(`${event} is a built-in event: emit is for events of your own`);
-  if (!isCustomEventName(event)) throw new OpError(`'${event}' is not a valid event name: start with a capital letter, then letters and digits`);
+export function setEmitEvent(program: Program, id: string, event: string, host: FlowHost = FLOW_HOST): Program {
+  const table = hostEvents(host);
+  if (table.byName.has(event)) throw new OpError(`${event} is a built-in event: emit is for events of your own`);
+  if (!isCustomEventName(event, table)) throw new OpError(`'${event}' is not a valid event name: start with a capital letter, then letters and digits`);
   const p = cloneProgram(program);
   const f = findStmt(p, id);
   if (!f || f.stmt.k !== 'emit') throw new OpError('That is not an emit node');
@@ -685,10 +688,11 @@ export function setEmitArgs(program: Program, id: string, count: number): Progra
 }
 
 /** Renames an event of the program's own everywhere: its blocks and every emit. */
-export function renameEvent(program: Program, from: string, to: string): Program {
-  if (EVENT_BY_NAME.has(to)) throw new OpError(`${to} is a built-in event`);
-  if (!isCustomEventName(to)) throw new OpError(`'${to}' is not a valid event name: start with a capital letter, then letters and digits`);
-  if (to !== from && ownEvents(program).includes(to)) throw new OpError(`There is already an event called ${to}`);
+export function renameEvent(program: Program, from: string, to: string, host: FlowHost = FLOW_HOST): Program {
+  const table = hostEvents(host);
+  if (table.byName.has(to)) throw new OpError(`${to} is a built-in event`);
+  if (!isCustomEventName(to, table)) throw new OpError(`'${to}' is not a valid event name: start with a capital letter, then letters and digits`);
+  if (to !== from && ownEvents(program, host).includes(to)) throw new OpError(`There is already an event called ${to}`);
   const p = cloneProgram(program);
   const walk = (list: Mutable[]) => {
     for (const s of list) {
@@ -707,14 +711,14 @@ export function renameEvent(program: Program, from: string, to: string): Program
 }
 
 /** Names the values a block of an event of the program's own receives (a comma-separated list). */
-export function setHandlerParams(program: Program, id: string, text: string): Program {
+export function setHandlerParams(program: Program, id: string, text: string, host: FlowHost = FLOW_HOST): Program {
   const names = text.split(',').map((s) => s.trim()).filter(Boolean);
   if (names.length > MAX_CUSTOM_PARAMS) throw new OpError(`An event carries at most ${MAX_CUSTOM_PARAMS} values`);
   for (const n of names) if (!isIdentifier(n)) throw new OpError(`'${n}' is not a valid name`);
   if (new Set(names).size !== names.length) throw new OpError('Each value needs its own name');
   const p = cloneProgram(program);
   const h = p.doc.handlers.find((x: Handler) => x.id === id);
-  if (!h || EVENT_BY_NAME.has(h.event)) throw new OpError('Only blocks of your own events have values you can name');
+  if (!h || hostEvents(host).byName.has(h.event)) throw new OpError('Only blocks of your own events have values you can name');
   h.params = names;
   return tidy(p);
 }

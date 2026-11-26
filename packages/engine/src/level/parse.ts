@@ -3,8 +3,8 @@ import { DEFAULT_BOT_LEVEL, parseBotLevel } from '../game/difficulty';
 import { FEATURES, FeatureKind } from '../game/features';
 import { PARTS } from '../game/parts';
 import { Sky } from '../game/power';
-import { MAX_LIQUID_DEPTH, MAX_TERRAIN_HEIGHT, RESOURCE_PATCH_AMOUNT } from '../game/rules';
-import { LIMITS } from '../net/protocol';
+import { DAY_LENGTH, MAX_LIQUID_DEPTH, MAX_TERRAIN_HEIGHT, MAX_UNITS_PER_PLAYER, RESOURCE_PATCH_AMOUNT } from '../game/rules';
+import { LIMITS, TICK_RATE } from '../net/protocol';
 import {
   FACTION_KINDS,
   FEATURE_NAMES,
@@ -102,6 +102,8 @@ export const FEATURE_KIND_OF: Readonly<Record<FeatureName, number>> = {
 
 const rec = (v: unknown): Record<string, unknown> | undefined => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : undefined);
 const text = (v: unknown, max: number): string => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+/** Seconds in the day and night cycle (the range of `climate.dayStart`). */
+export const DAY_SECONDS = DAY_LENGTH / TICK_RATE;
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const whole = (v: unknown, lo: number, hi: number, fallback: number): number => (isNum(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : fallback);
 const lines = (v: unknown, max: number, each: number): string[] => (Array.isArray(v) ? v.slice(0, max).map((s) => text(s, each)).filter(Boolean) : []);
@@ -202,6 +204,12 @@ function read(json: unknown, warnings: string[], errors: string[]): LevelDoc | u
 
   const limits = readLimits(root.limits, warnings);
   const climate = readClimate(root.climate, warnings);
+  let unitCap: number | undefined;
+  if (root.unitCap !== undefined) {
+    if (isNum(root.unitCap)) unitCap = whole(root.unitCap, 1, MAX_UNITS_PER_PLAYER, MAX_UNITS_PER_PLAYER);
+    else warnings.push('unitCap must be a number; ignoring it.');
+    if (unitCap === MAX_UNITS_PER_PLAYER) unitCap = undefined;
+  }
   const objectNames = new Map<string, string>();
   for (const o of objects) if (o.type === 'unit' && o.name) objectNames.set(o.name.toLowerCase(), o.name);
   const victory = readCondition('victory', root.victory, objectNames, regions, warnings);
@@ -230,6 +238,7 @@ function read(json: unknown, warnings: string[], errors: string[]): LevelDoc | u
     paths,
     classes,
     ...(limits && { limits }),
+    ...(unitCap !== undefined && { unitCap }),
     ...(climate && { climate }),
     fog: root.fog === undefined ? true : root.fog === true,
     victory,
@@ -498,7 +507,25 @@ function readClimate(v: unknown, warnings: string[]): LevelClimate | undefined {
     if (isNum(c[key])) out[key] = whole(c[key], 0, 100, 0);
     else warnings.push(`climate.${key} must be a number; ignoring it.`);
   }
-  for (const [lo, hi] of [['windMin', 'windMax'], ['solarMin', 'solarMax']] as const) {
+  if (c.dayStart !== undefined) {
+    if (isNum(c.dayStart)) out.dayStart = whole(c.dayStart, 0, DAY_SECONDS - 1, 0);
+    else warnings.push('climate.dayStart must be a number of seconds; ignoring it.');
+  }
+  if (c.dayFixed !== undefined) {
+    if (typeof c.dayFixed === 'boolean') out.dayFixed = c.dayFixed;
+    else warnings.push('climate.dayFixed must be true or false; ignoring it.');
+  }
+  for (const key of ['lightMin', 'lightMax'] as const) {
+    if (c[key] === undefined) continue;
+    if (isNum(c[key])) out[key] = whole(c[key], 0, 100, 0);
+    else warnings.push(`climate.${key} must be a number; ignoring it.`);
+  }
+  if (c.startSky !== undefined) {
+    const name = text(c.startSky, 20).toLowerCase();
+    if (name in SKY_NAMES) out.startSky = name;
+    else warnings.push(`climate.startSky must be a weather name (${Object.keys(SKY_NAMES).join(', ')}); ignoring it.`);
+  }
+  for (const [lo, hi] of [['windMin', 'windMax'], ['solarMin', 'solarMax'], ['lightMin', 'lightMax']] as const) {
     if (out[lo] !== undefined && out[hi] !== undefined && out[lo]! > out[hi]!) {
       warnings.push(`climate.${lo} is above ${hi}; swapping them.`);
       [out[lo], out[hi]] = [out[hi], out[lo]];

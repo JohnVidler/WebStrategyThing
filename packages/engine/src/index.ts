@@ -60,12 +60,14 @@ export * from './level/types';
 export * from './level/parse';
 export * from './level/serialise';
 export * from './level/build';
+export * from './level/settings';
 export * from './level/migrate';
 export * from './level/briefingScript';
 
 export * from './mission/script';
 export * from './mission/host';
 export * from './mission/director';
+export * from './mission/scene';
 
 export * from './net/codec';
 export * from './net/protocol';

@@ -167,6 +167,15 @@ export interface LevelClimate {
   windMax?: number;
   solarMin?: number;
   solarMax?: number;
+  /** Second of the day cycle (0..119; the cycle is 120 s: sunrise at 0, midday at 42, night from 84) the level opens at. Absent: dawn. */
+  dayStart?: number;
+  /** The day and night cycle stops at `dayStart` (absent or false: it runs). */
+  dayFixed?: boolean;
+  /** The light (0..100) at full dark and at full sun, for what units see by; not what solar panels get. Absent: 0 and 100. */
+  lightMin?: number;
+  lightMax?: number;
+  /** The weather the level opens with (one of the sky names), before the normal spells take over. Absent: the seed decides. */
+  startSky?: string;
 }
 
 export type LevelCondition =
@@ -196,6 +205,8 @@ export interface LevelDoc {
   paths: LevelPath[];
   classes: LevelClass[];
   limits?: LevelLimits;
+  /** The most units the player may own, 1 to the game's own limit. Absent: the game's limit. */
+  unitCap?: number;
   climate?: LevelClimate;
   /** Fog of war (and vision-limited building). */
   fog: boolean;

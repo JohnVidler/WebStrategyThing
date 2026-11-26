@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import type { WebSocket } from 'ws';
-import { createLevelMatch, DROP_LAND_TICKS, parseLevel as parseLevelDoc, serialiseLevel } from '@wst/engine';
+import { createLevelMatch, DROP_LAND_TICKS, parseLevel as parseLevelDoc, serialiseLevel, Weather, type Climate } from '@wst/engine';
 import { CAMPAIGNS_DIR, campaignLevel, campaignMap, loadCampaigns, readLevel, refreshCampaigns } from '../src/campaign';
 import { Match } from '../src/match';
 
@@ -305,5 +305,50 @@ describe('level climate', () => {
       expect(sim.solarNow()).toBeLessThanOrEqual(60);
       expect(sim.weatherNow().kind).toBe(0);
     }
+  });
+});
+
+describe('level settings', () => {
+  const baseStart = { factions: [{ slot: 1, name: 'You', kind: 'player', start: { type: 'base', x: 6, y: 6 } }] };
+
+  it('refuses the next unit once the level cap is reached, and says so', () => {
+    const { match, socket } = roomOf(level({ ...baseStart, unitCap: 1 }));
+    ticks(match, 5);
+    const me = socket.messages.find((m) => m.t === 'welcome')!.playerId as number;
+    const owned = match.sim.unit.dense.filter((e) => match.sim.unit.f.owner[e] === me && !match.sim.stats(e).structure && !match.sim.drone.has(e)).length;
+    expect(owned).toBeGreaterThanOrEqual(1);
+    expect(match.unitCap()).toBe(1);
+    expect(socket.messages.find((m) => m.t === 'welcome')).toMatchObject({ unitCap: 1 });
+    match.receive(asSocket(socket), { t: 'produce', building: 0, blueprint: 0 });
+    ticks(match, 1);
+    expect(socket.messages.filter((m) => m.t === 'error').some((m) => /Unit cap \(1\)/.test(String(m.message)))).toBe(true);
+  });
+
+  it('keeps the game limit when the level sets no cap, and never sends one', () => {
+    const { match, socket } = roomOf(level(baseStart));
+    expect(match.unitCap()).toBe(256);
+    expect(socket.messages.find((m) => m.t === 'welcome')).not.toHaveProperty('unitCap');
+  });
+
+  it('sends the climate to the client and holds a fixed night dark on both sides', () => {
+    const { match, socket } = roomOf(level({ climate: { dayStart: 100, dayFixed: true, lightMin: 5 } }));
+    const welcome = socket.messages.find((m) => m.t === 'welcome')!;
+    expect(welcome.climate).toMatchObject({ dayStart: 1000, dayFixed: true, lightMin: 5 });
+    const client = new Weather();
+    client.setClimate(welcome.climate as Climate);
+    for (let tick = 0; tick < 2500; tick += 37) {
+      match.sim.tick = tick;
+      expect(match.sim.sunNow()).toBe(5);
+      expect(client.light(tick)).toBe(5);
+      expect(match.sim.solarNow()).toBe(0);
+    }
+  });
+
+  it('opens with the starting sky', () => {
+    const { match } = roomOf(level({ climate: { startSky: 'dust', skies: ['dry'] } }));
+    match.sim.tick = 0;
+    expect(match.sim.weatherNow().kind).toBe(4);
+    match.sim.tick = 5000;
+    expect(match.sim.weatherNow().kind).toBe(0);
   });
 });

@@ -70,6 +70,7 @@ export const MISSION_CONSTANT_DOCS: readonly (readonly [string, number, string])
   ['DONE', 2, 'Objective state: completed'],
   ['FAILED', 3, 'Objective state: failed'],
   ['OFF', 0, 'Switch off'],
+  ['NOT_FOUND', -2, 'What lookup returns when no such name exists (not ANY, so it can never act on everything by mistake)'],
   ['ON', 1, 'Switch on'],
   ['ALL', -1, 'Every faction (immune)'],
   ['ANY', -1, 'Any faction, class or region (count, event settings)'],
@@ -89,6 +90,8 @@ export const MISSION_CONSTANT_DOCS: readonly (readonly [string, number, string])
   ['DUST', Sky.Dust, 'Weather: dust'],
   ['MIST', Sky.Mist, 'Weather: mist'],
   ['NATURAL', -1, 'Weather: the natural cycle'],
+  ['PAUSING', 0, 'cutscene: the world is held while the scene plays (the default)'],
+  ['RUNNING', 1, 'cutscene: the world keeps running while the scene plays'],
 ];
 
 export const MISSION_CONSTANTS: ReadonlyMap<string, number> = new Map(MISSION_CONSTANT_DOCS.map(([n, v]) => [n, v]));
@@ -96,6 +99,12 @@ export const MISSION_CONSTANTS: ReadonlyMap<string, number> = new Map(MISSION_CO
 /** What the calls do. The director implements it; every method is bounded and returns a whole number. */
 export interface MissionCalls {
   spawn(cls: number, faction: number, marker: number, count: number): number;
+  find(faction: number, cls: number, region: number): number;
+  newList(): number;
+  listAdd(list: number, other: number): number;
+  listCount(list: number): number;
+  listAt(list: number, index: number): number;
+  listFree(list: number): number;
   remove(obj: number): number;
   give(faction: number, matter: number): number;
   field(marker: number, amount: number): number;
@@ -119,12 +128,32 @@ export interface MissionCalls {
   disable(trigger: number): number;
   after(ticks: number, id: number): number;
   wait(ticks: number): number;
+  cutscene(mode: number): number;
+  endCutscene(): number;
+  say(text: number): number;
+  camera(marker: number, ticks: number, zoom: number): number;
+  follow(object: number, ticks: number, zoom: number): number;
+  fade(level: number, ticks: number): number;
+  ping(marker: number): number;
+  highlight(region: number, ticks: number): number;
+  arrow(object: number, ticks: number): number;
+  lookup(name: number): number;
+  strEq(a: number, b: number): number;
+  strLen(s: number): number;
+  substr(s: number, start: number, length: number): number;
+  indexOf(s: number, needle: number): number;
 }
 
 /** Cycle costs: every call is bounded work, and a scan costs more than a flag. */
 export const MISSION_API: HostApi<MissionCalls> = [
-  { name: 'spawn', argc: 4, kind: 'action', cost: 30, group: 'World', args: ['class', 'faction', 'marker', 'count'], doc: 'Makes up to `count` (at most 16) of a class for a faction near a marker, finished and charged. Returns how many appeared.', fn: (c, a) => c.spawn(a[0], a[1], a[2], a[3]) },
-  { name: 'remove', argc: 1, kind: 'action', cost: 5, group: 'World', args: ['object'], doc: 'Removes a named object from the world without a death. Returns 1 if it was there.', fn: (c, a) => c.remove(a[0]) },
+  { name: 'spawn', argc: 4, kind: 'action', cost: 30, group: 'World', args: ['class', 'faction', 'marker', 'count'], doc: 'Makes up to `count` (at most 16) of a class for a faction near a marker, finished and charged. Returns a list of the new units (-1 if none could be made), to give orders at once: `const squad = spawn(C_GRUNT, F_FOES, MK_GATE, 4); order(squad, ATTACK, MK_BASE);`. Calls that take an object also take a list and act on every member still alive.', fn: (c, a) => c.spawn(a[0], a[1], a[2], a[3]) },
+  { name: 'find', argc: 3, kind: 'action', cost: 30, group: 'Lists', args: ['faction', 'class', 'region'], doc: 'A list of the finished units and buildings of a faction and class inside a region (ANY for any of the three), at most 64. The list is a snapshot: units made later are not added.', fn: (c, a) => c.find(a[0], a[1], a[2]) },
+  { name: 'newList', argc: 0, kind: 'action', cost: 3, group: 'Lists', args: [], doc: 'A new empty list, to collect units into with `listAdd`. Returns -1 if the script holds too many lists (64; free the ones you are done with).', fn: (c) => c.newList() },
+  { name: 'listAdd', argc: 2, kind: 'action', cost: 10, group: 'Lists', args: ['list', 'other'], doc: 'Adds the live members of another list, or one unit, to a list (at most 64, no duplicates). Returns how many were added.', fn: (c, a) => c.listAdd(a[0], a[1]) },
+  { name: 'listCount', argc: 1, kind: 'query', cost: 5, group: 'Lists', args: ['list'], doc: 'How many members of the list are still alive.', fn: (c, a) => c.listCount(a[0]) },
+  { name: 'listAt', argc: 2, kind: 'query', cost: 5, group: 'Lists', args: ['list', 'index'], doc: 'The unit at a position (0 is the first) among the members still alive, to use wherever a unit goes; -1 if there is none. To visit every member: `let i = 0; while (i < listCount(squad)) { arrow(listAt(squad, i), 50); i = i + 1; }`. At most 256 units can be given a number this way in a match.', fn: (c, a) => c.listAt(a[0], a[1]) },
+  { name: 'listFree', argc: 1, kind: 'action', cost: 2, group: 'Lists', args: ['list'], doc: 'Lets go of a list so its place can be used again (the units are not touched). Lists whose members have all died are also reclaimed when the pool is full. Returns 1 if it was a live list.', fn: (c, a) => c.listFree(a[0]) },
+  { name: 'remove', argc: 1, kind: 'action', cost: 5, group: 'World', args: ['object'], doc: 'Removes a named object, or every member of a list, from the world without a death. Returns how many were there.', fn: (c, a) => c.remove(a[0]) },
   { name: 'give', argc: 2, kind: 'action', cost: 5, group: 'World', args: ['faction', 'matter'], doc: 'Puts matter into the faction\'s silos, as far as they have room. Returns how much fitted.', fn: (c, a) => c.give(a[0], a[1]) },
   { name: 'field', argc: 2, kind: 'action', cost: 5, group: 'World', args: ['marker', 'amount'], doc: 'A new resource field at a marker (amount 1 to 65535).', fn: (c, a) => c.field(a[0], a[1]) },
   { name: 'weather', argc: 2, kind: 'action', cost: 5, group: 'World', args: ['sky', 'intensity'], doc: 'Forces the weather: DRY, RAIN, STORM, HEAT, DUST, MIST (or NATURAL), at an intensity of 0 to 100 (-1: full).', fn: (c, a) => c.weather(a[0], a[1]) },
@@ -136,8 +165,8 @@ export const MISSION_API: HostApi<MissionCalls> = [
   { name: 'immune', argc: 2, kind: 'action', cost: 3, group: 'World', args: ['faction', 'on'], doc: 'ON: nothing the faction (or ALL factions) owns loses hit points or modules to hits, until switched OFF. Never switched on or off by anything else.', fn: (c, a) => c.immune(a[0], a[1]) },
   { name: 'immuneNow', argc: 1, kind: 'query', cost: 1, group: 'World', args: ['faction'], doc: '1 if the faction (or, for ALL, every faction) is immune now.', fn: (c, a) => c.immuneNow(a[0]) },
   { name: 'count', argc: 3, kind: 'query', cost: 20, group: 'Queries', args: ['faction', 'class', 'region'], doc: 'Finished units and buildings of a faction and class inside a region; ANY for any of the three.', fn: (c, a) => c.count(a[0], a[1], a[2]) },
-  { name: 'alive', argc: 1, kind: 'query', cost: 2, group: 'Queries', args: ['object'], doc: '1 if the named object is still in the world.', fn: (c, a) => c.alive(a[0]) },
-  { name: 'inRegion', argc: 2, kind: 'query', cost: 3, group: 'Queries', args: ['object', 'region'], doc: '1 if the named object stands inside the region.', fn: (c, a) => c.inRegion(a[0], a[1]) },
+  { name: 'alive', argc: 1, kind: 'query', cost: 2, group: 'Queries', args: ['object'], doc: '1 if the named object is still in the world; for a list, how many members are.', fn: (c, a) => c.alive(a[0]) },
+  { name: 'inRegion', argc: 2, kind: 'query', cost: 3, group: 'Queries', args: ['object', 'region'], doc: '1 if the named object stands inside the region; for a list, how many members do.', fn: (c, a) => c.inRegion(a[0], a[1]) },
   { name: 'pool', argc: 1, kind: 'query', cost: 15, group: 'Queries', args: ['faction'], doc: 'Matter in the faction\'s silos.', fn: (c, a) => c.pool(a[0]) },
   { name: 'time', argc: 0, kind: 'query', cost: 1, group: 'Queries', args: [], doc: 'Game ticks since the match began (10 a second).', fn: (c) => c.time() },
   { name: 'objective', argc: 2, kind: 'action', cost: 3, group: 'Mission', args: ['objective', 'state'], doc: 'Sets an objective to HIDDEN, SHOWN, DONE or FAILED.', fn: (c, a) => c.objective(a[0], a[1]) },
@@ -147,6 +176,20 @@ export const MISSION_API: HostApi<MissionCalls> = [
   { name: 'disable', argc: 1, kind: 'action', cost: 2, group: 'Mission', args: ['trigger'], doc: 'Disarms a trigger: its event no longer starts it (a run already under way finishes).', fn: (c, a) => c.disable(a[0]) },
   { name: 'after', argc: 2, kind: 'action', cost: 3, group: 'Mission', args: ['ticks', 'id'], doc: 'Raises Timer with this id after the given ticks (at most 16 pending). Returns 0 when full.', fn: (c, a) => c.after(a[0], a[1]) },
   { name: 'wait', argc: 1, kind: 'action', cost: 2, blocking: true, group: 'Mission', args: ['ticks'], doc: 'Pauses this trigger for the given ticks of the mission clock, then carries on with the next statement. Other triggers keep running.', fn: (c, a) => c.wait(a[0]) },
+  { name: 'cutscene', argc: 1, minArgc: 0, kind: 'action', cost: 3, group: 'Scene', args: ['mode'], doc: 'Starts a scene: the screen is letterboxed and input is locked, and a Skip is offered. By default the world is held (PAUSING) until `endCutscene()`; `cutscene(RUNNING)` lets it run. Blocking calls (`wait`, `say`, `camera`, `follow`, `fade`) count the scene clock, which runs one tick per server tick whether or not the world does. A scene ends at `endCutscene()`, or when the trigger that started it finishes.', fn: (c, a) => c.cutscene(a[0]) },
+  { name: 'endCutscene', argc: 0, kind: 'action', cost: 3, group: 'Scene', args: [], doc: 'Ends the scene (paused or running): the world carries on, the bars go, the player has the camera back.', fn: (c) => c.endCutscene() },
+  { name: 'say', argc: 1, kind: 'action', cost: 5, blocking: true, group: 'Scene', args: ['string'], doc: 'Shows a dialogue line (an S_ constant: a string of the level with its speaker) and waits until it has been on screen long enough to read, a time fixed by how long the line is. The player may click to read it faster, which changes nothing here.', fn: (c, a) => c.say(a[0]) },
+  { name: 'camera', argc: 3, minArgc: 1, kind: 'action', cost: 5, blocking: true, group: 'Scene', args: ['marker', 'ticks', 'zoom'], doc: 'Moves the view to a marker over `ticks` (0: cut) and waits for the move. `zoom` is how many tiles the shorter side of the screen shows (8 to 200; 0 keeps the zoom). The player cannot pan while a scene holds the camera; it goes back to where it was when the scene ends.', fn: (c, a) => c.camera(a[0], a[1], a[2]) },
+  { name: 'follow', argc: 3, minArgc: 1, kind: 'action', cost: 5, blocking: true, group: 'Scene', args: ['object', 'ticks', 'zoom'], doc: 'Like `camera`, but the view locks on to a named unit and stays with it until the next camera cue or the end of the scene; the call waits `ticks` for the first move.', fn: (c, a) => c.follow(a[0], a[1], a[2]) },
+  { name: 'fade', argc: 2, minArgc: 1, kind: 'action', cost: 5, blocking: true, group: 'Scene', args: ['level', 'ticks'], doc: 'Fades the screen to `level` percent black (100 black, 0 clear) over `ticks` (0: at once) and waits for it. Ending the scene clears it.', fn: (c, a) => c.fade(a[0], a[1]) },
+  { name: 'ping', argc: 1, kind: 'action', cost: 5, group: 'Scene', args: ['marker'], doc: 'A pulsing ring on the map at a marker for a few seconds. Does not wait.', fn: (c, a) => c.ping(a[0]) },
+  { name: 'highlight', argc: 2, minArgc: 1, kind: 'action', cost: 5, group: 'Scene', args: ['region', 'ticks'], doc: 'Outlines a region on the map for `ticks` (default 8 seconds, at most a minute). Does not wait.', fn: (c, a) => c.highlight(a[0], a[1]) },
+  { name: 'arrow', argc: 2, minArgc: 1, kind: 'action', cost: 5, group: 'Scene', args: ['object', 'ticks'], doc: 'An arrow over a named unit (or over each member of a list) for `ticks` (default 8 seconds, at most a minute). Does not wait.', fn: (c, a) => c.arrow(a[0], a[1]) },
+  { name: 'lookup', argc: 1, kind: 'query', cost: 8, group: 'Text', args: ['name'], text: [0], doc: 'The number of a thing of the level from its name as text, for when the name is only known while the script runs: `disable(lookup("T_" + n))`. The name is written as its constant is (`T_BOSS`, `R_NORTH_GATE`, `MK_GATE`, `U_CHIEF`, `F_FOES`, `C_GRUNT`, `S_INTRO`, `O_CLEAR`, or a built-in such as `RAIN`), in any case. The prefix picks the table, so a lookup costs the same however many things the level has. Returns NOT_FOUND (-2) if there is no such name.', fn: (c, a) => c.lookup(a[0]) },
+  { name: 'strEq', argc: 2, kind: 'query', cost: 3, group: 'Text', args: ['a', 'b'], text: [0, 1], doc: '1 if the two texts are the same. Use this, not `==`, to compare text.', fn: (c, a) => c.strEq(a[0], a[1]) },
+  { name: 'strLen', argc: 1, kind: 'query', cost: 2, group: 'Text', args: ['text'], text: [0], doc: 'How many characters a text has (at most 40; longer joined text is cut).', fn: (c, a) => c.strLen(a[0]) },
+  { name: 'substr', argc: 3, minArgc: 2, kind: 'query', cost: 5, group: 'Text', args: ['text', 'start', 'length'], text: [0], doc: 'The part of a text that begins at `start` (0 is the first character) and runs `length` characters (to the end if left out). Out-of-range values are trimmed, so the result may be empty. `substr("T_WAVE_3", 7, 1)` is "3". The result is text, like joined text.', fn: (c, a) => c.substr(a[0], a[1], a[2]) },
+  { name: 'indexOf', argc: 2, kind: 'query', cost: 5, group: 'Text', args: ['text', 'part'], text: [0, 1], doc: 'Where `part` first appears in `text` (0 is the first character), or -1 if it does not.', fn: (c, a) => c.indexOf(a[0], a[1]) },
 ];
 
 /** The mission script host without the level's own names (`levelNames` adds them as constants). */
@@ -155,6 +198,7 @@ export const MISSION_HOST: FlowHost = {
   constants: MISSION_CONSTANTS,
   events: MISSION_EVENT_TABLE,
   blocks: makeBlockTable([]),
+  textValues: true,
 };
 
 /** The host for one level: the mission host with the level's constants. */

@@ -71,6 +71,8 @@ import { landWrecks, wreckFireMs, wreckFlameSize, wreckThrowsFragments, MAX_WREC
 import { drawShrapnel, emberChance, emberLife, landShrapnel, throwShrapnel, type Shrapnel } from './shrapnel';
 import { renderClassImage, TEX, TEX_RESOLUTION } from './artstudio';
 import type { ClientState } from './state';
+import { moveAt, zoomForSpan, type Move, type View } from './sceneCamera';
+import { drawSceneMarks } from './sceneMarks';
 
 /** Textures are drawn at this many pixels per tile, then scaled to the current zoom. */
 const OWNER_COLOURS = [0x8a8f98, 0x4ea1ff, 0xff6b5b, 0x5bd68a, 0xf5c542, 0xc77dff, 0x4fd1c5, 0xff9f43];
@@ -301,8 +303,10 @@ export const flowSpeed = (amount: number | null): number =>
   amount === null ? FLOW_SPEED : Math.min(FLOW_MAX_SPEED, FLOW_MIN_SPEED + 1.1 * Math.sqrt(amount));
 const PING_MS = 500;
 
+/** Per-owner colours a level sets for its factions (only the level editor fills it; empty in a match, so the lookup is skipped). */
+export const ownerColourOverrides = new Map<number, number>();
 export const ownerColour = (owner: number) =>
-  owner === 0 ? OWNER_COLOURS[0] : OWNER_COLOURS[1 + ((owner - 1) % (OWNER_COLOURS.length - 1))];
+  (ownerColourOverrides.size > 0 ? ownerColourOverrides.get(owner) : undefined) ?? (owner === 0 ? OWNER_COLOURS[0] : OWNER_COLOURS[1 + ((owner - 1) % (OWNER_COLOURS.length - 1))]);
 
 interface Pulse {
   e: number;
@@ -675,6 +679,25 @@ export class Renderer {
   private combatHave = false;
   /** Called when the player takes the camera back from the follow-combat mode by panning or zooming. */
   onManualCamera: (() => void) | undefined;
+  /** Cutscene camera: while held the player cannot pan or zoom; `sceneMove` is the glide in progress (the follow target, if any, in `sceneFollow`); `sceneSaved` is the view to return to. */
+  private sceneHeld = false;
+  private sceneMove: Move | null = null;
+  private sceneFollow = -1;
+  private sceneSaved: View | null = null;
+  private readonly sceneNow: View = { x: 0, y: 0, zoom: 1 };
+  private readonly sceneGfx = new Graphics();
+  private sceneMarksDrawn = false;
+  private readonly markView = {
+    offX: 0,
+    offY: 0,
+    scale: 1,
+    unitAt: (e: number, out: { x: number; y: number }): boolean => {
+      if (!this.sprites.has(e)) return false;
+      out.x = this.tileX(e);
+      out.y = this.tileY(e);
+      return true;
+    },
+  };
 
   private constructor(
     private readonly app: Application,
@@ -697,7 +720,7 @@ export class Renderer {
     this.mapGeo.addChild(this.backdrop, this.rockMask); // the mask rides along when the camera slides the map (a mask is not drawn)
     this.liquidFx.setMask({ mask: this.rockMask, inverse: true });
     this.zoneLayer.setMask({ mask: this.rockMask, inverse: true }); // the charge zone lies on the ground, never over rock
-    app.stage.addChild(this.mapGeo, this.liquidFx, this.zoneLayer, this.trackLayer, this.linkLayer, this.shadowLayer, this.fieldGlow, this.fieldShards, this.groundLayer, this.beamLayer, this.layer, this.steamLayer, this.smokeLayer, this.lavaSteam, this.hissSteam, this.nightLayer, this.lightLayer, this.spotBeamLayer, this.shieldLayer, this.fogView, this.precipitation.view, this.radarLayer, this.softLayer, this.glowLayer, this.overlay, this.haloLayer, this.damageLayer, this.bubbleLayer, this.powerLabelLayer, this.ghost);
+    app.stage.addChild(this.mapGeo, this.liquidFx, this.zoneLayer, this.trackLayer, this.linkLayer, this.shadowLayer, this.fieldGlow, this.fieldShards, this.groundLayer, this.beamLayer, this.layer, this.steamLayer, this.smokeLayer, this.lavaSteam, this.hissSteam, this.nightLayer, this.lightLayer, this.spotBeamLayer, this.shieldLayer, this.fogView, this.precipitation.view, this.radarLayer, this.softLayer, this.glowLayer, this.overlay, this.sceneGfx, this.haloLayer, this.damageLayer, this.bubbleLayer, this.powerLabelLayer, this.ghost);
     app.ticker.add(() => this.frame());
   }
 
@@ -768,6 +791,7 @@ export class Renderer {
 
   /** Zooms by `factor`, keeping the tile under (sx, sy) fixed on screen. */
   zoomAt(sx: number, sy: number, factor: number): void {
+    if (this.sceneHeld) return;
     this.takeCamera();
     const before = this.screenToTile(sx, sy);
     const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, this.zoom * factor));
@@ -783,6 +807,7 @@ export class Renderer {
 
   /** A spectator who moves the view themselves leaves the follow-combat camera. */
   private takeCamera(): void {
+    this.sceneMove = null; // the player has the view again: a scene's glide back to where it was stops
     if (this.state.spectatorCamera === 'free') return;
     this.state.spectatorCamera = 'free';
     this.onManualCamera?.();
@@ -819,6 +844,7 @@ export class Renderer {
 
   /** Pans by a screen-space delta (drag the map with the pointer). */
   panBy(dx: number, dy: number): void {
+    if (this.sceneHeld) return;
     this.takeCamera();
     this.frameOwnBase = false;
     this.camX -= dx / this.scale;
@@ -865,11 +891,85 @@ export class Renderer {
 
   /** Moves the camera to a tile position, keeping the zoom. */
   centreOn(x: number, y: number): void {
+    if (this.sceneHeld) return;
     this.takeCamera();
     this.frameOwnBase = false;
     this.camX = x;
     this.camY = y;
     this.laidOutFor = '';
+  }
+
+  /**
+   * A cutscene takes the camera (`on`): the player cannot pan or zoom, and the view it had is kept. When the scene ends
+   * the view glides back (a cut with Reduce motion) and the player has it again.
+   */
+  holdCamera(on: boolean): void {
+    if (on === this.sceneHeld) return;
+    this.sceneHeld = on;
+    const now = performance.now();
+    if (on) {
+      this.frameOwnBase = false;
+      this.sceneSaved = Number.isNaN(this.camX) || Number.isNaN(this.camY) ? null : { x: this.camX, y: this.camY, zoom: this.zoom };
+      return;
+    }
+    const saved = this.sceneSaved;
+    this.sceneSaved = null;
+    this.sceneFollow = -1;
+    if (saved) this.sceneMove = { from: { x: this.camX, y: this.camY, zoom: this.zoom }, to: saved, start: now, ms: reduceMotion() ? 0 : 700 };
+    else this.sceneMove = null;
+  }
+
+  /** Moves a held camera to a tile (or onto a unit, which it then keeps in the middle) over `ms`; `span` is the tiles across the shorter screen side (0 keeps the zoom). */
+  moveCamera(x: number, y: number, span: number, follow: number, ms: number): void {
+    const { width, height } = this.app.screen;
+    const t = this.state.terrain;
+    const from: View = { x: Number.isNaN(this.camX) ? t.width / 2 : this.camX, y: Number.isNaN(this.camY) ? t.height / 2 : this.camY, zoom: this.zoom };
+    const to: View = { x, y, zoom: zoomForSpan(span, Math.min(width, height), this.fitScale(), MIN_ZOOM, MAX_ZOOM, this.zoom) };
+    this.sceneFollow = follow;
+    this.sceneMove = { from, to, start: performance.now(), ms: reduceMotion() ? 0 : ms };
+  }
+
+  /** Each frame while a scene move runs (or a followed unit has to be kept in the middle): ease the camera along it. */
+  private updateSceneCamera(now: number): void {
+    const m = this.sceneMove;
+    if (this.sceneFollow >= 0 && this.sprites.has(this.sceneFollow) && m) {
+      m.to.x = this.tileX(this.sceneFollow);
+      m.to.y = this.tileY(this.sceneFollow);
+    }
+    if (!m) return;
+    const arrived = moveAt(m, now, this.sceneNow);
+    this.camX = this.sceneNow.x;
+    this.camY = this.sceneNow.y;
+    this.zoom = this.sceneNow.zoom;
+    this.laidOutFor = '';
+    if (arrived && !(this.sceneFollow >= 0 && this.sceneHeld)) this.sceneMove = null;
+    else if (arrived) {
+      m.from.x = m.to.x; m.from.y = m.to.y; m.from.zoom = m.to.zoom; m.ms = 0; // arrived on a unit: keep it centred
+    }
+  }
+
+  /** Draws the cues' overlays (pings, outlined regions, arrows over units) into one reused layer; nothing when there are none. */
+  private drawSceneMarks(now: number): void {
+    const marks = this.state.sceneMarks;
+    if (marks.length === 0) {
+      if (this.sceneMarksDrawn) {
+        this.sceneGfx.clear();
+        this.sceneMarksDrawn = false;
+      }
+      return;
+    }
+    const g = this.sceneGfx.clear();
+    this.sceneMarksDrawn = true;
+    const view = this.markView;
+    view.offX = this.offX;
+    view.offY = this.offY;
+    view.scale = this.scale;
+    drawSceneMarks(g, marks, now, view, reduceMotion());
+  }
+
+  /** Drops the cached unit pictures (keyed by blueprint id and owner colour) so the next full sync draws them afresh. The level editor calls it when a rebuild may give a blueprint id to another class, or a faction colour changes. */
+  forgetUnitTextures(): void {
+    for (const key of [...this.textures.keys()]) if (key.startsWith('bp:') || key.startsWith('owner:') || key.startsWith('turret:')) this.textures.delete(key);
   }
 
   /** The ground changed shape (painted by a developer command): redraw it, and plan routes again. */
@@ -1087,6 +1187,7 @@ export class Renderer {
     }
     for (const e of world.despawned) {
       this.lampState[e] = 0; // an id that is reused starts afresh
+      if (this.fieldStage.delete(e)) this.fieldDirty = true; // a crystal removed (the editor deleting a field): its lit ground goes too
       this.dishes.get(e)?.destroy();
       this.dishes.delete(e);
       this.noDish.delete(e);
@@ -2473,6 +2574,7 @@ export class Renderer {
     const now = performance.now();
     if (this.frameOwnBase && !this.state.spectating && this.frameBase()) this.frameOwnBase = false;
     this.followCombat(now);
+    this.updateSceneCamera(now);
     this.layout();
     this.alpha = Math.min(1, (now - this.lastTickAt) / this.tickMs);
     const k = this.scale / TEX;
@@ -2516,6 +2618,7 @@ export class Renderer {
     this.drawShields(now);
     this.drawFog();
     this.drawRadar();
+    this.drawSceneMarks(now);
     this.drawOverlay(now);
     this.drawGlows(now);
     this.drawDamageNumbers(now);

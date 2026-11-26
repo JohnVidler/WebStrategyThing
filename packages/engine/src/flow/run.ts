@@ -1,4 +1,5 @@
 import { MAX_TEXT } from './check';
+import { TEXT_POOL_BASE, type TextPool } from './textPool';
 import { COST, LIST_MAX } from './cost';
 import { ListTerm } from './lists';
 import { EventId } from './events';
@@ -357,10 +358,14 @@ const EVENT_ARGS = new Int32Array(4);
  * Returns the cycles consumed this tick.
  */
 /** The text of the program that is running, for builtins that take text (an argument is an index into this). */
-export const running: { strings: readonly string[]; dynamic: string[] } = { strings: [], dynamic: [] };
+export const running: { strings: readonly string[]; dynamic: string[]; pool: TextPool | undefined } = { strings: [], dynamic: [], pool: undefined };
 
-/** The text a text argument stands for: written in the program, or joined while it ran (valid until the next statement). */
-export const textAt = (handle: number): string => (handle < running.strings.length ? running.strings[handle] : running.dynamic[handle - running.strings.length]) ?? '';
+/**
+ * The text a text argument stands for: written in the program, or joined while it ran (valid until the next statement),
+ * or, for a host that sets `running.pool` (the mission director), joined text that stays valid in variables.
+ */
+export const textAt = (handle: number): string =>
+  (handle >= TEXT_POOL_BASE ? running.pool?.get(handle) : handle < running.strings.length ? running.strings[handle] : running.dynamic[handle - running.strings.length]) ?? '';
 
 export function runFlow<Ctx>(fs: FlowState, api: HostApi<Ctx>, ctx: Ctx, cyclesPerTick: number, tick: number, hooks?: RunHooks): number {
   if (fs.fault) return 0;
@@ -593,7 +598,7 @@ export function runFlow<Ctx>(fs: FlowState, api: HostApi<Ctx>, ctx: Ctx, cyclesP
           }
           sp -= numbers;
           if (sp >= STACK_SIZE) { fault = Fault.StackOverflow; break run; }
-          stack[sp++] = p.strings.length + running.dynamic.push(text.slice(0, MAX_TEXT)) - 1;
+          stack[sp++] = running.pool ? running.pool.add(text.slice(0, MAX_TEXT)) : p.strings.length + running.dynamic.push(text.slice(0, MAX_TEXT)) - 1;
           break;
         }
         case Op.ListSrc: {

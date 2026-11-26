@@ -188,6 +188,32 @@ export interface BlueprintInfo {
   readonly parts: readonly string[];
   /** Retired classes can't be produced or placed; existing units carry on. */
   readonly retired?: boolean;
+  /** `level`: the class belongs to a level (a mission's own design), not to the player's saved designs. Absent otherwise. */
+  readonly origin?: 'level';
+  /** Level classes only: what the player may not change (`design`: its parts, `script`: its program). */
+  readonly lock?: BlueprintLock;
+  /** Level classes only: always available to the player in this level (cannot be retired or replaced). */
+  readonly required?: boolean;
+  /** Level classes only: false means the player may not produce or place it. */
+  readonly playerMay?: boolean;
+}
+
+/** What the player may not change about a level class (the level format's `lock`). */
+export type BlueprintLock = 'none' | 'design' | 'script' | 'both';
+export const locksDesign = (bp: { readonly lock?: BlueprintLock }): boolean => bp.lock === 'design' || bp.lock === 'both';
+export const locksScript = (bp: { readonly lock?: BlueprintLock }): boolean => bp.lock === 'script' || bp.lock === 'both';
+
+/** The level rules a level class carries (set when it is defined). */
+export interface LevelClassRules {
+  readonly lock: BlueprintLock;
+  readonly required: boolean;
+  readonly playerMay: boolean;
+}
+
+/** The parts a player may use in a level: a list left out means no limit on that kind. */
+export interface PartLimits {
+  readonly chassis?: readonly string[];
+  readonly modules?: readonly string[];
 }
 
 /**
@@ -531,7 +557,8 @@ export function statsFor(bp: Blueprint, off: number): BlueprintStats {
 }
 
 export function toInfo(bp: Blueprint): BlueprintInfo {
-  return { id: bp.id, owner: bp.owner, name: bp.name, parts: bp.parts, retired: bp.retired };
+  const info: BlueprintInfo = { id: bp.id, owner: bp.owner, name: bp.name, parts: bp.parts, retired: bp.retired };
+  return bp.origin === 'level' ? { ...info, origin: 'level', lock: bp.lock ?? 'none', required: bp.required === true, playerMay: bp.playerMay !== false } : info;
 }
 
 export class BlueprintRegistry {
@@ -554,14 +581,63 @@ export class BlueprintRegistry {
     return this.list.find((b) => b?.owner === owner && b.name === name);
   }
 
-  /** Authority side: allocate an id. */
-  define(owner: number, name: string, parts: readonly string[]): Blueprint {
+  /** Per-owner part limits (a level's `limits`): the sets of chassis and module ids the owner may use; a missing set means no limit on that. */
+  private readonly limits = new Map<number, { chassis?: ReadonlySet<string>; modules?: ReadonlySet<string> }>();
+  /** Per-owner starter class names a level holds back: they cannot be un-retired. */
+  private readonly withheld = new Map<number, ReadonlySet<string>>();
+
+  /** Sets (or clears, with undefined) what `owner` may define from now on. Classes that already exist are not touched. */
+  restrict(owner: number, limits: PartLimits | undefined, withheld?: readonly string[]): void {
+    if (limits && (limits.chassis || limits.modules)) {
+      this.limits.set(owner, { ...(limits.chassis && { chassis: new Set(limits.chassis) }), ...(limits.modules && { modules: new Set(limits.modules) }) });
+    } else this.limits.delete(owner);
+    if (withheld?.length) this.withheld.set(owner, new Set(withheld));
+    else this.withheld.delete(owner);
+  }
+
+  /** Whether `owner` has part limits (so a client knows to offer only the allowed parts). */
+  isRestricted(owner: number): boolean {
+    return this.limits.has(owner);
+  }
+
+  /** The first part of `parts` that `owner` may not use in a level with limits, or undefined when all are allowed. */
+  forbiddenPart(owner: number, parts: readonly string[]): string | undefined {
+    const l = this.limits.get(owner);
+    if (!l) return undefined;
+    for (const id of parts) {
+      const set = PARTS[id]?.slot === 'chassis' ? l.chassis : l.modules;
+      if (set && !set.has(id)) return id;
+    }
+    return undefined;
+  }
+
+  /** Why `owner` may not bring back (un-retire) a class, or undefined when they may: forbidden parts, or a starter the level holds back. */
+  refuseRestore(bp: Blueprint): string | undefined {
+    if (bp.origin === 'level') return undefined;
+    const bad = this.forbiddenPart(bp.owner, bp.parts);
+    if (bad) return `${PARTS[bad]?.name ?? bad} is not available in this mission`;
+    if (this.withheld.get(bp.owner)?.has(bp.name)) return `${bp.name} is not available in this mission`;
+    return undefined;
+  }
+
+  /**
+   * Authority side: allocate an id. A player's definition (no `how`) obeys the owner's part limits and may not reuse the name of one of
+   * their level classes that is design-locked or required. `how` is for trusted callers: `template` (built-in content, exempt from the
+   * limits) and `level` (a level's own class: exempt, flagged `origin: level` and given its rules).
+   */
+  define(owner: number, name: string, parts: readonly string[], how?: 'template' | { level: LevelClassRules }): Blueprint {
     const id = this.list.length;
     if (id > 0xffff) throw new BlueprintError('Blueprint limit reached');
     if (this.ownedBy(owner).length >= MAX_CLASSES_EVER_PER_PLAYER) {
       throw new BlueprintError(`At most ${MAX_CLASSES_EVER_PER_PLAYER} classes can be made in one match, counting retired ones`);
     }
-    return this.register({ id, owner, name, parts });
+    if (how === undefined) {
+      const bad = this.forbiddenPart(owner, parts);
+      if (bad) throw new BlueprintError(`${PARTS[bad]?.name ?? bad} is not available in this mission`);
+      const held = this.list.find((b) => b?.origin === 'level' && b.owner === owner && b.name === name && !b.retired && (locksDesign(b) || b.required));
+      if (held) throw new BlueprintError(`${name} is part of this mission and cannot be replaced`);
+    }
+    return this.register(typeof how === 'object' ? { id, owner, name, parts, origin: 'level', ...how.level } : { id, owner, name, parts });
   }
 
   /** Mirror side: adopt a server-assigned id. */
@@ -576,6 +652,7 @@ export class BlueprintRegistry {
       variants: new Map(),
       program: null,
       retired: info.retired === true,
+      ...(info.origin === 'level' && { origin: 'level' as const, lock: info.lock ?? 'none', required: info.required === true, playerMay: info.playerMay !== false }),
     };
     this.list[info.id] = bp;
     return bp;

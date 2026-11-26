@@ -1,4 +1,4 @@
-import { FLOW_HOST, parseText, type FlowDoc } from '@wst/engine';
+import { FLOW_HOST, parseText, type FlowDoc, type FlowHost } from '@wst/engine';
 import { buildGraph, type GNode, type NodeKind, type Port } from './flow/graphModel';
 import { emptyScratch } from './flow/graphOps';
 import { estimateHeight, layout, NODE_WIDTH } from './flow/layout';
@@ -29,14 +29,14 @@ export interface GraphRender {
 }
 
 /** The graph of a program given as text, as HTML. */
-export function graphOf(text: string, caption?: string): GraphRender {
-  const parsed = parseText(text, FLOW_HOST);
+export function graphOf(text: string, caption?: string, host: FlowHost = FLOW_HOST): GraphRender {
+  const parsed = parseText(text, host);
   const errors = parsed.errors.map((e) => e.message);
-  return { html: renderDoc(parsed.doc, caption), errors };
+  return { html: renderDoc(parsed.doc, caption, host), errors };
 }
 
-export function renderDoc(doc: FlowDoc, caption?: string): string {
-  const model = buildGraph({ doc, scratch: emptyScratch }, FLOW_HOST);
+export function renderDoc(doc: FlowDoc, caption?: string, host: FlowHost = FLOW_HOST): string {
+  const model = buildGraph({ doc, scratch: emptyScratch }, host);
   const pos = layout(model);
   const at = new Map<string, { x: number; y: number; n: GNode; w: number; h: number }>();
   let minX = 0;

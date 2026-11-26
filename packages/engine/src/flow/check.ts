@@ -160,7 +160,8 @@ export function checkDoc(doc: FlowDoc, host: FlowHost, reservedKeys?: ReadonlyMa
           else if (!FREE_LITERALS.has(e.v)) literals.add(e.v);
           break;
         case 'str':
-          fail('Text in quotes is only allowed where a function takes text, such as alert()', node);
+          if (host.textValues) textLiteral(e.v, node);
+          else fail('Text in quotes is only allowed where a function takes text, such as alert()', node);
           break;
         case 'ref':
           if (!locals.has(e.name) && !vars.has(e.name) && !host.constants.has(e.name)) fail(`Unknown name '${e.name}'`, node);
@@ -170,7 +171,12 @@ export function checkDoc(doc: FlowDoc, host: FlowHost, reservedKeys?: ReadonlyMa
           break;
         case 'bin':
           if (isTextExpr(e)) {
-            fail('Text in quotes is only allowed where a function takes text, such as alert()', node);
+            if (!host.textValues) fail('Text in quotes is only allowed where a function takes text, such as alert()', node);
+            else for (const part of textParts(e)) expr(part, node);
+            break;
+          }
+          if (host.textValues && (e.op === '==' || e.op === '!=') && (e.a.k === 'str' || e.b.k === 'str')) {
+            fail(`Text cannot be compared with ${e.op}: use strEq(a, b)`, node);
             break;
           }
           expr(e.a, node);
@@ -197,18 +203,22 @@ export function checkDoc(doc: FlowDoc, host: FlowHost, reservedKeys?: ReadonlyMa
       }
     };
 
+    const textLiteral = (v: string, node: string): void => {
+      if (v.length > MAX_TEXT) fail(`Text is limited to ${MAX_TEXT} characters`, node);
+      else if (/[\u0000-\u001f]/.test(v)) fail('Text cannot contain line breaks or control characters', node);
+      strings.add(v);
+    };
+
     const callArgs = (b: { name: string; text?: readonly number[] } | undefined, args: readonly Expr[], node: string): void => {
       args.forEach((a, i) => {
-        if (!b?.text?.includes(i)) return expr(a, node);
+        if (!b?.text?.includes(i) || host.textValues) return expr(a, node);
         if (!isTextExpr(a)) return fail(`Argument ${i + 1} of ${b.name}() is text: write it in quotes (or join values with +, as 'HP: ' + hp)`, node);
         for (const part of textParts(a)) {
           if (part.k !== 'str') {
             expr(part, node);
             continue;
           }
-          if (part.v.length > MAX_TEXT) fail(`Text is limited to ${MAX_TEXT} characters`, node);
-          else if (/[\u0000-\u001f]/.test(part.v)) fail('Text cannot contain line breaks or control characters', node);
-          strings.add(part.v);
+          textLiteral(part.v, node);
         }
       });
     };

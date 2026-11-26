@@ -709,4 +709,86 @@ describe('match', () => {
     expect(late.readyState).toBe(3);
     error.mockRestore();
   });
+
+  describe('pause while designing', () => {
+    it('validates the message', () => {
+      expect(parseClientMessage({ t: 'designing', on: true })).toEqual({ t: 'designing', on: true });
+      expect(parseClientMessage({ t: 'designing', on: false })).toEqual({ t: 'designing', on: false });
+      expect(parseClientMessage({ t: 'designing' })).toBeNull();
+      expect(parseClientMessage({ t: 'designing', on: 1 })).toBeNull();
+      expect(parseClientMessage({ t: 'designing', on: 'true' })).toBeNull();
+    });
+
+    it('holds a solo room while the designer is open, and releases it', () => {
+      const match = new Match({ mode: 'solo', mapId: 'small-basin' });
+      const a = new FakeSocket();
+      match.join(asSocket(a));
+      begin(match, a);
+      const before = match.sim.tick;
+      ticks(match, 5);
+      expect(match.sim.tick).toBe(before + 5);
+      match.receive(asSocket(a), { t: 'designing', on: true });
+      ticks(match, 1); // the message is applied at the start of this tick, which is already held
+      const held = match.sim.tick;
+      ticks(match, 20);
+      expect(match.sim.tick).toBe(held);
+      expect(match.pauseReasons).toEqual([]); // quiet: no pause notice
+      expect(a.messages.filter((m) => m.t === 'pause').at(-1)?.designing).toBe(true);
+      match.receive(asSocket(a), { t: 'designing', on: false });
+      ticks(match, 5);
+      expect(match.sim.tick).toBeGreaterThan(held);
+      expect(a.messages.filter((m) => m.t === 'pause').at(-1)?.designing).toBeUndefined();
+    });
+
+    it('still applies commands while held', () => {
+      const match = new Match({ mode: 'solo', mapId: 'small-basin' });
+      const a = new FakeSocket();
+      match.join(asSocket(a));
+      begin(match, a);
+      match.receive(asSocket(a), { t: 'designing', on: true });
+      ticks(match, 1);
+      const id = a.messages.find((m) => m.t === 'welcome')!.playerId as number;
+      const count = match.sim.blueprints.ownedBy(id).length;
+      match.receive(asSocket(a), { t: 'defineBlueprint', name: 'Held design', parts: ['chassis.light', 'cpu.basic', 'motor.small', 'battery.cell'] });
+      ticks(match, 1);
+      expect(match.sim.blueprints.ownedBy(id).length).toBe(count + 1);
+    });
+
+    it('is ignored in a room with two humans', () => {
+      const match = new Match({ mode: 'coop', mapId: 'small-basin' });
+      const a = new FakeSocket();
+      const b = new FakeSocket();
+      match.join(asSocket(a));
+      match.join(asSocket(b));
+      begin(match, a);
+      const before = match.sim.tick;
+      match.receive(asSocket(a), { t: 'designing', on: true });
+      ticks(match, 10);
+      expect(match.sim.tick).toBe(before + 10);
+      expect(match.designPaused).toBe(false);
+    });
+
+    it('is cleared when the socket closes, even if the player never said it was off', () => {
+      const match = new Match({ mode: 'solo', mapId: 'small-basin' });
+      const a = new FakeSocket();
+      match.join(asSocket(a), 'token-a');
+      begin(match, a);
+      match.receive(asSocket(a), { t: 'designing', on: true });
+      ticks(match, 1);
+      expect(match.designPaused).toBe(true);
+      match.leave(asSocket(a));
+      ticks(match, 1);
+      expect(match.designPaused).toBe(false);
+      const again = new FakeSocket();
+      match.join(asSocket(again), 'token-a'); // reconnects as the same player: not held until the client says so
+      ticks(match, 1);
+      expect(match.designPaused).toBe(false);
+      const before = match.sim.tick;
+      ticks(match, 5);
+      expect(match.sim.tick).toBeGreaterThan(before);
+      match.receive(asSocket(again), { t: 'designing', on: true });
+      ticks(match, 1);
+      expect(match.designPaused).toBe(true);
+    });
+  });
 });

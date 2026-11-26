@@ -189,6 +189,12 @@ export class CodeTab {
     return this.graphLoading;
   }
 
+  /** A program the mission has locked: shown in both views but not changeable, and not uploadable. */
+  setLocked(locked: boolean): void {
+    this.panel.classList.toggle('program-locked', locked);
+    this.text.setReadOnly(locked);
+  }
+
   /** Loads the selected class's (or the draft's) program. */
   loadSelected(): void {
     const { m } = this;

@@ -38,13 +38,13 @@ export const hashOf = (text: string): string => createHash('sha256').update(text
 type Json = Record<string, unknown>;
 const record = (v: unknown): Json | undefined => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Json) : undefined);
 
-function reply(res: ServerResponse, status: number, body: unknown): void {
+export function reply(res: ServerResponse, status: number, body: unknown): void {
   if (res.headersSent) return;
   res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
   res.end(JSON.stringify(body));
 }
 
-class Refusal extends Error {
+export class Refusal extends Error {
   constructor(
     readonly status: number,
     message: string,
@@ -78,7 +78,7 @@ function writeAllowed(address: string): boolean {
 }
 
 /** Reads a capped JSON object body; rejects with a Refusal. */
-function readBody(req: IncomingMessage, cap: number): Promise<Json> {
+export function readBody(req: IncomingMessage, cap: number): Promise<Json> {
   return new Promise((resolveBody, reject) => {
     if (!/^application\/json\b/i.test(req.headers['content-type'] ?? '')) return reject(new Refusal(415, 'Send JSON'));
     const declared = Number(req.headers['content-length']);

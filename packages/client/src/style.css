@@ -775,6 +775,7 @@ header { display: flex; flex-direction: column; gap: 8px; }
 .designer-left, .designer-right { display: flex; align-items: center; gap: 24px; min-width: 0; align-self: stretch; }
 .designer-right { justify-content: flex-end; gap: 16px; }
 .designer-right > span { display: inline-flex; align-items: center; gap: 12px; }
+.designer-held { font-size: 12px; color: var(--muted); white-space: nowrap; }
 .designer-centre { display: inline-flex; align-items: center; justify-content: center; min-width: 0; }
 .code-toolbar[hidden] { display: none; }
 .designer-title { font-size: 14px; letter-spacing: 0.02em; }
@@ -784,6 +785,10 @@ header { display: flex; flex-direction: column; gap: 8px; }
 .class-chip { display: inline-flex; align-items: center; gap: 8px; max-width: 280px; padding: 3px 10px; }
 .class-chip img { width: 22px; height: 22px; object-fit: contain; }
 .class-chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A mission's own class: small labels for where it comes from and what is locked (STYLE.md, Designer). */
+.class-badge { display: inline-block; margin: 2px 0 0 6px; padding: 0 6px; border: 1px solid var(--line); border-radius: 8px; font-size: 11px; color: var(--muted); white-space: nowrap; }
+.library-card .class-badge { margin: 2px 4px 0 0; }
+.designer-tab-code.program-locked .graph-slot { pointer-events: none; opacity: 0.85; }
 .library-head input[type='search'], .catalogue-bar input[type='search'] { width: 100%; font: inherit; padding: 4px 8px; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; }
 .library-head input[type='search']:focus, .catalogue-bar input[type='search']:focus { outline: none; border-color: var(--accent); }
 .designer-footer { border-bottom: none; border-top: 1px solid var(--line); }
@@ -1475,3 +1480,25 @@ html[data-reduce-motion] #drop-intro .drop-bar, html[data-reduce-motion] #drop-i
 @keyframes obj-draw { from { stroke-dashoffset: 1; } }
 @keyframes obj-glow { from { background-color: rgb(78 161 255 / 0.28); } }
 html[data-reduce-motion] .obj-mark.fresh path, html[data-reduce-motion] .objectives-list li.fresh .obj-text, html[data-reduce-motion] .objectives-head.news { animation: none; }
+
+/* Cutscenes and cues (scene.ts): letterbox bars with Skip, the dialogue box and the fade. Scene mode (body.scene-on) fades the panels out without moving them, so the map does not resize. */
+#scene { position: fixed; inset: 0; z-index: 60; cursor: default; }
+#scene[hidden] { display: none; }
+#scene .scene-bar { position: absolute; left: 0; right: 0; height: 11vh; background: #05080d; transition: transform 0.5s ease-out; }
+#scene .scene-bar.top { top: 0; transform: translateY(-100%); }
+#scene .scene-bar.bottom { bottom: 0; transform: translateY(100%); }
+#scene.on .scene-bar { transform: none; }
+#scene .scene-skip { position: absolute; top: calc(11vh + 12px); right: 16px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; background: rgb(22 27 34 / 0.72); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; opacity: 0.8; }
+#scene .scene-skip:hover, #scene .scene-skip:focus-visible { opacity: 1; border-color: var(--accent); }
+#scene.skipping .scene-skip { opacity: 0.4; pointer-events: none; }
+#scene .scene-skip kbd { margin-left: 6px; padding: 0 5px; border: 1px solid var(--line); border-radius: 3px; font: inherit; font-size: 11px; color: var(--muted); }
+body.scene-on #panel, body.scene-on #topbar, body.scene-on #objectives, body.scene-on #alerts-column, body.scene-on #buildmenu, body.scene-on #unitmenu, body.scene-on #spectating { opacity: 0; visibility: hidden; transition: opacity 0.4s, visibility 0s 0.4s; }
+#scene-say { position: fixed; left: 50%; bottom: calc(11vh + 16px); z-index: 62; box-sizing: border-box; width: min(680px, calc(100vw - 32px)); transform: translateX(-50%); padding: 10px 16px 8px; background: rgb(12 16 22 / 0.88); backdrop-filter: blur(6px); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 18px #000a; cursor: pointer; }
+#scene-say[hidden] { display: none; }
+#scene-say .scene-speaker { margin-bottom: 4px; font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: #ffd24a; }
+#scene-say .scene-text { min-height: 2.7em; font-size: 15px; line-height: 1.45; white-space: pre-wrap; }
+#scene-say .scene-more { margin-top: 4px; text-align: right; font-size: 11px; color: var(--muted); }
+.scene-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#scene-fade { position: fixed; inset: 0; z-index: 61; background: #000; opacity: 0; pointer-events: none; transition-property: opacity; transition-timing-function: linear; }
+html[data-reduce-motion] #scene .scene-bar, html[data-reduce-motion] body.scene-on #panel, html[data-reduce-motion] body.scene-on #topbar, html[data-reduce-motion] body.scene-on #objectives, html[data-reduce-motion] body.scene-on #alerts-column, html[data-reduce-motion] body.scene-on #buildmenu, html[data-reduce-motion] body.scene-on #unitmenu, html[data-reduce-motion] body.scene-on #spectating, html[data-reduce-motion] #scene-fade { transition: none; }
+body.scene-on #dev-panel, body.scene-on #dev-button { position: fixed; z-index: 70; }

@@ -14,16 +14,26 @@ describe('First Steps', () => {
     setUpPlayer(sim, 1, { flipX: false, flipY: false, offsetX: 0, offsetY: 0 }, 100);
     const d = new MissionDirector(doc, build);
     expect(d.problems).toEqual([]);
+    // A tick the way `Match` takes it: a scene that holds the world stops the simulation but not the director.
     const run = (n: number): void => {
       for (let i = 0; i < n; i++) {
-        sim.step();
-        d.step();
+        const held = d.scenePaused;
+        if (!held) sim.step();
+        d.step(!held);
         sim.commit();
       }
     };
     const states = (): string => d.objectives.map((o) => `${o.key}:${o.state}`).join(' ');
     run(2);
     expect(states()).toBe('harvest:shown build:shown destroy:shown');
+    // The opening scene (camera to the base, a line, camera to the fields with a ping, a line) holds the world, then ends by itself.
+    run(75);
+    expect(d.sceneRunning).toBe(true);
+    expect(d.scenePaused).toBe(true);
+    run(400);
+    expect(d.sceneRunning).toBe(false);
+    expect(d.outbox.map((c) => c.body.kind)).toEqual(['camera', 'say', 'camera', 'ping', 'say']);
+    expect(d.log.filter((l) => l.text.includes('problem'))).toEqual([]);
     // Harvest: the silos fill past 300.
     const silo = sim.stockpile.dense.find((e) => sim.unit.f.owner[e] === 1)!;
     sim.stockpile.f.amount[silo] = Math.max(sim.stockpile.f.amount[silo], 350);
@@ -40,6 +50,11 @@ describe('First Steps', () => {
     for (const e of [...sim.unit.dense]) if (sim.unit.f.owner[e] === 2) sim.damage(e, 1_000_000, 1);
     run(3);
     expect(states()).toBe('harvest:done build:done destroy:done');
+    // The closing line plays first; the level is won once it has been said.
+    expect(d.outcome).toBe('none');
+    expect(d.sceneRunning).toBe(true);
+    run(300);
+    expect(d.sceneRunning).toBe(false);
     expect(d.outcome).toBe('won');
   });
 });

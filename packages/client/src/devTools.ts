@@ -97,7 +97,7 @@ export class DevTools {
       make('div', { className: 'dev-row dev-targetbar' }, make('span', { textContent: 'Target:' }), this.targetOut, pick, centre),
       this.tabs([
         { id: 'world', label: 'World', title: 'Fog, pausing and the connection', sections: [this.worldSection()] },
-        { id: 'weather', label: 'Weather', title: 'Sunlight, wind, rain and storms', sections: [this.weatherSection()] },
+        { id: 'weather', label: 'Weather', title: 'Sunlight, wind, rain and storms', sections: [this.weatherSection(), this.levelRulesSection()] },
         { id: 'spawn', label: 'Spawn', title: 'Units, buildings, matter and fire', sections: [this.spawnSection(), this.dropSection(), this.matterSection(), this.fireSection()] },
         { id: 'terrain', label: 'Terrain', title: 'Paint water, lava, voids, rock and dry ground', sections: [this.terrainSection()] },
         { id: 'combat', label: 'Combat', title: 'Hurt or destroy the selected units and buildings', sections: [this.damageSection(), this.weaponsSection()] },
@@ -532,6 +532,39 @@ export class DevTools {
     );
   }
 
+  /** Time of day and its light range, and the unit cap: the level settings a campaign level can make (sent to the server). */
+  private levelRulesSection(): HTMLElement {
+    const start = make('input', { type: 'number', value: '-1', min: '-1', max: '119', step: '1', title: 'Second of the 120 s day to open at (0 dawn, 42 midday, 84 to 119 night); -1 is the natural cycle' });
+    const fixed = make('input', { type: 'checkbox' });
+    const min = make('input', { type: 'number', value: '0', min: '0', max: '100', step: '1', title: 'Light at full dark, 0..100' });
+    const max = make('input', { type: 'number', value: '100', min: '0', max: '100', step: '1', title: 'Light at full sun, 0..100' });
+    const cap = make('input', { type: 'number', value: '-1', min: '-1', max: '256', step: '1', title: 'Most units a player may own; -1 is the level\'s own' });
+    const whole = (input: HTMLInputElement, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.round(Number(input.value) || 0)));
+    const apply = () => this.run({ kind: 'daylight', start: whole(start, -1, 119), fixed: fixed.checked, min: whole(min, 0, 100), max: whole(max, 0, 100) });
+    for (const control of [start, fixed, min, max]) control.onchange = apply;
+    cap.onchange = () => this.run({ kind: 'unitCap', cap: Math.max(-1, Math.min(256, Math.round(Number(cap.value)) || -1)) || -1 });
+    return this.section(
+      'Time of day and unit cap',
+      this.row(this.labelled('Opening second (-1 natural)', start), make('label', { className: 'dev-check' }, fixed, 'Stop the cycle')),
+      this.row(this.labelled('Light at night', min), this.labelled('Light at noon', max)),
+      this.row(this.labelled('Unit cap (-1 level)', cap)),
+      this.row(
+        this.button('Fixed night', () => {
+          start.value = '100';
+          fixed.checked = true;
+          apply();
+        }, 'Stop the day at night, so it stays dark'),
+        this.button('Natural day', () => {
+          start.value = '-1';
+          fixed.checked = false;
+          min.value = '0';
+          max.value = '100';
+          apply();
+        }, 'Day and night run as normal again, at the full light range'),
+      ),
+    );
+  }
+
   /** Previews of the pop-in alerts, one per kind (nothing is sent to the server). */
   private alertsSection(): HTMLElement {
     const sample: Record<ToastKind, string> = {
@@ -644,6 +677,11 @@ export class DevTools {
         this.labelled('Immune: slot', slot),
         this.button('On', () => this.run({ kind: 'missionImmune', slot: Math.trunc(slot.valueAsNumber), on: true }), 'Nothing of that faction (or of every faction) loses hit points'),
         this.button('Off', () => this.run({ kind: 'missionImmune', slot: Math.trunc(slot.valueAsNumber), on: false })),
+      ),
+      this.row(
+        make('span', { textContent: 'Cutscene' }),
+        this.button('Skip', () => this.run({ kind: 'missionScene', action: 'skip' }), 'Skip the running scene as the Skip button does: its world calls still run'),
+        this.button('End', () => this.run({ kind: 'missionScene', action: 'end' }), 'End the running scene where it stands, whether or not its script has finished'),
       ),
     );
     this.setMission(undefined);

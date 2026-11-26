@@ -47,6 +47,10 @@ export type DevCommand =
   | { kind: 'pause'; mode: 'off' | 'dev' | 'disconnect' }
   /** Fix sunlight and wind at a level 0..100 for everyone, or -1 for the natural cycle; `sky` forces a `Sky` (0 dry, 1 rain, 2 storm, 3 heatwave, 4 dust, 5 mist), or -1 for natural; `intensity` 0..100 scales how strong all weather is (-1: full); `change` is how many seconds a change of weather takes, 0..120 (-1: the natural 15 to 45 s). */
   | { kind: 'weather'; sun: number; wind: number; sky: number; intensity: number; change: number }
+  /** Time of day: `start` is the second of the 120 s day cycle to open at (-1: the natural cycle from dawn), `fixed` stops the cycle there, `min` and `max` 0..100 are the light at full dark and full sun. */
+  | { kind: 'daylight'; start: number; fixed: boolean; min: number; max: number }
+  /** The cap on the player's units: 1..the game's limit, or -1 for the level's own. */
+  | { kind: 'unitCap'; cap: number }
   /** End the match now with the given outcome, for the sender's side. */
   | { kind: 'end'; outcome: DevOutcome }
   /** The sender is out: shows the defeat choice (spectate or leave) without ending the match. */
@@ -58,7 +62,9 @@ export type DevCommand =
   /** Mission: set an objective (by key) to `hidden`, `shown`, `done` or `failed`. */
   | { kind: 'missionObjective'; key: string; state: string }
   /** Mission: switch immunity from damage on or off for a faction slot of the level, or for every faction (slot -1). */
-  | { kind: 'missionImmune'; slot: number; on: boolean };
+  | { kind: 'missionImmune'; slot: number; on: boolean }
+  /** Mission: `skip` the running cutscene as the player's Skip does (its world calls still run), or `end` it at once where it stands. */
+  | { kind: 'missionScene'; action: 'skip' | 'end' };
 
 export const DEV_WEAPON_ACTIONS = ['smoke', 'ion', 'rail', 'fill', 'launch', 'recall', 'spot'] as const;
 export type DevWeaponAction = (typeof DEV_WEAPON_ACTIONS)[number];
@@ -117,6 +123,10 @@ export function parseDevCommand(raw: unknown): DevCommand | null {
       return m.mode === 'off' || m.mode === 'dev' || m.mode === 'disconnect' ? { kind: 'pause', mode: m.mode } : null;
     case 'weather':
       return inRange(m.sun, -1, 100) && inRange(m.wind, -1, 100) && inRange(m.sky, -1, 5) && inRange(m.intensity, -1, 100) && inRange(m.change, -1, 120) ? { kind: 'weather', sun: m.sun, wind: m.wind, sky: m.sky, intensity: m.intensity, change: m.change } : null;
+    case 'daylight':
+      return inRange(m.start, -1, 119) && typeof m.fixed === 'boolean' && inRange(m.min, 0, 100) && inRange(m.max, 0, 100) ? { kind: 'daylight', start: m.start, fixed: m.fixed, min: m.min, max: m.max } : null;
+    case 'unitCap':
+      return inRange(m.cap, -1, 256) && m.cap !== 0 ? { kind: 'unitCap', cap: m.cap } : null;
     case 'end':
       return typeof m.outcome === 'string' && (DEV_OUTCOMES as readonly string[]).includes(m.outcome) ? { kind: 'end', outcome: m.outcome as DevOutcome } : null;
     case 'defeat':
@@ -128,6 +138,8 @@ export function parseDevCommand(raw: unknown): DevCommand | null {
       return typeof m.key === 'string' && m.key.length > 0 && m.key.length <= 32 && typeof m.state === 'string' && ['hidden', 'shown', 'done', 'failed'].includes(m.state) ? { kind: 'missionObjective', key: m.key, state: m.state } : null;
     case 'missionImmune':
       return inRange(m.slot, -1, 8) && typeof m.on === 'boolean' ? { kind: 'missionImmune', slot: m.slot, on: m.on } : null;
+    case 'missionScene':
+      return m.action === 'skip' || m.action === 'end' ? { kind: 'missionScene', action: m.action } : null;
     default:
       return null;
   }

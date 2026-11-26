@@ -513,18 +513,29 @@
     }
   ],
   "regions": [],
-  "markers": [],
+  "markers": [
+    {
+      "name": "Base",
+      "x": 8,
+      "y": 8
+    },
+    {
+      "name": "Fields",
+      "x": 15,
+      "y": 13
+    }
+  ],
   "paths": [],
   "classes": [],
   "fog": true,
   "victory": {
-    "type": "eliminate"
+    "type": "script"
   },
   "defeat": {
     "type": "eliminate"
   },
   "triggers": {
-    "script": "// First Steps: three objectives. The match ends by the level's elimination rule (or by the last trigger).\non(Start, () => {\n  objective(O_HARVEST, SHOWN);\n  objective(O_BUILD, SHOWN);\n  objective(O_DESTROY, SHOWN);\n});\n\n// Objective 1: matter in the silos passes 300.\non(Held, { faction: F_YOU, what: MATTER, atLeast: 300 }, () => {\n  objective(O_HARVEST, DONE);\n});\n\n// Objective 2: the first construction site you finish.\non(Built, { faction: F_YOU }, () => {\n  objective(O_BUILD, DONE);\n});\n\n// Objective 3: nothing of the opposition is left.\non(Destroyed, { faction: F_OPPOSITION }, () => {\n  if (count(F_OPPOSITION, ANY, ANY) === 0) {\n    objective(O_DESTROY, DONE);\n    win();\n  }\n});\n",
+    "script": "// First Steps: an opening scene, three objectives and a closing line. The level ends by win() or lose() (the victory preset is `script`).\nlet closing = 0;\n\non(Start, () => {\n  objective(O_HARVEST, SHOWN);\n  objective(O_BUILD, SHOWN);\n  objective(O_DESTROY, SHOWN);\n  // The HQ pod needs about six seconds to land and unload: the scene opens once the player has the controls.\n  wait(70);\n  cutscene();\n  camera(MK_BASE, 0, 26);\n  say(S_WELCOME);\n  camera(MK_FIELDS, 25, 30);\n  ping(MK_FIELDS);\n  say(S_FIELDS);\n  endCutscene();\n});\n\n// Objective 1: matter in the silos passes 300.\non(Held, { faction: F_YOU, what: MATTER, atLeast: 300 }, () => {\n  objective(O_HARVEST, DONE);\n});\n\n// Objective 2: the first construction site you finish.\non(Built, { faction: F_YOU }, () => {\n  objective(O_BUILD, DONE);\n});\n\n// Objective 3: nothing of the opposition is left. A closing line, then the win.\non(Destroyed, { faction: F_OPPOSITION }, () => {\n  // Several units can fall in one tick, and each starts this trigger: the closing scene runs once.\n  if (count(F_OPPOSITION, ANY, ANY) === 0 && closing === 0) {\n    closing = 1;\n    objective(O_DESTROY, DONE);\n    cutscene();\n    say(S_RANGE_CLEAR);\n    endCutscene();\n    win();\n  }\n});\n\n// Nothing of yours is left: the range is lost.\non(Destroyed, { faction: F_YOU }, () => {\n  if (count(F_YOU, ANY, ANY) === 0) {\n    lose();\n  }\n});\n",
     "triggers": [
       {
         "name": "intro",
@@ -543,6 +554,11 @@
       },
       {
         "name": "opposition_down",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "player_down",
         "enabled": true,
         "once": false
       }
@@ -565,5 +581,18 @@
       }
     ]
   },
-  "strings": {}
+  "strings": {
+    "welcome": {
+      "speaker": "Instructor",
+      "text": "Welcome to the training range, commander. Your headquarters is online and the power is up. Take a look around while the units unload."
+    },
+    "fields": {
+      "speaker": "Instructor",
+      "text": "Those crystal fields to the east hold matter. Send a harvester to bring it home, raise a few buildings, and be ready: a training drone will test your defences."
+    },
+    "range_clear": {
+      "speaker": "Instructor",
+      "text": "Range cleared. That is how a base is run, commander. Well done."
+    }
+  }
 }

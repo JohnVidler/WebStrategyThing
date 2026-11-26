@@ -26,6 +26,7 @@
 .le-side.left { border-right: 1px solid var(--line); }
 .le-side.right { border-left: 1px solid var(--line); }
 .le-section { display: flex; flex-direction: column; gap: 6px; }
+.le-section[hidden] { display: none; }
 .le-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .le-row > label { display: flex; align-items: center; gap: 4px; }
 .le-row input[type='number'] { width: 64px; }
@@ -36,8 +37,6 @@
 .le-swatch[aria-pressed='true'] { outline: 2px solid var(--accent); }
 .le-empty { font-size: 11px; color: var(--muted); font-style: italic; }
 .le-owners { padding: 6px 8px; border: 1px dashed var(--line); border-radius: 5px; font-size: 11px; color: var(--muted); }
-.le-anchors { display: grid; grid-template-columns: repeat(3, 26px); gap: 2px; }
-.le-anchors button { padding: 2px 0 !important; height: 22px; }
 
 .le-map { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: #05070a; touch-action: none; }
 .le-map > canvas { position: absolute; inset: 0; }
@@ -94,3 +93,127 @@
 .le-brief-scroll { flex: 1 1 0; min-height: 0; overflow-y: auto; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: rgb(0 0 0 / 0.25); }
 .le-brief-text { min-height: 3em; cursor: pointer; }
 .le-brief-modal .le-row { justify-content: flex-end; }
+
+/* Placing things (M3): owner chips, factions panel, selection panel. */
+.le-hint { font-size: 11px; color: var(--muted); }
+.le-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.le-chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px !important; font-size: 11px; }
+.le-chip i, .le-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 1px solid rgb(255 255 255 / 0.35); flex: none; }
+.le-faction { border: 1px solid var(--line); border-radius: 5px; padding: 4px 6px; background: rgb(255 255 255 / 0.03); }
+.le-faction + .le-faction { margin-top: 4px; }
+.le-faction summary { cursor: pointer; display: flex; align-items: center; gap: 6px; }
+.le-fields { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; }
+.le-fields label, .le-block { display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
+.le-fields label input[type='number'] { width: 80px; }
+.le-fields .le-row > label { flex-direction: row; align-items: center; }
+.le-check { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.le-danger { border-color: var(--bad) !important; color: var(--bad); }
+.le-map[data-tool='place'] { cursor: crosshair; }
+.le-map[data-tool='pick'] { cursor: crosshair; }
+
+/* Level rules tab (M3e, M3b): settings, level classes, part limits. */
+.le-rules { gap: 10px; }
+.le-rules h4 { margin: 0 0 4px; font-size: 12px; }
+.le-subsection { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: rgb(255 255 255 / 0.03); }
+.le-setting { display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: center; gap: 8px; font-size: 12px; }
+.le-setting > span { color: var(--muted); }
+.le-setting input[type='number'] { width: 90px; }
+.le-skies { display: flex; flex-wrap: wrap; gap: 6px 12px; }
+.le-skies label { display: flex; align-items: center; gap: 4px; }
+.le-namelist, .le-parts { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.le-parts { padding-top: 4px; }
+.le-group { margin: 0; padding: 4px 8px 8px; border: 1px solid var(--line); border-radius: 5px; }
+.le-group legend { padding: 0 4px; font-size: 11px; color: var(--muted); }
+.le-group legend button { padding: 0 6px; font-size: 10px; }
+.le-warn { margin: 0; padding: 4px 6px; border-left: 3px solid #d9a52a; background: rgb(255 255 255 / 0.04); font-size: 12px; }
+.le-dualwrap { display: flex; align-items: center; gap: 10px; }
+.le-dualwrap > input[type='range'] { flex: 1; }
+.le-dualwrap output { min-width: 84px; font-size: 11px; color: var(--muted); }
+/* Two-ended slider: two ranges over each other; only the thumbs take the pointer. */
+.le-dual { position: relative; flex: 1; height: 22px; }
+.le-dual input[type='range'] { position: absolute; inset: 0; width: 100%; margin: 0; background: transparent; pointer-events: none; -webkit-appearance: none; appearance: none; }
+.le-dual input[type='range']::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--line); }
+.le-dual input[type='range']::-moz-range-track { height: 4px; border-radius: 2px; background: var(--line); }
+.le-dual input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; pointer-events: auto; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; background: var(--accent); border: 1px solid #fff4; cursor: pointer; }
+.le-dual input[type='range']::-moz-range-thumb { pointer-events: auto; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); border: 1px solid #fff4; cursor: pointer; }
+.le-dual input[type='range']:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--text); }
+.le-dual input[type='range']:focus-visible::-moz-range-thumb { outline: 2px solid var(--text); }
+.le-fields label.le-setting { display: grid; flex-direction: row; }
+.le-fields label.le-check { flex-direction: row; }
+
+/* Strings tab (M6): dialogue lines, their length and a preview in the dialogue box's look. */
+.le-string { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 5px; background: rgb(255 255 255 / 0.03); }
+.le-string[hidden] { display: none; }
+.le-string textarea { width: 100%; box-sizing: border-box; resize: vertical; font: inherit; font-size: 12px; }
+.le-string label { display: flex; align-items: center; gap: 4px; font-size: 12px; }
+.le-key { width: 130px; }
+.le-len { font-size: 11px; }
+.le-tag { padding: 0 6px; border-radius: 8px; font-size: 10px; border: 1px solid var(--line); }
+.le-tag.warn { border-color: #d9a52a; color: #d9a52a; }
+.le-tag.bad { border-color: var(--bad); color: var(--bad); }
+.le-previewbox { flex: 1; min-width: 180px; }
+.le-say { padding: 4px 8px; border: 1px solid var(--line); border-radius: 5px; background: rgb(12 16 22 / 0.88); }
+.le-say-who { font-size: 10px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: #ffd24a; }
+.le-say-text { font-size: 12px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Triggers tab: the page takes the left part so the map stays in view to click names from. */
+.le-page.split { right: auto; width: min(780px, 62%); border-right: 1px solid var(--line); box-shadow: 4px 0 18px rgb(0 0 0 / 0.4); }
+.le-page.split > .le-panel { width: 100%; margin: 0; box-sizing: border-box; }
+.le-trig-main { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 12px; align-items: start; }
+.le-trig-side { display: flex; flex-direction: column; gap: 8px; }
+.le-trig-side > div { display: flex; flex-direction: column; gap: 6px; }
+.le-trig-list { display: flex; flex-direction: column; gap: 3px; max-height: 300px; overflow-y: auto; }
+.le-trig-item { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 5px; cursor: pointer; font-size: 12px; background: rgb(255 255 255 / 0.03); }
+.le-trig-item[aria-selected='true'] { border-color: var(--accent); background: #1b2a40; }
+.le-trig-name { flex: 1 1 auto; font-weight: 600; overflow-wrap: anywhere; }
+.le-trig-edit { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.le-trig-edit[hidden] { display: none; }
+.le-trig-text { height: 340px; border: 1px solid var(--line); border-radius: 5px; overflow: hidden; }
+.le-trig-text .cm-editor { height: 100%; }
+.le-trig-graph { height: 420px; display: flex; border: 1px solid var(--line); border-radius: 5px; overflow: hidden; }
+.le-trig-graph[hidden], .le-trig-text[hidden] { display: none; }
+.le-trig-status { display: flex; flex-direction: column; gap: 4px; }
+.le-trig .mode-switch button { border-radius: 0; padding: 2px 12px; font-size: 12px; }
+.le-trig .mode-switch button.active { border-color: var(--accent); background: #1b2a40; }
+.le-api-help summary { cursor: pointer; font-weight: 600; }
+.le-api-body { max-height: 360px; overflow: auto; font-size: 12px; }
+.le-api-body table { width: 100%; border-collapse: collapse; }
+.le-api-body th, .le-api-body td { text-align: left; vertical-align: top; padding: 2px 6px; border-bottom: 1px solid var(--line); }
+.le-api-body .fn { margin: 6px 0; }
+.le-api-body .sig { font-family: ui-monospace, Consolas, monospace; }
+.le-api-body .meta { float: right; color: var(--muted); font-size: 11px; }
+.le-api-body h1 { font-size: 13px; margin: 10px 0 2px; }
+
+/* Right-click menu and property dialogs (M3f). No motion: nothing slides or fades, so Reduce motion has nothing to switch off. */
+.le-menu { position: fixed; z-index: 40; min-width: 190px; max-width: 320px; padding: 4px; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); box-shadow: 0 8px 30px rgb(0 0 0 / 0.5); }
+.le-menu[hidden] { display: none; }
+.le-menu.sub { position: absolute; top: -5px; left: 100%; z-index: 41; }
+.le-menu-wrap { position: relative; display: flex; flex-direction: column; }
+#level-editor .le-menu-item { display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%; text-align: left; border-color: transparent; background: transparent; padding: 4px 8px; }
+#level-editor .le-menu-item:focus-visible, #level-editor .le-menu-item:hover:not([aria-disabled='true']) { background: rgb(78 161 255 / 0.2); border-color: transparent; outline: none; }
+#level-editor .le-menu-item[aria-disabled='true'] { opacity: 0.45; cursor: default; }
+#level-editor .le-menu-item.danger { color: var(--bad); }
+.le-menu-heading { padding: 3px 8px 5px; font-size: 11px; color: var(--muted); border-bottom: 1px solid var(--line); margin-bottom: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.le-menu-sep { height: 1px; margin: 3px 4px; background: var(--line); }
+.le-menu-arrow { color: var(--muted); }
+
+.le-modal > .le-dialog { width: min(520px, 94%); max-height: 88vh; overflow-y: auto; }
+.le-dlg-title { margin: 0; font-size: 14px; text-transform: none; letter-spacing: 0; color: var(--text); }
+.le-dlg-form { display: flex; flex-direction: column; gap: 8px; }
+.le-field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.le-field > label, .le-flabel { font-size: 12px; color: var(--muted); }
+.le-field.check > label { display: flex; align-items: center; gap: 6px; color: var(--text); }
+.le-field input[type='number'] { width: 100%; box-sizing: border-box; }
+.le-field input[type='text'], .le-field select { width: 100%; box-sizing: border-box; }
+.le-frow { display: flex; gap: 10px; align-items: flex-start; }
+.le-frow > .le-field { flex: 1 1 0; }
+.le-fhint { color: var(--muted); font-size: 11px; }
+.le-ferr { color: var(--bad); font-size: 11px; min-height: 0; white-space: pre-line; }
+.le-ferr[hidden] { display: none; }
+.le-field [aria-invalid='true'] { border-color: var(--bad); }
+.le-dlg-buttons { justify-content: flex-end; }
+.le-points { display: flex; flex-direction: column; gap: 3px; max-height: 240px; overflow-y: auto; }
+.le-point { display: flex; align-items: center; gap: 6px; }
+.le-point > .muted { width: 22px; text-align: right; }
+.le-point input[type='number'] { width: 64px; }
+.le-point button { padding: 1px 7px !important; }

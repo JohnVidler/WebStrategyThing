@@ -1,12 +1,12 @@
 import { CombatLog } from './combatFocus';
 import type { DropState } from './dropPod';
+import type { LiveMark } from './sceneModel';
 import {
   BlueprintRegistry,
   Caps,
   compileUnitProgram,
   Construction,
   Drone,
-  daylight,
   Feature,
   FEATURES,
   FeatureKind,
@@ -14,6 +14,7 @@ import {
   GAME_COMPONENTS,
   gap,
   Health,
+  MAX_UNITS_PER_PLAYER,
   Modules,
   NEUTRAL,
   Position,
@@ -89,9 +90,13 @@ export class ClientState {
   readonly programs = new Map<number, string>();
   /** The HQ pod coming down at the start (or a dev drop); orders are held until the server tick passes its `unlock`. Null otherwise. */
   drop: DropState | null = null;
-  /** The pod is still landing and unloading: the player cannot select, order or place yet. */
+  /** A mission cutscene is on: the camera is the scene's, the panels are hidden and the player cannot select, order or place (`scene.ts`). */
+  sceneOn = false;
+  /** The map overlays of the mission's cues (the scene model's own list, read by the renderer each frame). */
+  sceneMarks: readonly LiveMark[] = [];
+  /** The pod is still landing and unloading, or a cutscene is on: the player cannot select, order or place yet. */
   get inputLocked(): boolean {
-    return this.drop !== null && this.tick < this.drop.unlock;
+    return this.sceneOn || (this.drop !== null && this.tick < this.drop.unlock);
   }
   /** Own units' task queues: entity -> [type, x, y, targetEntity, ...]. */
   readonly tasks = new Map<number, number[]>();
@@ -273,7 +278,19 @@ export class ClientState {
   }
 
   get daylight(): number {
-    return this.devSun >= 0 ? this.devSun : daylight(this.tick);
+    return this.devSun >= 0 ? this.devSun : this.skies.light(this.tick);
+  }
+
+  /** Client-side copy of the level's unit cap (the welcome's `unitCap`); the game's own limit when the level sets none. */
+  unitCap = MAX_UNITS_PER_PLAYER;
+
+  /** A campaign level (the welcome's `campaign`): the player's saved designs are not autosaved from this match (EDITOR_PLAN.md M3b, until M3c). */
+  campaign = false;
+
+  /** The opening time of day in force (`Climate.dayStart` / `dayFixed`), for the readout of the time of day. */
+  get dayPhase(): number {
+    const { dayStart = 0, dayFixed = false } = this.skies.climate;
+    return dayFixed ? dayStart : this.tick + dayStart;
   }
 
   /** Wind 0..100, lifted to the weather's floor and held to its ceiling (as `Simulation.windNow`). */
@@ -283,7 +300,7 @@ export class ClientState {
 
   /** Sunlight that solar panels get: daylight scaled and capped by the weather (as `Simulation.solarNow`; above 100 in a heatwave). */
   get solar(): number {
-    return this.devSun >= 0 ? this.devSun : this.weather.solar(daylight(this.tick));
+    return this.devSun >= 0 ? this.devSun : this.weather.solar(this.skies.sunRaw(this.tick));
   }
 
   /** The `Sky` with the most weight now (Dry if none), and how strongly the weather is felt 0..100. */
@@ -418,6 +435,7 @@ export class ClientState {
   /** Called on every (re)welcome: owner-only data is about to be resent. */
   resetSession(): void {
     this.drop = null;
+    this.sceneOn = false;
     this.tasks.clear();
     this.cpuProfiles.clear();
     this.controlValues.clear();

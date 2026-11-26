@@ -12,6 +12,10 @@ export interface DesignerActions {
   iconFor(blueprint: number): Promise<string>;
   /** When given, the designer shows buttons to download, upload and reset the saved set of classes (the offline designer; in a match they live on the menu). */
   designFiles?: { download(): void; upload(file: File): void; reset(): void };
+  /** Called when the designer opens or closes in a match, so the server can hold a single-player game while it is open. */
+  designing?(on: boolean): void;
+  /** True when the designer must not open (a cutscene has locked input). Nothing sets this yet: cutscenes are not built, see EDITOR_PLAN.md M3d. */
+  blocked?(): boolean;
 }
 
 export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);

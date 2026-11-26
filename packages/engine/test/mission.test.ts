@@ -9,6 +9,8 @@ import {
   MissionDirector,
   parseLevel,
   parseText,
+  SCENE_LIMITS,
+  sayTicks,
   serialiseLevel,
   TILE,
   writeMissionScript,
@@ -76,9 +78,18 @@ export function start(script: string, triggers: { name: string; enabled?: boolea
       sim.commit();
     }
   };
+  /** One server tick the way `Match` takes it: a scene that holds the world stops the simulation but not the director. */
+  const play = (ticks: number): void => {
+    for (let i = 0; i < ticks; i++) {
+      const held = d.scenePaused;
+      if (!held) sim.step();
+      d.step(!held);
+      sim.commit();
+    }
+  };
   const v = (name: string): number => d.fs!.mem[d.program!.varNames.indexOf(name)];
   const entity = (name: string): number => build.named.get(name)!;
-  return { d, sim, build, run, v, entity };
+  return { d, sim, build, run, play, v, entity };
 }
 
 const T1 = [{ name: 'one' }];
@@ -237,7 +248,7 @@ describe('mission calls', () => {
     const t = start(
       'let spawned = 0;\nlet seen = 0;\nlet gone = 0;\nlet pooled = 0;\nlet inGate = 0;\nlet when = 0;\nlet n = 0;\n' +
         'on(Start, () => {\n' +
-        '  const made = spawn(C_SCOUT, F_RAIDERS, MK_GATE_MK, 3);\n  spawned = made;\n' +
+        '  const made = spawn(C_SCOUT, F_RAIDERS, MK_GATE_MK, 3);\n  spawned = listCount(made);\n' +
         '  n = count(F_RAIDERS, C_SCOUT, R_GATE);\n' +
         '  remove(U_RAIDER1);\n' +
         '  gone = alive(U_RAIDER1);\n' +
@@ -267,10 +278,37 @@ describe('mission calls', () => {
   });
 
   it('spawn makes a class for a faction that has none and reports it for the clients', () => {
-    const t = start('let k = 0;\non(Start, () => {\n  const made = spawn(C_TANK, F_RAIDERS, MK_RALLY, 2);\n  k = made;\n});', T1);
+    const t = start('let k = 0;\non(Start, () => {\n  const made = spawn(C_TANK, F_RAIDERS, MK_RALLY, 2);\n  k = listCount(made);\n});', T1);
     t.run(2);
     expect(t.v('k')).toBe(2);
     expect(t.d.created.map((b) => b.name)).toEqual(['Tank']);
+  });
+
+  it('spawn returns a list that calls act on as a whole, and lists can be walked, merged, found and freed', () => {
+    const t = start(
+      'let ordered = 0;\nlet total = 0;\nlet visited = 0;\nlet found = 0;\nlet freed = 0;\nlet stale = 0;\nlet inHalf = 0;\nlet i = 0;\n' +
+        'on(Start, () => {\n' +
+        '  const a = spawn(C_SCOUT, F_RAIDERS, MK_GATE_MK, 3);\n' +
+        '  const b = spawn(C_SCOUT, F_RAIDERS, MK_GATE_MK, 2);\n' +
+        '  const all = newList();\n  listAdd(all, a);\n  listAdd(all, b);\n  listAdd(all, U_HERO);\n' +
+        '  total = listCount(all);\n' +
+        '  const o = order(a, MOVE, MK_RALLY);\n  ordered = o;\n' +
+        '  setHp(all, 50);\n' +
+        '  while (i < listCount(all)) {\n    if (alive(listAt(all, i)) === 1) {\n      visited = visited + 1;\n    }\n    i = i + 1;\n  }\n' +
+        '  const f = find(F_RAIDERS, C_SCOUT, ANY);\n  found = listCount(f);\n' +
+        '  const r = listFree(b);\n  freed = r;\n  stale = listCount(b);\n' +
+        '  const none = spawn(C_SCOUT, F_RAIDERS, MK_GATE_MK, 0);\n  inHalf = listCount(none);\n' +
+        '});',
+      T1,
+    );
+    t.run(2);
+    expect(t.v('total')).toBe(6);
+    expect(t.v('ordered')).toBe(3);
+    expect(t.v('visited')).toBe(6);
+    expect(t.v('found')).toBeGreaterThanOrEqual(5);
+    expect(t.v('freed')).toBe(1);
+    expect(t.v('stale')).toBe(0);
+    expect(t.v('inHalf')).toBe(0);
   });
 
   it('order goes through the owner\'s own order path; setHp, setEnergy, setOwner and hold act on a named unit', () => {
@@ -396,6 +434,90 @@ describe('mission flow', () => {
   });
 });
 
+describe('text values and lookup', () => {
+  it('lookup finds a name known only at run time, by its prefix, and says NOT_FOUND otherwise', () => {
+    const t = start(
+      'let a = 0;\nlet b = 0;\nlet c = 0;\nlet d = 0;\nlet e = 0;\nlet n = 0;\n' +
+        'on(Start, () => {\n  a = lookup("T_LATE");\n  n = 2;\n  b = lookup("T_" + "LA" + "TE");\n  c = lookup("r_gate");\n  d = lookup("T_NOPE");\n  e = lookup("RAIN");\n});\non(Every, { ticks: 5 }, () => {\n  n = n + 1;\n});',
+      [{ name: 'first' }, { name: 'late', enabled: false }],
+    );
+    t.run(2);
+    expect(t.d.problems).toEqual([]);
+    expect(t.v('a')).toBe(1);
+    expect(t.v('b')).toBe(1);
+    expect(t.v('c')).toBe(t.d.names.regions.indexOf('Gate'));
+    expect(t.v('d')).toBe(-2);
+    expect(t.v('e')).toBe(1);
+  });
+
+  it('joined text can be built from a number, kept in a variable across statements and waits, and used to arm a trigger', () => {
+    const t = start(
+      'let name = 0;\nlet hits = 0;\nlet len = 0;\n' +
+        'on(Start, () => {\n  name = "T_" + "L" + 1;\n  wait(5);\n  len = strLen(name);\n  enable(lookup(name));\n});\n' +
+        'on(Every, { ticks: 5 }, () => {\n  hits = hits + 1;\n});',
+      [{ name: 'boot' }, { name: 'l1', enabled: false }],
+    );
+    t.run(30);
+    expect(t.d.problems).toEqual([]);
+    expect(t.v('len')).toBe(4);
+    expect(t.d.enabled[1]).toBe(1);
+  });
+
+  it('strEq compares text; == on text is refused; text is only a value in the mission host', () => {
+    const t = start('let same = 0;\nlet diff = 1;\non(Start, () => {\n  same = strEq("A" + 1, "A1");\n  diff = strEq("A", "B");\n});', T1);
+    t.run(2);
+    expect(t.v('same')).toBe(1);
+    expect(t.v('diff')).toBe(0);
+    expect(start('let x = 0;\non(Start, () => {\n  x = "a" == "b";\n});', T1).d.problems.join(' ')).toContain('strEq');
+    expect(parseText('on(Start, () => {\n  let x = 0;\n});', FLOW_HOST).errors).toBeDefined();
+  });
+
+  it('substr and indexOf cut and search text; results can be joined, compared and looked up', () => {
+    const t = start(
+      `let at = 0;
+let miss = 0;
+let same = 0;
+let tail = 0;
+let found = 0;
+let empty = 0;
+let name = 0;
+on(Start, () => {
+  name = "T_LATE_7";
+  at = indexOf(name, "LATE");
+  miss = indexOf(name, "zzz");
+  same = strEq(substr(name, 2, 4), "LATE");
+  tail = strLen(substr(name, 7));
+  found = lookup(substr(name, 0, 6));
+  empty = strLen(substr(name, 99, 3));
+});
+on(Every, { ticks: 5 }, () => {
+  tail = tail + 0;
+});`,
+      [{ name: 'first' }, { name: 'late', enabled: false }],
+    );
+    t.run(2);
+    expect(t.d.problems).toEqual([]);
+    expect(t.v('at')).toBe(2);
+    expect(t.v('miss')).toBe(-1);
+    expect(t.v('same')).toBe(1);
+    expect(t.v('tail')).toBe(1);
+    expect(t.v('found')).toBe(1);
+    expect(t.v('empty')).toBe(0);
+  });
+
+  it('a stale text handle reads as empty text once the pool has moved on', () => {
+    const t = start(
+      'let old = 0;\nlet len = 0;\nlet i = 0;\n' +
+        'on(Start, () => {\n  old = "xx" + 1;\n  while (i < 140) {\n    len = strLen("n" + i);\n    i = i + 1;\n  }\n  len = strLen(old);\n});',
+      T1,
+    );
+    t.run(120);
+    expect(t.d.problems).toEqual([]);
+    expect(t.v('i')).toBe(140);
+    expect(t.v('len')).toBe(0);
+  });
+});
+
 describe('determinism', () => {
   const script =
     'let kills = 0;\nlet inn = 0;\nlet beat = 0;\n' +
@@ -417,5 +539,153 @@ describe('determinism', () => {
     const b = once();
     expect(a).toEqual(b);
     expect(a.history).toContain('"state":"done"');
+  });
+});
+
+describe('cutscenes and cues', () => {
+  const STR = { strings: { hello: { speaker: 'Command', text: 'Welcome, commander.' }, bye: { speaker: 'Command', text: 'Good luck out there.' } } };
+  const A = [{ key: 'a', text: 'A', state: 'shown' as const }];
+  const scene =
+    'let fin = 0;\non(Start, () => {\n  cutscene();\n  camera(MK_RALLY, 20, 30);\n  say(S_HELLO);\n  spawn(C_SCOUT, F_RAIDERS, MK_RALLY, 2);\n  fade(100, 10);\n  wait(30);\n  give(F_YOU, 40);\n  fade(0, 10);\n  endCutscene();\n  fin = 1;\n  objective(O_A, DONE);\n});';
+
+  it('say sends the line and waits a fixed time set by its length, then carries on', () => {
+    const t = start('let step = 0;\non(Start, () => {\n  step = 1;\n  say(S_HELLO);\n  step = 2;\n});', T1, [], STR);
+    t.play(1);
+    expect(t.d.outbox).toHaveLength(1);
+    expect(t.d.outbox[0].body).toEqual({ kind: 'say', speaker: 'Command', text: 'Welcome, commander.' });
+    const ticks = t.d.outbox[0].ticks;
+    expect(ticks).toBe(sayTicks('Welcome, commander.'));
+    expect(t.v('step')).toBe(1);
+    t.play(ticks - 2);
+    expect(t.v('step')).toBe(1);
+    t.play(3);
+    expect(t.v('step')).toBe(2);
+    expect(sayTicks('x'.repeat(5000))).toBe(SCENE_LIMITS.sayMax);
+  });
+
+  it('a pausing scene stops the world but not the scene clock; endCutscene starts the world again', () => {
+    const t = start(scene, T1, A, STR);
+    t.play(2);
+    expect(t.d.scenePaused).toBe(true);
+    const tick = t.sim.tick;
+    const clock = t.d.clock;
+    t.play(20);
+    expect(t.sim.tick).toBe(tick);
+    expect(t.d.clock).toBe(clock + 20);
+    t.play(200);
+    expect(t.d.sceneRunning).toBe(false);
+    expect(t.v('fin')).toBe(1);
+    expect(t.sim.tick).toBeGreaterThan(tick);
+    expect(t.d.objectives[0].state).toBe('done');
+    expect(t.d.outbox.map((c) => c.body.kind)).toEqual(['camera', 'say', 'fade', 'fade']);
+  });
+
+  it('cutscene(RUNNING) lets the world step; Every does not fire against a held world', () => {
+    const run = start('on(Start, () => {\n  cutscene(RUNNING);\n  wait(30);\n  endCutscene();\n});', T1);
+    run.play(10);
+    expect(run.d.scenePaused).toBe(false);
+    expect(run.sim.tick).toBe(10);
+    const held = start('let beats = 0;\non(Start, () => {\n  cutscene();\n  wait(50);\n  endCutscene();\n});\non(Every, { ticks: 5 }, () => {\n  beats = beats + 1;\n});', [{ name: 'a' }, { name: 'b' }]);
+    held.play(30);
+    const beats = held.v('beats');
+    held.play(15);
+    expect(held.sim.tick).toBeLessThan(30);
+    expect(held.v('beats')).toBe(beats);
+  });
+
+  it('skipping gives the world the same result as watching, without sending the later cues', () => {
+    const world = (t: ReturnType<typeof start>): string => `${t.sim.tick}|${t.sim.unit.dense.map((e) => `${e}:${t.sim.unit.f.owner[e]}:${Math.round(t.sim.pos.f.x[e])},${Math.round(t.sim.pos.f.y[e])}`).join(',')}|${t.sim.pool(1)}|${JSON.stringify(t.d.objectives)}`;
+    const watched = start(scene, T1, A, STR);
+    watched.play(300);
+    const skipped = start(scene, T1, A, STR);
+    skipped.play(2);
+    expect(skipped.d.sceneRunning).toBe(true);
+    expect(skipped.d.outbox.map((c) => c.body.kind)).toEqual(['camera']);
+    expect(skipped.d.skipScene()).toBe(true);
+    expect(skipped.d.skipScene()).toBe(false);
+    skipped.d.outbox.length = 0;
+    skipped.play(2);
+    expect(skipped.d.sceneRunning).toBe(false);
+    expect(skipped.d.outbox).toEqual([]);
+    expect(skipped.v('fin')).toBe(1);
+    // Both ran the same world ticks once the scene was over; compare at the same world tick.
+    while (skipped.sim.tick < watched.sim.tick) skipped.play(1);
+    expect(world(skipped)).toBe(world(watched));
+  });
+
+  it('a scene whose trigger faults or finishes without endCutscene still ends; the match goes on', () => {
+    const loop = start('let spin = 0;\non(Start, () => {\n  cutscene();\n  while (1 === 1) {\n    spin = spin + 1;\n  }\n});', T1);
+    loop.play(5);
+    expect(loop.d.faulted).toEqual(['one']);
+    expect(loop.d.sceneRunning).toBe(false);
+    expect(loop.sim.tick).toBeGreaterThan(0);
+    const lazy = start('on(Start, () => {\n  cutscene();\n  wait(10);\n});', T1);
+    lazy.play(5);
+    expect(lazy.d.sceneRunning).toBe(true);
+    lazy.play(10);
+    expect(lazy.d.sceneRunning).toBe(false);
+  });
+
+  it('a scene that runs too long is skipped', () => {
+    const t = start('let done = 0;\non(Start, () => {\n  cutscene();\n  wait(100000);\n  done = 1;\n  endCutscene();\n});', T1);
+    t.play(SCENE_LIMITS.sceneMax + 5);
+    expect(t.d.sceneRunning).toBe(false);
+    expect(t.v('done')).toBe(1);
+  });
+
+  it('caps the cues of one step; the blocking ones still return', () => {
+    const pings = Array.from({ length: 20 }, () => '  ping(MK_RALLY);').join('\n');
+    const t = start(`let fin = 0;\non(Start, () => {\n${pings}\n  say(S_HELLO);\n  fin = 1;\n});`, T1, [], STR);
+    expect(t.d.problems).toEqual([]);
+    t.play(1);
+    expect(t.d.outbox).toHaveLength(SCENE_LIMITS.cuesPerStep);
+    expect(t.d.log.some((l) => l.text.includes('cues in one step'))).toBe(true);
+    t.play(2);
+    expect(t.v('fin')).toBe(1);
+  });
+
+  it('camera outside a scene does not hang the trigger', () => {
+    const t = start('let step = 0;\non(Start, () => {\n  camera(MK_RALLY, 10, 20);\n  step = 1;\n  fade(50, 5);\n  step = 2;\n});', T1);
+    t.play(1);
+    expect(t.v('step')).toBe(1);
+    expect(t.d.outbox.map((c) => c.body.kind)).toEqual(['fade']);
+    t.play(8);
+    expect(t.v('step')).toBe(2);
+  });
+
+  it('the snapshot of a scene in progress carries the line, the camera and how long is left', () => {
+    const t = start(scene, T1, A, STR);
+    expect(t.d.sceneSnapshot()).toBeUndefined();
+    t.play(25);
+    const s = t.d.sceneSnapshot()!;
+    expect(s.on).toBe(true);
+    expect(s.pausing).toBe(true);
+    const say = s.cues.find((c) => c.body.kind === 'say')!;
+    expect(say.left).toBeGreaterThan(0);
+    expect(say.left).toBeLessThanOrEqual(say.ticks);
+    expect(s.cues.some((c) => c.body.kind === 'camera')).toBe(true);
+    t.play(300);
+    expect(t.d.sceneSnapshot()).toBeUndefined();
+  });
+
+  it('marks expire on their own', () => {
+    const t = start('on(Start, () => {\n  ping(MK_RALLY);\n  highlight(R_GATE, 20);\n  arrow(U_HERO, 30);\n});', T1);
+    t.play(1);
+    expect(t.d.sceneSnapshot()!.cues.map((c) => c.body.kind)).toEqual(['ping', 'highlight', 'arrow']);
+    t.play(25);
+    expect(t.d.sceneSnapshot()!.cues.map((c) => c.body.kind)).toEqual(['ping', 'arrow']);
+    t.play(60);
+    expect(t.d.sceneSnapshot()).toBeUndefined();
+  });
+
+  it('runs twice to the same state, with and without a pausing scene', () => {
+    const state = (script: string): string => {
+      const t = start(script, T1, A, STR);
+      t.play(150);
+      return `${t.sim.tick}|${t.d.clock}|${Array.from(t.d.fs!.mem).join(',')}|${JSON.stringify(t.d.history)}|${JSON.stringify(t.d.outbox)}|${t.sim.unit.dense.length}`;
+    };
+    expect(state(scene)).toBe(state(scene));
+    const plain = scene.replace('cutscene();', '').replace('endCutscene();', '');
+    expect(state(plain)).toBe(state(plain));
   });
 });

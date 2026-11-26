@@ -68,4 +68,3 @@ One or two sentence summary of the day. Long days: two to four short paragraphs 
 
 
 
-

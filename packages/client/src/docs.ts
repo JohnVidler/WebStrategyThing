@@ -1,10 +1,8 @@
 import './docs.css';
 import { defaultKeyLabel, orderControl } from './controls';
 import { MANUAL } from './manual';
+import { apiGroupHtml, apiGroups, apiIndexRows, blockRows, constantRows, eventRows } from './hostDocs';
 import {
-  API_GROUPS,
-  BLOCKS,
-  configToText,
   ANTENNA_THROUGHPUT_PER_TILE,
   BASE_LINK_RANGE,
   BUILD_RANGE,
@@ -16,7 +14,6 @@ import {
   DAYLIGHT_TICKS,
   DEMOLISH_REFUND,
   DOCK_RANGE,
-  EVENTS,
   FLOW_HOST,
   FREE_LITERALS,
   HARVEST_RANGE,
@@ -63,10 +60,7 @@ const fnLink = (name: string) => {
   const b = UNIT_API.find((f) => f.name === name);
   return b ? `<a href="#/api/${slug(b.group ?? '')}#${name}"><code>${callSignature({ ...b, args: [] })}</code></a>` : `<code>${name}</code>`;
 };
-const KIND_LABEL = { query: 'query', action: 'action', config: 'runtime setting' } as const;
 const callName = callSyntax;
-const configText = (f: { name: string; type: string; default: unknown }) =>
-  `<code>${f.name}</code> <span class="note">(${f.type === 'ints' ? 'list' : f.type}${Array.isArray(f.default) ? '' : `, default ${f.default === '' ? "''" : String(f.default)}`})</span>`;
 
 interface Page {
   id: string;
@@ -213,11 +207,7 @@ self.modules.weapon[0].fire(foe);     // weapon 0 only; self.modules.weapon.fire
       <code>types</code> on <code>Order</code>) drop events for free too.</p>
       <div class="table-wrap"><table>
         <tr><th>Event</th><th>Parameters</th><th>Settings</th><th>Raised when</th></tr>
-        ${EVENTS.map(
-          (e) => `<tr id="${e.name}"><td><code>${e.name}</code>${e.multi ? '<br><span class="note">several blocks allowed</span>' : ''}</td>
-            <td>${e.params.map((p) => `<code>${p}</code>`).join(', ') || '—'}</td>
-            <td>${e.config.map(configText).join('<br>') || '—'}</td><td>${esc(e.doc)}</td></tr>`,
-        ).join('')}
+        ${eventRows(FLOW_HOST)}
       </table></div>
       <h2>Free: nothing left to do</h2>
       <p><code>Free</code> fires when the unit has no job and no order: it was just built, a job ended with nothing attached to it, or the order list ran out.
@@ -424,11 +414,7 @@ on(Delivered, (load) => {
       <h2>The blocks</h2>
       <table>
         <tr><th>Block</th><th>What it does</th><th>Settings (default)</th><th>Raises</th></tr>
-        ${BLOCKS.map(
-          (b) => `<tr><td><code>${b.name}</code><br><span class="muted">${b.group}</span></td><td>${b.doc}</td><td>${
-            b.settings.map((f) => `<code>${f.name}</code> (${configToText(b.name, f, undefined, FLOW_HOST) || "''"}): ${f.doc}`).join('<br>') || '—'
-          }</td><td>${b.emits?.map((e) => `<code>${e}</code>`).join(', ') ?? '—'}</td></tr>`,
-        ).join('')}
+        ${blockRows(FLOW_HOST)}
       </table>`,
   },
   {
@@ -716,22 +702,11 @@ on(EnergyLow, { below: 30 }, () => {
   },
 ];
 
-const apiPages: Page[] = API_GROUPS.map((group) => ({
+const apiPages: Page[] = apiGroups(FLOW_HOST).map((group) => ({
   id: `api/${slug(group)}`,
   title: group,
   section: 'API reference',
-  render: () => {
-    const fns = UNIT_API.filter((b) => b.group === group);
-    return `<h1>${esc(group)}</h1>${fns
-      .map(
-        (b) => `<div class="fn" id="${b.name}">
-          <span class="meta">${KIND_LABEL[b.kind]}${b.cost ? ` · +${b.cost} cycles` : ''}</span>
-          <div class="sig">${callSignature(b)}</div>
-          <p>${esc(b.doc ?? '')}</p>
-        </div>`,
-      )
-      .join('')}`;
-  },
+  render: () => apiGroupHtml(FLOW_HOST, group),
 }));
 
 const reference: Page[] = [
@@ -741,11 +716,7 @@ const reference: Page[] = [
     section: 'API reference',
     render: () => `<h1>All functions</h1><div class="table-wrap"><table>
       <tr><th>Function</th><th>Kind</th><th>Extra cycles</th><th>Group</th><th>Description</th></tr>
-      ${[...UNIT_API]
-        .sort((a, b) => a.name.localeCompare(b.name))
-        .map((b) => `<tr><td><a href="#/api/${slug(b.group ?? '')}#${b.name}"><code>${callSignature(b)}</code></a></td>
-          <td>${KIND_LABEL[b.kind]}</td><td>${b.cost}</td><td>${esc(b.group ?? '')}</td><td>${esc(b.doc ?? '')}</td></tr>`)
-        .join('')}
+      ${apiIndexRows(FLOW_HOST)}
     </table></div>`,
   },
   ...apiPages,
@@ -755,7 +726,7 @@ const reference: Page[] = [
     section: 'Reference',
     render: () => `<h1>Constants</h1><p>Built-in names, usable anywhere an integer is (and in event settings).</p><div class="table-wrap"><table>
       <tr><th>Name</th><th>Value</th><th>Meaning</th></tr>
-      ${SCRIPT_CONSTANT_DOCS.map(([n, v, d]) => `<tr><td><code>${n}</code></td><td>${v}</td><td>${esc(d)}</td></tr>`).join('')}
+      ${constantRows(FLOW_HOST)}
     </table></div>`,
   },
   {

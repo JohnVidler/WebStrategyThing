@@ -1,5 +1,5 @@
 import {
-  BLOCKS,
+  hostBlocks,
   configToText,
   expandBlocks,
   FLOW_HOST,
@@ -435,7 +435,7 @@ export const MANUAL: ManualPage[] = [
     id: 'm-blocks',
     title: 'Block gallery',
     render: () => {
-      const cards = BLOCKS.map((b) => {
+      const cards = hostBlocks(FLOW_HOST).defs.map((b) => {
         const g = graphOf(`use(${b.name});`);
         const settings = b.settings
           .map((s) => `<li><code>${s.name}</code> (default <code>${esc(configToText(b.name, s, undefined, FLOW_HOST) || "''")}</code>): ${esc(s.doc)}</li>`)

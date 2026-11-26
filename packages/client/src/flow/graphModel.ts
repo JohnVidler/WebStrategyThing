@@ -1,11 +1,11 @@
 import {
-  BLOCK_BY_NAME,
   COST,
   configChoices,
   configToText,
-  EVENT_BY_NAME,
   exprText,
   expandBlocks,
+  hostBlocks,
+  hostEvents,
   MAX_CUSTOM_PARAMS,
   LIST_ELEMENT_COST,
   LIST_MAX,
@@ -359,7 +359,7 @@ export function buildGraph(program: Program, host: FlowHost, problems: ReadonlyM
   };
 
   for (const u of program.doc.blocks ?? []) {
-    const def = BLOCK_BY_NAME.get(u.block);
+    const def = hostBlocks(host).byName.get(u.block);
     nodes.push({
       id: u.id, kind: 'block', title: u.block, subtitle: def?.group ?? 'unknown block', inputs: [], outputs: [],
       controls: (def?.settings ?? []).map((f) => settingControl(`set:${f.name}`, u.block, f, u.settings[f.name], host)),
@@ -398,7 +398,7 @@ export function buildGraph(program: Program, host: FlowHost, problems: ReadonlyM
 /** Most cycles one run of any of a built-in block's event blocks can cost (blocks expand into plain event blocks). */
 function blockWorstCase(program: Program, id: string, host: FlowHost): number | undefined {
   const use = program.doc.blocks?.find((b) => b.id === id);
-  if (!use || !BLOCK_BY_NAME.has(use.block)) return undefined;
+  if (!use || !hostBlocks(host).byName.has(use.block)) return undefined;
   try {
     const expanded = expandBlocks({ ...program.doc, vars: [], handlers: [], blocks: [use] }, host);
     return expanded.handlers.reduce((n, h) => Math.max(n, handlerWorstCase(h, host)), 0);
@@ -408,7 +408,7 @@ function blockWorstCase(program: Program, id: string, host: FlowHost): number | 
 }
 
 function eventNode(h: Handler, host: FlowHost, problem: string | undefined): GNode {
-  const def = EVENT_BY_NAME.get(h.event);
+  const def = hostEvents(host).byName.get(h.event);
   const own: Control[] = def
     ? []
     : [

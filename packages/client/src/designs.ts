@@ -261,6 +261,8 @@ export function snapshotDesigns(state: ClientState): DesignFile {
   const activeNames = new Set(mine.filter((b) => !b.retired).map((b) => b.name));
   return makeDesignFile(
     mine
+      // A level's own class belongs to the mission, never to the player's saved designs.
+      .filter((b) => b.origin !== 'level')
       // A retired class whose name lives on in an active class was replaced (new parts): drop it.
       .filter((b) => !(b.retired && activeNames.has(b.name)))
       .map((b) => ({ name: b.name, parts: b.parts, program: state.programs.get(b.id) ?? '', retired: b.retired })),
@@ -309,7 +311,9 @@ export class DesignStore {
       msg.retired && `${msg.retired} retired`,
     ].filter(Boolean);
     const errors = msg.errors.length ? ` — ${msg.errors.length} problem(s): ${msg.errors.join('; ')}` : '';
-    this.host.notify(`${what}${counts.length ? ` (${counts.join(', ')})` : ''}${errors}`, msg.errors.length === 0);
+    // Designs this mission does not allow are kept as saved and only listed: not a load error.
+    const unavailable = msg.unavailable?.length ? ` — not available in this mission: ${msg.unavailable.join(', ')}` : '';
+    this.host.notify(`${what}${counts.length ? ` (${counts.join(', ')})` : ''}${errors}${unavailable}`, msg.errors.length === 0);
     if (msg.reason !== 'session') acceptGameVersion(); // an upload or reset settles the question too
     this.ready = true;
     this.scheduleSave();
@@ -404,7 +408,8 @@ export class DesignStore {
    * player's current classes (mirrors Simulation.loadDesigns). Empty if nothing.
    */
   private plan(entries: readonly DesignEntry[], quiet = false): string {
-    const current = this.state.blueprints.ownedBy(this.state.myId).filter((b) => !b.retired);
+    const levelNames = new Set(this.state.blueprints.ownedBy(this.state.myId).filter((b) => b.origin === 'level').map((b) => b.name));
+    const current = this.state.blueprints.ownedBy(this.state.myId).filter((b) => !b.retired && b.origin !== 'level');
     const byName = new Map(current.map((b) => [b.name, b]));
     const updated: string[] = [];
     const added: string[] = [];
@@ -412,6 +417,8 @@ export class DesignStore {
     const restored: string[] = [];
     const named = new Set(entries.map((e) => e.name));
     for (const e of entries) {
+      // Not loaded in this mission (its own class has the name, or a part is not allowed): the server lists these as unavailable.
+      if (levelNames.has(e.name) || (!e.retired && this.state.blueprints.forbiddenPart(this.state.myId, e.parts))) continue;
       const bp = byName.get(e.name);
       if (e.retired) {
         if (bp) retiredNow.push(e.name);
@@ -448,6 +455,8 @@ export class DesignStore {
 
   private scheduleSave(): void {
     clearTimeout(this.saveTimer);
+    // A campaign match holds fewer classes than the saved set (limits, level classes): saving it would shrink the saved designs. Off until M3c.
+    if (this.state.campaign) return;
     this.saveTimer = setTimeout(() => {
       if (!this.ready || this.state.spectating || !this.programsLoaded()) return;
       if (!writeStorage(JSON.stringify(this.snapshot())) && this.storageWorks) {

@@ -61,7 +61,8 @@ export class FlowDocument {
   private past: Snapshot[] = [];
   private future: Snapshot[] = [];
 
-  constructor(private readonly host: FlowHost) {}
+  /** `host` is the kind of script this document holds (unit program or mission script); every view of it reads names from here. */
+  constructor(readonly host: FlowHost) {}
 
   /** True when the text is a valid program: it parses and passes every check. */
   get valid(): boolean {
@@ -158,7 +159,7 @@ export class FlowDocument {
   private findProblems(): ReadonlyMap<string, string> {
     const out = new Map<string, string>();
     // Problems inside a block's expansion are shown on the block (their ids are `<block id>~<id>`).
-    for (const e of [...checkBlocks(this.doc), ...checkDoc(expandBlocks(this.doc, this.host), this.host, this.host.reservedKeys).errors]) {
+    for (const e of [...checkBlocks(this.doc, this.host), ...checkDoc(expandBlocks(this.doc, this.host), this.host, this.host.reservedKeys).errors]) {
       const node = e.node?.split('~')[0];
       if (node && !out.has(node)) out.set(node, e.message);
     }

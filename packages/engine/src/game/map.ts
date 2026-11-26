@@ -29,6 +29,8 @@ export interface MapDefinition {
   readonly terrain?: string;
   /** Limits on the weather, wind and sunlight (a campaign level's `climate`). Absent: the natural sky. */
   readonly climate?: Climate;
+  /** A level's cap on the player's units, at or below `MAX_UNITS_PER_PLAYER`. Absent: the game's own limit. */
+  readonly unitCap?: number;
   /**
    * Made for one scenario (horde or surrounded): the map is only offered for it and plays it whatever
    * was asked for. With `starts` the players' bases are clustered where the map says, not in the four corners.
@@ -263,7 +265,7 @@ function placeOutposts(sim: Simulation, c: Corner, count: number): void {
 }
 
 export function defineClass(sim: Simulation, owner: number, c: ClassTemplate): Blueprint {
-  const bp = sim.blueprints.define(owner, c.name, c.parts);
+  const bp = sim.blueprints.define(owner, c.name, c.parts, 'template'); // built-in content: exempt from a level's part limits
   if (c.program) sim.setProgram(bp.id, c.program);
   return bp;
 }

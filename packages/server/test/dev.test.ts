@@ -446,3 +446,167 @@ describe('mission developer commands (campaign levels)', () => {
     expect(parseClientMessage({ t: 'dev', cmd: { kind: 'missionImmune', slot: -1, on: true } })).not.toBeNull();
   });
 });
+
+const dir = (m: Match) => (m as unknown as { levelRoom: { director: { clock: number; sceneRunning: boolean } } }).levelRoom.director;
+
+describe('mission scenes (campaign levels)', () => {
+  const rows = Array.from({ length: 48 }, () => '0'.repeat(48));
+  const levelDoc = () => ({
+    format: 'wst-level',
+    version: 2,
+    seed: 3,
+    meta: { name: 'Scene', briefing: { title: 'Scene', story: ['Go.'] } },
+    terrain: { rows },
+    factions: [
+      { slot: 1, name: 'You', kind: 'player', start: { type: 'drop', x: 6, y: 6 } },
+      { slot: 2, name: 'Raiders', kind: 'scripted', start: { type: 'none' } },
+    ],
+    objects: [{ type: 'unit', owner: 2, class: 'Laser Turret', x: 34, y: 33, hp: 100, energy: 100, name: 'Gate' }],
+    markers: [{ name: 'Spot', x: 20, y: 20 }],
+    strings: { hello: { speaker: 'Command', text: 'Welcome to the range.' } },
+    victory: { type: 'script' },
+    triggers: {
+      script: 'let beats = 0;\non(Start, () => {\n  cutscene();\n  camera(MK_SPOT, 5, 30);\n  say(S_HELLO);\n  field(MK_SPOT, 100);\n  endCutscene();\n  objective(O_FIRST, DONE);\n});\non(Every, { ticks: 10 }, () => {\n  beats = beats + 1;\n});',
+      triggers: [{ name: 'begin' }, { name: 'beat' }],
+      objectives: [{ key: 'first', text: 'Do the first thing', state: 'shown' }],
+    },
+  });
+  function scene(dev = true) {
+    const parsed = readLevel('c', 'one', levelDoc())!;
+    const match = new Match({ mode: 'campaign', level: parsed.level, devTools: dev });
+    const socket = new FakeSocket();
+    match.join(asSocket(socket), 'token-scene-1234');
+    const last = (t: string) => socket.messages.filter((m) => m.t === t).at(-1);
+    return { match, socket, last };
+  }
+
+  it('holds the world while the scene plays, with no pause notice, and sends the cues in order', () => {
+    const { match, socket, last } = scene();
+    ticks(match, 3);
+    const tick = match.sim.tick;
+    ticks(match, 20);
+    expect(match.sim.tick).toBe(tick);
+    expect(socket.messages.filter((m) => m.t === 'cue').map((m) => (m.body as { kind: string }).kind)).toEqual(['camera', 'say']);
+    expect(last('cue')).toMatchObject({ body: { kind: 'say', speaker: 'Command', text: 'Welcome to the range.' } });
+    expect(last('missionState')).toMatchObject({ scene: { on: true, pausing: true } });
+    expect(last('pause')).toMatchObject({ reasons: [] });
+    expect((last('pause') as { designing?: boolean }).designing).toBeUndefined();
+  });
+
+  it('carries on by itself once the lines have been shown', () => {
+    const { match, last } = scene();
+    ticks(match, 3);
+    const tick = match.sim.tick;
+    ticks(match, 120);
+    expect(match.sim.tick).toBeGreaterThan(tick);
+    expect(last('missionState')).toMatchObject({ objectives: [{ key: 'first', state: 'done' }] });
+    expect((last('missionState') as { scene?: unknown }).scene).toBeUndefined();
+  });
+
+  it('skipScene from the player ends it with the same objective result, and is validated', () => {
+    const { match, socket, last } = scene();
+    ticks(match, 3);
+    expect(parseClientMessage({ t: 'skipScene' })).toEqual({ t: 'skipScene' });
+    match.receive(asSocket(socket), { t: 'skipScene' });
+    ticks(match, 4);
+    expect(last('missionState')).toMatchObject({ objectives: [{ state: 'done' }] });
+    expect(match.sim.tick).toBeGreaterThan(2);
+    expect(socket.messages.filter((m) => m.t === 'cue')).toHaveLength(1);
+    match.receive(asSocket(socket), { t: 'skipScene' }); // none running: nothing happens
+    ticks(match, 2);
+  });
+
+  it('a player joining in the middle of a scene gets the whole of it again', () => {
+    const { match, socket } = scene();
+    ticks(match, 6);
+    socket.readyState = 3;
+    match.leave(asSocket(socket));
+    const again = new FakeSocket();
+    match.join(asSocket(again), 'token-scene-1234');
+    const state = again.messages.find((m) => m.t === 'missionState') as { scene: { on: boolean; pausing: boolean; cues: { id: number; left: number; body: { kind: string } }[] } };
+    expect(state.scene.on).toBe(true);
+    expect(state.scene.pausing).toBe(true);
+    expect(state.scene.cues.map((c) => c.body.kind).sort()).toEqual(['camera', 'say']);
+    expect(state.scene.cues.find((c) => c.body.kind === 'say')!.left).toBeGreaterThan(0);
+  });
+
+  it('keeps the Designer from holding the game during a scene', () => {
+    const { match, socket } = scene();
+    ticks(match, 3);
+    match.receive(asSocket(socket), { t: 'designing', on: true });
+    ticks(match, 2);
+    expect(match.designPaused).toBe(false);
+  });
+
+  it('a real pause stops the scene clock too', () => {
+    const { match, socket } = scene();
+    ticks(match, 3);
+    const clock = dir(match).clock;
+    match.receive(asSocket(socket), { t: 'dev', cmd: { kind: 'pause', mode: 'dev' } });
+    ticks(match, 10);
+    expect(dir(match).clock).toBeLessThanOrEqual(clock + 1);
+  });
+
+  it('the dev command skips or ends a scene, says so when none is running, and is validated', () => {
+    const { match, socket, last } = scene();
+    const run = (action: string) => {
+      match.receive(asSocket(socket), { t: 'dev', cmd: { kind: 'missionScene', action } as DevCommand });
+      ticks(match, 3);
+    };
+    ticks(match, 3);
+    run('skip');
+    expect(last('devNote')).toMatchObject({ ok: true });
+    expect(last('missionState')).toMatchObject({ objectives: [{ state: 'done' }] });
+    run('end');
+    expect(last('devNote')).toMatchObject({ ok: false });
+    const other = scene();
+    ticks(other.match, 3);
+    other.match.receive(asSocket(other.socket), { t: 'dev', cmd: { kind: 'missionScene', action: 'end' } });
+    ticks(other.match, 2);
+    expect(dir(other.match).sceneRunning).toBe(false);
+    for (const cmd of [{ kind: 'missionScene', action: 'stop' }, { kind: 'missionScene' }, { kind: 'missionScene', action: 5 }]) expect(parseClientMessage({ t: 'dev', cmd })).toBeNull();
+    const off = scene(false);
+    ticks(off.match, 3);
+    off.match.receive(asSocket(off.socket), { t: 'dev', cmd: { kind: 'missionScene', action: 'skip' } });
+    ticks(off.match, 2);
+    expect(dir(off.match).sceneRunning).toBe(true);
+  });
+});
+
+describe('developer commands for the level settings', () => {
+  it('change the time of day and its light range for everyone, and tell clients', () => {
+    const { match, socket, run, last } = startMatch(true);
+    run({ kind: 'daylight', start: 100, fixed: true, min: 10, max: 60 });
+    expect(match.sim.weather.climate).toMatchObject({ dayStart: 1000, dayFixed: true, lightMin: 10, lightMax: 60 });
+    expect(match.sim.sunNow()).toBe(10);
+    expect(last('levelRules')).toMatchObject({ climate: { dayStart: 1000, dayFixed: true, lightMin: 10, lightMax: 60 }, unitCap: 256 });
+    run({ kind: 'daylight', start: -1, fixed: false, min: 0, max: 100 });
+    expect(match.sim.weather.climate).toEqual({});
+    expect(socket.messages.filter((m) => m.t === 'levelRules')).toHaveLength(2);
+  });
+
+  it('set and clear a unit cap, and refuse malformed values', () => {
+    const { match, run, last } = startMatch(true);
+    run({ kind: 'unitCap', cap: 12 });
+    expect(match.unitCap()).toBe(12);
+    expect(last('levelRules')).toMatchObject({ unitCap: 12 });
+    run({ kind: 'unitCap', cap: -1 });
+    expect(match.unitCap()).toBe(256);
+    expect(parseClientMessage({ t: 'dev', cmd: { kind: 'unitCap', cap: 0 } })).toBeNull();
+    expect(parseClientMessage({ t: 'dev', cmd: { kind: 'daylight', start: 500, fixed: true, min: 0, max: 100 } })).toBeNull();
+    expect(parseClientMessage({ t: 'dev', cmd: { kind: 'daylight', start: 5, fixed: 'x', min: 0, max: 100 } })).toBeNull();
+  });
+
+  it('tell a player who joins later about the changed settings', () => {
+    const match = new Match({ mode: 'coop', mapId: 'small-basin', devTools: true });
+    const host = new FakeSocket();
+    match.join(asSocket(host));
+    match.receive(asSocket(host), { t: 'startGame' });
+    match.receive(asSocket(host), { t: 'dev', cmd: { kind: 'daylight', start: 100, fixed: true, min: 0, max: 100 } });
+    match.receive(asSocket(host), { t: 'dev', cmd: { kind: 'unitCap', cap: 40 } });
+    ticks(match, 2);
+    const late = new FakeSocket();
+    match.join(asSocket(late));
+    expect(late.messages.find((m) => m.t === 'welcome')).toMatchObject({ climate: { dayStart: 1000, dayFixed: true }, unitCap: 40 });
+  });
+});
