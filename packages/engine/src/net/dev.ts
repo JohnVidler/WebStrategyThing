@@ -64,7 +64,9 @@ export type DevCommand =
   /** Mission: switch immunity from damage on or off for a faction slot of the level, or for every faction (slot -1). */
   | { kind: 'missionImmune'; slot: number; on: boolean }
   /** Mission: `skip` the running cutscene as the player's Skip does (its world calls still run), or `end` it at once where it stands. */
-  | { kind: 'missionScene'; action: 'skip' | 'end' };
+  | { kind: 'missionScene'; action: 'skip' | 'end' }
+  /** Mission: hold (`on` false) or release the computer player of a faction slot, as `aiOff` and `aiOn` do. */
+  | { kind: 'missionAi'; slot: number; on: boolean };
 
 export const DEV_WEAPON_ACTIONS = ['smoke', 'ion', 'rail', 'fill', 'launch', 'recall', 'spot'] as const;
 export type DevWeaponAction = (typeof DEV_WEAPON_ACTIONS)[number];
@@ -140,6 +142,8 @@ export function parseDevCommand(raw: unknown): DevCommand | null {
       return inRange(m.slot, -1, 8) && typeof m.on === 'boolean' ? { kind: 'missionImmune', slot: m.slot, on: m.on } : null;
     case 'missionScene':
       return m.action === 'skip' || m.action === 'end' ? { kind: 'missionScene', action: m.action } : null;
+    case 'missionAi':
+      return inRange(m.slot, 0, 8) && typeof m.on === 'boolean' ? { kind: 'missionAi', slot: m.slot, on: m.on } : null;
     default:
       return null;
   }

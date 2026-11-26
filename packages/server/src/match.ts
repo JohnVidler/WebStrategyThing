@@ -176,6 +176,8 @@ export class Match {
   private lastScoreboard = '';
   /** The mission's objective list as last sent (`MissionDirector.revision`). */
   private missionRevision = 0;
+  /** The director's log as last sent (`MissionDirector.logSeq`), dev tools only. */
+  private missionLogSeq = 0;
   /** Disconnected players who may still reconnect, by token. */
   private readonly away = new Map<string, { player: Player; since: number }>();
   private over = false;
@@ -460,6 +462,12 @@ export class Match {
     });
     if (!this.started) this.send(player, this.lobbyMessage());
     if (this.levelRoom && (this.levelRoom.director.objectives.length || this.levelRoom.director.sceneSnapshot() || (this.devTools && this.levelRoom.director.triggers.length))) this.send(player, this.missionMessage(this.levelRoom.director));
+    if (this.devTools && this.levelRoom) {
+      // What the others have already been sent; the rest goes out with the next step.
+      const d = this.levelRoom.director;
+      const sent = d.log.slice(0, Math.max(0, d.log.length - (d.logSeq - this.missionLogSeq)));
+      if (sent.length) this.send(player, { t: 'missionLog', entries: sent.map((e) => ({ tick: e.tick, text: e.text })) });
+    }
     if (this.sim.devSun >= 0 || this.sim.devWind >= 0 || this.sim.devSky >= 0 || this.sim.weather.intensity < 100 || this.sim.weather.changeTicks >= 0) this.send(player, { t: 'weather', sun: this.sim.devSun, wind: this.sim.devWind, sky: this.sim.devSky, intensity: this.sim.weather.intensity, change: this.sim.weather.changeTicks < 0 ? -1 : this.sim.weather.changeTicks / TICK_RATE });
     this.send(player, { t: 'blueprints', list: this.sim.blueprints.all().map(toInfo) });
     this.send(player, this.pauseMessage());
@@ -579,7 +587,8 @@ export class Match {
       // A cutscene that holds the world is a pause of its own kind: no bots and no simulation step, but the director goes on (it is what ends the scene).
       const held = this.levelRoom?.director.scenePaused === true;
       if (!held) {
-        for (const bot of this.allBots) bot.controller?.step();
+        const aiOff = this.levelRoom?.director.aiOffOwners;
+        for (const bot of this.allBots) if (!aiOff?.has(bot.id)) bot.controller?.step();
         this.sim.step();
       }
       this.stepMission(!held);
@@ -634,6 +643,10 @@ export class Match {
     if (!director) return;
     director.step(worldMoved);
     if (director.created.length) this.broadcast({ t: 'blueprints', list: director.created.splice(0).map(toInfo) });
+    for (const plan of director.drops.splice(0)) {
+      const target = [...this.players.values()].find((p) => p.id === plan.owner);
+      if (target) this.sendDrop(target, plan);
+    }
     if (director.weatherChanged) {
       director.weatherChanged = false;
       this.broadcast({ t: 'weather', sun: this.sim.devSun, wind: this.sim.devWind, sky: this.sim.devSky, intensity: this.sim.weather.intensity, change: -1 });
@@ -641,6 +654,12 @@ export class Match {
     if (director.revision !== this.missionRevision) {
       this.missionRevision = director.revision;
       this.broadcast(this.missionMessage(director));
+    }
+    // The director's log, to a server with dev tools only, and only what was written since the last step.
+    if (director.logSeq !== this.missionLogSeq) {
+      const fresh = Math.min(director.logSeq - this.missionLogSeq, director.log.length);
+      this.missionLogSeq = director.logSeq;
+      if (this.devTools && fresh > 0) this.broadcast({ t: 'missionLog', entries: director.log.slice(-fresh).map((e) => ({ tick: e.tick, text: e.text })) });
     }
     // Presentation cues (dialogue, camera, fade, overlays): sent after the state above, which already holds this step's cues for a client that joined; the client ignores an id it has.
     for (const c of director.outbox.splice(0)) this.broadcast({ t: 'cue', id: c.id, ticks: c.ticks, body: c.body });
@@ -1401,6 +1420,16 @@ export class Match {
         if (cmd.kind === 'missionFire') note(done ? `Trigger ${cmd.trigger} started.` : `No trigger called ${cmd.trigger} (or the script did not compile).`, done);
         else if (cmd.kind === 'missionObjective') note(done ? `Objective ${cmd.key} is ${cmd.state}.` : `No objective called ${cmd.key}.`, done);
         else note(done ? `Immunity ${cmd.on ? 'on' : 'off'} for ${cmd.slot < 0 ? 'every faction' : `faction ${cmd.slot}`}.` : `No faction in slot ${cmd.slot}.`, done);
+        return;
+      }
+      case 'missionAi': {
+        const director = this.levelRoom?.director;
+        if (!director) {
+          note('This match has no mission script (only campaign levels do).', false);
+          return;
+        }
+        const done = director.setAi(cmd.slot, cmd.on);
+        note(done ? `Computer player of faction ${cmd.slot} ${cmd.on ? 'released' : 'held'}.` : `No faction in slot ${cmd.slot}.`, done);
         return;
       }
       case 'reopen':

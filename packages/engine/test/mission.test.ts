@@ -689,3 +689,209 @@ describe('cutscenes and cues', () => {
     expect(state(plain)).toBe(state(plain));
   });
 });
+
+describe('the mission log (dev tools)', () => {
+  const T = [{ name: 'begin' }, { name: 'beat' }];
+  const O = [{ key: 'first', text: 'Do it', state: 'hidden' as const }];
+
+  it('notes triggers starting and finishing, objective changes and the outcome', () => {
+    const t = start('on(Start, () => {\n  objective(O_FIRST, DONE);\n  win();\n});', [{ name: 'begin' }], O);
+    t.play(3);
+    const text = t.d.log.map((e) => e.text);
+    expect(text).toContain('trigger begin started (Start)');
+    expect(text).toContain('objective first: done');
+    expect(text).toContain('the mission was won');
+    expect(text).toContain('trigger begin finished');
+    expect(t.d.logSeq).toBe(t.d.log.length);
+  });
+
+  it('notes a trigger fired by hand', () => {
+    const t = start('on(Start, () => {\n  win();\n});\non(Every, { ticks: 1000 }, () => {\n  lose();\n});', [...T]);
+    t.play(2);
+    expect(t.d.fire('beat')).toBe(true);
+    t.play(2);
+    expect(t.d.log.some((e) => e.text === 'trigger beat fired by hand')).toBe(true);
+  });
+
+  it('does not let an Every at one tick flood the log, and keeps the ring capped', () => {
+    const t = start('on(Every, { ticks: 1 }, () => {\n  objective(O_FIRST, SHOWN);\n});', [{ name: 'beat' }], O);
+    t.play(400);
+    const starts = t.d.log.filter((e) => e.text.startsWith('trigger beat started')).length;
+    expect(starts).toBeLessThanOrEqual(400 / 20 + 1);
+    expect(t.d.log.length).toBeLessThanOrEqual(200);
+  });
+});
+
+describe('later events and calls (ObjectiveDone, Produced, Damaged, drop, explode, stun, breakModule, repair, aiOn, aiOff)', () => {
+  const OBJ = [
+    { key: 'a', text: 'A', state: 'shown' as const },
+    { key: 'b', text: 'B', state: 'shown' as const },
+  ];
+  const boom = [{ name: 'Boom', x: 25, y: 20 }];
+
+  it('ObjectiveDone is raised for DONE and FAILED, filtered by objective and state, one step after the change', () => {
+    const t = start(
+      'let any = 0;\nlet doneA = 0;\nlet failedB = 0;\nlet last = 0;\n' +
+        'on(Start, () => {\n  objective(O_A, DONE);\n  objective(O_B, FAILED);\n  objective(O_B, SHOWN);\n});\n' +
+        'on(ObjectiveDone, () => {\n  any = any + 1;\n});\n' +
+        'on(ObjectiveDone, { objective: O_A, state: DONE }, (o, s) => {\n  doneA = doneA + 1;\n  last = o * 10 + s;\n});\n' +
+        'on(ObjectiveDone, { objective: O_B, state: FAILED }, () => {\n  failedB = failedB + 1;\n});',
+      [{ name: 'begin' }, { name: 'any' }, { name: 'doneA' }, { name: 'failedB' }],
+      OBJ,
+    );
+    t.run(1);
+    expect(t.v('any')).toBe(0);
+    t.run(3);
+    expect(t.v('any')).toBe(2);
+    expect(t.v('doneA')).toBe(1);
+    expect(t.v('failedB')).toBe(1);
+    expect(t.v('last')).toBe(2);
+    t.d.setObjective('a', 'shown');
+    t.d.setObjective('a', 'done');
+    t.run(3);
+    expect(t.v('doneA')).toBe(2);
+  });
+
+  it('Produced is raised for a unit a factory finished (and a finished site), with a unit number to order at once, and not for spawn', () => {
+    const t = start(
+      'let made = 0;\nlet scouts = 0;\nlet other = 0;\nlet built = 0;\n' +
+        'on(Start, () => {\n  spawn(C_SCOUT, F_YOU, MK_BOOM, 1);\n});\n' +
+        'on(Produced, () => {\n  made = made + 1;\n});\n' +
+        'on(Produced, { class: C_SCOUT, faction: F_YOU }, (u, f) => {\n  scouts = scouts + 1;\n  order(u, MOVE, MK_BOOM);\n});\n' +
+        'on(Produced, { faction: F_RAIDERS }, () => {\n  other = other + 1;\n});',
+      [{ name: 'begin' }, { name: 'any' }, { name: 'scout' }, { name: 'raiders' }],
+      [],
+      { markers: boom },
+    );
+    t.run(3);
+    expect(t.v('made')).toBe(0);
+    const sim = t.sim;
+    const owner = t.build.owners.get(1)!;
+    const scout = sim.blueprints.ownedBy(owner).find((b) => b.name === 'Scout')!;
+    const maker = sim.blueprints.define(owner, 'Maker', ['frame.medium', 'cpu.fast', 'factory.basic', 'battery.bank', 'silo']);
+    const f = sim.spawnStructure(maker, 20, 25);
+    sim.addStock(f, 1000);
+    sim.enqueueProduction(owner, f, scout.id);
+    t.run(scout.stats.buildTime + 20);
+    expect(t.v('made')).toBe(1);
+    expect(t.v('scouts')).toBe(1);
+    expect(t.v('other')).toBe(0);
+    // A site finished into a building is a product too.
+    const before = t.v('made');
+    sim.spawnStructure(maker, 20, 28, 1, false);
+    devFinishSites(sim, owner);
+    t.run(3);
+    expect(t.v('made')).toBe(before + 2); // this site and the level's own Panel site
+  });
+
+  it('Damaged is raised for hits, filtered by object, class and faction, and at most 4 events a step', () => {
+    const t = start(
+      'let hero = 0;\nlet byClass = 0;\nlet raiders = 0;\nlet amount = 0;\n' +
+        'on(Damaged, { unit: U_HERO }, (u, f, a) => {\n  hero = hero + 1;\n  amount = a;\n});\n' +
+        'on(Damaged, { class: C_LASER_TURRET }, () => {\n  byClass = byClass + 1;\n});\n' +
+        'on(Damaged, { faction: F_RAIDERS }, () => {\n  raiders = raiders + 1;\n});',
+      [{ name: 'hero' }, { name: 'cls' }, { name: 'raiders' }],
+    );
+    t.run(2);
+    t.sim.damage(t.entity('Hero'), 7, 0);
+    t.run(1);
+    expect(t.v('hero')).toBe(1);
+    expect(t.v('amount')).toBe(7);
+    expect(t.v('raiders')).toBe(0);
+    t.sim.damage(t.entity('Gate_Turret'), 3, 0);
+    t.run(1);
+    expect(t.v('byClass')).toBe(1);
+    expect(t.v('raiders')).toBe(1);
+    for (let i = 0; i < 40; i++) t.sim.damage(t.entity('Raider1'), 1, 0);
+    t.run(1);
+    expect(t.v('raiders')).toBe(1 + 4);
+    expect(t.d.log.some((e) => e.text.startsWith('Damaged:') && e.text.includes('were not looked at'))).toBe(true);
+    // Hits that no trigger takes do not use the budget, and nothing is recorded without a Damaged trigger.
+    expect(t.sim.trackHits).toBe(true);
+    expect(start('on(Start, () => {\n  win();\n});', [{ name: 'a' }]).sim.trackHits).toBe(false);
+  });
+
+  it('drop brings a base in at a marker once at a time, and refuses a bad faction or marker', () => {
+    const t = start(
+      'let a = 0;\nlet b = 0;\nlet c = 0;\nlet d = 0;\n' +
+        'on(Start, () => {\n  const r1 = drop(F_YOU, MK_BOOM);\n  a = r1;\n  const r2 = drop(F_YOU, MK_BOOM);\n  b = r2;\n  const r3 = drop(7, MK_BOOM);\n  c = r3;\n  const r4 = drop(F_YOU, 9);\n  d = r4;\n});',
+      [{ name: 'begin' }],
+      [],
+      { markers: boom },
+    );
+    expect(t.d.problems).toEqual([]);
+    t.run(2);
+    expect([t.v('a'), t.v('b'), t.v('c'), t.v('d')]).toEqual([1, 0, 0, 0]);
+    expect(t.d.drops.length).toBe(1);
+    expect(t.sim.drops.length).toBe(1);
+    t.run(60);
+    expect(t.d.drops[0].landed).toBe(true);
+    expect(t.sim.blueprints.ownedBy(t.build.owners.get(1)!).length).toBeGreaterThan(0);
+  });
+
+  it('explode hurts what stands within the radius, bounded, and stun, breakModule and repair act on named units', () => {
+    const t = start(
+      'let hit = 0;\nlet far = 0;\nlet stunned = 0;\nlet broke = 0;\nlet bad = 0;\nlet fixed = 0;\n' +
+        'on(Start, () => {\n  const r1 = explode(MK_BOOM, 3, 10);\n  hit = r1;\n  const r2 = explode(MK_BOOM, 0, 1);\n  far = r2;\n  const r3 = stun(U_HERO, 50);\n  stunned = r3;\n  const r4 = breakModule(U_HERO, 1);\n  broke = r4;\n  const r5 = breakModule(U_HERO, 99);\n  bad = r5;\n});\n' +
+        'on(Timer, () => {\n  const f1 = repair(U_RAIDER1);\n  const f2 = repair(U_HERO);\n  fixed = f1 + f2;\n});\n' +
+        'on(Every, { ticks: 1000 }, () => {\n});',
+      [{ name: 'begin' }, { name: 'fix' }, { name: 'idle' }],
+      [],
+      { markers: boom },
+    );
+    const raider = t.entity('Raider1');
+    const hero = t.entity('Hero');
+    const before = t.sim.health.f.hp[raider];
+    expect(t.d.problems).toEqual([]);
+    t.run(2);
+    expect(t.v('hit')).toBe(2);
+    expect(t.v('far')).toBe(2); // radius 0 is raised to 1 tile: the same two scouts
+    expect(t.sim.health.f.hp[raider]).toBeLessThan(before - 10);
+    expect(t.v('stunned')).toBe(1);
+    expect(t.sim.stunUntil[hero]).toBeGreaterThan(t.sim.tick + 40);
+    expect(t.v('broke')).toBe(1);
+    expect(t.v('bad')).toBe(0);
+    expect(t.sim.modules.f.broken[hero]).not.toBe(0);
+    t.d.after(2, 1);
+    t.run(4);
+    expect(t.v('fixed')).toBe(2);
+    expect(t.sim.modules.f.broken[hero]).toBe(0);
+    expect(t.sim.health.f.hp[raider]).toBe(t.sim.stats(raider).hp);
+  });
+
+  it('aiOff and aiOn hold and release a faction\'s computer player for the server', () => {
+    const t = start(
+      'let a = 0;\nlet b = 0;\nlet c = 0;\n' +
+        'on(Start, () => {\n  const r1 = aiOff(F_RAIDERS);\n  a = r1;\n  const r2 = aiOff(9);\n  c = r2;\n});\n' +
+        'on(Timer, () => {\n  const r3 = aiOn(F_RAIDERS);\n  b = r3;\n});',
+      [{ name: 'begin' }, { name: 'back' }],
+    );
+    expect(t.d.problems).toEqual([]);
+    t.run(2);
+    const owner = t.build.owners.get(2)!;
+    expect([t.v('a'), t.v('c')]).toEqual([1, 0]);
+    expect(t.d.aiOffOwners.has(owner)).toBe(true);
+    t.d.after(1, 1);
+    t.run(4);
+    expect(t.v('b')).toBe(1);
+    expect(t.d.aiOffOwners.size).toBe(0);
+  });
+
+  it('the same level with all of these gives the same world and script state twice', () => {
+    const script =
+      'let n = 0;\nlet d = 0;\nlet p = 0;\n' +
+      'on(Start, () => {\n  explode(MK_BOOM, 4, 5);\n  stun(U_HERO, 20);\n  objective(O_A, DONE);\n});\n' +
+      'on(ObjectiveDone, () => {\n  n = n + 1;\n});\n' +
+      'on(Damaged, { faction: F_RAIDERS }, (u, f, a) => {\n  d = d + a;\n});\n' +
+      'on(Produced, () => {\n  p = p + 1;\n});';
+    const once = (): string => {
+      const t = start(script, [{ name: 'a' }, { name: 'b' }, { name: 'c' }, { name: 'd' }], OBJ, { markers: boom });
+      t.run(5);
+      for (const e of t.sim.unit.dense.slice(0, 4)) t.sim.damage(e, 3, 1);
+      t.run(30);
+      const world = t.sim.unit.dense.map((e) => `${e}:${t.sim.health.f.hp[e]}`).join('|');
+      return `${world}#${Array.from(t.d.fs!.mem).join(',')}#${JSON.stringify(t.d.history)}`;
+    };
+    expect(once()).toBe(once());
+  });
+});

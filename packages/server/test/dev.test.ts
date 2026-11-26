@@ -433,6 +433,25 @@ describe('mission developer commands (campaign levels)', () => {
     expect(first(false)).toEqual({ t: 'missionState', objectives: [{ key: 'first', text: 'Do the first thing', state: 'hidden' }] });
   });
 
+  it('hold and release the computer player of a faction, and say so when there is no such faction', () => {
+    const { match, run, last } = mission('script');
+    const held = () => (match as unknown as { levelRoom: { director: { aiOffOwners: Set<number> } } }).levelRoom.director.aiOffOwners;
+    run({ kind: 'missionAi', slot: 2, on: false });
+    expect(last('devNote')).toMatchObject({ ok: true });
+    expect(held().size).toBe(1);
+    run({ kind: 'missionAi', slot: 2, on: true });
+    expect(held().size).toBe(0);
+    run({ kind: 'missionAi', slot: 7, on: false });
+    expect(last('devNote')).toMatchObject({ ok: false });
+    expect(held().size).toBe(0);
+    const off = mission('script', false);
+    off.run({ kind: 'missionAi', slot: 2, on: false });
+    expect(off.last('devNote')).toMatchObject({ ok: false });
+    expect(parseClientMessage({ t: 'dev', cmd: { kind: 'missionAi', slot: 9, on: true } })).toBeNull();
+    expect(parseClientMessage({ t: 'dev', cmd: { kind: 'missionAi', slot: 1, on: 'yes' } })).toBeNull();
+    expect(parseClientMessage({ t: 'dev', cmd: { kind: 'missionAi', slot: 1, on: false } })).not.toBeNull();
+  });
+
   it('are validated before they reach the match', () => {
     for (const cmd of [
       { kind: 'missionFire', trigger: '' },
@@ -608,5 +627,65 @@ describe('developer commands for the level settings', () => {
     const late = new FakeSocket();
     match.join(asSocket(late));
     expect(late.messages.find((m) => m.t === 'welcome')).toMatchObject({ climate: { dayStart: 1000, dayFixed: true }, unitCap: 40 });
+  });
+});
+
+describe('the mission log reaches dev servers only', () => {
+  const rows = Array.from({ length: 48 }, () => '0'.repeat(48));
+  const doc = {
+    format: 'wst-level',
+    version: 2,
+    seed: 3,
+    meta: { name: 'Mission', briefing: { title: 'Mission', story: ['Go.'] } },
+    terrain: { rows },
+    factions: [
+      { slot: 1, name: 'You', kind: 'player', start: { type: 'drop', x: 6, y: 6 } },
+      { slot: 2, name: 'Raiders', kind: 'scripted', start: { type: 'none' } },
+    ],
+    objects: [],
+    victory: { type: 'script' },
+    triggers: {
+      script: 'on(Start, () => {\n  objective(O_FIRST, SHOWN);\n});\non(Timer, () => {\n  objective(O_FIRST, DONE);\n});',
+      triggers: [{ name: 'begin' }, { name: 'finish', enabled: false }],
+      objectives: [{ key: 'first', text: 'Do the first thing', state: 'hidden' }],
+    },
+  };
+  const logs = (socket: FakeSocket) => socket.messages.filter((m) => m.t === 'missionLog') as unknown as { entries: { tick: number; text: string }[] }[];
+
+  function room(dev: boolean) {
+    const match = new Match({ mode: 'campaign', level: readLevel('c', 'one', doc)!.level, devTools: dev });
+    const socket = new FakeSocket();
+    match.join(asSocket(socket), 'token-log-12345');
+    ticks(match, 5);
+    return { match, socket };
+  }
+
+  it('sends only the new lines each time, and nothing is sent twice', () => {
+    const { match, socket } = room(true);
+    const all = () => logs(socket).flatMap((m) => m.entries.map((e) => e.text));
+    expect(all()).toContain('trigger begin started (Start)');
+    const before = all().length;
+    ticks(match, 5);
+    expect(all()).toHaveLength(before);
+    match.receive(asSocket(socket), { t: 'dev', cmd: { kind: 'missionObjective', key: 'first', state: 'done' } });
+    ticks(match, 2);
+    const fresh = logs(socket).at(-1)!.entries.map((e) => e.text);
+    expect(fresh).toContain('objective first: done');
+    expect(fresh).not.toContain('trigger begin started (Start)');
+  });
+
+  it('gives a joining dev client what was already sent', () => {
+    const { match, socket } = room(true);
+    socket.readyState = 3;
+    match.leave(asSocket(socket));
+    const late = new FakeSocket();
+    match.join(asSocket(late), 'token-log-12345');
+    expect(logs(late).flatMap((m) => m.entries.map((e) => e.text))).toContain('trigger begin started (Start)');
+  });
+
+  it('sends nothing without dev tools', () => {
+    const { match, socket } = room(false);
+    ticks(match, 5);
+    expect(logs(socket)).toHaveLength(0);
   });
 });

@@ -407,6 +407,9 @@ async function main(): Promise<void> {
         scene.model.apply(state.spectating ? undefined : msg.scene, performance.now());
         devTools?.setMission(msg);
         break;
+      case 'missionLog':
+        devTools?.addMissionLog(msg.entries);
+        break;
       case 'cue':
         if (!state.spectating) scene.model.cue(msg.id, msg.ticks, msg.body, performance.now());
         break;

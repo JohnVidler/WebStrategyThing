@@ -1180,6 +1180,7 @@ html[data-reduce-motion] .menu-online-dot { animation: none; }
 #dev-panel .dev-note { min-height: 1.4em; }
 #dev-panel .dev-note.ok { color: var(--good); }
 #dev-panel .dev-note.bad { color: var(--bad); }
+#dev-panel .dev-log { height: 160px; overflow: auto; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; font: 11px/1.4 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 #dev-panel .dev-section { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 6px 8px 8px; border: 1px solid var(--line); border-radius: 6px; }
 #dev-panel legend { padding: 0 4px; color: var(--muted); }
 #dev-panel .dev-row { display: flex; flex-wrap: wrap; align-items: end; gap: 6px; }

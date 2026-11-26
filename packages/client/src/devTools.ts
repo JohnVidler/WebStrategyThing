@@ -28,6 +28,10 @@ export interface DevToolsActions {
   selection(): number[];
 }
 
+/** The mission log view keeps this many lines, each cut to this many characters (the server is not trusted to be polite). */
+const MISSION_LOG_LINES = 300;
+const MISSION_LOG_LINE_CHARS = 200;
+
 const OUTCOMES: readonly { outcome: DevOutcome; label: string; title: string }[] = [
   { outcome: 'win', label: 'Victory', title: 'All opposing forces destroyed' },
   { outcome: 'win-last-player', label: 'Victory: others left', title: 'Every other player has left' },
@@ -69,6 +73,8 @@ export class DevTools {
   private readonly missionBody = make('div', { className: 'dev-mission' });
   private readonly missionTriggers = make('select');
   private readonly missionObjectives = make('select');
+  /** The mission log view: lines appended as `missionLog` messages arrive (newest at the bottom), capped in count and length. */
+  private readonly missionLogView = make('div', { className: 'dev-log' });
 
   constructor(
     host: HTMLElement,
@@ -643,6 +649,19 @@ export class DevTools {
     this.missionBody.hidden = msg === undefined;
   }
 
+  /** New lines of the mission director's log (the `missionLog` message). The view follows the newest line unless the user scrolled up. */
+  addMissionLog(entries: readonly { tick: number; text: string }[] | undefined): void {
+    if (!Array.isArray(entries)) return;
+    const view = this.missionLogView;
+    const follow = view.scrollHeight - view.scrollTop - view.clientHeight < 24;
+    for (const e of entries.slice(-MISSION_LOG_LINES)) {
+      if (!e || typeof e.text !== 'string' || !Number.isFinite(e.tick)) continue;
+      view.append(make('div', { textContent: `${(Math.trunc(e.tick) / 10).toFixed(1).padStart(7)}s  ${e.text.slice(0, MISSION_LOG_LINE_CHARS)}` }));
+    }
+    while (view.childElementCount > MISSION_LOG_LINES) view.firstElementChild?.remove();
+    if (follow) view.scrollTop = view.scrollHeight;
+  }
+
   private missionSection(): HTMLElement {
     this.missionNote.textContent = 'This match has no mission (only campaign levels do).';
     this.missionNote.className = 'dev-note muted';
@@ -650,6 +669,7 @@ export class DevTools {
     for (const s of ['hidden', 'shown', 'done', 'failed']) states.append(make('option', { value: s, textContent: s }));
     states.value = 'done';
     const slot = this.number(-1, -1, 8);
+    const aiSlot = this.number(1, 0, 8);
     slot.title = 'The faction slot (1 is you); -1 means every faction';
     this.missionBody.replaceChildren(
       this.row(
@@ -679,10 +699,20 @@ export class DevTools {
         this.button('Off', () => this.run({ kind: 'missionImmune', slot: Math.trunc(slot.valueAsNumber), on: false })),
       ),
       this.row(
+        this.labelled('Computer player: slot', aiSlot),
+        this.button('Hold', () => this.run({ kind: 'missionAi', slot: Math.trunc(aiSlot.valueAsNumber), on: false }), 'Stop the faction\'s computer player planning, building and attacking, as the aiOff call does'),
+        this.button('Release', () => this.run({ kind: 'missionAi', slot: Math.trunc(aiSlot.valueAsNumber), on: true }), 'Let it play again, as aiOn does'),
+      ),
+      this.row(
         make('span', { textContent: 'Cutscene' }),
         this.button('Skip', () => this.run({ kind: 'missionScene', action: 'skip' }), 'Skip the running scene as the Skip button does: its world calls still run'),
         this.button('End', () => this.run({ kind: 'missionScene', action: 'end' }), 'End the running scene where it stands, whether or not its script has finished'),
       ),
+      this.row(
+        make('span', { textContent: 'Mission log' }),
+        this.button('Clear', () => this.missionLogView.replaceChildren(), 'Empty this view only; the server keeps its log'),
+      ),
+      this.missionLogView,
     );
     this.setMission(undefined);
     return this.section('Mission', this.missionNote, this.missionBody);

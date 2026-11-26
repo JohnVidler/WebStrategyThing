@@ -163,6 +163,8 @@ export type ServerMessage =
   | { t: 'levelRules'; climate: Climate; unitCap: number }
   /** A campaign level's mission objectives and their states (`hidden`, `shown`, `done`, `failed`). Sent to the player when any changes, and on joining a level that has objectives. `triggers` (the trigger names) goes only to a server started with dev tools, for the Dev Options Mission tab. */
   | { t: 'missionState'; objectives: { key: string; text: string; state: string }[]; triggers?: string[]; scene?: SceneSnapshot }
+  /** Dev tools only: new lines of the mission director's log (triggers started and finished, faults, objective changes, scenes, the outcome), oldest first. Sent to a server started with dev tools as they are written, and the whole log on joining. */
+  | { t: 'missionLog'; entries: { tick: number; text: string }[] }
   /** One presentation cue from the mission (dialogue line, camera move, fade, map overlay): shows the player something, changes nothing in the game. `ticks` is how long it lasts. */
   | { t: 'cue'; id: number; ticks: number; body: CueBody };
 

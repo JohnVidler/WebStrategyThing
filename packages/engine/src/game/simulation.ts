@@ -263,6 +263,9 @@ export function loadDesignsInto(
   return report;
 }
 
+/** Most hits `Simulation.hits` keeps in a tick. */
+export const HIT_LOG = 256;
+
 export class Simulation {
   readonly world = new World(GAME_COMPONENTS, 1024);
   readonly blueprints = new BlueprintRegistry();
@@ -358,6 +361,11 @@ export class Simulation {
   /** Units and finished buildings lost this tick as (entity, owner, blueprint id) triples, and construction sites finished this tick as the same; cleared by `commit`. Read by the mission director. */
   readonly deaths: number[] = [];
   readonly finishedSites: number[] = [];
+  /** Units a factory finished this tick as (entity, owner, blueprint id) triples; cleared by `commit`. Read by the mission director. */
+  readonly produced: number[] = [];
+  /** Hits taken this tick as (entity, owner, blueprint id, amount) quads, recorded only while `trackHits` is set (the mission director sets it when a trigger listens for Damaged), at most `HIT_LOG` entries; cleared by `commit`. */
+  readonly hits: number[] = [];
+  trackHits = false;
   /** Building -> generation left over from last tick (in 1/100 of 1/GENERATION_SCALE energy). */
   readonly genCarry: number[] = [];
   /** Per building with steam turbines: how many vents its footprint covers (worked out when the networks are rebuilt). */
@@ -847,6 +855,7 @@ export class Simulation {
     if (carriesFlame(this, t)) amount = Math.ceil(amount * FLAME_VULNERABILITY); // full of fuel
     this.health.f.hp[t] -= amount;
     this.lastHitBy[t] = owner;
+    if (this.trackHits && this.hits.length < HIT_LOG * 4) this.hits.push(t, this.unit.f.owner[t], this.unit.f.blueprint[t], amount);
     if (this.health.f.hp[t] > 0) this.hitModule(t, amount, aim);
     const victim = this.flows[t];
     if (victim && handles(victim.program, EventId.Damaged)) {
@@ -1867,6 +1876,8 @@ export class Simulation {
     this.events.length = 0;
     this.deaths.length = 0;
     this.finishedSites.length = 0;
+    this.produced.length = 0;
+    this.hits.length = 0;
     this.alerts.length = 0;
     this.notices.length = 0;
     this.radarPulses.length = 0;

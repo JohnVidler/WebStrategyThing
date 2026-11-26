@@ -1,12 +1,13 @@
 import { compileProgram, type FlowProgram } from '../flow/compile';
 import type { FlowHost } from '../flow/host';
 import { serialize } from '../flow/ir';
-import { createFlow, enqueue, raise, resumeBlocked, runFlow, running, textAt, Fault, FAULT_NAMES, type FlowState } from '../flow/run';
+import { createFlow, enqueue, raise, resumeBlocked, runFlow, running, textAt, Fault, FAULT_NAMES, type FlowState, type RunHooks } from '../flow/run';
 import { TextPool } from '../flow/textPool';
 import { parseText } from '../flow/text';
 import type { Blueprint } from '../game/blueprint';
 import { DRONE_PRESETS, NEUTRAL_CLASS, STARTER_CLASSES, type ClassTemplate } from '../game/content';
 import { devGive, devSpawn } from '../game/dev';
+import { dropOf, scheduleDropAt, type DropPlan } from '../game/drop';
 import { defineClassOnce } from '../game/map';
 import { TILE } from '../game/rules';
 import type { Simulation } from '../game/simulation';
@@ -47,6 +48,11 @@ export const MISSION_LIMITS = {
   history: 256,
   /** Repeated faults of the flow in one step (each disables one trigger). */
   faultsPerStep: 8,
+  /** Damaged events raised in one step, things one `explode` hits, and ObjectiveDone events raised in one step. */
+  damagedEvents: 4,
+  blast: 64,
+  objectiveEvents: 16,
+  blastRadius: 12,
 } as const;
 
 /** A cue the server must send to the clients (the director has no sockets: it leaves them in `outbox`). */
@@ -75,7 +81,9 @@ const isSceneCue = (c: LiveCue): boolean => !isMark(c);
 export const LIST_BASE = 1_000_000;
 const LIST_GENERATIONS = 1000;
 
-const HOLD_UNTIL = 0x3fffffff;
+/** A trigger's starts are logged at most this often (ticks), so a fast `Every` cannot flood the log. */
+const LOG_TRIGGER_GAP = 20;
+const HOLD_UNTIL =0x3fffffff;
 const BUILT_IN: readonly ClassTemplate[] = [...STARTER_CLASSES, ...DRONE_PRESETS, NEUTRAL_CLASS];
 
 export interface MissionLogEntry {
@@ -159,6 +167,35 @@ export class MissionDirector implements MissionCalls {
   private scanRegion = -1;
   private readonly now = new Set<number>();
   private lastDropped = 0;
+  /** Objectives that became DONE or FAILED, as (objective, state) pairs, until the next step raises ObjectiveDone for them. */
+  private readonly doneEvents: number[] = [];
+  private readonly blast: number[] = [];
+  private blastX = 0;
+  private blastY = 0;
+  private blastR2 = 0;
+  private readonly blastFn = (e: number): void => this.blastVisit(e);
+  /** Drops the mission scheduled since the server last looked: tell the player's client (`sendDrop`), then empty it. */
+  readonly drops: DropPlan[] = [];
+  /** Owners whose computer player is switched off by `aiOff`: the server skips their controllers. */
+  readonly aiOffOwners = new Set<number>();
+  /** Entries ever noted (the log is a ring of the newest `MISSION_LIMITS.log`), so a server can send only what is new. */
+  logSeq = 0;
+  /** Per trigger: the tick before which its starts are not logged again (an Every at one tick would flood the log), and whether a start was logged. */
+  private logQuiet = new Int32Array(0);
+  private logStarted = new Uint8Array(0);
+  private readonly logHooks: RunHooks = {
+    start: (h) => {
+      if (this.sim.tick < this.logQuiet[h]) return;
+      this.logQuiet[h] = this.sim.tick + LOG_TRIGGER_GAP;
+      this.logStarted[h] = 1;
+      this.note(`trigger ${this.triggers[h]?.name ?? `#${h}`} started (${this.program?.handlers[h]?.event.name ?? '?'})`);
+    },
+    end: (h) => {
+      if (this.logStarted[h] !== 1) return;
+      this.logStarted[h] = 0;
+      if (!this.fs?.fault) this.note(`trigger ${this.triggers[h]?.name ?? `#${h}`} finished`);
+    },
+  };
   // The event being raised, for `accept`.
   private f0 = 0;
   private f1 = 0;
@@ -200,6 +237,7 @@ export class MissionDirector implements MissionCalls {
       }
     }
     this.program = program;
+    this.sim.trackHits = !!program?.byEvent[MissionEvent.Damaged];
     const n = program?.handlers.length ?? 0;
     if (n > this.mission.triggers.length) this.problems.push(`The script has ${n} triggers but ${this.mission.triggers.length} are described; the rest are called triggerN and armed.`);
     if (n < this.mission.triggers.length) this.problems.push(`${this.mission.triggers.length} triggers are described but the script has ${n}; the extra ones are ignored.`);
@@ -209,6 +247,8 @@ export class MissionDirector implements MissionCalls {
     this.enabled = new Uint8Array(n);
     this.everyDue = new Int32Array(n);
     this.heldActive = new Uint8Array(n);
+    this.logQuiet = new Int32Array(n);
+    this.logStarted = new Uint8Array(n);
     if (program) {
       this.fs = createFlow(program, 4096, MISSION_QUEUE, 0);
       // Nothing may run until the first step: boot raises no events for this host (it has no Spawned).
@@ -256,12 +296,15 @@ export class MissionDirector implements MissionCalls {
       const every = this.program!.byEvent[MissionEvent.Every];
       if (every) for (const h of every) this.everyDue[h] = tick + this.settings[h][0];
     }
+    if (this.doneEvents.length) this.raiseObjectives();
     if (worldMoved) {
       this.raiseEvery(tick);
       this.raiseTimers(tick);
       this.scanRegions(tick);
+      this.raiseHits();
       this.raiseDeaths();
       this.raiseBuilt();
+      this.raiseProduced();
       if (tick % MISSION_LIMITS.heldInterval === 0) this.checkHeld();
     }
     this.run(fs);
@@ -291,8 +334,8 @@ export class MissionDirector implements MissionCalls {
     return out;
   }
 
-  private raiseEvent(id: number, a0: number, a1: number, a2: number, a3: number): void {
-    if (this.program!.byEvent[id]) raise(this.fs!, id, a0, a1, a2, a3, this.acceptFn);
+  private raiseEvent(id: number, a0: number, a1: number, a2: number, a3: number): number {
+    return this.program!.byEvent[id] ? raise(this.fs!, id, a0, a1, a2, a3, this.acceptFn) : 0;
   }
 
   /** The filter `raise` applies: the trigger must be armed and its settings must match the event being raised. A `once` trigger disarms as it is taken. */
@@ -310,6 +353,15 @@ export class MissionDirector implements MissionCalls {
         break;
       case MissionEvent.Built:
         ok = (s[0] < 0 || s[0] === this.f1) && (s[1] < 0 || s[1] === this.f2);
+        break;
+      case MissionEvent.ObjectiveDone:
+        ok = (s[0] < 0 || s[0] === this.f0) && (s[1] < 0 || s[1] === this.f1);
+        break;
+      case MissionEvent.Produced:
+        ok = (s[0] < 0 || s[0] === this.f1) && (s[1] < 0 || s[1] === this.f2);
+        break;
+      case MissionEvent.Damaged:
+        ok = (s[0] < 0 || s[0] === this.f0) && (s[1] < 0 || s[1] === this.f1) && (s[2] < 0 || s[2] === this.f2);
         break;
       case MissionEvent.Timer: {
         const ids = this.timerIds[h];
@@ -432,6 +484,75 @@ export class MissionDirector implements MissionCalls {
     }
   }
 
+  private classOfBlueprint(id: number): number {
+    return this.classIndex.get(this.sim.blueprints.get(id)?.name ?? '') ?? -2;
+  }
+
+  /** ObjectiveDone for the objectives that ended since the last step (set by script or dev tool), at most `objectiveEvents` a step. */
+  private raiseObjectives(): void {
+    const d = this.doneEvents;
+    if (!this.program!.byEvent[MissionEvent.ObjectiveDone]) {
+      d.length = 0;
+      return;
+    }
+    const n = Math.min(d.length, MISSION_LIMITS.objectiveEvents * 2);
+    for (let i = 0; i < n; i += 2) {
+      this.f0 = d[i];
+      this.f1 = d[i + 1];
+      this.raiseEvent(MissionEvent.ObjectiveDone, d[i], d[i + 1], 0, 0);
+    }
+    if (d.length > n) this.note(`${(d.length - n) / 2} ObjectiveDone events over the limit were skipped`);
+    d.length = 0;
+  }
+
+  /** Produced for the units factories finished this tick and the sites finished into buildings (the latter also raise Built). */
+  private raiseProduced(): void {
+    if (!this.program!.byEvent[MissionEvent.Produced]) return;
+    const sim = this.sim;
+    for (let pass = 0; pass < 2; pass++) {
+      const b = pass === 0 ? sim.produced : sim.finishedSites;
+      for (let i = 0; i < b.length; i += 3) {
+        const e = b[i];
+        if (!sim.unit.has(e)) continue;
+        const slot = this.slotOf.get(b[i + 1]) ?? -1;
+        this.f1 = this.classOfBlueprint(b[i + 2]);
+        this.f2 = slot;
+        if (!this.produceWanted()) continue;
+        this.raiseEvent(MissionEvent.Produced, this.objectFor(e), slot, 0, 0);
+      }
+    }
+  }
+
+  /** Is some armed Produced trigger interested in (f1, f2)? Checked first so `objectFor` only spends an object number on a unit a trigger will see. */
+  private produceWanted(): boolean {
+    for (const h of this.program!.byEvent[MissionEvent.Produced] ?? []) {
+      const s = this.settings[h];
+      if (this.enabled[h] === 1 && (s[0] < 0 || s[0] === this.f1) && (s[1] < 0 || s[1] === this.f2)) return true;
+    }
+    return false;
+  }
+
+  /** Damaged for this tick's hits, at most `damagedEvents` a step that a trigger took; the rest are counted in the log. */
+  private raiseHits(): void {
+    const h = this.sim.hits;
+    if (h.length === 0 || !this.program!.byEvent[MissionEvent.Damaged]) return;
+    let raised = 0;
+    let skipped = 0;
+    for (let i = 0; i < h.length; i += 4) {
+      if (raised >= MISSION_LIMITS.damagedEvents) {
+        skipped++;
+        continue;
+      }
+      const slot = this.slotOf.get(h[i + 1]) ?? -1;
+      const u = this.nameOf.get(h[i]) ?? -1;
+      this.f0 = u;
+      this.f1 = this.classOfBlueprint(h[i + 2]);
+      this.f2 = slot;
+      if (this.raiseEvent(MissionEvent.Damaged, u, slot, h[i + 3], 0) > 0) raised++;
+    }
+    if (skipped > 0) this.note(`Damaged: ${skipped} hits after the first ${MISSION_LIMITS.damagedEvents} events of a step were not looked at`);
+  }
+
   private checkHeld(): void {
     for (const h of this.heldList) {
       const s = this.settings[h]; // faction, what, atLeast, class
@@ -482,7 +603,7 @@ export class MissionDirector implements MissionCalls {
   private run(fs: FlowState): void {
     for (let n = 0; n < MISSION_LIMITS.faultsPerStep; n++) {
       running.pool = this.textPool;
-      runFlow(fs, MISSION_API, this, this.cycles, this.sim.tick);
+      runFlow(fs, MISSION_API, this, this.cycles, this.sim.tick, this.logHooks);
       running.pool = undefined;
       if (!fs.fault) break;
       const h = fs.running;
@@ -506,6 +627,7 @@ export class MissionDirector implements MissionCalls {
   private note(text: string): void {
     if (this.log.length >= MISSION_LIMITS.log) this.log.shift();
     this.log.push({ tick: this.sim.tick, text });
+    this.logSeq++;
   }
 
   // --- helpers for the server and dev tools --------------------------------------------------------
@@ -870,6 +992,7 @@ export class MissionDirector implements MissionCalls {
     this.revision++;
     if (this.history.length < MISSION_LIMITS.history) this.history.push({ tick: this.sim.tick, key: o.key, state: s });
     this.note(`objective ${o.key}: ${s}`);
+    if (s === 'done' || s === 'failed') this.doneEvents.push(obj, state);
     return 1;
   }
 
@@ -1096,5 +1219,88 @@ export class MissionDirector implements MissionCalls {
 
   indexOf(s: number, needle: number): number {
     return textAt(s).indexOf(textAt(needle));
+  }
+
+  // --- drops, blasts, damage, computer players ----------------------------------------------------------
+
+  drop(faction: number, marker: number): number {
+    const owner = this.ownerOf(faction);
+    const m = this.marker(marker);
+    if (owner < 0 || !m || dropOf(this.sim, owner)) return 0;
+    try {
+      const { classes, plan } = scheduleDropAt(this.sim, owner, m.x, m.y);
+      this.created.push(...classes);
+      this.drops.push(plan);
+      return 1;
+    } catch (err) {
+      this.note(`drop failed: ${err instanceof Error ? err.message : String(err)}`);
+      return 0;
+    }
+  }
+
+  private blastVisit(e: number): void {
+    if (this.blast.length < MISSION_LIMITS.blast && this.sim.unit.has(e)) this.blast.push(e);
+  }
+
+  explode(marker: number, radius: number, damage: number): number {
+    const m = this.marker(marker);
+    if (!m) return 0;
+    const r = Math.max(1, Math.min(MISSION_LIMITS.blastRadius, radius));
+    const amount = Math.max(1, Math.min(10_000, damage));
+    this.blast.length = 0;
+    this.sim.spatial.forEachInRadius(m.x * TILE + TILE / 2, m.y * TILE + TILE / 2, r * TILE, this.blastFn);
+    for (const e of this.blast) this.sim.damage(e, amount, 0);
+    return this.blast.length;
+  }
+
+  stun(obj: number, ticks: number): number {
+    const t = Math.max(1, Math.min(6000, ticks));
+    let n = 0;
+    for (const e of this.targetsOf(obj)) {
+      if (!this.sim.unit.has(e) || this.sim.isSite(e)) continue;
+      this.sim.stun(e, t);
+      n++;
+    }
+    return n;
+  }
+
+  breakModule(obj: number, index: number): number {
+    let n = 0;
+    for (const e of this.targetsOf(obj)) {
+      if (!this.sim.unit.has(e) || this.sim.isSite(e)) continue;
+      const before = this.sim.modules.f.broken[e];
+      this.sim.breakPart(e, index);
+      if (this.sim.modules.f.broken[e] !== before) n++;
+    }
+    return n;
+  }
+
+  repair(obj: number): number {
+    let n = 0;
+    for (const e of this.targetsOf(obj)) {
+      if (!this.sim.health.has(e) || this.sim.isSite(e)) continue;
+      this.sim.health.f.hp[e] = this.sim.stats(e).hp;
+      this.sim.health.markChanged(e);
+      this.sim.repairModules(e, Number.MAX_SAFE_INTEGER);
+      n++;
+    }
+    return n;
+  }
+
+  aiOn(faction: number): number {
+    return this.setAi(faction, true) ? 1 : 0;
+  }
+
+  aiOff(faction: number): number {
+    return this.setAi(faction, false) ? 1 : 0;
+  }
+
+  /** Lets the computer player of a faction slot play (`on`) or holds it (the server skips held controllers). False if there is no such faction. */
+  setAi(slot: number, on: boolean): boolean {
+    const owner = this.owners.get(slot);
+    if (owner === undefined) return false;
+    if (on) this.aiOffOwners.delete(owner);
+    else this.aiOffOwners.add(owner);
+    return true;
   }
 }

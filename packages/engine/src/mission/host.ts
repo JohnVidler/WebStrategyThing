@@ -15,7 +15,7 @@ import { TaskType } from '../game/tasks';
  * ids are only ever read through this host's table, so they cannot be confused with the unit events.
  */
 
-export const MissionEvent = { Every: 3, Timer: 4, Start: 20, Entered: 21, Left: 22, Destroyed: 23, Built: 24, Held: 25 } as const;
+export const MissionEvent = { Every: 3, Timer: 4, Start: 20, Entered: 21, Left: 22, Destroyed: 23, Built: 24, Held: 25, ObjectiveDone: 26, Produced: 27, Damaged: 28 } as const;
 
 const int = (name: string, def: number, min: number, max: number, doc: string): ConfigField => ({ name, type: 'int', default: def, min, max, doc });
 const ints = (name: string, def: readonly number[], doc: string): ConfigField => ({ name, type: 'ints', default: def, doc });
@@ -58,6 +58,21 @@ export const MISSION_EVENTS: readonly EventDef[] = [
       which('class', 'UNITS only: count just this class (C_...)'),
     ],
     doc: 'The faction\'s matter or unit count rose to the threshold. Raised when it passes the threshold, and again only after it has dropped below and passed it again. Checked every second.',
+  },
+  {
+    id: MissionEvent.ObjectiveDone, name: 'ObjectiveDone', params: ['objective', 'state'], multi: true,
+    config: [which('objective', 'Only this objective (O_...); -1: any'), int('state', -1, -1, 3, 'Only this end state: DONE (2) or FAILED (3); -1: either')],
+    doc: 'An objective became DONE or FAILED, by the script or by the dev tools. `objective` is its constant (O_...), `state` DONE or FAILED. Raised on the next step after the change, so a trigger that sets objectives cannot loop within one step.',
+  },
+  {
+    id: MissionEvent.Produced, name: 'Produced', params: ['unit', 'faction'], multi: true,
+    config: [which('class', 'Only this class (C_...)'), which('faction', 'Only this faction (F_...)')],
+    doc: 'A factory finished a unit, or a construction site was finished into a building. `unit` is a number to give it orders at once (it is -1 only when the script already holds 256 runtime objects), `faction` its faction. Units spawned by `spawn`, `drop` or the dev tools do not count.',
+  },
+  {
+    id: MissionEvent.Damaged, name: 'Damaged', params: ['unit', 'faction', 'amount'], multi: true,
+    config: [which('unit', 'Only this named object (U_...)'), which('class', 'Only this class (C_...)'), which('faction', 'Only this faction (F_...)')],
+    doc: 'A unit or building took a hit. `unit` is its name constant or -1, `faction` its faction, `amount` the hit points of the hit. At most 4 events are raised per step and only the first 256 hits of a tick are looked at; the rest are counted in the mission log. Hits to immune factions do not count.',
   },
 ];
 
@@ -142,6 +157,13 @@ export interface MissionCalls {
   strLen(s: number): number;
   substr(s: number, start: number, length: number): number;
   indexOf(s: number, needle: number): number;
+  drop(faction: number, marker: number): number;
+  explode(marker: number, radius: number, damage: number): number;
+  stun(obj: number, ticks: number): number;
+  breakModule(obj: number, index: number): number;
+  repair(obj: number): number;
+  aiOn(faction: number): number;
+  aiOff(faction: number): number;
 }
 
 /** Cycle costs: every call is bounded work, and a scan costs more than a flag. */
@@ -190,6 +212,13 @@ export const MISSION_API: HostApi<MissionCalls> = [
   { name: 'strLen', argc: 1, kind: 'query', cost: 2, group: 'Text', args: ['text'], text: [0], doc: 'How many characters a text has (at most 40; longer joined text is cut).', fn: (c, a) => c.strLen(a[0]) },
   { name: 'substr', argc: 3, minArgc: 2, kind: 'query', cost: 5, group: 'Text', args: ['text', 'start', 'length'], text: [0], doc: 'The part of a text that begins at `start` (0 is the first character) and runs `length` characters (to the end if left out). Out-of-range values are trimmed, so the result may be empty. `substr("T_WAVE_3", 7, 1)` is "3". The result is text, like joined text.', fn: (c, a) => c.substr(a[0], a[1], a[2]) },
   { name: 'indexOf', argc: 2, kind: 'query', cost: 5, group: 'Text', args: ['text', 'part'], text: [0, 1], doc: 'Where `part` first appears in `text` (0 is the first character), or -1 if it does not.', fn: (c, a) => c.indexOf(a[0], a[1]) },
+  { name: 'drop', argc: 2, kind: 'action', cost: 60, group: 'World', args: ['faction', 'marker'], doc: 'Flies the faction\'s base in on a cargo pod that comes down at a marker (the marker is the top-left tile of its HQ), as at the start of a drop-in match: the HQ, its Builder and its units, and the starting base as a queue of sites. Uses the faction\'s starter classes (made if it has none). Returns 1, or 0 if the faction has a drop still in progress or there is no such faction or marker.', fn: (c, a) => c.drop(a[0], a[1]) },
+  { name: 'explode', argc: 3, kind: 'action', cost: 40, group: 'World', args: ['marker', 'radius', 'damage'], doc: 'A blast at a marker: every unit and building within `radius` tiles (1 to 12) takes `damage` hit points (1 to 10000), whoever owns it, as a hit from nobody (enough destroys it). At most 64 things are hit. Returns how many were hit.', fn: (c, a) => c.explode(a[0], a[1], a[2]) },
+  { name: 'stun', argc: 2, kind: 'action', cost: 5, group: 'Units', args: ['object', 'ticks'], doc: 'Freezes the unit\'s processor for `ticks` (1 to 6000; never shortens a stun it already has): its program stops and it does nothing meanwhile. Returns how many were stunned.', fn: (c, a) => c.stun(a[0], a[1]) },
+  { name: 'breakModule', argc: 2, kind: 'action', cost: 5, group: 'Units', args: ['object', 'index'], doc: 'Breaks one part of the unit outright, as enough hits would: `index` is the part\'s place in its design (0 is the first). A broken part does nothing until `repair`. Returns how many were broken.', fn: (c, a) => c.breakModule(a[0], a[1]) },
+  { name: 'repair', argc: 1, kind: 'action', cost: 5, group: 'Units', args: ['object'], doc: 'Restores full hit points and mends every broken or worn part (not energy; see `setEnergy`). Returns how many it acted on.', fn: (c, a) => c.repair(a[0]) },
+  { name: 'aiOn', argc: 1, kind: 'action', cost: 3, group: 'World', args: ['faction'], doc: 'Lets the computer player of a `bot` faction play again after `aiOff`. Has no effect on factions that have none. Returns 1 if the faction exists.', fn: (c, a) => c.aiOn(a[0]) },
+  { name: 'aiOff', argc: 1, kind: 'action', cost: 3, group: 'World', args: ['faction'], doc: 'Stops the computer player of a `bot` faction from planning, building and attacking (what it already has keeps running its own programs) until `aiOn`. Returns 1 if the faction exists.', fn: (c, a) => c.aiOff(a[0]) },
 ];
 
 /** The mission script host without the level's own names (`levelNames` adds them as constants). */
