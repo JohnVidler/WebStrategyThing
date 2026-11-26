@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { LEVEL_FORMAT, LEVEL_VERSION, parseLevel, serialiseLevel } from '@wst/engine';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { hashOf, handleDevLevels, MAX_CAMPAIGN_BODY, MAX_LEVEL_BODY } from '../src/devLevels';
+import { hashOf, handleDevLevels, MAX_CAMPAIGN_BODY, MAX_CAMPAIGN_WRITE_BODY, MAX_LEVEL_BODY } from '../src/devLevels';
 import { startServer, type RunningServer } from '../src/server';
 
 const ROOT = '/api/v1';
@@ -252,5 +252,100 @@ describe('dev level endpoint safety', () => {
     expect((await send('POST', '/dev/levels')).status).toBe(405);
     expect((await send('GET', '/dev/other')).status).toBe(404);
     expect((await send('GET', '/dev/levels/alpha')).status).toBe(404);
+  });
+});
+
+describe('dev campaign.json endpoints', () => {
+  const list = async () => (await (await send('GET', '/dev/campaigns')).json()) as { id: string; hash: string; fields: Record<string, unknown> }[];
+  const putCampaign = (id: string, fields: unknown, baseHash?: string) => send('PUT', `/dev/campaigns/${id}`, { fields, ...(baseHash !== undefined && { baseHash }) });
+  const rawJson = () => readFile(join(dir, 'alpha', 'campaign.json'), 'utf8');
+
+  it('are 404 when dev tools are off', async () => {
+    enabled = false;
+    expect((await send('GET', '/dev/campaigns')).status).toBe(404);
+    expect((await putCampaign('alpha', { name: 'X' }, 'abc')).status).toBe(404);
+  });
+
+  it('list every campaign with its whole campaign.json and a hash', async () => {
+    await writeFile(join(dir, 'alpha', 'campaign.json'), JSON.stringify({ name: 'Alpha', order: 3, music: 'calm', maps: [] }));
+    const [alpha] = await list();
+    expect(alpha.id).toBe('alpha');
+    expect(alpha.fields).toEqual({ name: 'Alpha', order: 3, music: 'calm', maps: [] });
+    expect(alpha.hash).toBe(hashOf(await rawJson()));
+  });
+
+  it('write validated fields, keep unknown fields, and return the new hash', async () => {
+    await put('/dev/levels/alpha/one', levelText('One'));
+    await put('/dev/levels/alpha/two', levelText('Two'));
+    await writeFile(join(dir, 'alpha', 'campaign.json'), JSON.stringify({ name: 'Alpha', order: 3, summary: 'First', maps: ['one'], music: { track: 'x' } }));
+    const [before] = await list();
+    const res = await putCampaign('alpha', { ...before.fields, name: ' Alpha 2 ', order: -5, story: ['One', '', ' Two '], maps: ['two', 'one'] }, before.hash);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { hash: string; fields: Record<string, unknown> };
+    const onDisk = JSON.parse(await rawJson());
+    expect(onDisk).toEqual({ name: 'Alpha 2', order: -5, summary: 'First', story: ['One', 'Two'], maps: ['two', 'one'], music: { track: 'x' } });
+    expect(body.fields).toEqual(onDisk);
+    expect(body.hash).toBe(hashOf(await rawJson()));
+    // The saved file is read by the loader as the editor meant.
+    const { normaliseCampaignJson } = await import('../src/campaign');
+    expect(normaliseCampaignJson(onDisk, 'alpha')).toMatchObject({ name: 'Alpha 2', order: -5, maps: ['two', 'one'] });
+  });
+
+  it('refuse a stale hash, and a missing one', async () => {
+    const [before] = await list();
+    const fields = { ...before.fields, maps: [] };
+    expect((await putCampaign('alpha', fields, 'stale')).status).toBe(409);
+    expect((await putCampaign('alpha', fields)).status).toBe(400);
+    const stale = (await (await putCampaign('alpha', fields, 'stale')).json()) as { currentHash: string };
+    expect(stale.currentHash).toBe(before.hash);
+    expect((await putCampaign('alpha', fields, before.hash)).status).toBe(200);
+  });
+
+  it('refuse bad fields and levels with no file, naming the problems, without writing', async () => {
+    const [before] = await list();
+    const text = await rawJson();
+    const bad: unknown[] = [
+      { ...before.fields, name: '' },
+      { ...before.fields, name: 'x'.repeat(61) },
+      { ...before.fields, order: 'first' },
+      { ...before.fields, order: Infinity },
+      { ...before.fields, summary: 5 },
+      { ...before.fields, story: 'text' },
+      { ...before.fields, story: Array.from({ length: 41 }, () => 'a') },
+      { ...before.fields, story: ['x'.repeat(2001)] },
+      { ...before.fields, maps: ['../escape'] },
+      { ...before.fields, maps: ['one'] }, // no file
+    ];
+    for (const fields of bad) {
+      const res = await putCampaign('alpha', { story: [], summary: '', ...(fields as object) }, before.hash);
+      expect(res.status, JSON.stringify(fields).slice(0, 60)).toBe(422);
+      expect(((await res.json()) as { errors: string[] }).errors.length).toBeGreaterThan(0);
+    }
+    await put('/dev/levels/alpha/one', levelText('One'));
+    const twice = await putCampaign('alpha', { name: 'A', order: 1, summary: '', story: [], maps: ['one', 'one'] }, hashOf(await rawJson()));
+    expect(twice.status).toBe(422);
+    expect(await readdir(dir)).toEqual(['alpha']);
+    expect((await rawJson()).includes('Alpha')).toBe(true);
+    expect(text.includes('Alpha')).toBe(true);
+  });
+
+  it('only write inside the campaigns folder, to a campaign that exists, within size limits', async () => {
+    const [before] = await list();
+    for (const id of ['a%2fb', 'a b', 'x'.repeat(41)]) expect((await putCampaign(id, before.fields, before.hash)).status, id).toBe(400);
+    expect((await putCampaign('ghost', before.fields, before.hash)).status).toBe(404);
+    expect(await readdir(dir)).toEqual(['alpha']);
+    const big = JSON.stringify({ fields: { ...before.fields, extra: 'x'.repeat(MAX_CAMPAIGN_WRITE_BODY) }, baseHash: before.hash });
+    expect((await send('PUT', '/dev/campaigns/alpha', big)).status).toBe(413);
+    expect((await send('PUT', '/dev/campaigns/alpha', { fields: [1], baseHash: before.hash })).status).toBe(400);
+    expect((await send('PUT', '/dev/campaigns/alpha', { fields: {}, baseHash: 5 })).status).toBe(400);
+    expect((await send('DELETE', '/dev/campaigns/alpha')).status).toBe(405);
+  });
+
+  it('keep the file CRLF when it was', async () => {
+    const [before] = await list();
+    await writeFile(join(dir, 'alpha', 'campaign.json'), JSON.stringify({ name: 'Alpha', order: 3, summary: 'First', maps: [] }, null, 2).replace(/\n/g, '\r\n'));
+    const hash = hashOf(await rawJson());
+    expect((await putCampaign('alpha', { ...before.fields, maps: [], summary: 'Changed' }, hash)).status).toBe(200);
+    expect((await rawJson()).includes('\r\n')).toBe(true);
   });
 });

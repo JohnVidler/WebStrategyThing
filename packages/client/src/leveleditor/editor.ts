@@ -102,6 +102,7 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
       <button id="le-save" class="primary" title="Save into the campaigns folder (Ctrl+S)">Save</button>
       <button id="le-saveas" title="Save under a new campaign and level id (Ctrl+Shift+S)">Save as…</button>
       <button id="le-newcampaign" title="Make a new campaign folder">New campaign…</button>
+      <button id="le-campaigns" title="Edit campaign.json: name, story and the order of levels">Campaigns…</button>
       <button id="le-open" title="Open a level file from disk">Open file</button>
       <button id="le-download" title="Download the level as a file">Download</button>
       <button id="le-test" class="primary" title="Play this level as it is now, unsaved, in a new tab">Test</button>
@@ -877,6 +878,11 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
   q('le-saveas').onclick = () => void saveAsServer();
   q('le-server-open').onclick = () => void openServerList();
   q('le-newcampaign').onclick = () => void newCampaign();
+  /** Campaigns…: the Campaign pane (campaignPane.ts); its Edit buttons open a level here, after the same unsaved-changes guard as Open…. */
+  q('le-campaigns').onclick = () =>
+    void import('./campaignPane').then(({ openCampaignPane }) =>
+      openCampaignPane(root, server, { editLevel: async (ref) => (await canDiscard()) && (await openFromServer(ref), true) }, serverId ? (splitRef(serverId)?.campaign ?? '') : ''),
+    );
 
   q('le-new').onclick = async () => {
     if (!(await canDiscard())) return;

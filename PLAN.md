@@ -18,7 +18,7 @@ Planned work and decisions. Compacted 2026-10-27: finished milestones are summar
 9. **Menus**: push the room list over the presence socket instead of polling every 3 s (keep keyed rows); migrate the designer tabs and Code tab view switch to `.glass-tabs` if the look works; remove or relocate dead CPU-profile code (`requestCpuProfile`, `cpuLines`); dev styles ship inert in production CSS; server dev code ships unreachable in the image (only worth removing with a server build step); a server-side "fake player" for Dev Rooms; Reduce motion is not yet honoured by the in-game renderer (screen shake, particles, build sparks); credits roll could get a skip-to-top.
 10. **Flowcode M7 polish**: editor sounds, balance of cost constants (`flow/cost.ts`) and CPU cycles per tick, copy/paste of nodes, quick-add search on double-click, an error list panel, subgraphs/functions; optional M6 follow-ups (heat on data wires, per-class CPU summary, in-game profile in the Code tab). Readability review of the M12 graph cards with the user (do outcome pins and `emit` wires need arrows to the hooking `on(Name)` block? a settings inspector).
 11. **Single Player scenarios** (below): playtest and tune Horde and Surrounded, show Horde progress, then more scenarios.
-12. **Campaigns** (below): triggers, victory conditions, scripted starts, Tiled object layer.
+12. **Campaigns** (below): triggers, victory conditions, scripted starts (the Tiled object layer was dropped; the level editor replaces it).
 13. **`REVIEW.md` architecture items** that need a design decision: explicit match/player state machine, per-tick elimination check, one per-entity renderer record, `SimEvent.Damage`, per-bridge flow in `NetworkInfo`, a `DesignStore` "designs synced" marker, `showPowerLabels` off `ClientState`.
 
 14. **Steam vents and scenery follow-ups** (added 2026-10-28): bots do not build steam plants on vents (teach `ai.ts`: they already pick generators by count), and bot expansion should weigh scenery blocking a field. More scenery kinds and per-map clusters (made-by-hand layouts for the scenario maps), vents that sputter or cool down, a night glow for vents, `Wreck`-style destructible scenery, a sound for an open vent, and a minimap mark for vents.
@@ -43,7 +43,7 @@ Planned work and decisions. Compacted 2026-10-27: finished milestones are summar
 - Dev tools: a `terrain` command (paint radius 0 to 20 at the target) and a `terrainPatch` server message (cells as index and signed elevation, at most 4096 a message), on a new Terrain tab.
 - Not built: rain ripples on water, flames not burning on water, hover spray, a minimap mark. Old routes of units already walking do not re-plan after a dev paint until they get stuck.
 
-**Open follow-ups:** bridges are only dry strips (no bridge art, and nothing a player can build or destroy: a buildable or breakable bridge would be a gameplay feature of its own); the Tiled campaign editor's tile palette (`editor/make-assets.mjs`, `terrain.tsx`) has no liquid tiles yet (the level JSON and `Terrain.decode` already take the letters `a` to `i`); hover and amphibious unit art is a plain larger hull (`art.ts`), and the numbers (costs, speeds `WADE_SPEED_PERMILLE`, lava damage, the 5 per tier heat) are first guesses to tune by playing; bots field Skimmers but do not use Waders or Amphibians for harvesting or assault; the player-like AI (`ai.ts`) does not know liquids; a sound for wading or lava; `Terrain.roomFor` is keyed by climb and wade, so a hover or amphibious big hull adds one more full-map pass whenever buildings change (no such unit exists yet; watch it if one does).
+**Open follow-ups:** bridges are only dry strips (no bridge art, and nothing a player can build or destroy: a buildable or breakable bridge would be a gameplay feature of its own); the level editor's terrain tools cover the liquid letters `a` to `i` (the Tiled kit and its palette are gone); hover and amphibious unit art is a plain larger hull (`art.ts`), and the numbers (costs, speeds `WADE_SPEED_PERMILLE`, lava damage, the 5 per tier heat) are first guesses to tune by playing; bots field Skimmers but do not use Waders or Amphibians for harvesting or assault; the player-like AI (`ai.ts`) does not know liquids; a sound for wading or lava; `Terrain.roomFor` is keyed by climb and wade, so a hover or amphibious big hull adds one more full-map pass whenever buildings change (no such unit exists yet; watch it if one does).
 
 Why: the map is rock or open ground. Liquids add terrain that slows or blocks ground units without blocking sight or shells, and gives hover and amphibious motors a reason to exist. Performance analysis (2026-10-30): per-tick and per-frame cost is negligible (one byte read per moving ground unit, as the legs slowdown already does in `movementSystem`; the bed is drawn once per map). The real costs are (a) pathfinding once some cells are slow rather than blocked, and (b) the many places that read `passable === 1` as "open ground at height 0" (82 uses in 23 files).
 
@@ -82,7 +82,7 @@ Why: the map is rock or open ground. Liquids add terrain that slows or blocks gr
    - Mirrored like rock.
    - The connectivity step (`flood`) treats anything a wheeled unit cannot cross as a wall, so every base still reaches the centre on wheels.
    - Depth follows distance from the shore (the `computeHeights` BFS, run inward over liquid).
-2. Two or three new maps that use them. Campaign maps: extend `tiled-to-level.mjs` and the editor palette with the new characters.
+2. Two or three new maps that use them. Campaign maps: draw them in the level editor (the Tiled kit is gone).
 3. `depthAt` in the API, the manual and `docs/game.md`; changelog entry.
 4. Bots (`ai.ts`, `bot.ts`): base and expansion placement already go through `footprintFree`; check that harvest fields across water do not strand harvesters (the path ends at the nearest reachable cell).
 
@@ -191,14 +191,14 @@ Tier is `size` 0 Micro, 1 Light, 2 Medium, 3 Heavy, 4 Super-heavy, 5 Colossus. `
 
 ## Campaigns (framework done 2026-10-24)
 
-`campaigns/` folder (formats in `campaigns/README.md`), `mode=campaign` rooms, menus (`campaignMenu.ts`), progress in `localStorage`, Tiled editor in `editor/` with drawn terrain, and campaign levels playable in Multiplayer as `Campaign/Map` (behind Options > Show alpha maps). A level is solo vs the standard bot; victory is "destroy every bot". Next, in order:
+`campaigns/` folder (formats in `campaigns/README.md`), `mode=campaign` rooms, menus (`campaignMenu.ts`), progress in `localStorage`, hand-drawn terrain (the Tiled kit in `editor/` was removed; the level editor replaces it), and campaign levels playable in Multiplayer as `Campaign/Map` (behind Options > Show alpha maps). A level is solo vs the standard bot; victory is "destroy every bot". Next, in order:
 
 **Superseded by `EDITOR_PLAN.md` (2026-11-16)**: a built-in level editor with a v2 level format and mission scripts covers items 1 to 4 below (the Tiled object layer is dropped). Items 5 and 6 still stand.
 
 1. **Trigger system** (needs a design pass first; `triggers` in map files is a reserved array, kept by the server, never sent to clients). Settle: event sources (tick, area entered, destroyed, resource held, timer), actions (spawn, message, objective, change victory rule, sound), where it runs (server `Match`, deterministic per tick, replay-safe), whether it reuses flowcode, and the in-level objective/message UI.
 2. **Victory conditions beyond `eliminate`** (survive N minutes, destroy a target, reach an area).
 3. **Scripted starts**: fixed corner, starting units/buildings/resources, enemy composition and bot aggressiveness per level.
-4. **Tiled object layer**: start positions, resource fields, neutral units, pre-placed buildings and named trigger regions, read by `tiled-to-level.mjs`.
+4. ~~**Tiled object layer**~~ Dropped (Tiled removed): start positions, resource fields, neutral units, pre-placed buildings and named trigger regions are placed in the level editor instead.
 5. Server-side progress/accounts (today progress is per browser and any level can be started by URL); per-campaign design restrictions, music, briefing image, a "campaign complete" screen.
 6. Campaign maps in Multiplayer: a terrain preview (send `Terrain.encode()` on `GET /api/v1/campaigns` or add a preview endpoint); whether levels balanced for one human suit four players; triggers and scripted starts do not run in rooms. When campaigns go live, drop the alpha option and the dev gating on the Campaigns button (`devMode()`).
 

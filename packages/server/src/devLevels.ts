@@ -3,7 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { lstat, mkdir, readdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join, resolve, sep } from 'node:path';
 import { CAMPAIGN_ID, parseLevel, serialiseLevel } from '@wst/engine';
-import { CAMPAIGNS_DIR } from './campaign';
+import { CAMPAIGNS_DIR, normaliseCampaignJson } from './campaign';
 import { devToolsEnabled } from './devTools';
 
 /**
@@ -13,6 +13,8 @@ import { devToolsEnabled } from './devTools';
  *   GET  <root>/dev/levels/<campaign>/<level>   { text, hash }
  *   PUT  <root>/dev/levels/<campaign>/<level>   { text, baseHash? } -> { hash, warnings }   (409 + current hash when stale)
  *   POST <root>/dev/campaigns                   { id, name, summary? } -> the new campaign folder
+ *   GET  <root>/dev/campaigns                   as /dev/levels, each campaign also with `fields` (its whole campaign.json) and `hash`
+ *   PUT  <root>/dev/campaigns/<campaign>        { fields, baseHash } -> { hash, fields, warnings }   (validated; 409 when stale; 422 + errors)
  *
  * They exist only while `devToolsEnabled()` (WST_DEV_TOOLS=1 and not NODE_ENV=production), checked on every request;
  * otherwise `handleDevLevels` returns false and the server answers 404 like for any unknown path. Nothing is ever deleted.
@@ -22,6 +24,14 @@ import { devToolsEnabled } from './devTools';
 export const MAX_LEVEL_BODY = 1024 * 1024;
 /** A new campaign is three short fields. */
 export const MAX_CAMPAIGN_BODY = 4096;
+/** Saving campaign.json: up to 40 story paragraphs of 2000 characters, 100 level ids and a few more fields. */
+export const MAX_CAMPAIGN_WRITE_BODY = 160 * 1024;
+const MAX_NAME = 60;
+const MAX_SUMMARY = 200;
+const MAX_STORY_LINES = 40;
+const MAX_STORY_LINE = 2000;
+const MAX_CAMPAIGN_MAPS = 100;
+const MAX_CAMPAIGN_KEYS = 40;
 /** Writes per client address: a burst that refills steadily. Listing and reading are not limited (they are cheap, dev only). */
 const WRITE_BURST = 20;
 const WRITES_PER_SECOND = 2;
@@ -206,6 +216,8 @@ async function listCampaigns(dir: string): Promise<unknown[]> {
       summary: typeof json.summary === 'string' ? json.summary : '',
       order: typeof json.order === 'number' && Number.isFinite(json.order) ? json.order : null,
       levels,
+      fields: json,
+      hash: hashOf(raw),
     });
   }
   return found;
@@ -294,6 +306,65 @@ async function createCampaign(dir: string, body: Json): Promise<{ id: string }> 
   });
 }
 
+/** What is wrong with a campaign.json the editor wants to write (empty when it is fine). Unknown fields are allowed and kept. */
+function campaignErrors(fields: Json, hasLevel: (id: string) => boolean): string[] {
+  const errors: string[] = [];
+  const keys = Object.keys(fields);
+  if (keys.length > MAX_CAMPAIGN_KEYS || keys.some((k) => k.length > 64)) errors.push(`Use at most ${MAX_CAMPAIGN_KEYS} fields with short names.`);
+  const name = typeof fields.name === 'string' ? fields.name.trim() : '';
+  if (typeof fields.name !== 'string' || !name) errors.push('A campaign needs a name.');
+  else if (name.length > MAX_NAME) errors.push(`The name is at most ${MAX_NAME} characters.`);
+  if (fields.order !== undefined && (typeof fields.order !== 'number' || !Number.isFinite(fields.order) || Math.abs(fields.order) > 1e6)) errors.push('The order is a number (up to a million either way).');
+  if (fields.summary !== undefined && typeof fields.summary !== 'string') errors.push('The summary is text.');
+  else if (typeof fields.summary === 'string' && fields.summary.trim().length > MAX_SUMMARY) errors.push(`The summary is at most ${MAX_SUMMARY} characters.`);
+  if (fields.story !== undefined && (!Array.isArray(fields.story) || fields.story.some((s) => typeof s !== 'string'))) errors.push('The story is a list of paragraphs.');
+  else if (Array.isArray(fields.story) && fields.story.length > MAX_STORY_LINES) errors.push(`The story has at most ${MAX_STORY_LINES} paragraphs.`);
+  else if (Array.isArray(fields.story) && fields.story.some((s) => (s as string).length > MAX_STORY_LINE)) errors.push(`A story paragraph is at most ${MAX_STORY_LINE} characters.`);
+  if (fields.maps !== undefined && (!Array.isArray(fields.maps) || fields.maps.some((m) => !isId(m)))) errors.push('The levels are a list of level ids (letters, digits, - and _).');
+  else if (Array.isArray(fields.maps) && fields.maps.length > MAX_CAMPAIGN_MAPS) errors.push(`A campaign lists at most ${MAX_CAMPAIGN_MAPS} levels.`);
+  else if (Array.isArray(fields.maps)) {
+    const maps = fields.maps as string[];
+    const dup = maps.find((m, i) => maps.indexOf(m) !== i);
+    if (dup) errors.push(`The level "${dup}" is listed twice.`);
+    for (const m of maps) if (!hasLevel(m)) errors.push(`The level "${m}" has no file in this campaign's maps folder.`);
+  }
+  return errors;
+}
+
+/** Writes campaign.json: the known fields as the loader reads them, every other field as it was sent. */
+async function writeCampaignFile(dir: string, campaign: string, body: Json): Promise<{ hash: string; fields: Json; warnings: string[] }> {
+  const fields = record(body.fields);
+  if (!fields) throw new Refusal(400, 'fields must be an object');
+  if (typeof body.baseHash !== 'string' || body.baseHash.length > 128) throw new Refusal(400, 'baseHash must be a string');
+  const baseHash = body.baseHash;
+  return exclusive(async () => {
+    const { root, folder } = await campaignFolder(dir, campaign);
+    const mapsDir = join(folder, 'maps');
+    let mapsOk = false;
+    try {
+      mapsOk = inside(root, await realpath(mapsDir));
+    } catch {
+      // No maps folder: no level can be listed.
+    }
+    const present = new Set<string>();
+    if (mapsOk && Array.isArray(fields.maps)) {
+      for (const m of fields.maps.slice(0, MAX_CAMPAIGN_MAPS + 1)) if (isId(m) && (await readIfThere(join(mapsDir, `${m}.json`)).catch(() => undefined)) !== undefined) present.add(m);
+    }
+    const errors = campaignErrors(fields, (id) => present.has(id));
+    if (errors.length) throw new Refusal(422, 'campaign.json was not saved', { errors });
+    const path = join(folder, 'campaign.json');
+    const current = await readIfThere(path);
+    if (current === undefined) throw new Refusal(409, 'campaign.json no longer exists', { currentHash: null });
+    const now = hashOf(current);
+    if (baseHash !== now) throw new Refusal(409, 'campaign.json changed since it was opened', { currentHash: now });
+    const merged: Json = { ...fields, ...normaliseCampaignJson(fields, campaign) };
+    const text = `${JSON.stringify(merged, null, 2)}\n`;
+    const out = current.includes('\r\n') ? text.replace(/\n/g, '\r\n') : text;
+    await writeAtomic(path, out);
+    return { hash: hashOf(out), fields: merged, warnings: [] };
+  });
+}
+
 /**
  * Answers a request for one of the dev endpoints and returns true, or returns false (having touched nothing) when dev tools
  * are off or the path is not one of theirs, so the caller falls through to its own 404.
@@ -330,8 +401,18 @@ export function handleDevLevels(
   } else if (rel === CAMPAIGNS && method === 'POST') {
     write = true;
     job = async () => reply(res, 201, await createCampaign(dir, await readBody(req, MAX_CAMPAIGN_BODY)));
+  } else if (rel === CAMPAIGNS && method === 'GET') {
+    job = async () => reply(res, 200, await listCampaigns(dir));
+  } else if (rel.startsWith(`${CAMPAIGNS}/`) && parts.length === 4 && method === 'PUT') {
+    const campaign = parts[3];
+    if (!isId(campaign)) {
+      reply(res, 400, { error: 'Bad campaign id' });
+      return true;
+    }
+    write = true;
+    job = async () => reply(res, 200, await writeCampaignFile(dir, campaign, await readBody(req, MAX_CAMPAIGN_WRITE_BODY)));
   } else {
-    const known = rel === LEVELS || rel === CAMPAIGNS || (rel.startsWith(`${LEVELS}/`) && parts.length === 5);
+    const known = rel === LEVELS || rel === CAMPAIGNS || (rel.startsWith(`${LEVELS}/`) && parts.length === 5) || (rel.startsWith(`${CAMPAIGNS}/`) && parts.length === 4);
     reply(res, known ? 405 : 404, { error: known ? 'Method not allowed' : 'Not found' });
     return true;
   }

@@ -25,8 +25,8 @@ Implementation started 2026-11-16. One coordinating session hands each work pack
 | M7a | In-match objectives panel (`missionState`), Dev Options Mission tab | **done in code 2026-11-16** (objectives panel top left of the playfield, Dev Options Mission tab, trigger names sent to dev servers only; unit and server tests; not seen in a browser, see TODO.md; `client/src/objectives.ts`, `objectivesPanel.ts`, `main.ts`, `style.css`, `devTools.ts`, small edits to `match.ts` / `protocol.ts`) |
 | M7b | Cutscenes and cues: `cutscene`, `say`, `camera`, skip, scene pause (engine, server and client) | **done in code 2026-11-24** (engine, server, client, Dev Options skip/end, First Steps reworked; engine 30 mission tests, server and client tests pass; not seen in a browser, see TODO.md; sound, music and effect cues, camera along a path and the editor preview are left, as marked **(later)**) |
 | M3f | Right-click menus and property dialogs for every map entity | **done in code 2026-11-24** (client only: `contextMenu.ts`, `itemEdits.ts`, `dialog.ts`, `propertyDialogs.ts`, `menuActions.ts`; typecheck clean, `leveleditor-menus.test.ts` 20 cases; **never seen in a browser**, see TODO.md; not edited because the format does not store them: facing, cargo kind, region colour or label switch, closed paths; a class's program is edited in the Designer, which the dialog opens) |
-| Next up | M8 (brush feathering and M3c are done) | not started |
-| M8 | Campaign pane, storyline rebuilt, Tiled deleted | not started |
+| Next up | M8 remainder: end-of-campaign screen, campaign music, briefing images; rebuild the six levels | in progress |
+| M8 | Campaign pane, storyline rebuilt, Tiled deleted | **campaign pane, Tiled deleted and storyline audit done 2026-11-26** (dev endpoints `GET /dev/campaigns`, `PUT /dev/campaigns/<id>`; `leveleditor/campaignPane.ts`; `server/test/levels-audit.test.ts`; never seen in a browser, see TODO.md); open: rebuilding the six levels in the editor (a person; gap list in PROGRESS.md), end-of-campaign screen, campaign music, briefing images |
 
 **Visibility:** dev builds only (`__WST_DEV_TOOLS__`, `devMode()` in `campaignMenu.ts`), like Campaigns today. No changelog entries until it goes live (`STYLE.md`, "Unfinished features"). The design still allows releasing it to players later.
 
@@ -357,9 +357,9 @@ Today there is one saved set (`wst-designs` in `localStorage`): every match rest
 
 ### M8: Campaign authoring and removing Tiled
 
-- [ ] Campaign pane: create a campaign, order its levels, edit `campaign.json`, briefing editor with preview.
-- [ ] Rebuild the storyline levels in the editor and record every gap found.
-- [ ] **Delete `editor/`** and its scripts (decision 5), and update `campaigns/README.md`, `docs/game.md`, `docs/server.md`, `STYLE.md`, `TODO.md` (the Tiled check under "Campaign flow") and `PLAN.md`. No importer.
+- [x] Campaign pane (**done in code 2026-11-26**, not seen in a browser): create a campaign, order its levels, edit `campaign.json`, briefing editor with preview.
+- [ ] Rebuild the storyline levels in the editor and record every gap found. **Gaps recorded 2026-11-26** by a headless audit (`server/test/levels-audit.test.ts`; list in PROGRESS.md); the rebuild itself is for a person in the editor.
+- [x] **Delete `editor/`** (**done 2026-11-26**; `TODO.md` still names it in the Campaign flow item) and its scripts (decision 5), and update `campaigns/README.md`, `docs/game.md`, `docs/server.md`, `STYLE.md`, `TODO.md` (the Tiled check under "Campaign flow") and `PLAN.md`. No importer.
 - [ ] End-of-campaign screen, campaign music and briefing images (`PLAN.md` Campaigns item 5).
 
 ### Later (out of scope)

@@ -52,6 +52,14 @@ export interface DevCampaign {
   readonly levels: DevLevelEntry[];
 }
 
+/** A campaign as the Campaign pane edits it: its whole campaign.json and the hash a save is checked against. */
+export interface DevCampaignFile {
+  readonly id: string;
+  readonly hash: string;
+  readonly fields: Record<string, unknown>;
+  readonly levels: DevLevelEntry[];
+}
+
 /** The file changed on the server since it was opened here. `currentHash` is null when it has gone. */
 export class SaveConflict extends Error {
   constructor(
@@ -175,6 +183,37 @@ export class DevServerStore implements LevelStore {
     if (status !== 200 || typeof json.hash !== 'string') throw this.failure(status, json);
     this.hashes.set(id, json.hash);
     return { id, name: doc.meta.name };
+  }
+
+  /** Every campaign with its whole campaign.json (`fields`) and the file's hash, for the Campaign pane. */
+  async campaignFiles(): Promise<DevCampaignFile[]> {
+    const { status, json } = await this.call('GET', '/dev/campaigns');
+    if (status !== 200 || !Array.isArray(json)) throw this.failure(status, json);
+    return (json as unknown[]).flatMap((c): DevCampaignFile[] => {
+      const rec = c as Partial<DevCampaignFile> | null;
+      if (!rec || typeof rec.id !== 'string' || typeof rec.hash !== 'string' || !Array.isArray(rec.levels)) return [];
+      const fields = rec.fields && typeof rec.fields === 'object' && !Array.isArray(rec.fields) ? rec.fields : {};
+      return [{ id: rec.id, hash: rec.hash, fields, levels: rec.levels.filter((l) => l && typeof l.id === 'string') }];
+    });
+  }
+
+  /** Writes campaign.json if it is still the file with `baseHash`. A refusal is an Error whose message lists the problems; a changed file is a SaveConflict. */
+  async saveCampaign(id: string, fields: Record<string, unknown>, baseHash: string): Promise<{ hash: string; fields: Record<string, unknown> }> {
+    if (!isLevelId(id)) throw new Error('A campaign id uses letters, digits, - and _ (up to 40).');
+    const { status, json } = await this.call('PUT', `/dev/campaigns/${id}`, { fields, baseHash });
+    if (status === 409) throw new SaveConflict('campaign.json changed on the server since it was opened.', typeof json.currentHash === 'string' ? json.currentHash : null);
+    if (status !== 200 || typeof json.hash !== 'string') throw this.failure(status, json);
+    const saved = json.fields && typeof json.fields === 'object' && !Array.isArray(json.fields) ? (json.fields as Record<string, unknown>) : fields;
+    return { hash: json.hash, fields: saved };
+  }
+
+  /** A level's document for looking at (the briefing preview). Unlike `open` it does not take over the hash a save checks against. */
+  async peek(id: string): Promise<LevelDoc> {
+    const at = splitRef(id);
+    if (!at) throw new Error(`"${id}" is not a level.`);
+    const { status, json } = await this.call('GET', `/dev/levels/${at.campaign}/${at.level}`);
+    if (status !== 200 || typeof json.text !== 'string') throw this.failure(status, json);
+    return readLevelText(json.text).doc;
   }
 
   /** Makes a campaign folder (the server refuses an id that exists). */

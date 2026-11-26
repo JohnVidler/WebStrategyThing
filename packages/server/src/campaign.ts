@@ -37,6 +37,17 @@ const record = (v: unknown): Record<string, unknown> | undefined => (v && typeof
 const clamp = (v: unknown, lo: number, hi: number, fallback: number): number =>
   typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : fallback;
 
+/** What a campaign.json means, as the loader reads it: trimmed text, blank story lines dropped, order clamped (default 100). The editor's dev endpoints use the same reading. Map ids are trimmed but not checked here. */
+export function normaliseCampaignJson(json: Record<string, unknown>, id: string): { name: string; order: number; summary: string; story: string[]; maps: string[] } {
+  return {
+    name: text(json.name) || id,
+    order: clamp(json.order, -1e6, 1e6, 100),
+    summary: text(json.summary),
+    story: lines(json.story),
+    maps: Array.isArray(json.maps) ? json.maps.map(text) : [],
+  };
+}
+
 async function readJson(path: string): Promise<Record<string, unknown> | undefined> {
   let raw: string;
   try {
@@ -123,7 +134,8 @@ export async function loadCampaigns(dir = CAMPAIGNS_DIR): Promise<LoadedCampaign
     const json = await readJson(resolve(dir, id, 'campaign.json'));
     if (!json) continue;
     const list: CampaignLevelInfo[] = [];
-    for (const levelId of Array.isArray(json.maps) ? json.maps.map(text) : []) {
+    const meta = normaliseCampaignJson(json, id);
+    for (const levelId of meta.maps) {
       if (!CAMPAIGN_ID.test(levelId) || levels.has(`${id}/${levelId}`)) {
         warn(`${id}: map "${levelId}" is skipped (bad or repeated id).`);
         continue;
@@ -139,8 +151,8 @@ export async function loadCampaigns(dir = CAMPAIGNS_DIR): Promise<LoadedCampaign
       continue;
     }
     found.push({
-      order: clamp(json.order, -1e6, 1e6, 100),
-      info: { id, name: text(json.name) || id, summary: text(json.summary), story: lines(json.story), levels: list },
+      order: meta.order,
+      info: { id, name: meta.name, summary: meta.summary, story: meta.story, levels: list },
     });
   }
   found.sort((a, b) => a.order - b.order || a.info.name.localeCompare(b.info.name));
