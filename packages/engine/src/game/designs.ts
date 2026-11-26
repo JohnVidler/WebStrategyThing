@@ -8,12 +8,12 @@ import { DRONE_PRESETS, NEW_CLASS_PROGRAM, STARTER_CLASSES, type ClassTemplate }
  * designs in the browser between sessions and to download/upload them.
  *
  *   {
- *     "format": "wst-designs", "version": 1,
+ *     "format": "wst-designs", "version": 3,
  *     "build": "<fingerprint of the default classes this was saved against>",
  *     "savedAt": "2026-10-13T20:00:00.000Z",
  *     "classes": [
  *       { "name": "Scout", "parts": ["chassis.light", ...], "program": "...",
- *         "retired": false, "base": "<hash of the default 'Scout' when saved>" }
+ *         "retired": false, "deck": true, "base": "<hash of the default 'Scout' when saved>" }
  *     ]
  *   }
  *
@@ -22,7 +22,7 @@ import { DRONE_PRESETS, NEW_CLASS_PROGRAM, STARTER_CLASSES, type ClassTemplate }
  */
 
 export const DESIGN_FORMAT = 'wst-designs';
-export const DESIGN_VERSION = 2;
+export const DESIGN_VERSION = 3;
 export const MAX_DESIGNS = 80;
 
 export interface DesignEntry {
@@ -30,6 +30,12 @@ export interface DesignEntry {
   readonly parts: readonly string[];
   readonly program: string;
   readonly retired?: boolean;
+  /**
+   * Version 3 files: whether the design is in the multiplayer deck (absent means true, so older
+   * files and every design saved before the deck existed start in it). Only used by files and
+   * client stores; the server never sees it.
+   */
+  readonly deck?: boolean;
   /** For classes named like a default: hash of that default when the file was saved. */
   readonly base?: string | null;
 }
@@ -86,6 +92,7 @@ export function makeDesignFile(classes: readonly Omit<DesignEntry, 'base'>[], ga
       parts: [...c.parts],
       program: c.program,
       retired: c.retired === true,
+      deck: c.deck !== false,
       base: defaultHash(c.name) ?? null,
     })),
   };
@@ -119,6 +126,7 @@ export function parseDesignFile(raw: unknown): DesignFile {
       parts: [...c.parts],
       program,
       retired: c.retired === true,
+      deck: c.deck !== false,
       base: typeof c.base === 'string' ? c.base : null,
     };
   });
@@ -157,7 +165,7 @@ export function classifyDesigns(file: DesignFile): ClassifiedDesign[] {
   return file.classes.map((entry) => {
     const template = DEFAULT_DESIGNS.get(entry.name);
     const fallback = template
-      ? { name: template.name, parts: [...template.parts], program: template.program, retired: entry.retired }
+      ? { name: template.name, parts: [...template.parts], program: template.program, retired: entry.retired, deck: entry.deck }
       : undefined;
     try {
       const stats = deriveStats(entry.parts);

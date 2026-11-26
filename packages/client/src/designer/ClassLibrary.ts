@@ -1,4 +1,6 @@
-import { DRONE_CHASSIS, isDroneDesign, TIER_NAMES } from '@wst/engine';
+import { DEFAULT_DESIGNS, DRONE_CHASSIS, isDroneDesign, TIER_NAMES } from '@wst/engine';
+import { campaignSection } from './campaignControls';
+import { DeckPanel, type DeckActions } from './deckPanel';
 import { badgesHtml } from './levelBadges';
 import { esc, type DesignerModel } from './shared';
 
@@ -124,8 +126,11 @@ export class ClassLibrary {
     }
     this.body.appendChild(top);
 
-    for (const key of keys) {
-      const group = list.filter((b) => sectionOf(b) === key);
+    // The sections of cards for a set of classes; `wrap` lets the deck screen put each card in a row.
+    const sectionsOf = (items: typeof list, wrap?: (card: HTMLElement, bp: (typeof list)[number]) => HTMLElement): HTMLElement[] => {
+     const out: HTMLElement[] = [];
+     for (const key of [...new Set(items.map(sectionOf))].sort((a, b) => a - b)) {
+      const group = items.filter((b) => sectionOf(b) === key);
       const section = document.createElement('section');
       section.className = 'library-section';
       section.innerHTML = `<h3>${esc(titleOf(key))} · ${group.length}</h3>`;
@@ -154,17 +159,40 @@ export class ClassLibrary {
           m.select(bp.id);
           this.onPick();
         };
-        grid.appendChild(card);
+        grid.appendChild(wrap ? wrap(card, bp) : card);
       }
       section.appendChild(grid);
-      this.body.appendChild(section);
-    }
-    if (!keys.length) {
+      out.push(section);
+     }
+     return out;
+    };
+    // The offline Designer shows the deck and the library only side by side (see deckPanel.ts).
+    const deck = m.actions.deck && !m.state.campaign ? this.deckPanel(m.actions.deck) : undefined;
+    if (deck) {
+      const every = m.state.blueprints.ownedBy(m.state.myId).map((b) => ({ name: b.name, structure: !!b.stats.structure, retired: !!b.retired, deck: m.actions.deck!.inDeck(b.name), starter: DEFAULT_DESIGNS.has(b.name) }));
+      const info = new Map(every.map((d) => [d.name, d]));
+      deck.begin(every);
+      const wrap = (card: HTMLElement, bp: (typeof list)[number]) => deck.wrapCard(card, info.get(bp.name)!);
+      const inDeck = sectionsOf(list.filter((b) => info.get(b.name)!.deck), wrap);
+      const libraryOnly = sectionsOf(list.filter((b) => !info.get(b.name)!.deck), wrap);
+      this.body.appendChild(deck.element(inDeck, libraryOnly));
+    } else this.body.append(...sectionsOf(list));
+    // A campaign match lists the campaign designs this mission does not allow.
+    const parked = m.actions.campaign && !needle ? campaignSection(m.actions.campaign) : undefined;
+    if (parked) this.body.appendChild(parked);
+    if (!keys.length && !deck) {
       const note = document.createElement('div');
       note.className = 'palette-note';
       note.textContent = needle ? 'No class matches.' : `You have no ${this.kind} yet.`;
       this.body.appendChild(note);
     }
+  }
+
+  private deck: DeckPanel | undefined;
+
+  /** The deck screen, made once (it remembers the selection). Only the offline Designer has one. */
+  private deckPanel(actions: DeckActions): DeckPanel {
+    return (this.deck ??= new DeckPanel(actions, () => this.render()));
   }
 
   private setKind(kind: Kind): void {

@@ -5,6 +5,18 @@
 # one "- " line per change. Write for players: no file names or internals.
 # Other lines starting with # and blank lines are ignored.
 
+## 2026-11-26
+### Your design library, and a deck for your matches
+You can now choose which of your designs you take into multiplayer and skirmish matches. Open the Designer from the main menu and your designs sit in two groups, In my deck and Library only, so a favourite experiment can stay safe in your library without turning up in every match.
+
+Nothing changes until you move something: every design you already have starts in your deck. One thing to know if you keep design files: files downloaded from the Designer now use a newer file format, and older versions of the game will not open them. Files from older versions still open as before.
+
+- Move a design with the Take out of deck and Add to deck button on its card, tick several cards (or Ctrl-click, Shift-click for a range) and move them together, or drag cards between the two groups.
+- A design left out of your deck is kept exactly as it is, with its program. It is simply not taken into matches.
+- The starter units and buildings can be left out of your deck as well. The Designer warns you if your deck would start a match with no units or no buildings, so you can fix it before you play.
+- Designs you make or change during a match join your deck automatically, and designs you left out of it are never lost.
+- Downloaded design files remember which designs are in your deck, and uploading one restores that.
+
 ## 2026-11-24
 ### Cutscenes in the campaign, and time to think in the Designer
 First Steps now opens with a short scene: the camera shows your base and the crystal fields while your instructor briefs you, and a closing line wraps up the range once the drone is down. Campaign missions can now tell their story this way, and in Single Player and campaign missions the game holds still while the Designer is open, so you can build a class, write its program and test your ideas without the match running on behind you.

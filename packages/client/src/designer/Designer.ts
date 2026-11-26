@@ -6,6 +6,7 @@ import { isShown, setShown } from '../transition';
 import { CodeTab } from './CodeTab';
 import { ClassLibrary } from './ClassLibrary';
 import { DesignTab } from './DesignTab';
+import { CampaignControls } from './campaignControls';
 import { badgesHtml } from './levelBadges';
 import { ProgramHistory, type DesignerActions, type DesignerModel } from './shared';
 
@@ -36,6 +37,8 @@ export class Designer implements DesignerModel {
   private readonly tabButtons: HTMLButtonElement[];
   private readonly classChip: HTMLButtonElement;
   private readonly library: ClassLibrary;
+  /** Campaign matches only: the save targets and the library picker. */
+  private readonly campaignControls?: CampaignControls;
   private readonly filesMenu: HTMLDetailsElement;
   private readonly designTab: DesignTab;
   private readonly codeTab: CodeTab;
@@ -123,6 +126,13 @@ export class Designer implements DesignerModel {
     this.uploadBtn = q('upload');
     this.copyBtn = q('copy');
     this.retireBtn = q('retire');
+    if (actions.campaign) {
+      this.campaignControls = new CampaignControls(actions.campaign, () => {
+        const bp = this.state.blueprints.get(this.selected);
+        return bp && bp.owner === this.state.myId ? bp : undefined;
+      });
+      this.retireBtn.before(...this.campaignControls.buttons);
+    }
     this.classChip = q('class-chip');
     this.filesMenu = q('files');
     this.classChip.onclick = () => this.showLibrary();
@@ -320,6 +330,7 @@ export class Designer implements DesignerModel {
     this.copyBtn.hidden = editable;
     this.retireBtn.hidden = editable || (!!mission && (locksDesign(mission) || mission.required === true));
     this.codeTab.setLocked(scriptLocked);
+    this.campaignControls?.update();
     this.retireBtn.textContent = bp?.retired ? 'Restore class' : 'Retire class';
     this.designTab.render();
     this.renderChip();

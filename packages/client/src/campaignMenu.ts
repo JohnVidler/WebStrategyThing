@@ -2,6 +2,9 @@
 import type { CampaignInfo } from '@wst/engine';
 import { completedLevels, unlockedLevels } from './campaignProgress';
 import { playBriefing, type BriefingPlayback } from './briefingPlayer';
+import { bringFromLibrary, campaignDeck, libraryNow, missionRefusal, resetCampaign } from './campaignDesigns';
+import { openLibraryPicker, pickerRows } from './designer/libraryPicker';
+import { dialog } from './designs';
 import { createRoom, roomUrl } from './roomApi';
 import { revealScreen, swapContent } from './transition';
 
@@ -108,11 +111,22 @@ export async function showCampaigns(host: CampaignHost, target?: { campaign: str
        <section class="campaign-panel">
        <div class="campaign-story">${paragraphs(c.story)}</div>
        <button id="camp-continue" class="primary" data-sound="ui.confirm">${finished ? 'Replay from the last level' : done ? `Continue: ${esc(c.levels[next].name)}` : 'Start campaign'}</button>
-       <h3>Levels</h3><ol class="campaign-levels">${rows}</ol></section>`,
+       <h3>Levels</h3><ol class="campaign-levels">${rows}</ol>
+       <button id="camp-reset" data-sound="menu.click" title="Start this campaign again">Reset progress…</button></section>`,
       dir,
       () => {
         view.querySelector<HTMLButtonElement>('#camp-back')!.onclick = () => list(-1);
         view.querySelector<HTMLButtonElement>('#camp-continue')!.onclick = () => briefing(c, next, 1);
+        view.querySelector<HTMLButtonElement>('#camp-reset')!.onclick = async () => {
+          const { value, form } = await dialog(
+            'Reset campaign progress?',
+            `<p>${esc(c.name)} starts again from level 1.</p><label><input type="checkbox" id="camp-reset-designs"> Also clear my designs for this campaign</label><p class="muted">Your library is never touched.</p>`,
+            [{ label: 'Cancel', value: 'cancel' }, { label: 'Reset progress', value: 'reset', kind: 'danger' }],
+          );
+          if (value !== 'reset') return;
+          resetCampaign(c.id, form.querySelector<HTMLInputElement>('#camp-reset-designs')?.checked === true);
+          overview(c, 1);
+        };
         view.querySelectorAll<HTMLButtonElement>('.campaign-levels button[data-i]').forEach((b) => (b.onclick = () => briefing(c, Number(b.dataset.i), 1)));
         view.querySelectorAll<HTMLButtonElement>('.campaign-levels button[data-edit]').forEach((b) => (b.onclick = () => (location.href = `${location.pathname}?${new URLSearchParams({ editor: `${c.id}/${b.dataset.edit}` })}`)));
       },
@@ -129,6 +143,14 @@ export async function showCampaigns(host: CampaignHost, target?: { campaign: str
          <p class="muted">${esc(c.name)} · Level ${index + 1} of ${c.levels.length} · ${esc(level.name)} · ${level.width} × ${level.height}</p>
          <div class="campaign-story briefing-text" id="camp-story" title="Click to skip the typing"></div>
          <div id="camp-after" hidden>${section('Objectives', b.objectives)}${section('Tips', b.tips)}</div>
+         <div class="briefing-designs">
+           <h3>Your designs</h3>
+           <p class="muted" id="camp-designs-note"></p>
+           <div class="briefing-designs-choice">
+             <button id="camp-use-campaign" aria-pressed="true" data-sound="menu.click">Use the campaign's designs</button>
+             <button id="camp-bring" aria-pressed="false" data-sound="menu.click">Bring designs from my library…</button>
+           </div>
+         </div>
          <button id="camp-begin" class="primary" data-sound="ui.confirm">Begin mission</button>
        </div></section>`,
       dir,
@@ -139,6 +161,25 @@ export async function showCampaigns(host: CampaignHost, target?: { campaign: str
         view.querySelector<HTMLButtonElement>('#camp-back')!.onclick = () => (playing?.stop(), overview(c, -1));
         view.querySelector<HTMLButtonElement>('#camp-begin')!.onclick = () => (playing?.stop(), host.play(c.id, level.id, index));
         story.onclick = () => playing?.skip();
+        const note = view.querySelector<HTMLElement>('#camp-designs-note')!;
+        const useCampaign = view.querySelector<HTMLButtonElement>('#camp-use-campaign')!;
+        const bring = view.querySelector<HTMLButtonElement>('#camp-bring')!;
+        const describe = () => {
+          const n = campaignDeck(c.id).size;
+          note.textContent = n ? `${n} design${n === 1 ? ' is' : 's are'} saved for this campaign.` : 'You start with the campaign’s default designs.';
+        };
+        describe();
+        const pressed = (bringing: boolean) => (useCampaign.setAttribute('aria-pressed', String(!bringing)), bring.setAttribute('aria-pressed', String(bringing)));
+        useCampaign.onclick = () => pressed(false);
+        bring.onclick = async () => {
+          const rows = pickerRows(libraryNow().list(), (d) => missionRefusal(d, level), new Set(campaignDeck(c.id).list().map((d) => d.name)));
+          const names = await openLibraryPicker(rows, level.name);
+          if (!names?.length) return;
+          const { brought } = bringFromLibrary(c.id, names);
+          describe();
+          note.textContent += ` Brought ${brought.length} from your library.`;
+          pressed(false);
+        };
         playing = playBriefing(story, b.story, { onDone: () => (after.hidden = false) });
       },
     );

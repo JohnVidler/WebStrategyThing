@@ -2,6 +2,7 @@ import type { BlueprintStats } from '@wst/engine';
 import { isFlowSource } from '@wst/engine';
 import type { Draft } from '../flow/FlowDocument';
 import type { ClientState } from '../state';
+import type { DeckActions } from './deckPanel';
 
 export interface DesignerActions {
   defineClass(name: string, parts: string[]): void;
@@ -16,6 +17,24 @@ export interface DesignerActions {
   designing?(on: boolean): void;
   /** True when the designer must not open (a cutscene has locked input). Nothing sets this yet: cutscenes are not built, see EDITOR_PLAN.md M3d. */
   blocked?(): boolean;
+  /** In a campaign match: the two save targets, the library picker and parking (see `campaignControls.ts`). */
+  campaign?: CampaignDesignActions;
+  /** Only the main-menu Designer sets this: the library shown as "In my deck" and "Library only", with ways to move designs between them (see `deckPanel.ts`). Never set in a match. */
+  deck?: DeckActions;
+}
+
+/** What the Designer offers in a campaign match, beside the ordinary save. Nothing here writes the library unless the player asks. */
+export interface CampaignDesignActions {
+  /** "Save for this campaign": writes the campaign's own store now (the autosave does the same, later). */
+  saveForCampaign(): void;
+  /** "Save to my library": a copy of one of the player's classes (a level class they were given included). */
+  saveToLibrary(blueprint: number): Promise<void> | void;
+  /** "Bring from my library": opens the picker and copies the ticked designs into the campaign. */
+  bringFromLibrary(): Promise<void> | void;
+  /** Campaign designs this mission does not allow. */
+  parked(): { name: string; reason: string }[];
+  /** "Move to my library": takes a parked design out of the campaign and keeps it in the library. */
+  moveToLibrary(name: string): void;
 }
 
 export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);

@@ -1445,6 +1445,26 @@ html[data-reduce-motion] .toast, html[data-reduce-motion] .toast.leaving { anima
 .library-card.retired { opacity: 0.55; }
 .library-new { flex-direction: column; justify-content: center; text-align: center; gap: 2px; min-height: 76px; border-style: dashed; }
 .library-plus { font-size: 22px; line-height: 1; }
+/* Library and deck (main-menu Designer): two groups side by side, stacked when narrow. No motion. */
+.deck-panel { display: flex; flex-direction: column; gap: 10px; }
+.deck-intro, .deck-note { margin: 0; color: var(--muted); font-size: 12px; }
+.deck-warning { padding: 6px 10px; border: 1px solid var(--bad); border-radius: 6px; background: rgba(0, 0, 0, 0.35); }
+.deck-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.deck-count { color: var(--muted); font-size: 12px; margin-right: 6px; }
+.deck-groups { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+@media (max-width: 1100px) { .deck-groups { grid-template-columns: 1fr; } }
+.deck-group h3 { margin: 0 0 8px; padding-bottom: 3px; border-bottom: 1px solid var(--line); font-size: 13px; }
+.deck-drop { display: flex; flex-direction: column; gap: 14px; min-height: 90px; padding: 8px; border: 1px dashed var(--line); border-radius: 6px; }
+.deck-drop.over { border-color: var(--accent); background: rgba(80, 140, 220, 0.12); }
+.deck-group .library-grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.deck-item { display: flex; flex-direction: column; gap: 4px; padding: 4px; border: 1px solid transparent; border-radius: 6px; }
+.deck-item.selected { border-color: var(--accent); background: rgba(80, 140, 220, 0.12); }
+.deck-item .library-card { width: 100%; }
+.deck-item[draggable='true'] { cursor: grab; }
+.deck-actions { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 2px; }
+.deck-actions button { font-size: 11px; padding: 2px 8px; }
+.deck-tag { color: var(--muted); }
+.deck-tick { margin: 0 auto 0 0; }
 .lobby-notice { margin: 0 0 10px; padding: 8px 12px; border: 1px solid var(--bad); border-radius: 6px; background: rgba(0, 0, 0, 0.35); text-align: center; }
 
 /* Drop-in start: bars and a caption over the map while the HQ pod lands (dropIntro.ts). They block clicks. */
@@ -1503,3 +1523,17 @@ body.scene-on #panel, body.scene-on #topbar, body.scene-on #objectives, body.sce
 #scene-fade { position: fixed; inset: 0; z-index: 61; background: #000; opacity: 0; pointer-events: none; transition-property: opacity; transition-timing-function: linear; }
 html[data-reduce-motion] #scene .scene-bar, html[data-reduce-motion] body.scene-on #panel, html[data-reduce-motion] body.scene-on #topbar, html[data-reduce-motion] body.scene-on #objectives, html[data-reduce-motion] body.scene-on #alerts-column, html[data-reduce-motion] body.scene-on #buildmenu, html[data-reduce-motion] body.scene-on #unitmenu, html[data-reduce-motion] body.scene-on #spectating, html[data-reduce-motion] #scene-fade { transition: none; }
 body.scene-on #dev-panel, body.scene-on #dev-button { position: fixed; z-index: 70; }
+/* Campaign designs (campaignMenu.ts briefing, designer/libraryPicker.ts, designer/campaignControls.ts). No motion. */
+.briefing-designs { margin: 12px 0; }
+.briefing-designs-choice { display: flex; flex-wrap: wrap; gap: 8px; }
+.briefing-designs-choice button[aria-pressed='true'] { border-color: var(--good); color: var(--good); }
+.picker-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 50vh; overflow-y: auto; }
+.picker-row label { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: baseline; }
+.picker-row .picker-note { grid-column: 2; font-size: 12px; }
+.picker-row .picker-note.good { color: var(--good); }
+.picker-row .picker-note.bad { color: var(--bad); }
+.picker-row.refused { opacity: 0.7; }
+.library-campaign .campaign-bring { margin-bottom: 8px; }
+.parked-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.parked-list li { display: flex; align-items: baseline; gap: 10px; }
+.parked-list li small { flex: 1; }

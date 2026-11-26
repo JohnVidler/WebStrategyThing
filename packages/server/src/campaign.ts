@@ -86,8 +86,21 @@ export function readLevel(campaign: string, id: string, json: Record<string, unk
   const { title, story, objectives, tips } = doc.meta.briefing;
   const briefing: Briefing = { title, story, objectives, tips };
   const map = mapOf(campaign, id, doc);
+  const playerSlot = doc.factions.find((f) => f.kind === 'player')?.slot;
+  const missionClasses = doc.classes.filter((c) => playerSlot !== undefined && c.owners.includes(playerSlot)).map((c) => c.name);
+  const limits = doc.limits && { ...(doc.limits.chassis && { chassis: doc.limits.chassis }), ...(doc.limits.modules && { modules: doc.limits.modules }), ...(doc.limits.starters && { starters: doc.limits.starters }) };
   return {
-    info: { id, name: doc.meta.name, description: doc.meta.description ?? '', briefing, width: map.width, height: map.height, layout: map.layout },
+    info: {
+      id,
+      name: doc.meta.name,
+      description: doc.meta.description ?? '',
+      briefing,
+      width: map.width,
+      height: map.height,
+      layout: map.layout,
+      ...(limits && Object.keys(limits).length > 0 && { limits }),
+      ...(missionClasses.length > 0 && { missionClasses }),
+    },
     level: { doc, map, seed: doc.seed, victory: 'eliminate', triggers: doc.triggers },
   };
 }

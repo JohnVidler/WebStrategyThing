@@ -36,3 +36,14 @@ export function completeLevel(campaign: string, index: number): void {
     // Not persisted; the player just loses their place next visit.
   }
 }
+
+/** Forgets how far the player got in a campaign (their saved designs are separate: see `resetCampaign`). */
+export function resetProgress(campaign: string): void {
+  const saved = load();
+  delete saved[campaign];
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+  } catch {
+    // Not persisted.
+  }
+}

@@ -13,6 +13,7 @@ import {
   type DesignFile,
   type ServerMessage,
 } from '@wst/engine';
+import { Library, LIBRARY_KEY, LIBRARY_STORE, type StoreKey } from './designStores';
 import type { ClientState } from './state';
 import { GAME_VERSION } from './version';
 
@@ -23,28 +24,50 @@ import { GAME_VERSION } from './version';
  * and asks the player first where it matters.
  */
 
-const STORAGE_KEY = 'wst-designs';
 const LEGACY_BACKUP_KEY = 'wst-designs-before-flowcode';
 const SAVE_DELAY_MS = 800;
 const RESTORE_DELAY_MS = 300;
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
-export function readStorage(): string | null {
+/** The saved text of a store (the library by default), or null if there is none or the browser refuses. */
+export function readStorage(key: string = LIBRARY_KEY): string | null {
   try {
-    return localStorage.getItem(STORAGE_KEY);
+    return localStorage.getItem(key);
   } catch {
     return null;
   }
 }
 
-export function writeStorage(text: string): boolean {
+export function writeStorage(text: string, key: string = LIBRARY_KEY): boolean {
   try {
-    localStorage.setItem(STORAGE_KEY, text);
+    localStorage.setItem(key, text);
     return true;
   } catch {
     return false;
   }
+}
+
+/**
+ * A store's designs as a Library, with this build's defaults applied as the offline Designer
+ * does (the player's version of a changed default is kept). Undefined if there is nothing saved
+ * or it cannot be read. `raw` skips the defaults check and keeps every stored design as it is
+ * (what a merge starts from, so nothing is dropped or rewritten).
+ */
+export function readLibrary(store: StoreKey = LIBRARY_STORE, raw = false): Library | undefined {
+  const text = readStorage(store.key);
+  if (!text) return undefined;
+  try {
+    const file = parseDesignFile(JSON.parse(text));
+    return raw ? Library.fromFile(file) : Library.fromEntries(resolveDesigns(classifyDesigns(file), () => true));
+  } catch {
+    return undefined;
+  }
+}
+
+/** Saves a library under a store's key with the player's current game stamp. */
+export function writeLibrary(library: Library, store: StoreKey = LIBRARY_STORE): boolean {
+  return writeStorage(JSON.stringify(library.toFile(currentStamp(store.key))), store.key);
 }
 
 interface DialogAction {
@@ -54,7 +77,7 @@ interface DialogAction {
 }
 
 /** A modal dialog; resolves with the chosen action and the dialog's form state. */
-function dialog(title: string, body: string, actions: readonly DialogAction[]): Promise<{ value: string; form: HTMLElement }> {
+export function dialog(title: string, body: string, actions: readonly DialogAction[]): Promise<{ value: string; form: HTMLElement }> {
   return new Promise((resolve) => {
     const back = document.createElement('div');
     back.className = 'modal-back';
@@ -122,23 +145,25 @@ function chosenMine(form: HTMLElement, items: readonly ClassifiedDesign[]): Set<
  * has answered the "game was updated" question, saves keep the old stamp (the menu designer
  * saves too, and must not hide the question from the match).
  */
-let stamp: string | undefined;
+const stamps = new Map<string, string>();
 
-function currentStamp(): string {
+function currentStamp(key: string = LIBRARY_KEY): string {
+  let stamp = stamps.get(key);
   if (stamp === undefined) {
-    const text = readStorage();
+    const text = readStorage(key);
     try {
       stamp = text ? parseDesignFile(JSON.parse(text)).game : GAME_VERSION;
     } catch {
       stamp = GAME_VERSION;
     }
+    stamps.set(key, stamp);
   }
   return stamp;
 }
 
-/** The player has dealt with this game version's changes to the defaults. */
-function acceptGameVersion(): void {
-  stamp = GAME_VERSION;
+/** The player has dealt with this game version's changes to the defaults (in this store). */
+function acceptGameVersion(key: string = LIBRARY_KEY): void {
+  stamps.set(key, GAME_VERSION);
 }
 
 type SavedReview =
@@ -151,8 +176,8 @@ type SavedReview =
  * asks the player what to do. Used by the main menu and again when a match starts, so the
  * question comes at whichever comes first; answering it re-stamps the file (see below).
  */
-async function reviewSavedDesigns(notify: (text: string, ok: boolean) => void): Promise<SavedReview> {
-  const text = readStorage();
+async function reviewSavedDesigns(notify: (text: string, ok: boolean) => void, store: StoreKey = LIBRARY_STORE): Promise<SavedReview> {
+  const text = readStorage(store.key);
   if (!text) return { kind: 'none' };
   let saved: DesignFile;
   try {
@@ -164,7 +189,7 @@ async function reviewSavedDesigns(notify: (text: string, ok: boolean) => void): 
   if (saved.migrated?.length) {
     // Saved with the old text language: keep a copy of the file and say what was replaced.
     try {
-      localStorage.setItem(LEGACY_BACKUP_KEY, text);
+      localStorage.setItem(store.kind === 'library' ? LEGACY_BACKUP_KEY : `${LEGACY_BACKUP_KEY}-${store.campaign}`, text);
     } catch {
       // no room for a backup: the notice still tells the player
     }
@@ -227,7 +252,7 @@ async function reviewSavedDesigns(notify: (text: string, ok: boolean) => void): 
     if (value === 'defaults') mine = new Set();
     else if (value === 'apply') mine = chosenMine(form, needChoice);
   }
-  acceptGameVersion();
+  acceptGameVersion(store.key);
   const entries = classified.flatMap((c) => {
     if (c.status !== 'invalid' && c.status !== 'custom') {
       if (replaceAll && c.fallback) return [c.fallback];
@@ -248,15 +273,15 @@ export async function checkSavedDesignsOnMenu(): Promise<void> {
   writeStorage(
     JSON.stringify(
       makeDesignFile(
-        review.entries.map((e) => ({ name: e.name, parts: e.parts, program: e.program, retired: e.retired })),
+        review.entries.map((e) => ({ name: e.name, parts: e.parts, program: e.program, retired: e.retired, deck: e.deck })),
         GAME_VERSION,
       ),
     ),
   );
 }
 
-/** The player's current classes as a design file (superseded copies left out). */
-export function snapshotDesigns(state: ClientState): DesignFile {
+/** The player's current classes as a design file (superseded copies left out). Entries carry no deck flag: see `Library.mergeByName`. */
+export function snapshotDesigns(state: ClientState, key: string = LIBRARY_KEY): DesignFile {
   const mine = state.blueprints.ownedBy(state.myId);
   const activeNames = new Set(mine.filter((b) => !b.retired).map((b) => b.name));
   return makeDesignFile(
@@ -266,30 +291,64 @@ export function snapshotDesigns(state: ClientState): DesignFile {
       // A retired class whose name lives on in an active class was replaced (new parts): drop it.
       .filter((b) => !(b.retired && activeNames.has(b.name)))
       .map((b) => ({ name: b.name, parts: b.parts, program: state.programs.get(b.id) ?? '', retired: b.retired })),
-    currentStamp(),
+    currentStamp(key),
   );
 }
 
 export interface DesignHost {
   send(msg: ClientMessage): void;
   notify(text: string, ok: boolean): void;
+  /**
+   * The offline Designer holds the whole library itself: when set, upload and reset hand it every
+   * design with its deck flag (nothing is filtered), downloads come from it, and the store does
+   * not autosave (the host saves).
+   */
+  library?(): Library;
 }
 
 export class DesignStore {
   /** Autosaving starts once the saved session has been restored (or there was none). */
   private ready = false;
+  /** Saved designs the mission did not take on the last load (not available in this mission), as the server listed them. */
+  unavailable: readonly string[] = [];
   private restoreChecked = false;
   private saveTimer: ReturnType<typeof setTimeout> | undefined;
   private storageWorks = true;
 
+  /**
+   * `store` is the saved set this store reads and writes: the library (default) or one campaign's
+   * deck (`campaignStore(id)`).
+   */
   constructor(
     private readonly state: ClientState,
     private readonly host: DesignHost,
+    readonly store: StoreKey = LIBRARY_STORE,
   ) {}
 
   /** The player's current classes as a design file (superseded copies left out). */
   snapshot(): DesignFile {
-    return snapshotDesigns(this.state);
+    return snapshotDesigns(this.state, this.store.key);
+  }
+
+  /**
+   * The whole saved set as a file: the stored designs (out-of-deck ones too, with their flags) with
+   * the match's classes merged in by name. This is what autosave writes and what Download gives.
+   */
+  merged(): DesignFile {
+    const own = this.host.library?.();
+    if (own) return own.toFile(currentStamp(this.store.key));
+    const stored = readLibrary(this.store, true) ?? new Library();
+    // A mission's limits hold some of the player's saved designs out of the match (parts or starters it forbids, names it uses itself):
+    // those stay as saved, whatever state the match shows them in.
+    const held = new Set(this.unavailable);
+    for (const bp of this.state.blueprints.ownedBy(this.state.myId)) if (bp.retired && this.state.blueprints.refuseRestore(bp)) held.add(bp.name);
+    stored.mergeByName(this.snapshot().classes.filter((c) => !held.has(c.name)));
+    return stored.toFile(currentStamp(this.store.key));
+  }
+
+  /** What to send the server for a set of designs: the deck (or everything, for a host that keeps the whole library). */
+  private forServer(entries: readonly DesignEntry[]): DesignEntry[] {
+    return this.host.library ? [...entries] : Library.fromEntries(entries).matchEntries();
   }
 
   /** Call whenever class info or programs arrive. */
@@ -312,15 +371,28 @@ export class DesignStore {
     ].filter(Boolean);
     const errors = msg.errors.length ? ` — ${msg.errors.length} problem(s): ${msg.errors.join('; ')}` : '';
     // Designs this mission does not allow are kept as saved and only listed: not a load error.
+    this.unavailable = msg.unavailable ?? [];
     const unavailable = msg.unavailable?.length ? ` — not available in this mission: ${msg.unavailable.join(', ')}` : '';
     this.host.notify(`${what}${counts.length ? ` (${counts.join(', ')})` : ''}${errors}${unavailable}`, msg.errors.length === 0);
-    if (msg.reason !== 'session') acceptGameVersion(); // an upload or reset settles the question too
+    if (msg.reason !== 'session') acceptGameVersion(this.store.key); // an upload or reset settles the question too
     this.ready = true;
     this.scheduleSave();
   }
 
+  /** Writes the saved set now (the Designer's "Save for this campaign"). False when this store may not be written or the browser refuses. */
+  flush(): boolean {
+    if (this.host.library || !this.canSave() || this.state.spectating) return false;
+    clearTimeout(this.saveTimer);
+    return writeStorage(JSON.stringify(this.merged()), this.store.key);
+  }
+
+  /** Designs brought in from elsewhere (the library picker): added to the running match, over what is there by name. */
+  bring(entries: DesignEntry[]): void {
+    this.load(entries, 'upload', true);
+  }
+
   download(): void {
-    const text = JSON.stringify(this.snapshot(), null, 2);
+    const text = JSON.stringify(this.merged(), null, 2);
     const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
     const a = document.createElement('a');
     a.href = url;
@@ -342,7 +414,7 @@ export class DesignStore {
     }
     const classified = classifyDesigns(parsed);
     const needChoice = classified.filter((c) => c.status === 'conflict' || c.status === 'invalid');
-    const preview = this.plan(resolveDesigns(classified, () => true));
+    const preview = this.plan(this.forServer(resolveDesigns(classified, () => true)));
     const saved = parsed.savedAt ? ` (saved ${new Date(parsed.savedAt).toLocaleString()})` : '';
     const { value, form } = await dialog(
       'Upload designs?',
@@ -358,7 +430,22 @@ export class DesignStore {
     );
     if (value !== 'apply' && value !== 'merge') return;
     const mine = chosenMine(form, needChoice);
-    this.load(resolveDesigns(classified, (name) => mine.has(name)), 'upload', value === 'merge');
+    const entries = resolveDesigns(classified, (name) => mine.has(name));
+    this.keepOutOfDeck(entries);
+    this.load(entries, 'upload', value === 'merge');
+  }
+
+  /**
+   * An uploaded file's out-of-deck designs are not sent to the match but belong in the saved set:
+   * put them there now (a host that keeps the whole library gets them from the upload itself).
+   */
+  private keepOutOfDeck(entries: readonly DesignEntry[]): void {
+    if (this.host.library || !this.canSave()) return;
+    const out = entries.filter((e) => e.deck === false);
+    if (!out.length) return;
+    const stored = readLibrary(this.store, true) ?? new Library();
+    for (const e of out) stored.put(e, false);
+    writeLibrary(stored, this.store);
   }
 
   async reset(): Promise<void> {
@@ -378,7 +465,7 @@ export class DesignStore {
 
   /** Brings back the designs saved in this browser, asking about anything that diverged from this build. */
   private async restoreSession(): Promise<void> {
-    const review = await reviewSavedDesigns((text, ok) => this.host.notify(text, ok));
+    const review = await reviewSavedDesigns((text, ok) => this.host.notify(text, ok), this.store);
     if (review.kind === 'none') {
       this.ready = true;
       this.scheduleSave();
@@ -388,7 +475,7 @@ export class DesignStore {
       this.ready = true;
       return; // keep the unreadable copy until the next change overwrites it
     }
-    const entries = review.entries;
+    const entries = this.forServer(review.entries);
     if (this.plan(entries, true) === '') {
       // Nothing differs from what the server just gave us.
       this.ready = true;
@@ -400,7 +487,7 @@ export class DesignStore {
 
   private load(classes: DesignEntry[], reason: 'session' | 'upload' | 'reset', merge = false): void {
     this.ready = false; // don't save a half-applied set
-    this.host.send({ t: 'loadDesigns', classes, reason, merge });
+    this.host.send({ t: 'loadDesigns', classes: this.forServer(classes), reason, merge });
   }
 
   /**
@@ -453,13 +540,21 @@ export class DesignStore {
     return this.state.programs.size > 0 || !mine.some((b) => b.stats.cyclesPerTick > 0 && !b.retired);
   }
 
+  /**
+   * A campaign match must not write the library (it holds fewer classes: limits, level classes);
+   * it saves to its own campaign store. Anything else may save to its store.
+   */
+  private canSave(): boolean {
+    return !(this.state.campaign && this.store.kind === 'library');
+  }
+
   private scheduleSave(): void {
     clearTimeout(this.saveTimer);
-    // A campaign match holds fewer classes than the saved set (limits, level classes): saving it would shrink the saved designs. Off until M3c.
-    if (this.state.campaign) return;
+    if (this.host.library || !this.canSave()) return;
     this.saveTimer = setTimeout(() => {
       if (!this.ready || this.state.spectating || !this.programsLoaded()) return;
-      if (!writeStorage(JSON.stringify(this.snapshot())) && this.storageWorks) {
+      // Merged by name into what is stored: the match holds fewer designs than the store (deck, limits), and none may be lost.
+      if (!writeStorage(JSON.stringify(this.merged()), this.store.key) && this.storageWorks) {
         this.storageWorks = false;
         this.host.notify('This browser won’t store your designs; use Download designs to keep a copy.', false);
       }

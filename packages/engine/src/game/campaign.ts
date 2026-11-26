@@ -19,6 +19,10 @@ export interface CampaignLevelInfo {
   readonly width: number;
   readonly height: number;
   readonly layout: TerrainLayout;
+  /** The part limits and starter classes of the player in this level (absent: none), so the briefing can say which saved designs the mission allows. */
+  readonly limits?: { readonly chassis?: readonly string[]; readonly modules?: readonly string[]; readonly starters?: readonly string[] };
+  /** Names of the level's own classes the player owns (a saved design with such a name is not used). Names only: programs stay on the server. */
+  readonly missionClasses?: readonly string[];
 }
 
 /** `GET /api/v1/campaigns`: every campaign in order, with its levels in play order. */

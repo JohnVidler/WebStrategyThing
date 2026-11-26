@@ -3,6 +3,8 @@ import { applyTick, DEFAULT_MAP_ID, MAX_TERRAIN_PATCH_CELLS, MAX_UNITS_PER_PLAYE
 import { Connection } from './connection';
 import { ConnectingScreen, STAGE } from './connecting';
 import { DesignStore } from './designs';
+import { campaignActions, matchStore } from './campaignActions';
+import { LevelClassKeeper } from './campaignDesigns';
 import { GameSounds } from './gameSounds';
 import type { Designer } from './designer';
 import type { DevTools } from './devTools';
@@ -132,7 +134,11 @@ async function main(): Promise<void> {
     requestCpuProfile: (unit) => send({ t: 'cpuProfile', unit }),
   });
   // Designs and scripts persist in this browser and can be downloaded, uploaded or reset.
-  const designs = new DesignStore(state, { send, notify: (text, ok) => ui.showResult(text, ok) });
+  // A campaign level plays with (and saves into) its campaign's own store; the library is written only when the player asks.
+  const designStore = matchStore(mode, campaignId);
+  const designs = new DesignStore(state, { send, notify: (text, ok) => ui.showResult(text, ok) }, designStore);
+  // The player's reprogramming of the classes a level gave them is kept for the rest of the campaign.
+  const levelClasses = designStore.kind === 'campaign' ? new LevelClassKeeper(state, campaignId, (blueprint, source) => send({ t: 'setProgram', blueprint, source })) : undefined;
   const fileInput = document.getElementById('designs-file') as HTMLInputElement;
   document.getElementById('designs-download')!.onclick = () => designs.download();
   document.getElementById('designs-upload')!.onclick = () => fileInput.click();
@@ -178,6 +184,7 @@ async function main(): Promise<void> {
           designing: (on) => conn.send({ t: 'designing', on }),
           // A cutscene has locked input: the designer cannot be opened under it.
           blocked: () => state.sceneOn,
+          campaign: levelClasses && campaignActions({ state, designs, campaign: campaignId, notify: (text, ok) => designer?.showResult(text, ok), changed: () => designer?.updateClasses() }),
         })),
     );
     (await loading).toggle(true);
@@ -305,11 +312,13 @@ async function main(): Promise<void> {
         designer?.updateClasses();
         renderer.restyle();
         designs.onClassesChanged();
+        levelClasses?.sync();
         break;
       case 'program':
         state.programs.set(msg.blueprint, msg.source);
         ui.renderActions(input.actions(), input.aiming, performance.now() < input.demolishArmedUntil); // its buttons may have changed
         designs.onClassesChanged();
+        levelClasses?.sync();
         designer?.setSource(msg.blueprint, msg.source);
         break;
       case 'programResult':

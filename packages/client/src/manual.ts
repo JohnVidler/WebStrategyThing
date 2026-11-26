@@ -276,6 +276,16 @@ export const MANUAL: ManualPage[] = [
       <h2>Keeping your designs</h2>
       <p>Your classes are saved in your browser and come back next time. <b>Download</b> and <b>Upload</b> keep copies as a file; <b>Reset to defaults</b> restores the starters.
       When the game is updated and a default class has changed, you are asked whether to <b>merge</b> the new defaults with your edits, <b>replace</b> them, or keep your own.</p>
+      <h2>Your library and your deck</h2>
+      <p>Everything you have designed is your <b>library</b>. The part of it you take into multiplayer and skirmish matches is your <b>deck</b>. Open the Designer from the main menu and you will see two groups side by side: <b>In my deck</b> and <b>Library only</b>.
+      A design in <i>Library only</i> is kept safe, with its program, but is not taken into matches. Nothing is deleted or retired by moving it.</p>
+      <ul>
+        <li>Press <b>Take out of deck</b> or <b>Add to deck</b> on a card to move that one design.</li>
+        <li>Tick several cards (or Ctrl-click them; Shift-click picks a range) and use <b>Take selected out of deck</b> or <b>Add selected to deck</b>.</li>
+        <li>Or drag a card, or all the ticked ones, from one group to the other.</li>
+      </ul>
+      <p>The starter classes can be left out of your deck too, so keep at least one unit and one building in it. The Designer warns you if the deck is empty or missing one of them, but it will not stop you.
+      A design you make or change during a match joins your deck, and designs you left out of it are never lost.</p>
       ${tryIt('Make a fast scout: <i>Light chassis + CPU + small motor + short sensor</i>. Then a <i>Long medium chassis</i> with a large motor, a long sensor, a huge missile launcher and cargo bays: that is a Rocket Artillery.')}`,
   },
 
