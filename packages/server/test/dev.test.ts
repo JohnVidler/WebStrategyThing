@@ -689,3 +689,54 @@ describe('the mission log reaches dev servers only', () => {
     expect(logs(socket)).toHaveLength(0);
   });
 });
+
+describe('neutral factions in a campaign level', () => {
+  const rows = Array.from({ length: 48 }, () => '0'.repeat(48));
+  const levelDoc = () => ({
+    format: 'wst-level',
+    version: 2,
+    seed: 3,
+    meta: { name: 'Neutrals', briefing: { title: 'Neutrals', story: ['Go.'] } },
+    terrain: { rows },
+    factions: [
+      { slot: 1, name: 'You', kind: 'player', start: { type: 'drop', x: 6, y: 6 } },
+      { slot: 2, name: 'Raiders', kind: 'scripted', start: { type: 'none' } },
+      { slot: 3, name: 'Wildlife', kind: 'neutral', start: { type: 'none' } },
+    ],
+    objects: [
+      { type: 'unit', owner: 2, class: 'Scout', x: 40, y: 40, hp: 100, energy: 100 },
+      { type: 'unit', owner: 3, class: 'Wanderer', x: 30, y: 10, hp: 100, energy: 100 },
+    ],
+    victory: { type: 'eliminate' },
+  });
+  function room() {
+    const match = new Match({ mode: 'campaign', level: readLevel('c', 'one', levelDoc())!.level, devTools: true });
+    const socket = new FakeSocket();
+    match.join(asSocket(socket));
+    ticks(match, 65);
+    const run = (cmd: DevCommand) => {
+      match.receive(asSocket(socket), { t: 'dev', cmd });
+      ticks(match, 1);
+    };
+    return { match, socket, run, last: (t: string) => socket.messages.filter((m) => m.t === t).at(-1) };
+  }
+
+  it('does not count towards victory: wiping out the raiders wins while the neutrals still stand', () => {
+    const { match, run, last } = room();
+    expect(match.sim.isNeutralOwner(3)).toBe(true);
+    expect(entityCount(match, 3)).toBe(1);
+    run({ kind: 'clear', owner: 2 });
+    ticks(match, 20);
+    expect(entityCount(match, 3)).toBe(1);
+    expect(last('matchOver')).toMatchObject({ winner: 1 });
+  });
+
+  it('can be spawned for through the dev tools like the built-in neutral owner', () => {
+    const { match, run, last } = room();
+    run({ kind: 'spawn', owner: 3, template: 'Wanderer', x: 20, y: 20, count: 2 });
+    expect(last('devNote')).toMatchObject({ ok: true });
+    expect(entityCount(match, 3)).toBe(3);
+    run({ kind: 'spawn', owner: 9, template: 'Wanderer', x: 20, y: 20, count: 1 });
+    expect(last('devNote')).toMatchObject({ ok: false });
+  });
+});

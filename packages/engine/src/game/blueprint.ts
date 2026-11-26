@@ -42,6 +42,21 @@ export const Caps = {
   Hangar: 524288,
 } as const;
 
+/**
+ * Calls that are harvesting: gathering from a field and unloading at a depot. Each ends `blocked` at once on a unit without cargo (see activity.ts).
+ * Not here: ordering other units to harvest (`order(HARVEST, ...)`, DispatchHarvesters: a depot sends harvesters it does not own), and
+ * `take`, which the BuildJobs, RepairJobs and Resupply blocks keep as a fallback that a cargo-less builder or repairer never reaches.
+ */
+export const HARVEST_CALLS: readonly string[] = ['harvest', 'dock'];
+
+/** Why a program that makes `calls` (FlowProgram.calls) cannot run on a class with this much cargo capacity; an empty list when it can. */
+export function harvestingProblems(calls: readonly string[], cargo: number): string[] {
+  if (cargo > 0) return [];
+  const used = HARVEST_CALLS.filter((c) => calls.includes(c));
+  if (used.length === 0) return [];
+  return [`This program harvests (it calls ${used.map((c) => `${c}()`).join(', ')}), but the class has no cargo bay or cargo hold. Add a cargo module, or remove the harvesting.`];
+}
+
 export class BlueprintError extends Error {
   constructor(message: string) {
     super(message);
@@ -666,6 +681,8 @@ export class BlueprintRegistry {
         `Program needs ${program.slots} memory slots (${program.memory.vars} variables, ${program.memory.literals} numbers, ${program.memory.locals} locals) but '${bp.name}' only has ${bp.stats.memorySlots}`,
       );
     }
+    const problem = harvestingProblems(program.calls, bp.stats.cargo)[0];
+    if (problem) throw new BlueprintError(problem);
     bp.program = program;
   }
 }

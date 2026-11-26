@@ -1285,7 +1285,7 @@ export class Match {
 
   /** Whether `id` is neutral or a side of this match. */
   private knownOwner(id: number): boolean {
-    return id === NEUTRAL || [...this.players.values(), ...[...this.away.values()].map((a) => a.player), ...this.allBots].some((s) => s.id === id);
+    return id === NEUTRAL || this.sim.neutralOwners.has(id) || [...this.players.values(), ...[...this.away.values()].map((a) => a.player), ...this.allBots].some((s) => s.id === id);
   }
 
   /** Developer commands (cheats for playtesting); a server only obeys them when started with WST_DEV_TOOLS=1. */

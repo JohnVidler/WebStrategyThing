@@ -160,8 +160,8 @@ export function stringUse(doc: LevelDoc): StringUse {
 export function stringProblems(doc: LevelDoc): Problem[] {
   const u = stringUse(doc);
   return [
-    ...u.clashes.map((k): Problem => ({ level: 'error', text: `The line "${k}" gives the same constant as an earlier line, so the script cannot use it.` })),
-    ...u.missing.map((c): Problem => ({ level: 'warning', text: `The script uses ${c}, but no dialogue line has that key.` })),
-    ...u.unused.map((k): Problem => ({ level: 'warning', text: `The line "${k}" is never used: the script does not mention S_${mangle(k)}.` })),
+    ...u.clashes.map((k): Problem => ({ level: 'error', text: `The line "${k}" gives the same constant as an earlier line, so the script cannot use it.`, go: { tab: 'strings', string: k } })),
+    ...u.missing.map((c): Problem => ({ level: 'warning', text: `The script uses ${c}, but no dialogue line has that key.`, go: { tab: 'strings' } })),
+    ...u.unused.map((k): Problem => ({ level: 'warning', text: `The line "${k}" is never used: the script does not mention S_${mangle(k)}.`, go: { tab: 'strings', string: k } })),
   ];
 }

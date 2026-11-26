@@ -27,6 +27,7 @@ import {
   callSignature,
   callSyntax,
   hostBlocks,
+  harvestingProblems,
   hostEvents,
   resolveSweep,
   SCRIPT_CONSTANT_DOCS,
@@ -296,6 +297,8 @@ export function problemsOf(doc: FlowDocument, stats: BlueprintStats | undefined)
   if (!detected) return out;
   try {
     const program = compileDoc(doc.doc, doc.host, '');
+    // A program that harvests needs a cargo bay or hold (the server refuses to install it otherwise).
+    for (const message of harvestingProblems(program.calls, stats.cargo)) out.push({ from: 0, to: firstLineEnd, severity: 'error', message });
     const at = [...text.matchAll(/\bon\(\s*Detected\b/g)].map((m) => m.index ?? 0);
     program.byEvent[detected.id]?.forEach((h, i) => {
       for (const note of resolveSweep(program.handlers[h], stats).notes) {

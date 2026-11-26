@@ -351,32 +351,34 @@ function factionForm(doc: LevelDoc, slot: number): DialogForm<FactionDraft> | un
     intro: `Slot ${slot}. Owns ${orphans.objects} placed unit${orphans.objects === 1 ? '' : 's'} and buildings and ${orphans.classes} class${orphans.classes === 1 ? '' : 'es'} of its own.`,
     draft,
     fields(d) {
-      const neutral = f.kind === 'neutral';
+      const builtIn = slot === 0; // the built-in neutral faction
       const fields: Field[] = [{ key: 'name', kind: 'text', label: 'Name', value: d.name, hint: constantHint('faction', d.name) }];
-      if (!neutral)
+      if (!builtIn)
         fields.push({
           key: 'kind',
           kind: 'select',
           label: 'Kind',
           value: d.kind,
-          options: (['player', 'bot', 'scripted'] as FactionKind[]).map((k) => ({ value: k, label: KIND_LABEL[k] })),
+          options: (['player', 'bot', 'scripted', 'neutral'] as FactionKind[]).map((k) => ({ value: k, label: KIND_LABEL[k] })),
         });
-      else fields.push({ key: 'kindnote', kind: 'note', html: '<p class="le-hint">The neutral faction owns wanderers and neutral buildings. It is always slot 0.</p>' });
+      else fields.push({ key: 'kindnote', kind: 'note', html: '<p class="le-hint">The default neutral faction owns wanderers and neutral buildings. It is always slot 0.</p>' });
+      if (!builtIn && d.kind === 'neutral') fields.push({ key: 'neutralnote', kind: 'note', html: '<p class="le-hint">A neutral faction has no start. The computer opponents and the victory rule ignore it; its units follow their own programs.</p>' });
       fields.push({ key: 'colour', kind: 'colour', label: 'Colour', value: d.colour });
-      if (!neutral) {
+      if (!builtIn) {
         fields.push({ key: 'team', kind: 'number', label: 'Team (0 for none)', value: String(d.team), min: 0, max: 8, row: 'eco' }, { key: 'matter', kind: 'number', label: 'Starting matter', value: String(d.matter), min: 0, row: 'eco' });
-        fields.push({
-          key: 'startType',
-          kind: 'select',
-          label: 'Start',
-          value: d.startType,
-          options: [
-            { value: 'none', label: 'Only what is placed' },
-            { value: 'drop', label: 'Drop pod at a tile' },
-            { value: 'base', label: 'Starter base at a tile' },
-          ],
-        });
-        if (d.startType !== 'none') fields.push({ key: 'startX', kind: 'number', label: 'Start x', value: String(d.startX), min: 0, row: 'start' }, { key: 'startY', kind: 'number', label: 'Start y', value: String(d.startY), min: 0, row: 'start' });
+        if (d.kind !== 'neutral')
+          fields.push({
+            key: 'startType',
+            kind: 'select',
+            label: 'Start',
+            value: d.startType,
+            options: [
+              { value: 'none', label: 'Only what is placed' },
+              { value: 'drop', label: 'Drop pod at a tile' },
+              { value: 'base', label: 'Starter base at a tile' },
+            ],
+          });
+        if (d.kind !== 'neutral' && d.startType !== 'none') fields.push({ key: 'startX', kind: 'number', label: 'Start x', value: String(d.startX), min: 0, row: 'start' }, { key: 'startY', kind: 'number', label: 'Start y', value: String(d.startY), min: 0, row: 'start' });
       }
       if (d.kind === 'bot') {
         fields.push({ key: 'skill', kind: 'select', label: 'Skill', value: String(d.skill), options: BOT_SKILLS.map((s, k) => ({ value: String(k), label: s.name })) });

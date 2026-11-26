@@ -181,6 +181,26 @@ export class TriggersPanel {
     return this.selected;
   }
 
+  /**
+   * Shows what a picked problem points at: selects trigger `index`, puts the cursor on `line` of its text (1-based, in the text view), or
+   * scrolls to the objective `objective`. Nothing animates: the view jumps.
+   */
+  reveal(index?: number, line?: number, objective?: string): void {
+    if (index !== undefined && index !== this.selected) this.select(index);
+    else this.render();
+    if (objective !== undefined) {
+      const row = [...this.objEl.querySelectorAll<HTMLElement>('.le-string')].find((e) => e.dataset.key === objective);
+      row?.scrollIntoView({ block: 'nearest' });
+      row?.querySelector<HTMLElement>('input')?.focus();
+      return;
+    }
+    const view = this.text?.view;
+    if (line === undefined || !view || this.mode !== 'text' || this.selected < 0 || this.editEl.hidden) return;
+    const at = view.state.doc.line(Math.min(Math.max(1, line), view.state.doc.lines)).from;
+    view.dispatch({ selection: { anchor: at }, scrollIntoView: true });
+    view.focus();
+  }
+
   /** The things on the map the selected trigger refers to. */
   highlighted(): Item[] {
     const text = this.flow?.text ?? '';

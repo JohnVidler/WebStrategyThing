@@ -90,18 +90,19 @@ function drawFactions(el: HTMLElement, ctx: PanelCtx): void {
   el.innerHTML = `${doc.factions
     .map((f) => {
       const slot = f.slot;
+      const builtIn = slot === 0; // the built-in neutral faction: name and colour only
       const neutral = f.kind === 'neutral';
       const start = f.start;
       return `<details class="le-faction" data-slot="${slot}"${openSlots.has(slot) ? ' open' : ''}>
-        <summary><i class="le-dot" style="background:${hexOfColour(f.colour)}"></i><b>${esc(f.name)}</b> <span class="muted">${neutral ? 'neutral' : f.kind}${f.team ? `, team ${f.team}` : ''}</span></summary>
+        <summary><i class="le-dot" style="background:${hexOfColour(f.colour)}"></i><b>${esc(f.name)}</b> <span class="muted">${builtIn ? 'neutral (default)' : f.kind}${f.team ? `, team ${f.team}` : ''}</span></summary>
         <div class="le-fields" data-slot="${slot}">
           <label>Name <input type="text" data-f="name" maxlength="60" value="${esc(f.name)}" /></label>
-          ${neutral ? '' : `<label>Kind <select data-f="kind">${KINDS_OFFERED.filter((k) => k !== 'neutral').map((k) => `<option value="${k}"${k === f.kind ? ' selected' : ''}>${KIND_LABEL[k]}</option>`).join('')}</select></label>`}
+          ${builtIn ? '' : `<label>Kind <select data-f="kind">${KINDS_OFFERED.map((k) => `<option value="${k}"${k === f.kind ? ' selected' : ''}>${KIND_LABEL[k]}</option>`).join('')}</select></label>`}
           <label>Colour <input type="color" data-f="colour" value="${hexOfColour(f.colour)}" /></label>
-          ${neutral ? '' : num('Team', 'team', f.team, 0, 8).replace('data-k', 'data-f')}
-          ${neutral ? '' : num('Starting matter', 'matter', f.matter, 0).replace('data-k', 'data-f')}
+          ${builtIn ? '' : num('Team', 'team', f.team, 0, 8).replace('data-k', 'data-f')}
+          ${builtIn ? '' : num('Starting matter', 'matter', f.matter, 0).replace('data-k', 'data-f')}
           ${
-            neutral
+            builtIn || neutral
               ? ''
               : `<label>Start <select data-f="startType"><option value="none"${start.type === 'none' ? ' selected' : ''}>Only what is placed</option><option value="drop"${start.type === 'drop' ? ' selected' : ''}>Drop pod at a tile</option><option value="base"${start.type === 'base' ? ' selected' : ''}>Starter base at a tile</option></select></label>
           ${start.type === 'none' ? '' : `<div class="le-row">${num('x', 'startX', start.x, 0).replace('data-k', 'data-f')}${num('y', 'startY', start.y, 0).replace('data-k', 'data-f')}<button data-act="pickStart" title="Click the map to set the start">Pick</button><button data-act="showStart" title="Show it on the map">Show</button></div>`}`
@@ -118,7 +119,7 @@ function drawFactions(el: HTMLElement, ctx: PanelCtx): void {
       </details>`;
     })
     .join('')}
-    <div class="le-row"><button data-add="bot" title="Add a computer opponent">+ Bot</button><button data-add="scripted" title="Add a faction moved only by triggers">+ Scripted</button><button data-add="player"${hasPlayer ? ' disabled title="A level has exactly one player"' : ' title="Add the player"'}>+ Player</button></div>`;
+    <div class="le-row"><button data-add="bot" title="Add a computer opponent">+ Bot</button><button data-add="scripted" title="Add a faction moved only by triggers">+ Scripted</button><button data-add="neutral" title="Add a neutral faction (wildlife, civilians): no start; the computer opponents and victory ignore it">+ Neutral</button><button data-add="player"${hasPlayer ? ' disabled title="A level has exactly one player"' : ' title="Add the player"'}>+ Player</button></div>`;
 
   el.querySelectorAll<HTMLDetailsElement>('details.le-faction').forEach((d) => (d.ontoggle = () => (d.open ? openSlots.add(Number(d.dataset.slot)) : openSlots.delete(Number(d.dataset.slot)))));
   el.querySelectorAll<HTMLButtonElement>('[data-add]').forEach((b) => (b.onclick = () => {

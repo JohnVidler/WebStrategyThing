@@ -300,9 +300,6 @@ function readFactions(v: unknown, point: (v: unknown) => LevelPoint | undefined,
     if (slot === 0 && kind !== 'neutral') {
       warnings.push('factions: slot 0 is the neutral faction; its kind is set to neutral.');
       kind = 'neutral';
-    } else if (slot !== 0 && kind === 'neutral') {
-      warnings.push(`factions: only slot 0 can be neutral; slot ${slot} is dropped.`);
-      continue;
     }
     if (kind === 'player') {
       if (hasPlayer) {
@@ -316,7 +313,8 @@ function readFactions(v: unknown, point: (v: unknown) => LevelPoint | undefined,
     if (s && (s.type === 'drop' || s.type === 'base')) {
       const p = point(s);
       if (p && kind !== 'neutral') start = { type: s.type, x: p.x, y: p.y };
-      else warnings.push(`factions: the "${s.type}" start of slot ${slot} needs a tile on the map (and a faction that is not neutral); using none.`);
+      else if (kind === 'neutral') warnings.push(`factions: a neutral faction has no start (slot ${slot}); using none.`);
+      else warnings.push(`factions: the "${s.type}" start of slot ${slot} needs a tile on the map; using none.`);
     } else if (s && s.type !== 'none') warnings.push(`factions: the start of slot ${slot} must be drop, base or none; using none.`);
     const faction: LevelFaction = {
       slot,

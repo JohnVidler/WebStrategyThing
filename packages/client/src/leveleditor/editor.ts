@@ -18,11 +18,11 @@ import { objectSections, OWNER_STRIP_NOTE, PALETTE, samePlace, type PaletteItem,
 import { renderFactionsPanel, renderOwnerStrip, renderSelectionPanel, type PanelCtx } from './panels';
 import { scatterLevel } from './scatter';
 import { PlaytestError, playtestDialogHtml, startPlaytest } from './playtest';
-import { levelProblems, type Problem } from './problems';
+import { levelProblems, problemHint, resolveProblem, type Problem, type RulesSection } from './problems';
 import { LevelDesigner } from './levelDesigner';
 import { ruleProblems, syncClasses } from './rules';
 import { renderRulesPage, type RulesCtx } from './rulesPanel';
-import { renderStringsPage, type StringsCtx } from './stringsPanel';
+import { renderStringsPage, revealString, type StringsCtx } from './stringsPanel';
 import { stringProblems } from './strings';
 import { itemConstant, missionProblems, triggerLinks, type TriggerLink } from './triggers';
 import { TriggersPanel, type TriggersCtx } from './triggersPanel';
@@ -460,12 +460,40 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
   };
 
   const problemList = q('le-problems');
+  const RULE_HEADINGS: Record<RulesSection, string> = { victory: 'Victory', defeat: 'Defeat', classes: 'Level classes', limits: 'Part limits for the player' };
+  /** Picking a problem: the right tab (first, since changing view clears the map selection), then the thing it is about selected and centred. */
+  const goToProblem = (p: Problem): void => {
+    const v = resolveProblem(session.doc, p);
+    if (!v) return;
+    if (v.tab && v.tab !== tab) setTab(v.tab);
+    if (v.faction !== undefined && session.doc.factions.some((f) => f.slot === v.faction)) owner = v.faction;
+    if (isMapTab(tab)) mapTool.setSelection(v.items);
+    refresh();
+    if (v.centre) renderer.centreOn(v.centre.x, v.centre.y);
+    if (tab === 'triggers' && (v.trigger !== undefined || v.line !== undefined || v.objective !== undefined)) triggersPanel.reveal(v.trigger, v.line, v.objective);
+    else if (tab === 'strings' && v.string !== undefined) revealString(page, stringsCtx, v.string);
+    else if (tab === 'rules' && v.rules) [...page.querySelectorAll<HTMLElement>('h3, h4')].find((h) => h.textContent === RULE_HEADINGS[v.rules!])?.scrollIntoView({ block: 'start' });
+    overlayDirty = true;
+  };
   const drawProblems = (): void => {
     const list = problems();
     problemList.innerHTML = list.length
-      ? list.map((p) => `<li class="${p.level}"${p.x !== undefined ? ` data-x="${p.x}" data-y="${p.y}" title="Show on the map"` : ''}>${esc(p.text)}</li>`).join('')
+      ? list
+          .map((p, i) => {
+            const hint = problemHint(p);
+            return `<li class="${p.level}"${hint ? ` data-go="${i}" role="button" tabindex="0" title="${hint}"` : ''}>${esc(p.text)}</li>`;
+          })
+          .join('')
       : '<li class="ok">No problems found.</li>';
-    problemList.querySelectorAll<HTMLElement>('li[data-x]').forEach((li) => (li.onclick = () => renderer.centreOn(Number(li.dataset.x) + 0.5, Number(li.dataset.y) + 0.5)));
+    problemList.querySelectorAll<HTMLElement>('li[data-go]').forEach((li) => {
+      const p = list[Number(li.dataset.go)];
+      li.onclick = () => goToProblem(p);
+      li.onkeydown = (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        goToProblem(p);
+      };
+    });
   };
 
   // --- level rules -----------------------------------------------------------------------

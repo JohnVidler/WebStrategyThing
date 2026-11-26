@@ -256,12 +256,23 @@
         "type": "none"
       },
       "bot": {
-        "skill": 2,
-        "pace": 1,
+        "skill": 0,
+        "pace": 1.75,
         "home": {
           "x": 55,
           "y": 55
         }
+      }
+    },
+    {
+      "slot": 3,
+      "name": "Neutral",
+      "colour": 6018698,
+      "kind": "neutral",
+      "team": 0,
+      "matter": 0,
+      "start": {
+        "type": "none"
       }
     }
   ],
@@ -520,7 +531,7 @@
     },
     {
       "type": "unit",
-      "owner": 0,
+      "owner": 3,
       "class": "Wanderer",
       "x": 24,
       "y": 37,
@@ -529,7 +540,7 @@
     },
     {
       "type": "unit",
-      "owner": 0,
+      "owner": 3,
       "class": "Wanderer",
       "x": 28,
       "y": 28,
@@ -538,7 +549,7 @@
     },
     {
       "type": "unit",
-      "owner": 0,
+      "owner": 3,
       "class": "Wanderer",
       "x": 39,
       "y": 28,
@@ -547,7 +558,7 @@
     },
     {
       "type": "unit",
-      "owner": 0,
+      "owner": 3,
       "class": "Wanderer",
       "x": 30,
       "y": 32,

@@ -219,7 +219,7 @@ export function validateFieldDraft(doc: LevelDoc, i: number, d: FieldDraft): Err
   if (ye) e.y = ye;
   const ae = rangeError(d.amount, 1, LEVEL_CAPS.amount, 'Amount');
   if (ae) e.amount = ae;
-  if (!xe && !ye && (d.x !== o.x || d.y !== o.y) && !Occupancy.of(doc, { objects: new Set([i]) }).fieldFits(d.x, d.y)) e.x = 'A field needs open ground with no building, scenery or other field on it.';
+  if (!xe && !ye && (d.x !== o.x || d.y !== o.y) && !Occupancy.of(doc, { objects: new Set([i]) }).fieldFits(d.x, d.y)) e.x = 'A field needs open ground with no building or scenery on it.';
   return e;
 }
 
@@ -415,7 +415,7 @@ export function factionPatchOf(doc: LevelDoc, slot: number, d: FactionDraft): Fa
   if (d.matter !== f.matter) patch.matter = d.matter;
   const wasStart = f.start.type === 'none' ? 'none:' : `${f.start.type}:${f.start.x},${f.start.y}`;
   const nowStart = d.startType === 'none' ? 'none:' : `${d.startType}:${d.startX},${d.startY}`;
-  if (wasStart !== nowStart) patch.start = d.startType === 'none' ? { type: 'none' } : { type: d.startType, x: d.startX, y: d.startY };
+  if (d.kind !== 'neutral' && wasStart !== nowStart) patch.start = d.startType === 'none' ? { type: 'none' } : { type: d.startType, x: d.startX, y: d.startY };
   if (d.kind === 'bot') {
     const bot: NonNullable<FactionPatch['bot']> = {};
     if (d.skill !== (f.bot?.skill ?? 2)) bot.skill = d.skill;
@@ -441,7 +441,7 @@ export function validateFactionDraft(doc: LevelDoc, slot: number, d: FactionDraf
   if (te) e.team = te;
   const me = rangeError(d.matter, 0, LEVEL_CAPS.matter, 'Starting matter');
   if (me) e.matter = me;
-  if (d.startType !== 'none' && f.kind !== 'neutral' && !inMap(doc, d.startX, d.startY)) e.startX = 'The start tile must be on the map.';
+  if (d.startType !== 'none' && d.kind !== 'neutral' && !inMap(doc, d.startX, d.startY)) e.startX = 'The start tile must be on the map.';
   if (d.kind === 'bot') {
     if (rangeError(d.skill, 0, BOT_SKILLS.length - 1, 'Skill')) e.skill = 'Pick a skill.';
     if (!Number.isFinite(d.pace) || d.pace < 0.25 || d.pace > 8) e.pace = 'Pace is 0.25 to 8 (1 is normal, more is gentler).';

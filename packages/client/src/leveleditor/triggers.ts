@@ -492,19 +492,23 @@ export function immunityProblems(script: string): Problem[] {
   const calls = callArgs(script, 'immune');
   const on = calls.filter((a) => a[1] === 'ON' || a[1] === '1').length;
   const off = calls.filter((a) => a[1] !== 'ON' && a[1] !== '1').length;
-  return on > 0 && off === 0 ? [{ level: 'warning', text: `The script switches immunity on with immune(..., ON) ${on === 1 ? 'once' : `${on} times`} but never off again, so it lasts the whole level.` }] : [];
+  return on > 0 && off === 0 ? [{ level: 'warning', text: `The script switches immunity on with immune(..., ON) ${on === 1 ? 'once' : `${on} times`} but never off again, so it lasts the whole level.`, go: { tab: 'triggers' } }] : [];
 }
 
-/** Where (which trigger) a character position of the whole script falls. */
-function triggerAt(st: MissionState, pos: number): string {
+/** Where (which trigger) a character position of the whole script falls, and the 1-based line in that trigger's editor text (the shared header, then its block). */
+function triggerAt(st: MissionState, pos: number): { label: string; index?: number; line?: number } {
   let at = 0;
   for (let i = 0; i < st.handlers.length; i++) {
     const found = st.script.indexOf(st.handlers[i], at);
     if (found < 0) continue;
-    if (pos >= found && pos <= found + st.handlers[i].length) return `Trigger "${st.triggers[i]?.name ?? i + 1}"`;
+    if (pos >= found && pos <= found + st.handlers[i].length) {
+      const edit = joinScript(st.header, [st.handlers[i]]);
+      const line = edit.slice(0, Math.max(0, edit.length - st.handlers[i].length) + (pos - found)).split('\n').length;
+      return { label: `Trigger "${st.triggers[i]?.name ?? i + 1}"`, index: i, line };
+    }
     at = found + st.handlers[i].length;
   }
-  return 'Script';
+  return { label: 'Script' };
 }
 
 let cache: { key: string; problems: Problem[] } | undefined;
@@ -522,19 +526,20 @@ export function missionProblems(doc: LevelDoc): Problem[] {
   if (cache?.key === key) return cache.problems;
   const st = missionState(doc);
   const out: Problem[] = [];
-  for (const p of m.problems) out.push({ level: 'warning', text: p });
-  for (const p of names.problems) out.push({ level: 'warning', text: p });
-  if (st.mismatch) out.push({ level: 'warning', text: `The script has ${st.handlers.length} on(...) block${st.handlers.length === 1 ? '' : 's'} but the level lists ${m.mission.triggers.length} trigger${m.mission.triggers.length === 1 ? '' : 's'}: the Nth block is the Nth trigger, so the extra ones are ignored or given default names.` });
+  for (const p of m.problems) out.push({ level: 'warning', text: p, go: { tab: 'triggers' } });
+  for (const p of names.problems) out.push({ level: 'warning', text: p, go: { tab: 'triggers' } });
+  if (st.mismatch) out.push({ level: 'warning', text: `The script has ${st.handlers.length} on(...) block${st.handlers.length === 1 ? '' : 's'} but the level lists ${m.mission.triggers.length} trigger${m.mission.triggers.length === 1 ? '' : 's'}: the Nth block is the Nth trigger, so the extra ones are ignored or given default names.`, go: { tab: 'triggers', trigger: 0 } });
   if (st.script.trim()) {
     const flow = new FlowDocument(host);
     flow.loadText(st.script);
     for (const e of flow.errors) {
       const line = e.from === undefined ? 0 : st.script.slice(0, e.from).split('\n').length;
-      out.push({ level: 'error', text: `${e.from === undefined ? 'Script' : triggerAt(st, e.from)}${line ? `, line ${line}` : ''}: ${e.message}` });
+      const at = e.from === undefined ? undefined : triggerAt(st, e.from);
+      out.push({ level: 'error', text: `${at?.label ?? 'Script'}${line ? `, line ${line}` : ''}: ${e.message}`, go: { tab: 'triggers', trigger: at?.index, line: at?.line } });
     }
   }
   const code = stripped(st.script);
-  for (const o of st.objectives) if (countToken(code, `O_${mangle(o.key)}`) === 0) out.push({ level: 'warning', text: `The objective "${o.key}" is never mentioned by the script, so it stays ${o.state}.` });
+  for (const o of st.objectives) if (countToken(code, `O_${mangle(o.key)}`) === 0) out.push({ level: 'warning', text: `The objective "${o.key}" is never mentioned by the script, so it stays ${o.state}.`, go: { tab: 'triggers', objective: o.key } });
   out.push(...immunityProblems(st.script));
   cache = { key, problems: out };
   return out;

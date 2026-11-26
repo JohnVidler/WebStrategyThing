@@ -6,16 +6,23 @@
 # Other lines starting with # and blank lines are ignored.
 
 ## 2026-11-26
-### Your design library, and a deck for your matches
-You can now choose which of your designs you take into multiplayer and skirmish matches. Open the Designer from the main menu and your designs sit in two groups, In my deck and Library only, so a favourite experiment can stay safe in your library without turning up in every match.
+### Your design library, a deck for your matches, harvesters need cargo, and truck-style harvesters
+Harvesters now look the part: any unit that hauls cargo and does nothing else is drawn as a truck, with a cab and an open flatbed that heaps up with matter as it fills, so you can tell at a glance which ones are loaded. You can also choose which of your designs you take into multiplayer and skirmish matches. Open the Designer from the main menu and your designs sit in two groups, In my deck and Library only, so a favourite experiment can stay safe in your library without turning up in every match. The Designer also now tells you straight away when a program harvests but its class has no cargo module.
 
 Nothing changes until you move something: every design you already have starts in your deck. One thing to know if you keep design files: files downloaded from the Designer now use a newer file format, and older versions of the game will not open them. Files from older versions still open as before.
+
+Please note one rule change: a program that harvests now needs a cargo bay or cargo hold on its class. This only affects a design of your own whose program gathers matter (or unloads it) without having a cargo module; all the starter classes and campaign missions already follow the rule. If you have such a design, it still loads and keeps its parts, but its program is not installed and the Designer says why. To fix it, add a cargo bay or hold to the class (or make a new class with one), or take the harvesting out of the program.
 
 - Move a design with the Take out of deck and Add to deck button on its card, tick several cards (or Ctrl-click, Shift-click for a range) and move them together, or drag cards between the two groups.
 - A design left out of your deck is kept exactly as it is, with its program. It is simply not taken into matches.
 - The starter units and buildings can be left out of your deck as well. The Designer warns you if your deck would start a match with no units or no buildings, so you can fix it before you play.
 - Designs you make or change during a match join your deck automatically, and designs you left out of it are never lost.
 - Downloaded design files remember which designs are in your deck, and uploading one restores that.
+- A class whose program harvests (it gathers from a field or unloads at a depot, including the Harvest Loop block) now needs a cargo bay or cargo hold. The Code tab marks the problem as you write, and uploading or loading such a design keeps the class and says what to add.
+- Units that carry cargo only to feed an ammunition weapon, and buildings that merely send harvesters to work, are not affected.
+- Harvesters (units with a cargo bay or hold and no weapon, build arm or factory) are now trucks: a cab with a windscreen and headlights in your colour, and a flatbed behind it. Flying harvesters carry the flatbed slung underneath.
+- The flatbed shows how full a harvester is, in steps from empty to a mounded full load, for your own trucks and for enemy trucks you can see.
+- Block-only programs in the Code tab are now checked like any other program, so memory and hardware warnings appear for them too.
 
 ## 2026-11-24
 ### Cutscenes in the campaign, and time to think in the Designer

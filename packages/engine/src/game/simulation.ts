@@ -378,6 +378,8 @@ export class Simulation {
   private hitCount = 0;
   /** Team per owner (co-op mode: the humans share one, the bots another). Owners without a team are only allied to themselves. */
   readonly teams = new Map<number, number>();
+  /** Owner ids of a level's extra neutral factions (slot kind `neutral` above 0); owner 0 is always neutral. See `isNeutralOwner`. */
+  readonly neutralOwners = new Set<number>();
   /** Buildings may only be placed within the owner's (or their team's) vision; off when fog of war is. */
   requirePlacementVision = false;
   /** Pods still falling or unloading (see `drop.ts`); a player with one cannot give orders yet. */
@@ -1009,6 +1011,11 @@ export class Simulation {
       half = Math.max(0, s.radius - TILE / 2);
     }
     return Math.max(0, Math.sqrt(this.distSq(a, b)) - half);
+  }
+
+  /** Whether the owner is a neutral one: the built-in neutral owner 0, or a level's neutral faction. Bots ignore them as targets; the elimination rule never counts them. */
+  isNeutralOwner(owner: number): boolean {
+    return owner === 0 || this.neutralOwners.has(owner);
   }
 
   /** Same owner, or on the same team: allies never count as enemies. */

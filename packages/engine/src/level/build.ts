@@ -104,7 +104,10 @@ export function createLevelMatch(doc: LevelDoc, options: LevelBuildOptions = {})
     }
     owners.set(f.slot, owner);
   }
-  for (const f of doc.factions) if (f.team > 0) sim.teams.set(owners.get(f.slot)!, f.team);
+  for (const f of doc.factions) {
+    if (f.team > 0) sim.teams.set(owners.get(f.slot)!, f.team);
+    if (f.kind === 'neutral' && f.slot !== 0) sim.neutralOwners.add(owners.get(f.slot)!);
+  }
 
   // Features: steam vents and scenery. A solid one needs free ground (and then blocks it for what follows).
   for (const f of doc.features) {
@@ -192,7 +195,7 @@ export function createLevelMatch(doc: LevelDoc, options: LevelBuildOptions = {})
 
   // Starting matter, into whatever silos the faction has by now.
   for (const f of doc.factions) {
-    if (f.matter <= 0 || gave.has(f.slot) || f.kind === 'neutral') continue;
+    if (f.matter <= 0 || gave.has(f.slot) || f.slot === 0) continue;
     if (f.start.type === 'drop' || (f.kind === 'player' && f.start.type === 'base')) continue; // the caller's start brings its own matter
     let left = f.matter;
     const owner = owners.get(f.slot)!;

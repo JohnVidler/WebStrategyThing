@@ -68,7 +68,7 @@ export interface LevelBot {
 }
 
 export interface LevelFaction {
-  /** The level's own id for this faction, unique in the level. 0 is the neutral faction, 1-8 the others. */
+  /** The level's own id for this faction, unique in the level. 0 is the built-in neutral faction, 1-8 the others (any of which may be `kind: 'neutral'`, an extra neutral faction with no start). */
   slot: number;
   name: string;
   /** 0xRRGGBB. */

@@ -2,7 +2,7 @@ import { Caps, type Blueprint } from './blueprint';
 import { DRONE_PRESETS, STARTER_CLASSES } from './content';
 import { BOT_SKILLS, DEFAULT_BOT_LEVEL, HARD_BOT_LEVEL, type BotSkill } from './difficulty';
 import { CommandError, type Simulation } from './simulation';
-import { defineClassOnce, flip, NEUTRAL, CORNERS, setUpPlayer, type Corner } from './map';
+import { defineClassOnce, flip, CORNERS, setUpPlayer, type Corner } from './map';
 import { TILE } from './parts';
 import { gap, type PowerNode } from './power';
 import { factoryCanBuild, MAX_UNITS_PER_PLAYER, STARTING_CREDITS } from './rules';
@@ -231,7 +231,7 @@ export class AiPlayer implements BotController {
     for (const e of sim.unit.dense) {
       const o = sim.unit.f.owner[e];
       if (o !== this.owner) {
-        if (o !== NEUTRAL && sim.allied(this.owner, o)) this.allies.add(o);
+        if (!sim.isNeutralOwner(o) && sim.allied(this.owner, o)) this.allies.add(o);
         continue;
       }
       if (sim.drone.has(e)) continue; // a drone in flight is ammunition, not army
@@ -272,7 +272,7 @@ export class AiPlayer implements BotController {
     let tx = 0, ty = 0, tc = 0, tn = 0;
     for (const e of sim.unit.dense) {
       const o = sim.unit.f.owner[e];
-      if (o === NEUTRAL || this.allies.has(o)) continue;
+      if (sim.isNeutralOwner(o) || this.allies.has(o)) continue;
       const x = sim.pos.f.x[e];
       const y = sim.pos.f.y[e];
       if (!inVision(viewers, x, y)) continue;
@@ -320,7 +320,7 @@ export class AiPlayer implements BotController {
     const found: { x: number; y: number; cleared: boolean }[] = [];
     for (const e of sim.unit.dense) {
       const o = sim.unit.f.owner[e];
-      if (o === NEUTRAL || this.allies.has(o)) continue;
+      if (sim.isNeutralOwner(o) || this.allies.has(o)) continue;
       const s = sim.stats(e);
       if (!s.structure || !s.factory || !s.depot || sim.isSite(e)) continue;
       const g = { x: sim.tileX(sim.pos.f.x[e]), y: sim.tileY(sim.pos.f.y[e]), cleared: false };

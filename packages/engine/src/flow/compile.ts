@@ -141,6 +141,8 @@ export interface FlowProgram {
   readonly stmtIds: readonly string[];
   /** The built-in blocks the program uses, by the id their handlers and statements are prefixed with. */
   readonly blockNames: Readonly<Record<string, string>>;
+  /** Names of the host calls the compiled program makes anywhere (blocks expanded), sorted: for design checks such as "a harvesting program needs a cargo module". */
+  readonly calls: readonly string[];
 }
 
 /** Every problem found in a program, as one error (the first is the message). */
@@ -496,6 +498,15 @@ export function compileDoc(written: FlowDoc, host: FlowHost, source: string, res
     });
   });
 
+  const called = new Set<string>();
+  for (let i = 0; i + 2 < code.length; i += OP_STRIDE) {
+    const op = code[i];
+    if (op === Op.Call || op === Op.Latent || op === Op.Block || op === Op.ListSrc) {
+      const sig = host.api[code[i + 1]];
+      if (sig) called.add(sig.name);
+    }
+  }
+
   return {
     source,
     doc,
@@ -515,6 +526,7 @@ export function compileDoc(written: FlowDoc, host: FlowHost, source: string, res
     templates,
     stmtIds,
     blockNames: Object.fromEntries((written.blocks ?? []).map((b) => [b.id, b.block])),
+    calls: [...called].sort(),
   };
 }
 

@@ -42,6 +42,17 @@ describe('text editor: what is wrong with the program', () => {
     expect(problemsOf(docOf('on(Idle, () => {\n  fire(0);\n});'), noCpu).some((p) => /no CPU/.test(p.message))).toBe(true);
   });
 
+  it('reports a harvesting program on a class with no cargo module, and not on one with a cargo bay', () => {
+    const text = 'on(Idle, () => {\n  harvest(0);\n});';
+    const body = deriveStats(['chassis.light', 'cpu.basic', 'motor.small']);
+    const found = problemsOf(docOf(text), body).find((p) => /no cargo bay or cargo hold/.test(p.message));
+    expect(found?.severity).toBe('error');
+    expect(problemsOf(docOf('on(Idle, () => {\n  goTo(1, 1);\n});'), body).some((p) => /cargo/.test(p.message))).toBe(false);
+    const hauler = deriveStats(['chassis.light', 'cpu.basic', 'motor.small', 'cargo.bay']);
+    expect(problemsOf(docOf(text), hauler).some((p) => /cargo/.test(p.message))).toBe(false);
+    expect(problemsOf(docOf('use(HarvestLoop);'), body).some((p) => /no cargo bay or cargo hold/.test(p.message))).toBe(true);
+  });
+
   it('says where a sensor block asks for more than the installed sensor can do', () => {
     const text = 'let a = 0;\non(Detected, { watch: [ENEMY, RESOURCE], sort: WEAKEST, limit: 3 }, (kind, h) => {\n  a = h;\n});\n';
     const warnings = problemsOf(docOf(text), unit).filter((p) => p.severity === 'warning');

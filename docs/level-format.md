@@ -58,14 +58,26 @@ The code lives in `packages/engine/src/level/`:
 
 | Field | Default | Meaning |
 |---|---|---|
-| `slot` | required | The level's own id for the faction, unique, 0 to 8. **Slot 0 is the neutral faction** (it is always present; wanderers and neutral buildings belong to it) and must be `kind: "neutral"`; no other slot may be neutral |
+| `slot` | required | The level's own id for the faction, unique, 0 to 8. **Slot 0 is the built-in neutral faction** (it is always present as an owner; wanderers and neutral buildings belong to it) and must be `kind: "neutral"`. Any other slot may also be `kind: "neutral"` (see "Neutral factions") |
 | `name` | `Faction N` | up to 24 characters |
 | `colour` | a palette colour by slot | `0xRRGGBB`; the level decides, the client uses it |
-| `kind` | `scripted` | `player` (exactly one), `bot` (computer opponent), `scripted` (no AI; moved only by triggers), `neutral` |
+| `kind` | `scripted` | `player` (exactly one), `bot` (computer opponent), `scripted` (no AI; moved only by triggers), `neutral` (slot 0 always; slots 1 to 8 as many as the level wants) |
 | `team` | `0` | 0 = no team; factions sharing a team above 0 are allied |
 | `matter` | `0` | Starting matter, put in the faction's silos as far as they have room (up to 1,000,000) |
 | `start` | `{ "type": "none" }` | `drop` (the starter pod lands at a tile), `base` (the starter base, its centre on a tile), or `none` (only what is placed). `drop` and `base` carry `x`, `y` |
 | `bot` | `{ skill: 2, pace: 1 }` | `kind: "bot"` only: `skill` 0 to 5 (`BOT_SKILLS`: Patsy to Insane), `pace` 0.25 to 8 (more is gentler), optional `home` tile |
+
+#### Neutral factions
+
+A faction with `kind: "neutral"` is for things that belong to nobody's war: hostile wildlife, friendly civilians, ruins with a garrison. Slot 0 is the built-in one and behaves exactly as it always did; slots 1 to 8 may be neutral too (added without a version change, like `meta.briefing.image`). Several can exist, each with its own name, colour, classes (`classes[].owners`) and placed objects.
+
+- **Fields.** `name`, `colour`, `team`, `matter` as for any faction. `start` is always `none` (a `drop` or `base` start is dropped with a warning), and there are no `bot` settings. Exactly one `player` is still required, and a neutral faction is never the player.
+- **Owner id.** The same as for other factions (the server gives slot n the next free id; slot 0 is owner 0). A neutral faction above slot 0 keeps its own owner id, so its units and buildings, silos and matter, `F_` constant, `give`, `count`, `immune`, `setOwner` and `Destroyed` work as for any faction. `matter` is put into the silos of a neutral faction at slot 1 to 8 as far as it has any; slot 0's `matter` is ignored as before.
+- **Computer opponents** (`bot` factions) ignore neutral factions entirely: they are not enemies to plan against, scout for or attack (a neutral faction on a bot's own team counts as nothing special; it is not an ally the AI looks after either). A neutral faction runs no AI of its own: its units follow only their class programs and the mission script.
+- **Victory and defeat.** Neutral factions never count for the `eliminate` rule: the player does not have to destroy them, and their units never keep an opponent "alive". A level that wants something to happen when they are gone says so with a script (`count(F_..., ANY, ANY) == 0`, `Destroyed`).
+- **Hostility is what it always is.** Units attack what their program and the alliance rules say: anyone not on their team (a unit is allied to itself and to every faction with the same `team` above 0; team 0 is allied with nobody else). A neutral class with an aggressive program or a weapon turret therefore fires on the player and on opponents, and on other neutral factions, unless they share a team. Put a neutral faction on the player's team (`team` equal to the player's) and its units are friendly to the player and share the player's fog of war and vision.
+- **Colour.** From `colour`, like every faction.
+- **Older builds** (before this change) read a neutral faction at slot 1 to 8 as "only slot 0 can be neutral" and drop it with a warning, and the classes and objects that referred to it are dropped with warnings; they do not refuse the file. Levels that use only slot 0 are unchanged and write the same bytes.
 
 A `base` start's `(x, y)` is where the starter base's clear patch (tile 8, 9 of its top-left layout) lands; the whole layout must fit on open ground. The player's `drop` or `base`, and every `drop`, are applied by the caller of the build (`pendingStarts`), not by `createLevelMatch`.
 

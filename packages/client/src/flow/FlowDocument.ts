@@ -227,7 +227,7 @@ export class FlowDocument {
 
   /** True if there is any program at all (blocks or variables). */
   get isEmpty(): boolean {
-    return this.doc.handlers.length === 0 && this.doc.vars.length === 0;
+    return this.doc.handlers.length === 0 && this.doc.vars.length === 0 && !this.doc.blocks?.length;
   }
 }
 

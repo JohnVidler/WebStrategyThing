@@ -50,7 +50,9 @@
 .le-problems li { padding: 4px 6px; border-left: 3px solid #d9a52a; background: rgb(255 255 255 / 0.04); font-size: 12px; }
 .le-problems li.error { border-left-color: var(--bad); }
 .le-problems li.ok { border-left-color: var(--good); }
-.le-problems li[data-x] { cursor: pointer; }
+.le-problems li[data-go] { cursor: pointer; }
+.le-problems li[data-go]:hover { background: rgb(255 255 255 / 0.09); }
+.le-problems li[data-go]:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
 
 .le-page { position: absolute; inset: 0; z-index: 5; overflow-y: auto; background: var(--bg); padding: 18px 20px; }
 .le-page[hidden] { display: none; }

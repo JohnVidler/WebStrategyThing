@@ -170,7 +170,7 @@ export function conditionProblems(doc: LevelDoc): Problem[] {
   const out: Problem[] = [];
   for (const which of ['victory', 'defeat'] as const) {
     const error = conditionError(doc, doc[which]);
-    if (error) out.push({ level: 'warning', text: `The ${which} condition: ${error}` });
+    if (error) out.push({ level: 'warning', text: `The ${which} condition: ${error}`, go: { tab: 'rules', rules: which } });
   }
   return out;
 }
@@ -335,7 +335,7 @@ export function limitProblems(doc: LevelDoc): Problem[] {
   for (const c of doc.classes) {
     if (!c.owners.includes(player) || c.lock === 'design' || c.lock === 'both') continue;
     const bad = forbiddenPartOf(doc.limits, c.parts);
-    if (bad) out.push({ level: 'warning', text: `${c.name} can be changed by the player but uses ${PARTS[bad]?.name ?? bad}, which the part limits forbid: the player could never save a change to it. Lock its design, allow the part, or change the class.` });
+    if (bad) out.push({ level: 'warning', text: `${c.name} can be changed by the player but uses ${PARTS[bad]?.name ?? bad}, which the part limits forbid: the player could never save a change to it. Lock its design, allow the part, or change the class.`, go: { tab: 'rules', rules: 'classes' } });
   }
   return out;
 }

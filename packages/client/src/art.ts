@@ -405,6 +405,136 @@ function drawDrone(g: Graphics, l: Look, colour: number, r: number): void {
 /** Where a drone's engine nozzle sits, as a share of its body radius behind its centre (the renderer draws the backwash from there). */
 export const DRONE_NOZZLE = 1.0;
 
+// --- harvester trucks ----------------------------------------------------------------
+
+/** A harvester: a mobile cargo carrier with no weapon, build arm, factory or repair gear. It is drawn as a truck (cab and flatbed) with a heap of matter that grows as it fills. */
+export function isTruck(l: Look): boolean {
+  return !l.structure && !l.drone && l.role === 'worker' && l.cargo > 0 && l.weapons === 0 && l.builders === 0 && l.factories === 0 && l.repairers === 0 && l.hangars === 0;
+}
+
+/** How full a truck's flatbed looks: 0 empty, 1..5 for about 20 .. 100 per cent (5 only when it is really full; anything in the bay shows at least 1). */
+export const TRUCK_FILL_LEVELS = 5;
+export function cargoFillLevel(amount: number, capacity: number): number {
+  if (!(capacity > 0) || !(amount > 0)) return 0;
+  const f = Math.min(1, amount / capacity);
+  if (f >= 0.95) return TRUCK_FILL_LEVELS;
+  return Math.max(1, Math.min(TRUCK_FILL_LEVELS - 1, Math.round(f * TRUCK_FILL_LEVELS)));
+}
+
+interface TruckLayout {
+  /** Half widths and the lengthwise extents (texture pixels from the centre, front is negative) of the cab and the flatbed. */
+  cw: number; cabTop: number; cabEnd: number;
+  tw: number; trayTop: number; trayEnd: number;
+}
+
+/** Cab and flatbed sizes from the body radius: the bed widens with the number of cargo bays; a long chassis gets a longer bed. */
+function truckLayout(l: Look, r: number): TruckLayout {
+  const len = l.long ? LONG : 1;
+  if (l.motor === 'rotor') {
+    // A flyer has no cab: the bed is slung under the middle of the airframe.
+    return { cw: 0, cabTop: 0, cabEnd: 0, tw: r * Math.min(0.62, 0.42 + 0.06 * l.cargo), trayTop: -r * 0.5, trayEnd: r * 0.85 };
+  }
+  const cabTop = -r * len;
+  const cabEnd = cabTop + r * (0.85 + 0.3 * (len - 1));
+  return { cw: r * 0.78, cabTop, cabEnd, tw: r * Math.min(0.92, 0.6 + 0.12 * l.cargo), trayTop: cabEnd + r * 0.05, trayEnd: r * len + r * 0.1 };
+}
+
+/** The truck's static body: a cab at the front (owner colour, windscreen, headlights) and an open flatbed with low rails behind it. */
+function drawTruckBody(g: Graphics, l: Look, colour: number, r: number): void {
+  const t = truckLayout(l, r);
+  const flyer = l.motor === 'rotor';
+  if (flyer) hull(g, l, r, colour);
+  // Flatbed: dark floor, low steel rails round three sides (the front is the cab).
+  const w = t.tw * 2, h = t.trayEnd - t.trayTop;
+  g.roundRect(-t.tw, t.trayTop, w, h, 2).fill(DARK).stroke({ width: 2, color: STEEL });
+  g.roundRect(-t.tw + r * 0.1, t.trayTop + r * 0.1, w - r * 0.2, h - r * 0.2, 1).stroke({ width: 1, color: MATTER, alpha: 0.35 });
+  if (!flyer) {
+    // Cab: chamfered nose, windscreen strip, roof panel and headlight pips.
+    const cw = t.cw, nose = r * 0.25;
+    g.poly([-cw * 0.78, t.cabTop, cw * 0.78, t.cabTop, cw, t.cabTop + nose, cw, t.cabEnd, -cw, t.cabEnd, -cw, t.cabTop + nose])
+      .fill(colour).stroke({ width: 2, color: 0xffffff, alpha: 0.5 });
+    g.rect(-cw * 0.74, t.cabTop + r * 0.3, cw * 1.48, r * 0.22).fill(0x9be8ff).stroke({ width: 1, color: DARK, alpha: 0.7 });
+    g.rect(-cw * 0.7, t.cabTop + r * 0.6, cw * 1.4, Math.max(1, t.cabEnd - t.cabTop - r * 0.72)).fill(shade(colour, -0.25));
+    for (const s of [-1, 1]) g.circle(s * cw * 0.6, t.cabTop + r * 0.08, Math.max(1.5, r * 0.09)).fill(0xfff3b0);
+    if (l.armour > 0) {
+      const aw = Math.min(6, 1.5 + l.armour * 1.5);
+      g.roundRect(-t.tw, t.trayTop, w, h, 2).stroke({ width: aw, color: STEEL });
+    }
+  } else if (l.armour > 0) {
+    hullPath(g, l, r).stroke({ width: Math.min(6, 1.5 + l.armour * 1.5), color: STEEL });
+  }
+  // Compute core: a pip on the cab roof (or on the bed rail of a flyer).
+  if (l.cpu !== 'none') {
+    const glow = l.cpu === 'quantum' ? LASER : l.cpu === 'fast' ? ENERGY : shade(colour, -0.5);
+    g.circle(0, flyer ? t.trayTop + r * 0.05 : t.cabEnd - r * 0.14, Math.max(1.5, r * 0.1)).fill(DARK).stroke({ width: 1, color: glow });
+  }
+  // Battery cells: pips on the rear rail.
+  if (l.batteries > 0) {
+    const n = Math.min(4, l.batteries);
+    for (let i = 0; i < n; i++) g.rect((i - (n - 1) / 2) * r * 0.26 - r * 0.07, t.trayEnd - r * 0.07, r * 0.14, r * 0.14).fill(ENERGY);
+  }
+}
+
+/** Cargo levels shown on the flatbed (a lump is one blob of matter). Deterministic, so every truck of a class looks the same. */
+function heapLumps(l: Look, r: number): { x: number; y: number; s: number; a: number }[] {
+  const t = truckLayout(l, r);
+  const m = r * 0.13;
+  const innerW = (t.tw - m) * 2, innerH = t.trayEnd - t.trayTop - 2 * m;
+  const cols = innerW > r * 1.1 ? 3 : 2;
+  const cell = innerW / cols;
+  const rows = Math.max(1, Math.min(8, Math.round(innerH / cell)));
+  const out: { x: number; y: number; s: number; a: number }[] = [];
+  // Filled from the rear forward, from the middle of each row outward, so a heap builds up against the tailgate.
+  for (let row = rows - 1; row >= 0; row--) {
+    for (let k = 0; k < cols; k++) {
+      const c = cols === 3 ? [1, 0, 2][k] : k;
+      const i = out.length;
+      const jx = Math.sin(i * 12.9898) * 0.14, jy = Math.sin(i * 78.233) * 0.14;
+      out.push({ x: -t.tw + m + (c + 0.5 + jx) * cell, y: t.trayTop + m + (row + 0.5 + jy) * (innerH / rows), s: cell * 0.5, a: i * 1.7 });
+    }
+  }
+  return out;
+}
+
+/** How many lumps show at a fill level 1..5 out of `total`. */
+export function lumpsAtLevel(level: number, total: number): number {
+  if (level <= 0 || total <= 0) return 0;
+  return level >= TRUCK_FILL_LEVELS ? total : Math.max(1, Math.round((total * level) / TRUCK_FILL_LEVELS));
+}
+
+/**
+ * The matter heaped on a truck's flatbed at a fill level 1..5, a texture of its own (same box as the truck, so a child sprite lines up).
+ * Lumps grow from the tray floor as it fills and get larger and lighter-topped with the level; a full bed is mounded.
+ */
+export function drawTruckHeap(g: Graphics, l: Look, tex: number, level: number): void {
+  const r = unitRadius(l, tex);
+  const len = l.long ? LONG : 1;
+  const box = r * 1.45;
+  g.rect(-box, -box * len, box * 2, box * 2 * len).fill({ color: 0, alpha: 0.001 });
+  if (level <= 0) return;
+  const lumps = heapLumps(l, r);
+  const n = lumpsAtLevel(level, lumps.length);
+  const grow = 0.78 + 0.06 * level;
+  for (let i = 0; i < n; i++) {
+    const p = lumps[i];
+    const rad = p.s * grow;
+    const pts: number[] = [];
+    for (let v = 0; v < 6; v++) {
+      const a = p.a + (v / 6) * Math.PI * 2;
+      const k = 0.8 + 0.2 * Math.abs(Math.sin(p.a * 3 + v * 2.1));
+      pts.push(p.x + Math.cos(a) * rad * k, p.y + Math.sin(a) * rad * k);
+    }
+    g.poly(pts).fill(MATTER).stroke({ width: 1, color: shade(MATTER, -0.4) });
+    g.poly([p.x - rad * 0.55, p.y - rad * 0.1, p.x - rad * 0.1, p.y - rad * 0.55, p.x + rad * 0.25, p.y - rad * 0.2, p.x - rad * 0.15, p.y + rad * 0.15]).fill({ color: 0xffffff, alpha: 0.35 + 0.05 * level });
+  }
+  if (level >= TRUCK_FILL_LEVELS) {
+    // Full: the middle of the bed is heaped higher than the edges.
+    const t = truckLayout(l, r);
+    const cy = (t.trayTop + t.trayEnd) / 2;
+    g.ellipse(0, cy, (t.tw - r * 0.18) * 0.8, (t.trayEnd - t.trayTop) * 0.36).fill({ color: shade(MATTER, 0.3), alpha: 0.55 }).stroke({ width: 1, color: 0xffffff, alpha: 0.4 });
+  }
+}
+
 function drawUnit(g: Graphics, l: Look, colour: number, tex: number, gait?: number, separate = false): void {
   const r = unitRadius(l, tex);
   // Keeps every unit of a size class the same texture box, so sprites stay centred.
@@ -450,23 +580,29 @@ function drawUnit(g: Graphics, l: Look, colour: number, tex: number, gait?: numb
     }
   }
 
-  // Cargo container sits at the back of the hull, behind the body.
-  if (l.cargo > 0) {
-    const w = r * Math.min(1.5, 0.9 + l.cargo * 0.3);
-    g.roundRect(-w / 2, r * 0.35 * len, w, r * 0.85 * len, 2).fill(DARK).stroke({ width: 1.5, color: MATTER });
-    g.moveTo(-w / 2, r * 0.77 * len).lineTo(w / 2, r * 0.77 * len).stroke({ width: 1, color: MATTER, alpha: 0.7 });
+  const truck = isTruck(l);
+  if (truck) {
+    // A harvester: a cab and an open flatbed instead of the generic hull and container (the heap on the bed is a separate layer).
+    drawTruckBody(g, l, colour, r);
+  } else {
+    // Cargo container sits at the back of the hull, behind the body.
+    if (l.cargo > 0) {
+      const w = r * Math.min(1.5, 0.9 + l.cargo * 0.3);
+      g.roundRect(-w / 2, r * 0.35 * len, w, r * 0.85 * len, 2).fill(DARK).stroke({ width: 1.5, color: MATTER });
+      g.moveTo(-w / 2, r * 0.77 * len).lineTo(w / 2, r * 0.77 * len).stroke({ width: 1, color: MATTER, alpha: 0.7 });
+    }
+
+    hull(g, l, r, colour);
   }
 
-  hull(g, l, r, colour);
-
   // Armour: a heavier rim, one more notch per plate.
-  if (l.armour > 0) {
+  if (l.armour > 0 && !truck) {
     const w = Math.min(6, 1.5 + l.armour * 1.5);
     hullPath(g, l, r).stroke({ width: w, color: STEEL });
   }
 
   // Compute core.
-  if (l.cpu !== 'none') {
+  if (l.cpu !== 'none' && !truck) {
     const c = r * 0.32;
     const glow = l.cpu === 'quantum' ? LASER : l.cpu === 'fast' ? ENERGY : shade(colour, -0.5);
     g.rect(-c, -c * 0.4, c * 2, c * 1.4).fill(DARK).stroke({ width: 1, color: glow });
@@ -474,7 +610,7 @@ function drawUnit(g: Graphics, l: Look, colour: number, tex: number, gait?: numb
   }
 
   // Battery cells: a row of pips across the stern.
-  if (l.batteries > 0) {
+  if (l.batteries > 0 && !truck) {
     const n = Math.min(4, l.batteries);
     for (let i = 0; i < n; i++) g.rect((i - (n - 1) / 2) * r * 0.32 - r * 0.1, r * 0.55 * len, r * 0.2, r * 0.3).fill(ENERGY);
   }

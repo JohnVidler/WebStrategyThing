@@ -507,14 +507,14 @@ export function freeSlot(doc: LevelDoc): number | undefined {
 /** Adds a faction of `kind` (default scripted) in the lowest free slot, with that slot's default colour, nothing placed and no start. */
 export function addFaction(doc: LevelDoc, kind: FactionKind = 'scripted'): LevelDoc {
   const slot = freeSlot(doc);
-  if (slot === undefined || kind === 'neutral' || (kind === 'player' && doc.factions.some((f) => f.kind === 'player'))) return doc;
+  if (slot === undefined || (kind === 'player' && doc.factions.some((f) => f.kind === 'player'))) return doc;
   const faction: LevelFaction = { slot, name: freshFactionName(doc, kind, slot), colour: defaultColour(slot), kind, team: 0, matter: 0, start: { type: 'none' } };
   if (kind === 'bot') faction.bot = { skill: 2, pace: 1 };
   return { ...doc, factions: [...doc.factions, faction].sort((a, b) => a.slot - b.slot) };
 }
 
 function freshFactionName(doc: LevelDoc, kind: FactionKind, slot: number): string {
-  const base = kind === 'bot' ? 'Rival' : kind === 'player' ? 'You' : 'Faction';
+  const base = kind === 'bot' ? 'Rival' : kind === 'player' ? 'You' : kind === 'neutral' ? 'Neutral' : 'Faction';
   const taken = (name: string) => doc.factions.some((f) => f.name.toLowerCase() === name.toLowerCase());
   for (let n = slot; ; n++) {
     const name = kind === 'player' && n === slot && !taken(base) ? base : `${base} ${n}`;
@@ -533,7 +533,7 @@ export interface FactionPatch {
 }
 
 /**
- * Edits a faction. Refused with a message when the change would break a rule: slot 0 stays neutral, no other faction is neutral, a level
+ * Edits a faction. Refused with a message when the change would break a rule: slot 0 stays neutral (any other slot may be made neutral: it then has no start), a level
  * has exactly one player, starts and home tiles are on the map, the name is not empty. Numbers are clamped to the format's ranges.
  */
 export function editFaction(doc: LevelDoc, slot: number, patch: FactionPatch): { doc: LevelDoc; error?: string } {
@@ -548,16 +548,16 @@ export function editFaction(doc: LevelDoc, slot: number, patch: FactionPatch): {
   }
   if (patch.kind !== undefined && patch.kind !== f.kind) {
     if (slot === 0) return { doc, error: 'The neutral faction stays neutral.' };
-    if (patch.kind === 'neutral') return { doc, error: 'Only slot 0 is neutral.' };
     if (patch.kind === 'player' && doc.factions.some((o) => o.kind === 'player')) return { doc, error: 'A level has exactly one player. Change the current player to another kind first.' };
     if (f.kind === 'player') return { doc, error: 'A level has exactly one player. Make another faction the player first.' };
     next.kind = patch.kind;
+    if (next.kind === 'neutral') next.start = { type: 'none' }; // a neutral faction has no start
   }
   if (patch.colour !== undefined) next.colour = clampInt(patch.colour, 0, 0xffffff);
   if (patch.team !== undefined) next.team = clampInt(patch.team, 0, LEVEL_CAPS.maxSlot);
   if (patch.matter !== undefined) next.matter = clampInt(patch.matter, 0, LEVEL_CAPS.matter);
   if (patch.start !== undefined) {
-    if (patch.start.type !== 'none' && (!inMap(doc, patch.start.x, patch.start.y) || next.kind === 'neutral')) return { doc, error: 'A start needs a tile on the map, and the neutral faction has none.' };
+    if (patch.start.type !== 'none' && (!inMap(doc, patch.start.x, patch.start.y) || next.kind === 'neutral')) return { doc, error: 'A start needs a tile on the map, and a neutral faction has none.' };
     next.start = patch.start.type === 'none' ? { type: 'none' } : { type: patch.start.type, x: patch.start.x, y: patch.start.y };
   }
   if (next.kind === 'bot') {

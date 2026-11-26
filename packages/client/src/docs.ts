@@ -305,6 +305,9 @@ on(Detected, { watch: [ENEMY, RESOURCE], range: 14, interval: 4, sort: STRONGEST
       <h2>Activities and their outcomes</h2>
       <p>A call such as ${fnLink('goTo')}, ${fnLink('harvest')} or ${fnLink('build')} <b>starts an activity</b> and returns at once. When the activity ends it ends in one
       of a few named ways, and you attach what to do next to each way. The graph shows these as extra exec pins on the node.</p>
+      <p><b>A program that harvests needs a cargo bay or hold.</b> A class whose program calls ${fnLink('harvest')} or ${fnLink('dock')} (or uses the <code>HarvestLoop</code> block) must have a cargo module:
+      the Designer, an uploaded design and a level all refuse such a program on a class without one, and the message says to add a cargo module or remove the harvesting.
+      Ordering <i>other</i> units to harvest, as a depot or factory does, needs no cargo.</p>
       ${code(`
 on(Order, { types: [HARVEST], urgent: REPLACE }, (type, tx, ty, field) => {
   harvest(field, {

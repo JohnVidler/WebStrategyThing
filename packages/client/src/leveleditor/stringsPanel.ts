@@ -40,6 +40,15 @@ export function renderStringsPage(el: HTMLElement, ctx: StringsCtx): void {
   if (key) [...el.querySelectorAll<HTMLElement>('[data-fk]')].find((e) => e.dataset.fk === key)?.focus();
 }
 
+/** Shows the line `key` (a picked problem): clears the search so it is listed, scrolls to it and puts the cursor in its text. No animation. */
+export function revealString(el: HTMLElement, ctx: StringsCtx, key: string): void {
+  query = '';
+  draw(el, ctx);
+  const row = [...el.querySelectorAll<HTMLElement>('.le-string')].find((e) => e.dataset.key === key);
+  row?.scrollIntoView({ block: 'nearest' });
+  row?.querySelector<HTMLElement>('textarea')?.focus();
+}
+
 /** How the line reads in the game's dialogue box (the speaker in capitals over the text). */
 const previewHtml = (speaker: string, text: string): string =>
   `<div class="le-say"><div class="le-say-who">${esc(speaker) || '&nbsp;'}</div><div class="le-say-text">${esc(text) || '<span class="muted">(empty)</span>'}</div></div>`;

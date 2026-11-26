@@ -169,11 +169,11 @@ export class Occupancy {
     return (this.flags[k] & (BUILDING | SOLID)) === 0;
   }
 
-  /** A resource field: open ground, nothing built there, no other field. */
+  /** A resource field: open ground with nothing built or solid on it. Fields may overlap one another (a field's glow is only a look, and nothing in play depends on how many share a tile). */
   fieldFits(x: number, y: number): boolean {
     if (!this.inMap(x, y)) return false;
     const k = y * this.width + x;
-    return this.elevation[k] === 0 && (this.flags[k] & (BUILDING | SOLID | FIELD)) === 0;
+    return this.elevation[k] === 0 && (this.flags[k] & (BUILDING | SOLID)) === 0;
   }
 
   /** A vent needs open ground (and no solid scenery); scenery needs open ground free of buildings and other scenery. */

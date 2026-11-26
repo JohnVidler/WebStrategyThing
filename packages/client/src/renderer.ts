@@ -47,7 +47,7 @@ import {
   type TickInfo,
 } from '@wst/engine';
 import { AlphaFilter, Application, Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
-import { DRONE_NOZZLE, buildingHalf, dishAnchor, drawDish, drawLook, drawRotor, drawTurretSprite, drawWall, factoryAnchor, GAIT_FRAMES, gaitLength, headlampsOf, isWall, lookOf, turretAnchors, WALL_E, WALL_N, WALL_NE, WALL_NW, WALL_S, WALL_SE, WALL_SW, WALL_W, windAnchor, type Lamp, type Look } from './art';
+import { DRONE_NOZZLE, cargoFillLevel, drawTruckHeap, isTruck, buildingHalf, dishAnchor, drawDish, drawLook, drawRotor, drawTurretSprite, drawWall, factoryAnchor, GAIT_FRAMES, gaitLength, headlampsOf, isWall, lookOf, turretAnchors, WALL_E, WALL_N, WALL_NE, WALL_NW, WALL_S, WALL_SE, WALL_SW, WALL_W, windAnchor, type Lamp, type Look } from './art';
 import { contourSegments } from './contours';
 import { buildLiquids, type Liquids, type Loop } from './liquids';
 import { DEBRIS_VARIANTS, debrisStage, drawDebris } from './debris';
@@ -577,6 +577,10 @@ export class Renderer {
   private readonly dishes = new Map<number, Sprite>();
   /** Entities known not to have a radar, so they are not checked every frame. */
   private readonly noDish = new Set<number>();
+  /** Harvester trucks: the heap on the flatbed, a child sprite whose texture changes only when the fill level does (0..5). */
+  private readonly heaps = new Map<number, { sprite: Sprite; level: number }>();
+  /** Entities known not to be trucks. */
+  private readonly noHeap = new Set<number>();
   /** Walking units: how far through the gait cycle they are (cycles), where they were last frame, and when they last moved. */
   private readonly gaits = new Map<number, { look: Look; bp: Blueprint; owner: number; phase: number; x: number; y: number; movedAt: number; poses: (Texture | undefined)[] }>();
   /** Entities known not to walk, so they are not checked every frame. */
@@ -1160,6 +1164,8 @@ export class Renderer {
       this.shadows.clear();
       this.gaits.clear();
       this.noGait.clear();
+      this.heaps.clear();
+      this.noHeap.clear();
       this.turrets.clear();
       this.noTurret.clear();
       this.aimAt.clear();
@@ -1191,6 +1197,8 @@ export class Renderer {
       this.dishes.get(e)?.destroy();
       this.dishes.delete(e);
       this.noDish.delete(e);
+      this.heaps.delete(e); // destroyed with its parent sprite
+      this.noHeap.delete(e);
       this.gaits.delete(e);
       this.noGait.delete(e);
       this.turrets.delete(e); // destroyed with its parent sprite
@@ -1262,7 +1270,10 @@ export class Renderer {
       const st = this.state.stats(e);
       this.blastRadius.set(e, st?.structure ? st.footprint * 0.75 : 0.9);
       this.blastKind.set(e, st?.structure ? (this.holdsBattery(unit.f.blueprint[e]) ? 'energy' : 'structure') : 'fire');
+      this.syncHeap(e);
     }
+    // A harvester's flatbed: only when its cargo (replicated for every unit in view) changes.
+    for (const e of world.store(Cargo).changed) this.syncHeap(e);
     // A battery building remembers how full it was, so its last blast can be as big as the charge it held.
     const charges = world.store(EnergyView);
     for (const e of charges.changed) if (this.blastKind.get(e) === 'energy' && charges.has(e)) this.blastCharge.set(e, charges.f.pct[e] / 100);
@@ -4334,6 +4345,41 @@ export class Renderer {
       if (p.x < -reach || p.y < -reach || p.x > w + reach || p.y > h + reach) continue;
       drawVentSteam(g, p.x, p.y, this.scale, this.state.ventCover.get(e) ?? 0, now, e, reduced);
     }
+  }
+
+  /**
+   * A harvester truck shows its load as a heap on the flatbed: a child sprite of the hull, drawn from one of six cached
+   * textures per class (0..5, see `cargoFillLevel`). Called when a unit or its cargo changes, never per frame; a frame with
+   * no change costs nothing, and a change is a texture swap. The fill needs no extra networking: `Cargo.amount` is replicated
+   * to everyone who sees the unit (fog already filters it), and the capacity comes from the class.
+   */
+  private syncHeap(e: number): void {
+    if (this.noHeap.has(e)) return;
+    const s = this.sprites.get(e);
+    const unit = this.state.world.store(Unit);
+    const cargo = this.state.world.store(Cargo);
+    if (!s || !unit.has(e)) return;
+    const bp = this.state.blueprints.get(unit.f.blueprint[e]);
+    if (!bp) return; // class info not here yet
+    const look = lookOf(bp.parts);
+    if (!isTruck(look)) {
+      this.noHeap.add(e);
+      return;
+    }
+    const level = cargo.has(e) ? cargoFillLevel(cargo.f.amount[e], bp.stats.cargo) : 0;
+    let h = this.heaps.get(e);
+    if (!h) {
+      const sprite = new Sprite();
+      sprite.anchor.set(0.5);
+      sprite.visible = false;
+      s.addChild(sprite);
+      h = { sprite, level: 0 };
+      this.heaps.set(e, h);
+    }
+    if (h.level === level && h.sprite.parent === s) return;
+    h.level = level;
+    h.sprite.visible = level > 0;
+    if (level > 0) h.sprite.texture = this.texture(`heap:${bp.id}:${level}`, (g) => drawTruckHeap(g, look, TEX, level));
   }
 
   /** One texture per blueprint, shared by every sprite of that class. */
