@@ -15,7 +15,8 @@ async function dir(): Promise<string> {
   await writeFile(join(d, 'c/maps/one.json'), JSON.stringify(level));
   await writeFile(join(d, 'c/images/cover.png'), 'PNG');
   await writeFile(join(d, 'secret.png'), 'SECRET');
-  await symlink(join(d, 'secret.png'), join(d, 'c/images/link.png'));
+  // Windows refuses symlinks without Developer Mode; the escape check is then only covered by the missing-file case.
+  await symlink(join(d, 'secret.png'), join(d, 'c/images/link.png')).catch((e: NodeJS.ErrnoException) => { if (e.code !== 'EPERM') throw e; });
   await writeFile(join(d, 'c/campaign.json'), JSON.stringify({ name: 'C', maps: ['one'], epilogue: ['Fin.'], music: 'a.mp3', levels: { one: { image: 'cover.png', music: '../evil' } } }));
   return d;
 }

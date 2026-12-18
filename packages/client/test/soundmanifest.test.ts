@@ -23,6 +23,7 @@ function usedTags(): Set<string> {
     for (const m of source.matchAll(/dataset\.sound = '([a-z0-9_.]+)'/g)) used.add(m[1]);
   }
   used.delete('none');
+  used.delete('select.team'); // a CSS selector (select element with class team), not a sound tag
   used.delete('module'); // stands for module.on / module.off
   for (const kind of ['gun', 'cannon', 'laser']) used.add(`combat.shot.${kind}`);
   return used;

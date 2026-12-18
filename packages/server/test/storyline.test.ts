@@ -48,7 +48,7 @@ describe('storyline: every level', () => {
       };
       expect(run()).toEqual(run());
     }
-  });
+  }, 30_000);
 });
 
 describe('01 Landfall', () => {

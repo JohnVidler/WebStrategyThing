@@ -9,6 +9,11 @@ Changes to the codebase, grouped by day (newest first). Recent days are in detai
 - Local tests for features origin built its own way (campaign designs, deck UI, design stores, campaign ending and images, the levels audit, the old Problems test) were dropped with those implementations. Local PROGRESS/TODO/STYLE/changelog entries for the dropped work are only in the backup branch.
 - `npm run typecheck` clean. `npm test`: all pass except `soundmanifest` (the local sound manifest lacks `ambient.rain` and `select.team`), `campaignMedia` (Windows refuses the test's symlink, EPERM), and some slow tests that time out only when the whole suite runs in parallel (they pass alone). Vitest fails every file when started from a lowercase-drive path (`e:/...`); use `E:/...`.
 - Not looked at in a browser. Merge is staged but not committed.
+- Test fixes after the merge (typecheck and `npm test` clean, perf budgets pass; not seen in a browser):
+  - **Root cause of `npm test` failing at load in every file** (`Cannot read properties of undefined (reading 'config')`): the shell's working directory had a lowercase drive letter (`e:\...`), so vitest loaded itself twice, as `E:/` and `e:/`. Run tests from an uppercase `E:\` path. `npm ci` was not needed and did not change it.
+  - `soundmanifest.test.ts` ignores `select.team` (a CSS selector, not a sound tag). `ambient.rain` was added to the local, gitignored `sound/sound_manifest.json`; anyone else with the sound folder needs the same entry.
+  - `campaignMedia.test.ts` carries on when Windows refuses the symlink (`EPERM`); the symlink-escape case is only covered where symlinks are allowed.
+  - Timeouts raised to 30 s on `scenario.test.ts` (four bases close together), `storyline.test.ts` (plays the same twice) and `ai.test.ts` (scouts, then attacks); they pass alone and only timed out under full-suite load. No perf budget was changed.
 
 ## 2026-11-17 (Campaigns live in production builds; level editor and dev strips stay dev-only; not seen in a browser)
 

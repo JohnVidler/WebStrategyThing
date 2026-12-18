@@ -54,7 +54,7 @@ describe('player-like AI', () => {
     run(sim, [ai], 6000);
     expect(ai.wavesSent).toBeGreaterThanOrEqual(1);
     expect(buildings(sim, 1)).toBeLessThan(before);
-  });
+  }, 30_000);
 
   it('is deterministic', () => {
     const fingerprint = (): string => {

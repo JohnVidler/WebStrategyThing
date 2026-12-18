@@ -151,7 +151,7 @@ describe('maps made for a scenario', () => {
       const hq = spots.map((list) => ({ x: sim.tileX(sim.pos.f.x[list[0]]), y: sim.tileY(sim.pos.f.y[list[0]]) }));
       for (const a of hq) for (const b of hq) expect(Math.hypot(a.x - b.x, a.y - b.y), map.name).toBeLessThan(40);
     }
-  });
+  }, 30_000);
 
   it('keep the enemy starts open and connected to every seat', () => {
     for (const map of made) {
