@@ -17,6 +17,8 @@ interface LockEntry {
   download: string | null;
   sha256: string | null;
 }
+/** Licences that allow redistributing the file (CC BY needs only the credit the manifests already carry). */
+const redistributable = (licence: string) => /CC0|Creative Commons: By Attribution/.test(licence);
 const lock: LockEntry[] = json('assets.lock.json').files;
 const manifest = (tier: string, kind: string) => json(`assets/${tier}/${kind}/${kind}_manifest.json`) as Record<string, unknown>[];
 
@@ -44,12 +46,11 @@ describe('assets.lock.json', () => {
 
   it('keeps redistributable audio in core and nothing else there', () => {
     for (const e of lock) {
-      const cc0 = /CC0/.test(e.license);
-      expect(e.tier, `${e.file} (${e.license})`).toBe(cc0 ? 'core' : 'licensed');
+      expect(e.tier, `${e.file} (${e.license})`).toBe(redistributable(e.license) ? 'core' : 'licensed');
     }
   });
 
-  it('commits only core audio: any audio file tracked by git must be under assets/core and listed as CC0', () => {
+  it('commits only core audio: any audio file tracked by git must be under assets/core and listed under a redistributable licence', () => {
     let tracked: string[] = [];
     try {
       tracked = execFileSync('git', ['ls-files', 'assets'], { cwd: root, encoding: 'utf8' })
@@ -61,7 +62,7 @@ describe('assets.lock.json', () => {
     for (const f of tracked) {
       const e = lock.find((x) => f === `assets/${x.tier}/${x.kind}/${x.file}`);
       expect(e?.tier, f).toBe('core');
-      expect(e?.license, f).toMatch(/CC0/);
+      expect(redistributable(e?.license ?? ''), `${f} (${e?.license})`).toBe(true);
     }
   });
 

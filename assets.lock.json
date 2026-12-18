@@ -3,16 +3,6 @@
   "files": [
     {
       "tier": "core",
-      "kind": "sound",
-      "file": "freesound_community-machine-gun-106285.mp3",
-      "page": "https://freesound.org/people/ShawnyBoy/sounds/166192/",
-      "license": "CC0 1.0 Universal (CC0 1.0) Public Domain Dedication",
-      "download": null,
-      "sha256": "bb74f2044320b066d1b540d1577d5a793157b7fcf49edff9e6bcd6ed2b7e8f96",
-      "bytes": 38400
-    },
-    {
-      "tier": "licensed",
       "kind": "music",
       "file": "Black Vortex.mp3",
       "page": "http://incompetech.com",
@@ -22,7 +12,7 @@
       "bytes": 6790920
     },
     {
-      "tier": "licensed",
+      "tier": "core",
       "kind": "music",
       "file": "Crypto.mp3",
       "page": "http://incompetech.com",
@@ -30,6 +20,86 @@
       "download": null,
       "sha256": "f09ba8bff00baca85fcdcde3b7f5d6b34a09c2c0b44b007a9123ee42f7d1bcf2",
       "bytes": 6532455
+    },
+    {
+      "tier": "core",
+      "kind": "music",
+      "file": "Final Battle of the Dark Wizards.mp3",
+      "page": "http://incompetech.com",
+      "license": "Licensed under Creative Commons: By Attribution 4.0 License",
+      "download": null,
+      "sha256": "f4b4321aa1e4b7057c4e06e9c67f4f713d42555d9fec9950b07ec305af25f8dc",
+      "bytes": 8694170
+    },
+    {
+      "tier": "core",
+      "kind": "music",
+      "file": "Hiding Your Reality.mp3",
+      "page": "http://incompetech.com",
+      "license": "Licensed under Creative Commons: By Attribution 4.0 License",
+      "download": null,
+      "sha256": "356f56b5231efe2c0507cbba22b6e61cc2acc40582933fb82f34112d94010cf5",
+      "bytes": 6177188
+    },
+    {
+      "tier": "core",
+      "kind": "music",
+      "file": "In a Heartbeat.mp3",
+      "page": "http://incompetech.com",
+      "license": "Licensed under Creative Commons: By Attribution 4.0 License",
+      "download": null,
+      "sha256": "0e39d5aea608dea7b3ca041c1999d33db98f0747b9062eac1757bb299b95b7e9",
+      "bytes": 8824414
+    },
+    {
+      "tier": "core",
+      "kind": "music",
+      "file": "Ossuary 7 - Resolve.mp3",
+      "page": "http://incompetech.com",
+      "license": "Licensed under Creative Commons: By Attribution 4.0 License",
+      "download": null,
+      "sha256": "73e6b892a4b13749dd8888cf5a03b5236e92d47bc791723d884c7479bf7c6789",
+      "bytes": 8260321
+    },
+    {
+      "tier": "core",
+      "kind": "music",
+      "file": "Satiate Strings.mp3",
+      "page": "http://incompetech.com",
+      "license": "Licensed under Creative Commons: By Attribution 4.0 License",
+      "download": null,
+      "sha256": "c960fd128673db9ea12c01f92814300697aadf68728a87b591bf781847f7c6ac",
+      "bytes": 7684310
+    },
+    {
+      "tier": "core",
+      "kind": "music",
+      "file": "Symmetry.mp3",
+      "page": "http://incompetech.com",
+      "license": "Licensed under Creative Commons: By Attribution 4.0 License",
+      "download": null,
+      "sha256": "b87ec5f401416826506858b0a6c585976535abdc7b2056c79ca48c8ec07f9a3d",
+      "bytes": 14646251
+    },
+    {
+      "tier": "core",
+      "kind": "music",
+      "file": "Volatile Reaction.mp3",
+      "page": "http://incompetech.com",
+      "license": "Licensed under Creative Commons: By Attribution 4.0 License",
+      "download": null,
+      "sha256": "ced1148df201a6c69062a96b7ef49c49924572ca5023c2ac5a2d6c5828ecb218",
+      "bytes": 5293585
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "freesound_community-machine-gun-106285.mp3",
+      "page": "https://freesound.org/people/ShawnyBoy/sounds/166192/",
+      "license": "CC0 1.0 Universal (CC0 1.0) Public Domain Dedication",
+      "download": null,
+      "sha256": "bb74f2044320b066d1b540d1577d5a793157b7fcf49edff9e6bcd6ed2b7e8f96",
+      "bytes": 38400
     },
     {
       "tier": "licensed",
@@ -44,36 +114,6 @@
     {
       "tier": "licensed",
       "kind": "music",
-      "file": "Final Battle of the Dark Wizards.mp3",
-      "page": "http://incompetech.com",
-      "license": "Licensed under Creative Commons: By Attribution 4.0 License",
-      "download": null,
-      "sha256": "f4b4321aa1e4b7057c4e06e9c67f4f713d42555d9fec9950b07ec305af25f8dc",
-      "bytes": 8694170
-    },
-    {
-      "tier": "licensed",
-      "kind": "music",
-      "file": "Hiding Your Reality.mp3",
-      "page": "http://incompetech.com",
-      "license": "Licensed under Creative Commons: By Attribution 4.0 License",
-      "download": null,
-      "sha256": "356f56b5231efe2c0507cbba22b6e61cc2acc40582933fb82f34112d94010cf5",
-      "bytes": 6177188
-    },
-    {
-      "tier": "licensed",
-      "kind": "music",
-      "file": "In a Heartbeat.mp3",
-      "page": "http://incompetech.com",
-      "license": "Licensed under Creative Commons: By Attribution 4.0 License",
-      "download": null,
-      "sha256": "0e39d5aea608dea7b3ca041c1999d33db98f0747b9062eac1757bb299b95b7e9",
-      "bytes": 8824414
-    },
-    {
-      "tier": "licensed",
-      "kind": "music",
       "file": "os_music-powerful-war-drums-royalty-free-music-559944.mp3",
       "page": "https://pixabay.com/music/x-559944/",
       "license": "Pixabay License",
@@ -84,52 +124,12 @@
     {
       "tier": "licensed",
       "kind": "music",
-      "file": "Ossuary 7 - Resolve.mp3",
-      "page": "http://incompetech.com",
-      "license": "Licensed under Creative Commons: By Attribution 4.0 License",
-      "download": null,
-      "sha256": "73e6b892a4b13749dd8888cf5a03b5236e92d47bc791723d884c7479bf7c6789",
-      "bytes": 8260321
-    },
-    {
-      "tier": "licensed",
-      "kind": "music",
-      "file": "Satiate Strings.mp3",
-      "page": "http://incompetech.com",
-      "license": "Licensed under Creative Commons: By Attribution 4.0 License",
-      "download": null,
-      "sha256": "c960fd128673db9ea12c01f92814300697aadf68728a87b591bf781847f7c6ac",
-      "bytes": 7684310
-    },
-    {
-      "tier": "licensed",
-      "kind": "music",
       "file": "sigmaeffect-dark-cinematic-tension-background-music-for-suspense-videos-468526.mp3",
       "page": "https://pixabay.com/music/x-468526/",
       "license": "Pixabay License",
       "download": null,
       "sha256": "8f11d6a0fe5157fcf1781a07c5f29379c1f6f552dc69090a40a942dc19a5dde5",
       "bytes": 6516480
-    },
-    {
-      "tier": "licensed",
-      "kind": "music",
-      "file": "Symmetry.mp3",
-      "page": "http://incompetech.com",
-      "license": "Licensed under Creative Commons: By Attribution 4.0 License",
-      "download": null,
-      "sha256": "b87ec5f401416826506858b0a6c585976535abdc7b2056c79ca48c8ec07f9a3d",
-      "bytes": 14646251
-    },
-    {
-      "tier": "licensed",
-      "kind": "music",
-      "file": "Volatile Reaction.mp3",
-      "page": "http://incompetech.com",
-      "license": "Licensed under Creative Commons: By Attribution 4.0 License",
-      "download": null,
-      "sha256": "ced1148df201a6c69062a96b7ef49c49924572ca5023c2ac5a2d6c5828ecb218",
-      "bytes": 5293585
     },
     {
       "tier": "licensed",
