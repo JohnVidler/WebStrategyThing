@@ -1,0 +1,284 @@
+{
+  "note": "Audio files are not in the repository (licences forbid redistributing them). Rebuild with `npm run assets:lock`; see docs/deployment.md.",
+  "files": [
+    {
+      "kind": "music",
+      "file": "Black Vortex.mp3",
+      "page": "http://incompetech.com",
+      "license": "Licensed under Creative Commons: By Attribution 4.0 License",
+      "download": null,
+      "sha256": "a00af27dc5d6daa2d6f00c417c921f077c9092a986ad279323ce457689b5cad8",
+      "bytes": 6790920
+    },
+    {
+      "kind": "music",
+      "file": "Crypto.mp3",
+      "page": "http://incompetech.com",
+      "license": "Licensed under Creative Commons: By Attribution 4.0 License",
+      "download": null,
+      "sha256": "f09ba8bff00baca85fcdcde3b7f5d6b34a09c2c0b44b007a9123ee42f7d1bcf2",
+      "bytes": 6532455
+    },
+    {
+      "kind": "music",
+      "file": "echoes_of_lumen-ominous-music-595730.mp3",
+      "page": "https://pixabay.com/music/x-595730/",
+      "license": "Pixabay License",
+      "download": null,
+      "sha256": "170107a8ecf4104e5c8f51a031c7cd8ca0c838fa32124220d4f23e129a8b91df",
+      "bytes": 5668608
+    },
+    {
+      "kind": "music",
+      "file": "Final Battle of the Dark Wizards.mp3",
+      "page": "http://incompetech.com",
+      "license": "Licensed under Creative Commons: By Attribution 4.0 License",
+      "download": null,
+      "sha256": "f4b4321aa1e4b7057c4e06e9c67f4f713d42555d9fec9950b07ec305af25f8dc",
+      "bytes": 8694170
+    },
+    {
+      "kind": "music",
+      "file": "Hiding Your Reality.mp3",
+      "page": "http://incompetech.com",
+      "license": "Licensed under Creative Commons: By Attribution 4.0 License",
+      "download": null,
+      "sha256": "356f56b5231efe2c0507cbba22b6e61cc2acc40582933fb82f34112d94010cf5",
+      "bytes": 6177188
+    },
+    {
+      "kind": "music",
+      "file": "In a Heartbeat.mp3",
+      "page": "http://incompetech.com",
+      "license": "Licensed under Creative Commons: By Attribution 4.0 License",
+      "download": null,
+      "sha256": "0e39d5aea608dea7b3ca041c1999d33db98f0747b9062eac1757bb299b95b7e9",
+      "bytes": 8824414
+    },
+    {
+      "kind": "music",
+      "file": "os_music-powerful-war-drums-royalty-free-music-559944.mp3",
+      "page": "https://pixabay.com/music/x-559944/",
+      "license": "Pixabay License",
+      "download": null,
+      "sha256": "02a7fb616dd586717c523fdeb39ed34dd15f415d2db7f70666b5cf9f44241630",
+      "bytes": 3009306
+    },
+    {
+      "kind": "music",
+      "file": "Ossuary 7 - Resolve.mp3",
+      "page": "http://incompetech.com",
+      "license": "Licensed under Creative Commons: By Attribution 4.0 License",
+      "download": null,
+      "sha256": "73e6b892a4b13749dd8888cf5a03b5236e92d47bc791723d884c7479bf7c6789",
+      "bytes": 8260321
+    },
+    {
+      "kind": "music",
+      "file": "Satiate Strings.mp3",
+      "page": "http://incompetech.com",
+      "license": "Licensed under Creative Commons: By Attribution 4.0 License",
+      "download": null,
+      "sha256": "c960fd128673db9ea12c01f92814300697aadf68728a87b591bf781847f7c6ac",
+      "bytes": 7684310
+    },
+    {
+      "kind": "music",
+      "file": "sigmaeffect-dark-cinematic-tension-background-music-for-suspense-videos-468526.mp3",
+      "page": "https://pixabay.com/music/x-468526/",
+      "license": "Pixabay License",
+      "download": null,
+      "sha256": "8f11d6a0fe5157fcf1781a07c5f29379c1f6f552dc69090a40a942dc19a5dde5",
+      "bytes": 6516480
+    },
+    {
+      "kind": "music",
+      "file": "Symmetry.mp3",
+      "page": "http://incompetech.com",
+      "license": "Licensed under Creative Commons: By Attribution 4.0 License",
+      "download": null,
+      "sha256": "b87ec5f401416826506858b0a6c585976535abdc7b2056c79ca48c8ec07f9a3d",
+      "bytes": 14646251
+    },
+    {
+      "kind": "music",
+      "file": "Volatile Reaction.mp3",
+      "page": "http://incompetech.com",
+      "license": "Licensed under Creative Commons: By Attribution 4.0 License",
+      "download": null,
+      "sha256": "ced1148df201a6c69062a96b7ef49c49924572ca5023c2ac5a2d6c5828ecb218",
+      "bytes": 5293585
+    },
+    {
+      "kind": "sound",
+      "file": "47313572-sci-fi-launch-2-351237.mp3",
+      "page": "https://pixabay.com/sound-effects/x-351237/",
+      "license": "Pixabay License",
+      "download": null,
+      "sha256": "582d79d28d9929a1fb4bad2fccd59e61013677be744da150049ebfb8cc65759a",
+      "bytes": 103653
+    },
+    {
+      "kind": "sound",
+      "file": "ahmed_abdulaal-laser-312360.mp3",
+      "page": "https://pixabay.com/sound-effects/film-special-effects-laser-312360/",
+      "license": "Pixabay License",
+      "download": null,
+      "sha256": "56b6df4e5c630b60a9eeb7ef35e57ca1ebb9ace9484cb7a38287a5fffd4ea188",
+      "bytes": 52662
+    },
+    {
+      "kind": "sound",
+      "file": "arnav_geddada-ui-sound-374228.mp3",
+      "page": "https://pixabay.com/sound-effects/sound-effect-374228/",
+      "license": "Pixabay License",
+      "download": null,
+      "sha256": "3ab06b76690800dee2c80b15f58583458d2973606dea0bdcbdae3806e99cb326",
+      "bytes": 28416
+    },
+    {
+      "kind": "sound",
+      "file": "daviddumaisaudio-sci-fi-weapon-laser-shot-04-316416.mp3",
+      "page": "https://pixabay.com/sound-effects/x-316416/",
+      "license": "Pixabay License",
+      "download": null,
+      "sha256": "78edfea0dbc54503c10bbbef1a2761e6b4ecbd0d7abe70c808b4551f0111b814",
+      "bytes": 50688
+    },
+    {
+      "kind": "sound",
+      "file": "derrickmckinnon-distant-thunder-320067.mp3",
+      "page": "https://pixabay.com/sound-effects/nature-distant-thunder-320067/",
+      "license": "Pixabay License",
+      "download": null,
+      "sha256": "72c8cd7ed9eacf23a5a8fd940f678a8972a097893733ed8bd5d947012eca22dd",
+      "bytes": 1302360
+    },
+    {
+      "kind": "sound",
+      "file": "dragon-studio-bang-487680.mp3",
+      "page": "https://pixabay.com/sound-effects/horror-bang-487680/",
+      "license": "Pixabay License",
+      "download": null,
+      "sha256": "7ef1a990b7417627622fc0f4d67ca1c2c04bb53b9754c17e4589a5d62e8764cd",
+      "bytes": 165888
+    },
+    {
+      "kind": "sound",
+      "file": "dragon-studio-distant-bang-472364.mp3",
+      "page": "https://pixabay.com/sound-effects/distant-bang-472364/",
+      "license": "Pixabay License",
+      "download": null,
+      "sha256": "93c55ea59a3b62a24e806618c9988bbd10c9e277fbed8e757ebe80f6ad24f9ff",
+      "bytes": 54528
+    },
+    {
+      "kind": "sound",
+      "file": "flutie8211-bomb-and-echo-2-540400.mp3",
+      "page": "https://pixabay.com/sound-effects/x-540400/",
+      "license": "Pixabay License",
+      "download": null,
+      "sha256": "4198fbbf36491d1f6f7af61527d01b8b3e1c8f84d56bd7b5e7129c9f7b8696ca",
+      "bytes": 196608
+    },
+    {
+      "kind": "sound",
+      "file": "flutie8211-bomb-and-echo-3-590449.mp3",
+      "page": "https://pixabay.com/sound-effects/x-590449/",
+      "license": "Pixabay License",
+      "download": null,
+      "sha256": "25104362f50572fc6cc6710405084bdbf81db2b90f536c3810d3245c2fa01b21",
+      "bytes": 196608
+    },
+    {
+      "kind": "sound",
+      "file": "freesound_community-explosion-6055.mp3",
+      "page": "https://pixabay.com/sound-effects/x-6055/",
+      "license": "Pixabay License",
+      "download": null,
+      "sha256": "0fa67c8726d997c3f20fe3c0269ce6d1c4d71d2996163d083bb6d8658aca84e9",
+      "bytes": 60960
+    },
+    {
+      "kind": "sound",
+      "file": "freesound_community-machine-gun-106285.mp3",
+      "page": "https://pixabay.com/sound-effects/film-special-effects-machine-gun-106285/",
+      "license": "Pixabay License",
+      "download": null,
+      "sha256": "bb74f2044320b066d1b540d1577d5a793157b7fcf49edff9e6bcd6ed2b7e8f96",
+      "bytes": 38400
+    },
+    {
+      "kind": "sound",
+      "file": "juniorsoundays-mini-ui-button-04-m-614760.mp3",
+      "page": "https://pixabay.com/users/juniorsoundays-19205462",
+      "license": "Pixabay License",
+      "download": null,
+      "sha256": "28a9ad95c60eef52d01594925dea94208f58f47453d42edce589d4c652d7c68b",
+      "bytes": 56064
+    },
+    {
+      "kind": "sound",
+      "file": "juniorsoundays-mini-ui-window-open-02-614762.mp3",
+      "page": "https://pixabay.com/sound-effects/technology-mini-ui-window-open-02-614762/",
+      "license": "Pixabay License",
+      "download": null,
+      "sha256": "2aca89c309f939f71cd6e6069b5dd5db4a0fc82a9df121181fdead6c1578d6c1",
+      "bytes": 56064
+    },
+    {
+      "kind": "sound",
+      "file": "juniorsoundays-ui-sound-57-527851.mp3",
+      "page": "https://pixabay.com/sound-effects/sound-effect-527851/",
+      "license": "Pixabay License",
+      "download": null,
+      "sha256": "4bc51ac9a7aeedfc8d5633e3303e85be4a91198cd27f013bbead30be4fb2c102",
+      "bytes": 33024
+    },
+    {
+      "kind": "sound",
+      "file": "kalsstockmedia-futuristic-gun-shots-301695.mp3",
+      "page": "https://pixabay.com/sound-effects/futuristic-gun-shots-301695/",
+      "license": "Pixabay License",
+      "download": null,
+      "sha256": "248a46cbcccf395ee8fb4caa8d72302eb66f34848c300eecc04e3706fb90d5de",
+      "bytes": 71889
+    },
+    {
+      "kind": "sound",
+      "file": "rsf_studios-big-explosion-592670.mp3",
+      "page": "https://pixabay.com/sound-effects/x-592670/",
+      "license": "Pixabay License",
+      "download": null,
+      "sha256": "d11d24ec1b3cbf0167b536418d2e5e17e669c313af3bfe86b09ae57b67d4be5e",
+      "bytes": 176640
+    },
+    {
+      "kind": "sound",
+      "file": "soundshelfstudio-ui-error-pop-515668.mp3",
+      "page": "https://pixabay.com/sound-effects/ui-error-pop-515668/",
+      "license": "Pixabay License",
+      "download": null,
+      "sha256": "6b0d9cadff6014fd320c409ede2504ae14ac0bda2dce442eeeff74154653dbc4",
+      "bytes": 39288
+    },
+    {
+      "kind": "sound",
+      "file": "universfield-loud-thunder-192165.mp3",
+      "page": "https://pixabay.com/sound-effects/nature-loud-thunder-192165/",
+      "license": "Pixabay License",
+      "download": null,
+      "sha256": "24da8f8532489dd3a616de28e3d04d2ac9e08a77900e54cce8e33bd3567c6935",
+      "bytes": 174707
+    },
+    {
+      "kind": "sound",
+      "file": "universfield-thunder-strike-124463.mp3",
+      "page": "https://pixabay.com/sound-effects/nature-thunder-strike-124463/",
+      "license": "Pixabay License",
+      "download": null,
+      "sha256": "50c22a0d11a3d3dab8b4502f22f3412626ad9e7b7d68e59a39fc285c3e823c31",
+      "bytes": 354429
+    }
+  ]
+}

@@ -1,0 +1,111 @@
+[
+    {
+        "filename": "music/Symmetry.mp3",
+        "name": "Symmetry",
+        "composer": "Kevin MacLeod",
+        "url": "http://incompetech.com",
+        "license": "Licensed under Creative Commons: By Attribution 4.0 License",
+        "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+        "tags": ["idle", "menu"]
+    },
+    {
+        "filename": "music/Crypto.mp3",
+        "name": "Crypto",
+        "composer": "Kevin MacLeod",
+        "url": "http://incompetech.com",
+        "license": "Licensed under Creative Commons: By Attribution 4.0 License",
+        "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+        "tags": ["idle"]
+    },
+    {
+        "filename": "music/Ossuary 7 - Resolve.mp3",
+        "name": "Ossuary 7 - Resolve",
+        "composer": "Kevin MacLeod",
+        "url": "http://incompetech.com",
+        "license": "Licensed under Creative Commons: By Attribution 4.0 License",
+        "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+        "tags": ["idle"]
+    },
+    {
+        "filename": "music/Satiate Strings.mp3",
+        "name": "Satiate - only strings",
+        "composer": "Kevin MacLeod",
+        "url": "http://incompetech.com",
+        "license": "Licensed under Creative Commons: By Attribution 4.0 License",
+        "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+        "tags": ["idle"]
+    },
+    {
+        "filename": "music/Final Battle of the Dark Wizards.mp3",
+        "name": "Final Battle of the Dark Wizards",
+        "composer": "Kevin MacLeod",
+        "url": "http://incompetech.com",
+        "license": "Licensed under Creative Commons: By Attribution 4.0 License",
+        "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+        "tags": ["menu"]
+    },
+    {
+        "filename": "music/Black Vortex.mp3",
+        "name": "Black Vortex",
+        "composer": "Kevin MacLeod",
+        "url": "http://incompetech.com",
+        "license": "Licensed under Creative Commons: By Attribution 4.0 License",
+        "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+        "tags": ["idle", "menu"]
+    },
+    {
+        "filename": "music/Volatile Reaction.mp3",
+        "name": "Volatile Reaction",
+        "composer": "Kevin MacLeod",
+        "url": "http://incompetech.com",
+        "license": "Licensed under Creative Commons: By Attribution 4.0 License",
+        "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+        "tags": ["combat"]
+    },
+    {
+        "filename": "music/Hiding Your Reality.mp3",
+        "name": "Hiding Your Reality",
+        "composer": "Kevin MacLeod",
+        "url": "http://incompetech.com",
+        "license": "Licensed under Creative Commons: By Attribution 4.0 License",
+        "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+        "tags": ["idle", "menu"]
+    },
+    {
+        "filename": "music/In a Heartbeat.mp3",
+        "name": "In a Heartbeat",
+        "composer": "Kevin MacLeod",
+        "url": "http://incompetech.com",
+        "license": "Licensed under Creative Commons: By Attribution 4.0 License",
+        "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+        "tags": ["combat"]
+    },
+    {
+        "filename": "music/os_music-powerful-war-drums-royalty-free-music-559944.mp3",
+        "name": "Powerful War Drums",
+        "composer": "os_music",
+        "url": "https://pixabay.com/music/x-559944/",
+        "license": "Pixabay License",
+        "licenseUrl": "https://pixabay.com/service/license-summary/",
+        "tags": ["combat"]
+    },
+    {
+        "filename": "music/echoes_of_lumen-ominous-music-595730.mp3",
+        "name": "Ominous Music",
+        "composer": "echoes_of_lumen (AI generated)",
+        "url": "https://pixabay.com/music/x-595730/",
+        "license": "Pixabay License",
+        "licenseUrl": "https://pixabay.com/service/license-summary/",
+        "tags": ["idle", "menu"]
+    },
+    {
+        "filename": "music/sigmaeffect-dark-cinematic-tension-background-music-for-suspense-videos-468526.mp3",
+        "name": "Dark Cinematic Tension",
+        "composer": "sigmaeffect",
+        "url": "https://pixabay.com/music/x-468526/",
+        "license": "Pixabay License",
+        "licenseUrl": "https://pixabay.com/service/license-summary/",
+        "tags": ["idle", "menu"]
+    }
+
+]

@@ -9,7 +9,10 @@
     "dev": "node scripts/dev.mjs",
     "test": "vitest run --exclude \"**/perf*.test.ts\" && vitest run --no-file-parallelism packages/engine/test/perf",
     "test:perf": "vitest run packages/engine/test/perf.test.ts",
-    "typecheck": "npm run typecheck --workspaces"
+    "typecheck": "npm run typecheck --workspaces",
+    "assets:check": "node scripts/assets.mjs check",
+    "assets:fetch": "node scripts/assets.mjs fetch",
+    "assets:lock": "node scripts/assets.mjs lock"
   },
   "devDependencies": {
     "typescript": "7.0.2",

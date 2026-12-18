@@ -1,5 +1,8 @@
-music/
-sound/
+# Audio files are not redistributable (see assets.lock.json); only the manifests are tracked.
+music/*
+!music/music_manifest.json
+sound/*
+!sound/sound_manifest.json
 node_modules/
 dist/
 *.log
