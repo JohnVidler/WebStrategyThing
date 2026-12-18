@@ -1,3 +1,4 @@
+import { WEAPON_KIND_CODES } from '@wst/engine';
 import { describe, expect, it } from 'vitest';
 import indexHtml from '../index.html?raw';
 import { SoundBank, type SoundFileInfo } from '../src/soundbank';
@@ -25,7 +26,8 @@ function usedTags(): Set<string> {
   used.delete('none');
   used.delete('select.team'); // a CSS selector (select element with class team), not a sound tag
   used.delete('module'); // stands for module.on / module.off
-  for (const kind of ['gun', 'cannon', 'laser']) used.add(`combat.shot.${kind}`);
+  // The client plays combat.shot.<kind> for every weapon kind but the tesla coil (it has combat.tesla).
+  for (const kind of Object.keys(WEAPON_KIND_CODES)) if (kind !== 'tesla') used.add(`combat.shot.${kind}`);
   return used;
 }
 

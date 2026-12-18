@@ -14,6 +14,7 @@ Changes to the codebase, grouped by day (newest first). Recent days are in detai
   - `soundmanifest.test.ts` ignores `select.team` (a CSS selector, not a sound tag). `ambient.rain` was added to the local, gitignored `sound/sound_manifest.json`; anyone else with the sound folder needs the same entry.
   - `campaignMedia.test.ts` carries on when Windows refuses the symlink (`EPERM`); the symlink-escape case is only covered where symlinks are allowed.
   - Timeouts raised to 30 s on `scenario.test.ts` (four bases close together), `storyline.test.ts` (plays the same twice) and `ai.test.ts` (scouts, then attacks); they pass alone and only timed out under full-suite load. No perf budget was changed.
+  - `soundmanifest.test.ts` now expects a `combat.shot.<kind>` entry for every weapon kind except tesla (taken from `WEAPON_KIND_CODES`, not a hard-coded list). Blank entries for `combat.shot.flame`, `rail`, `ion` and `lob` were added to the local manifest. An audit also found 14 manifest tags nothing in the source plays (e.g. `match.countdown`, `unit.move_loop.*`, `building.turret_turn`); left in place as planned sounds.
 
 ## 2026-11-17 (Campaigns live in production builds; level editor and dev strips stay dev-only; not seen in a browser)
 
