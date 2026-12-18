@@ -1,10 +1,14 @@
 import { readFile, stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { basename, extname, resolve } from 'node:path';
-import { readManifest } from './manifest';
+import { assetDirs, readManifest } from './manifest';
 
-/** Where the sound effect files and sound_manifest.json live. */
-export const SOUND_DIR = resolve(process.env.SOUND_DIR ?? resolve(import.meta.dirname, '../../../sound'));
+/**
+ * Where the sound effect files and sound_manifest.json live: `assets/core/sound` (committed, redistributable;
+ * also holds the tag entries) then `assets/licensed/sound` (not committed, see assets.lock.json). Each folder
+ * has its own manifest and the sounds of all of them are served. `SOUND_DIR` names a single folder instead.
+ */
+export const SOUND_DIRS = process.env.SOUND_DIR ? [resolve(process.env.SOUND_DIR)] : assetDirs('sound');
 const MANIFEST = 'sound_manifest.json';
 const TAG = /^[a-z0-9_]+(\.[a-z0-9_]+)*$/;
 
@@ -85,7 +89,23 @@ const tagList = (v: unknown): string[] => (Array.isArray(v) ? v.filter((t): t is
  * tag entries (with `tag`). Sound entries whose file is missing are dropped; a missing
  * manifest or folder means no sounds at all.
  */
-export async function loadSounds(dir = SOUND_DIR): Promise<SoundBank> {
+export async function loadSounds(dirs: string | string[] = SOUND_DIRS): Promise<SoundBank> {
+  const merged: SoundBank = { sounds: [], tags: [] };
+  const seen = new Set<string>();
+  for (const dir of Array.isArray(dirs) ? dirs : [dirs]) {
+    const bank = await loadSoundsFrom(dir);
+    merged.sounds.push(...bank.sounds.filter((s) => !merged.sounds.some((m) => m.file === s.file)));
+    // The first folder to define a tag wins, so the licensed folder cannot override the core tag settings.
+    for (const t of bank.tags) {
+      if (seen.has(t.tag)) continue;
+      seen.add(t.tag);
+      merged.tags.push(t);
+    }
+  }
+  return merged;
+}
+
+async function loadSoundsFrom(dir: string): Promise<SoundBank> {
   const bank: SoundBank = { sounds: [], tags: [] };
   const raw = await readManifest(dir, MANIFEST);
   for (const item of raw as Record<string, unknown>[]) {
@@ -127,16 +147,22 @@ export async function loadSounds(dir = SOUND_DIR): Promise<SoundBank> {
 }
 
 /** Serves one manifest sound. Effects are short, so the whole file is sent and cached. */
-export async function sendSound(req: IncomingMessage, res: ServerResponse, file: string, dir = SOUND_DIR): Promise<void> {
-  // Only files named in the manifest are served: no path can escape the folder.
-  const sound = (await loadSounds(dir)).sounds.find((s) => s.file === file);
-  if (!sound) {
+export async function sendSound(req: IncomingMessage, res: ServerResponse, file: string, dirs: string | string[] = SOUND_DIRS): Promise<void> {
+  // Only files named in a manifest are served: no path can escape the folder.
+  let dir = '';
+  for (const d of Array.isArray(dirs) ? dirs : [dirs]) {
+    if ((await loadSoundsFrom(d)).sounds.some((s) => s.file === file)) {
+      dir = d;
+      break;
+    }
+  }
+  if (!dir) {
     res.writeHead(404).end();
     return;
   }
-  const body = await readFile(resolve(dir, sound.file));
+  const body = await readFile(resolve(dir, file));
   res.writeHead(200, {
-    'content-type': TYPES[extname(sound.file).toLowerCase()],
+    'content-type': TYPES[extname(file).toLowerCase()],
     'content-length': body.length,
     'cache-control': 'public, max-age=86400',
   });

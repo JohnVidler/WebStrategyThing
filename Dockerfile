@@ -47,7 +47,9 @@ COPY packages/server/package.json ./packages/server/package.json
 COPY packages/server/src ./packages/server/src
 # Campaign definitions (see campaigns/README.md) ship with the image, unlike the music and sound libraries.
 COPY campaigns ./campaigns
-# Sound effects and music are not part of the image: docker-compose mounts them read-only at /app/sound and /app/music.
+# Redistributable (CC0) sound and music ship in the image. Licensed audio does not: docker-compose mounts
+# assets/licensed read-only at /app/assets/licensed (see assets.lock.json and `npm run assets:check`).
+COPY assets/core ./assets/core
 
 USER node
 EXPOSE 8080

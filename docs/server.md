@@ -14,11 +14,11 @@ The server is authoritative: it runs every match loop and every unit script. See
 
 ## Background music
 
-The server lists tracks at `GET /api/v1/music` and streams them (with Range support) from `GET /api/v1/music/<file>`. Tracks and `music_manifest.json` live in `./music` in the project root, or `MUSIC_DIR`. See [deployment.md](deployment.md) for the manifest format and the Docker mount.
+The server lists tracks at `GET /api/v1/music` and streams them (with Range support) from `GET /api/v1/music/<file>`. Tracks and `music_manifest.json` live in `assets/core/music` and `assets/licensed/music` (both are read), or `MUSIC_DIR` for a single folder. See [deployment.md](deployment.md) for the manifest format and the Docker mount.
 
 ## Sound effects
 
-The server lists the sound manifest at `GET /api/v1/sound` (`{ sounds, tags }`, with files that are missing and malformed entries dropped) and serves each file from `GET /api/v1/sound/<file>`. Like music, the audio files are not in the repository or the Docker image (see `assets.lock.json` and `npm run assets:fetch` in [deployment.md](deployment.md)); only `sound_manifest.json` is tracked. It and the files live in `./sound`, or `SOUND_DIR`. Only files named in the manifest are served. See [SOUND_EVENTS.md](../SOUND_EVENTS.md) for the tags and the manifest format.
+The server lists the sound manifest at `GET /api/v1/sound` (`{ sounds, tags }`, with files that are missing and malformed entries dropped) and serves each file from `GET /api/v1/sound/<file>`. Redistributable (CC0) sounds are in the repository and the image (`assets/core/sound`); licensed ones are not (`assets/licensed/sound`: only its manifest is tracked; see `assets.lock.json` and `npm run assets:fetch` in [deployment.md](deployment.md)). Both folders are read and merged, or `SOUND_DIR` names a single folder. Only files named in the manifest are served. See [SOUND_EVENTS.md](../SOUND_EVENTS.md) for the tags and the manifest format.
 
 Campaigns (single-player levels, see `campaigns/README.md`) are part of the repository and are copied into the server image, unlike music and sound. The server lists them at `GET /api/v1/campaigns`; `CAMPAIGNS_DIR` overrides the folder (default `./campaigns`). Level files are level documents (`docs/level-format.md`), read through the engine's `parseLevel` by `server/src/campaign.ts` (a file in the older map format is skipped with a `[campaign]` warning); a campaign room builds its world from the document (`server/src/levelMatch.ts`: the player is owner 1 and starts as the file says, each `bot` faction gets an AI, victory is "eliminate"), so the room's fields, scenery and units are exactly what the file lists. Used as a multiplayer map, a level supplies only its terrain and weather.
 

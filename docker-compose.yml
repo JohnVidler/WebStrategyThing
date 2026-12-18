@@ -8,16 +8,14 @@ services:
     environment:
       FOG: ${FOG:-on}
       PORT: "8080"
-      MUSIC_DIR: /app/music
-      SOUND_DIR: /app/sound
       # Per client address, 0 = no limit. Behind a proxy that hides the real address, raise or disable these.
       WST_MAX_SOCKETS_PER_ADDRESS: ${WST_MAX_SOCKETS_PER_ADDRESS:-30}
       WST_MAX_ROOMS_PER_ADDRESS: ${WST_MAX_ROOMS_PER_ADDRESS:-5}
     volumes:
-      # Background music is distributed separately: a folder with music_manifest.json and the audio files.
-      - ${MUSIC_PATH:-./music}:/app/music:ro
-      # Sound effects likewise: a folder with sound_manifest.json and the audio files.
-      - ${SOUND_PATH:-./sound}:/app/sound:ro
+      # Licensed audio is not in the image (its licences forbid redistribution): a folder with sound/ and music/
+      # subfolders, each holding its manifest and audio files. Fill it with `npm run assets:fetch` / by hand.
+      # The CC0 sounds are built into the image (assets/core).
+      - ${LICENSED_ASSETS_PATH:-./assets/licensed}:/app/assets/licensed:ro
     expose:
       - "8080"
     restart: unless-stopped

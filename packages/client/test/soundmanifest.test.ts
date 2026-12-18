@@ -3,10 +3,9 @@ import { describe, expect, it } from 'vitest';
 import indexHtml from '../index.html?raw';
 import { SoundBank, type SoundFileInfo } from '../src/soundbank';
 
-// The sound folder is distributed separately from the repo, so the manifest may be absent (e.g. in CI).
-const manifestFiles = import.meta.glob('../../../sound/sound_manifest.json', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
-const manifestText = Object.values(manifestFiles)[0];
-const manifest = (manifestText ? JSON.parse(manifestText) : []) as Record<string, unknown>[];
+// The core manifest holds the tag entries; the licensed one (assets/licensed/sound) holds the rest of the sounds.
+const manifestFiles = import.meta.glob('../../../assets/*/sound/sound_manifest.json', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+const manifest = Object.values(manifestFiles).flatMap((text) => JSON.parse(text) as Record<string, unknown>[]);
 // A tag is listed by its own entry or by a sound that carries it.
 const listed = new Set([
   ...manifest.filter((e) => typeof e.tag === 'string').map((e) => e.tag as string),
@@ -31,7 +30,7 @@ function usedTags(): Set<string> {
   return used;
 }
 
-describe.skipIf(!manifestText)('shipped sound manifest', () => {
+describe.skipIf(!manifest.length)('shipped sound manifest', () => {
   it('lists every event as a tag entry, once', () => {
     const tags = manifest.filter((e) => typeof e.tag === 'string').map((e) => e.tag);
     expect(tags.length).toBeGreaterThan(100);

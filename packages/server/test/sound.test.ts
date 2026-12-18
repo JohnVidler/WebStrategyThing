@@ -59,6 +59,30 @@ describe('sound', () => {
     expect(await loadSounds(await mkdtemp(join(tmpdir(), 'wst-empty-')))).toEqual({ sounds: [], tags: [] });
   });
 
+  it('merges the core and licensed folders: core tag entries win, files are served from whichever folder has them', async () => {
+    const core = await folder();
+    const licensed = await mkdtemp(join(tmpdir(), 'wst-sound-lic-'));
+    await writeFile(join(licensed, 'b.mp3'), Buffer.from('abc'));
+    await writeFile(
+      join(licensed, 'sound_manifest.json'),
+      JSON.stringify([
+        { filename: 'sound/b.mp3', name: 'B', tags: ['ui.error'] },
+        { filename: 'sound/gone.mp3', name: 'Not downloaded', tags: ['ui.error'] },
+        { tag: 'ui.hover', use: ['ui.click'], cooldownMs: 999 },
+      ]),
+    );
+    const bank = await loadSounds([core, licensed]);
+    expect(bank.sounds.map((s) => s.file).sort()).toEqual(['a.mp3', 'b.mp3']);
+    expect(bank.tags.filter((t) => t.tag === 'ui.hover')).toEqual([expect.objectContaining({ use: [], cooldownMs: 0 })]);
+    const b = fakeResponse();
+    await sendSound({ method: 'GET', headers: {} } as IncomingMessage, b.res, 'b.mp3', [core, licensed]);
+    expect(b.out.status).toBe(200);
+    expect(b.out.headers['content-length']).toBe(3);
+    const gone = fakeResponse();
+    await sendSound({ method: 'GET', headers: {} } as IncomingMessage, gone.res, 'gone.mp3', [core, licensed]);
+    expect(gone.out.status).toBe(404);
+  });
+
   it('serves only files named in the manifest', async () => {
     const dir = await folder();
     const bad = fakeResponse();

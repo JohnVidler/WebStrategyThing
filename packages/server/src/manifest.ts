@@ -3,6 +3,15 @@ import { resolve } from 'node:path';
 
 const warned = new Set<string>();
 
+/**
+ * The folders holding one kind of audio, in priority order: `assets/core/<kind>` (committed, redistributable)
+ * then `assets/licensed/<kind>` (not committed; see assets.lock.json). `ASSETS_DIR` moves the whole `assets` root.
+ */
+export function assetDirs(kind: 'sound' | 'music'): string[] {
+  const root = resolve(process.env.ASSETS_DIR ?? resolve(import.meta.dirname, '../../../assets'));
+  return [resolve(root, 'core', kind), resolve(root, 'licensed', kind)];
+}
+
 /** Warns once per distinct problem: manifests are re-read on every request. */
 function warnOnce(message: string): void {
   if (warned.has(message)) return;

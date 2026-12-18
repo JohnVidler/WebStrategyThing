@@ -9,6 +9,7 @@ const root = resolve(import.meta.dirname, '../../..');
 const json = (p: string) => JSON.parse(readFileSync(resolve(root, p), 'utf8'));
 
 interface LockEntry {
+  tier: 'core' | 'licensed';
   kind: 'sound' | 'music';
   file: string;
   page: string;
@@ -17,18 +18,17 @@ interface LockEntry {
   sha256: string | null;
 }
 const lock: LockEntry[] = json('assets.lock.json').files;
-const manifests = {
-  sound: json('sound/sound_manifest.json') as Record<string, unknown>[],
-  music: json('music/music_manifest.json') as Record<string, unknown>[],
-};
+const manifest = (tier: string, kind: string) => json(`assets/${tier}/${kind}/${kind}_manifest.json`) as Record<string, unknown>[];
 
 describe('assets.lock.json', () => {
   it('lists every audio file the manifests name (run npm run assets:lock after editing a manifest)', () => {
-    const locked = new Set(lock.map((e) => `${e.kind}/${e.file}`));
-    for (const kind of ['sound', 'music'] as const) {
-      for (const item of manifests[kind]) {
-        if (typeof item.filename !== 'string') continue;
-        expect(locked.has(`${kind}/${basename(item.filename.replaceAll('\\', '/'))}`), String(item.filename)).toBe(true);
+    const locked = new Set(lock.map((e) => `${e.tier}/${e.kind}/${e.file}`));
+    for (const tier of ['core', 'licensed']) {
+      for (const kind of ['sound', 'music']) {
+        for (const item of manifest(tier, kind)) {
+          if (typeof item.filename !== 'string') continue;
+          expect(locked.has(`${tier}/${kind}/${basename(item.filename.replaceAll('\\', '/'))}`), String(item.filename)).toBe(true);
+        }
       }
     }
   });
@@ -42,17 +42,25 @@ describe('assets.lock.json', () => {
     }
   });
 
-  it('commits only CC0 audio: any audio file tracked by git must be listed with a CC0 licence', () => {
+  it('keeps redistributable audio in core and nothing else there', () => {
+    for (const e of lock) {
+      const cc0 = /CC0/.test(e.license);
+      expect(e.tier, `${e.file} (${e.license})`).toBe(cc0 ? 'core' : 'licensed');
+    }
+  });
+
+  it('commits only core audio: any audio file tracked by git must be under assets/core and listed as CC0', () => {
     let tracked: string[] = [];
     try {
-      tracked = execFileSync('git', ['ls-files', 'sound', 'music'], { cwd: root, encoding: 'utf8' })
+      tracked = execFileSync('git', ['ls-files', 'assets'], { cwd: root, encoding: 'utf8' })
         .split('\n')
         .filter((f) => /\.(mp3|ogg|oga|wav|flac|m4a|opus)$/i.test(f));
     } catch {
       return; // not a git checkout
     }
     for (const f of tracked) {
-      const e = lock.find((x) => x.kind === f.split('/')[0] && x.file === basename(f));
+      const e = lock.find((x) => f === `assets/${x.tier}/${x.kind}/${x.file}`);
+      expect(e?.tier, f).toBe('core');
       expect(e?.license, f).toMatch(/CC0/);
     }
   });

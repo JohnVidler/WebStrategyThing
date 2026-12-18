@@ -1,13 +1,14 @@
 #!/usr/bin/env node
-// Sound and music files are not in the repository (their licences forbid redistributing the files).
-// assets.lock.json lists every file the manifests name, with its source page, licence, size and SHA-256.
+// assets/core holds redistributable (CC0) files, committed with the repository. assets/licensed holds files whose
+// licence forbids redistribution: only its manifests are committed. assets.lock.json lists every file the manifests
+// name, with its tier, source page, licence, size and SHA-256.
 //
 //   node scripts/assets.mjs check        list what is missing or does not match the lock (exit 1 if any missing)
 //   node scripts/assets.mjs fetch        download missing files that have a `download` URL, verify the hash
 //   node scripts/assets.mjs lock         rebuild the lock from the manifests and the files present
 //                                        (keeps existing `download` URLs; only hashes files you have)
 //
-// Folders: ./sound and ./music, or SOUND_DIR / MUSIC_DIR (the same variables the server reads).
+// Folders: ./assets/<core|licensed>/<sound|music>, or ASSETS_DIR for the root (the server reads the same variable).
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
 import { basename, dirname, resolve } from 'node:path';
@@ -15,11 +16,10 @@ import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const LOCK = resolve(root, 'assets.lock.json');
-const KINDS = {
-  sound: { dir: resolve(process.env.SOUND_DIR ?? resolve(root, 'sound')), manifest: 'sound_manifest.json' },
-  music: { dir: resolve(process.env.MUSIC_DIR ?? resolve(root, 'music')), manifest: 'music_manifest.json' },
-};
-/** Pixabay's licence forbids distributing the files on their own; CC BY needs only the credit already in the manifests. */
+const ASSETS = resolve(process.env.ASSETS_DIR ?? resolve(root, 'assets'));
+const KINDS = { sound: 'sound_manifest.json', music: 'music_manifest.json' };
+const TIERS = ['core', 'licensed'];
+const dirOf = (tier, kind) => resolve(ASSETS, tier, kind);
 const MAX_BYTES = 200 * 1024 * 1024;
 
 const readJson = (p, fallback) => {
@@ -30,8 +30,8 @@ const readJson = (p, fallback) => {
   }
 };
 const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
-const keyOf = (e) => `${e.kind}/${e.file}`;
-const pathOf = (e) => resolve(KINDS[e.kind].dir, e.file);
+const keyOf = (e) => `${e.tier}/${e.kind}/${e.file}`;
+const pathOf = (e) => resolve(dirOf(e.tier, e.kind), e.file);
 
 function loadLock() {
   const lock = readJson(LOCK, { files: [] });
@@ -41,15 +41,18 @@ function loadLock() {
 /** Audio entries named by the manifests, as lock-shaped records (no hash). */
 function manifestEntries() {
   const out = [];
-  for (const [kind, { dir, manifest }] of Object.entries(KINDS)) {
-    for (const item of readJson(resolve(dir, manifest), [])) {
-      if (typeof item?.filename !== 'string') continue;
-      out.push({
-        kind,
-        file: basename(item.filename.replaceAll('\\', '/')),
-        page: item.url ?? '',
-        license: item.license ?? item.License ?? '',
-      });
+  for (const tier of TIERS) {
+    for (const [kind, manifest] of Object.entries(KINDS)) {
+      for (const item of readJson(resolve(dirOf(tier, kind), manifest), [])) {
+        if (typeof item?.filename !== 'string') continue;
+        out.push({
+          tier,
+          kind,
+          file: basename(item.filename.replaceAll('\\', '/')),
+          page: item.url ?? '',
+          license: item.license ?? item.License ?? '',
+        });
+      }
     }
   }
   return out;
@@ -86,7 +89,7 @@ async function fetchMissing() {
   for (const e of loadLock()) {
     if (status(e) !== 'missing') continue;
     if (!e.download) {
-      console.log(`manual   ${keyOf(e)}  download by hand from ${e.page || '(no page recorded)'} into ${KINDS[e.kind].dir}`);
+      console.log(`manual   ${keyOf(e)}  download by hand from ${e.page || '(no page recorded)'} into ${dirOf(e.tier, e.kind)}`);
       continue;
     }
     try {
@@ -95,7 +98,7 @@ async function fetchMissing() {
       const buf = Buffer.from(await res.arrayBuffer());
       if (buf.length > MAX_BYTES) throw new Error('file is larger than expected');
       if (e.sha256 && sha256(buf) !== e.sha256) throw new Error('hash does not match the lock (upstream file changed?)');
-      mkdirSync(KINDS[e.kind].dir, { recursive: true });
+      mkdirSync(dirOf(e.tier, e.kind), { recursive: true });
       writeFileSync(pathOf(e), buf);
       console.log(`fetched  ${keyOf(e)}`);
     } catch (err) {

@@ -2,10 +2,14 @@ import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { basename, extname, resolve } from 'node:path';
-import { readManifest } from './manifest';
+import { assetDirs, readManifest } from './manifest';
 
-/** Where the (separately distributed) music files and music_manifest.json live. */
-export const MUSIC_DIR = resolve(process.env.MUSIC_DIR ?? resolve(import.meta.dirname, '../../../music'));
+/**
+ * Where the music files and music_manifest.json live: `assets/core/music` (committed, redistributable) then
+ * `assets/licensed/music` (not committed, see assets.lock.json); each has its own manifest and all are served.
+ * `MUSIC_DIR` names a single folder instead.
+ */
+export const MUSIC_DIRS = process.env.MUSIC_DIR ? [resolve(process.env.MUSIC_DIR)] : assetDirs('music');
 const MANIFEST = 'music_manifest.json';
 const TAGS = ['idle', 'combat', 'menu'] as const;
 
@@ -33,7 +37,15 @@ export interface MusicTrack {
 const text = (v: unknown) => (typeof v === 'string' ? v : '');
 
 /** Manifest entries whose file exists and has a playable type. Missing manifest or folder: no music. */
-export async function loadTracks(dir = MUSIC_DIR): Promise<MusicTrack[]> {
+export async function loadTracks(dirs: string | string[] = MUSIC_DIRS): Promise<MusicTrack[]> {
+  const tracks: MusicTrack[] = [];
+  for (const dir of Array.isArray(dirs) ? dirs : [dirs]) {
+    for (const t of await loadTracksFrom(dir)) if (!tracks.some((m) => m.file === t.file)) tracks.push(t);
+  }
+  return tracks;
+}
+
+async function loadTracksFrom(dir: string): Promise<MusicTrack[]> {
   const raw = await readManifest(dir, MANIFEST);
   const tracks: MusicTrack[] = [];
   for (const item of raw as Record<string, unknown>[]) {
@@ -60,17 +72,23 @@ export async function loadTracks(dir = MUSIC_DIR): Promise<MusicTrack[]> {
 }
 
 /** Serves one manifest track (with Range support, so the browser can seek). */
-export async function sendTrack(req: IncomingMessage, res: ServerResponse, file: string, dir = MUSIC_DIR): Promise<void> {
-  // Only files named in the manifest are served: no path can escape the folder.
-  const track = (await loadTracks(dir)).find((t) => t.file === file);
-  if (!track) {
+export async function sendTrack(req: IncomingMessage, res: ServerResponse, file: string, dirs: string | string[] = MUSIC_DIRS): Promise<void> {
+  // Only files named in a manifest are served: no path can escape the folder.
+  let dir = '';
+  for (const d of Array.isArray(dirs) ? dirs : [dirs]) {
+    if ((await loadTracksFrom(d)).some((t) => t.file === file)) {
+      dir = d;
+      break;
+    }
+  }
+  if (!dir) {
     res.writeHead(404).end();
     return;
   }
-  const path = resolve(dir, track.file);
+  const path = resolve(dir, file);
   const { size } = await stat(path);
   const headers = {
-    'content-type': TYPES[extname(track.file).toLowerCase()],
+    'content-type': TYPES[extname(file).toLowerCase()],
     'accept-ranges': 'bytes',
     'cache-control': 'public, max-age=86400',
   };

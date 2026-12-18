@@ -1,10 +1,8 @@
 # Audio files are not redistributable (see assets.lock.json); only the manifests are tracked.
-music/*
-!music/music_manifest.json
-sound/*
-!sound/sound_manifest.json
-# The one CC0 sound (Freesound 166192, ShawnyBoy; a Pixabay re-encode of it, waveform-matched): redistributable.
-!sound/freesound_community-machine-gun-106285.mp3
+# assets/core holds redistributable (CC0) files and is committed whole. assets/licensed holds files whose licence
+# forbids redistribution: only its manifests are tracked, the audio is fetched or added by hand (npm run assets:check).
+assets/licensed/*/*
+!assets/licensed/*/*_manifest.json
 node_modules/
 dist/
 *.log
