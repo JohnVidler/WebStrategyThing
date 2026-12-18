@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -38,6 +39,21 @@ describe('assets.lock.json', () => {
       expect(e.license, e.file).not.toBe('');
       // Pixabay downloads are credited to Pixabay, not to the Freesound page they once pointed at.
       if (/pixabay/i.test(e.license)) expect(e.page, e.file).toMatch(/pixabay\.com/);
+    }
+  });
+
+  it('commits only CC0 audio: any audio file tracked by git must be listed with a CC0 licence', () => {
+    let tracked: string[] = [];
+    try {
+      tracked = execFileSync('git', ['ls-files', 'sound', 'music'], { cwd: root, encoding: 'utf8' })
+        .split('\n')
+        .filter((f) => /\.(mp3|ogg|oga|wav|flac|m4a|opus)$/i.test(f));
+    } catch {
+      return; // not a git checkout
+    }
+    for (const f of tracked) {
+      const e = lock.find((x) => x.kind === f.split('/')[0] && x.file === basename(f));
+      expect(e?.license, f).toMatch(/CC0/);
     }
   });
 

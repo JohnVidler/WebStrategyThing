@@ -3,6 +3,8 @@ music/*
 !music/music_manifest.json
 sound/*
 !sound/sound_manifest.json
+# The one CC0 sound (Freesound 166192, ShawnyBoy; a Pixabay re-encode of it, waveform-matched): redistributable.
+!sound/freesound_community-machine-gun-106285.mp3
 node_modules/
 dist/
 *.log

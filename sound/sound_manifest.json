@@ -115,9 +115,9 @@
   {
     "filename": "sound/freesound_community-machine-gun-106285.mp3",
     "name": "Machine Gun",
-    "author": "ShawnyBoy (via Pixabay freesound_community)",
-    "license": "Pixabay License",
-    "url": "https://pixabay.com/sound-effects/film-special-effects-machine-gun-106285/",
+    "author": "ShawnyBoy",
+    "license": "CC0 1.0 Universal (CC0 1.0) Public Domain Dedication",
+    "url": "https://freesound.org/people/ShawnyBoy/sounds/166192/",
     "tags": ["combat.shot.gun"],
     "volume": { "min": 0.5, "max": 0.8 },
     "pitchVariance": 0.4
