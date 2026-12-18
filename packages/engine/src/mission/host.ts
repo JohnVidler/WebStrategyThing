@@ -15,7 +15,7 @@ import { TaskType } from '../game/tasks';
  * ids are only ever read through this host's table, so they cannot be confused with the unit events.
  */
 
-export const MissionEvent = { Every: 3, Timer: 4, Start: 20, Entered: 21, Left: 22, Destroyed: 23, Built: 24, Held: 25, ObjectiveDone: 26, Produced: 27, Damaged: 28 } as const;
+export const MissionEvent = { Every: 3, Timer: 4, Start: 20, Entered: 21, Left: 22, Destroyed: 23, Built: 24, Held: 25, Produced: 26, Damaged: 27, ObjectiveDone: 28, PlayerChoice: 29, Landed: 30, Seen: 31 } as const;
 
 const int = (name: string, def: number, min: number, max: number, doc: string): ConfigField => ({ name, type: 'int', default: def, min, max, doc });
 const ints = (name: string, def: readonly number[], doc: string): ConfigField => ({ name, type: 'ints', default: def, doc });
@@ -46,33 +46,48 @@ export const MISSION_EVENTS: readonly EventDef[] = [
   },
   {
     id: MissionEvent.Built, name: 'Built', params: ['faction'], multi: true,
-    config: [which('class', 'Only this class (C_...)'), which('faction', 'Only this faction (F_...)')],
-    doc: 'A construction site was finished into a building. Buildings placed ready-made do not count.',
+    config: [which('class', 'Only this class (C_...)'), which('faction', 'Only this faction (F_...)'), int('starter', 1, 0, 1, '1: the buildings of a drop pod\'s starting base count too; 0: only buildings the player (or a script) placed'), which('region', 'Only a building standing in this region (R_...); -1: anywhere')],
+    doc: 'A construction site was finished into a building. Buildings placed ready-made do not count. With `starter: 0` the starting base a drop pod\'s Builder raises does not count either. With a `region` only a building whose centre tile is inside it counts.',
   },
   {
     id: MissionEvent.Held, name: 'Held', params: [], multi: true,
     config: [
       which('faction', 'The faction (F_...) to watch'),
-      int('what', 0, 0, 1, 'MATTER (0): matter in its silos. UNITS (1): how many of its units and buildings (of `class`, if given) it has'),
+      int('what', 0, 0, 2, 'MATTER (0): matter in its silos. UNITS (1): how many of its units and buildings (of `class`, if given) it has. HARVESTED (2): matter its harvesters have taken from fields since the match began (spending it does not lower the total)'),
       int('atLeast', 1, 0, CONST_MAX, 'Fires when the amount reaches this'),
       which('class', 'UNITS only: count just this class (C_...)'),
     ],
-    doc: 'The faction\'s matter or unit count rose to the threshold. Raised when it passes the threshold, and again only after it has dropped below and passed it again. Checked every second.',
+    doc: 'The faction\'s matter, unit count or harvested total rose to the threshold. Raised when it passes the threshold, and again only after it has dropped below and passed it again. Checked every second.',
   },
   {
-    id: MissionEvent.ObjectiveDone, name: 'ObjectiveDone', params: ['objective', 'state'], multi: true,
-    config: [which('objective', 'Only this objective (O_...); -1: any'), int('state', -1, -1, 3, 'Only this end state: DONE (2) or FAILED (3); -1: either')],
-    doc: 'An objective became DONE or FAILED, by the script or by the dev tools. `objective` is its constant (O_...), `state` DONE or FAILED. Raised on the next step after the change, so a trigger that sets objectives cannot loop within one step.',
-  },
-  {
-    id: MissionEvent.Produced, name: 'Produced', params: ['unit', 'faction'], multi: true,
+    id: MissionEvent.Produced, name: 'Produced', params: ['faction', 'class'], multi: true,
     config: [which('class', 'Only this class (C_...)'), which('faction', 'Only this faction (F_...)')],
-    doc: 'A factory finished a unit, or a construction site was finished into a building. `unit` is a number to give it orders at once (it is -1 only when the script already holds 256 runtime objects), `faction` its faction. Units spawned by `spawn`, `drop` or the dev tools do not count.',
+    doc: 'A factory finished a unit. `faction` is its faction, `class` its class constant (or -2 if the level does not name it). Units placed or spawned by the script do not count. At most 16 a tick are seen.',
   },
   {
     id: MissionEvent.Damaged, name: 'Damaged', params: ['unit', 'faction', 'amount'], multi: true,
-    config: [which('unit', 'Only this named object (U_...)'), which('class', 'Only this class (C_...)'), which('faction', 'Only this faction (F_...)')],
-    doc: 'A unit or building took a hit. `unit` is its name constant or -1, `faction` its faction, `amount` the hit points of the hit. At most 4 events are raised per step and only the first 256 hits of a tick are looked at; the rest are counted in the mission log. Hits to immune factions do not count.',
+    config: [which('unit', 'Only this named object (U_...)'), which('class', 'Only this class (C_...)'), which('faction', 'Only this faction (F_...)'), int('minAmount', 1, 1, CONST_MAX, 'Ignore hits weaker than this')],
+    doc: 'A unit or building took a hit. `unit` is its name constant or -1, `faction` its faction, `amount` the damage. Hits that do nothing (immune factions) do not count. Only the first 64 hits of a tick are seen and at most 16 raise the event, so a big battle does not flood the script.',
+  },
+  {
+    id: MissionEvent.ObjectiveDone, name: 'ObjectiveDone', params: ['objective'], multi: true,
+    config: [which('objective', 'Only this objective (O_...); -1: any')],
+    doc: 'An objective became DONE (by the script or any other way). Raised on the step after.',
+  },
+  {
+    id: MissionEvent.PlayerChoice, name: 'PlayerChoice', params: ['choice'], multi: true,
+    config: [int('choice', -1, -1, 99, 'Only this choice number (1 to 99); -1: any')],
+    doc: 'The player made a choice, a number from 1 to 99 sent by the game\'s interface (the buttons of an `ask` prompt are 1, 2, ...). At most 4 are taken a step.',
+  },
+  {
+    id: MissionEvent.Landed, name: 'Landed', params: ['faction'], multi: true,
+    config: [which('faction', 'Only this faction (F_...); -1: any')],
+    doc: 'A faction\'s drop pod has landed and its headquarters stands (a drop start or a `drop` call). Raised once for each drop, on the first step after the landing. A level with no drop never raises it.',
+  },
+  {
+    id: MissionEvent.Seen, name: 'Seen', params: ['id'], multi: true,
+    config: [int('poi', -1, -1, 100_000, 'Only this point of interest (the id `poi` returned); -1: any')],
+    doc: 'The player\'s side saw a point of interest (a spot marked with `poi` or `poiRegion`), which then goes from the map. Raised once for each point, with its id as the parameter. Checked every half second; a level with no fog never raises it.',
   },
 ];
 
@@ -91,6 +106,7 @@ export const MISSION_CONSTANT_DOCS: readonly (readonly [string, number, string])
   ['ANY', -1, 'Any faction, class or region (count, event settings)'],
   ['MATTER', 0, 'Held: watch matter in silos'],
   ['UNITS', 1, 'Held: watch the number of units and buildings'],
+  ['HARVESTED', 2, 'Held: watch the matter harvested from fields since the match began'],
   ['MOVE', TaskType.Move, 'Order: go to the marker'],
   ['ATTACK', TaskType.Attack, 'Order: attack-move to the marker'],
   ['HARVEST', TaskType.Harvest, 'Order: harvest the nearest field to the marker'],
@@ -105,21 +121,34 @@ export const MISSION_CONSTANT_DOCS: readonly (readonly [string, number, string])
   ['DUST', Sky.Dust, 'Weather: dust'],
   ['MIST', Sky.Mist, 'Weather: mist'],
   ['NATURAL', -1, 'Weather: the natural cycle'],
-  ['PAUSING', 0, 'cutscene: the world is held while the scene plays (the default)'],
-  ['RUNNING', 1, 'cutscene: the world keeps running while the scene plays'],
+  ['PAUSED', 0, 'Cutscene: the world stands still (the default)'],
+  ['RUNNING', 1, 'Cutscene: the world keeps running'],
+  ['DEFAULT', -1, 'next: the campaign\'s own order (clears an earlier choice)'],
+  ['END', -2, 'next: finish the campaign after this level'],
+  ['BOTTOM', 0, 'comms: a box over the bottom of the screen; the game keeps running'],
+  ['MODAL', 1, 'comms: a centred box that dims the screen until the player closes it'],
+  ['FX_EXPLOSION', 0, 'Effect: a fireball'],
+  ['FX_SPARKS', 1, 'Effect: a burst of sparks'],
+  ['FX_SMOKE', 2, 'Effect: a cloud of dust and smoke'],
+  ['SND_PING', 0, 'Sound: a short ping'],
+  ['SND_ALARM', 1, 'Sound: an alarm'],
+  ['SND_BEACON', 2, 'Sound: a beacon'],
+  ['SND_RUMBLE', 3, 'Sound: a distant rumble'],
 ];
 
 export const MISSION_CONSTANTS: ReadonlyMap<string, number> = new Map(MISSION_CONSTANT_DOCS.map(([n, v]) => [n, v]));
 
 /** What the calls do. The director implements it; every method is bounded and returns a whole number. */
 export interface MissionCalls {
-  spawn(cls: number, faction: number, marker: number, count: number): number;
-  find(faction: number, cls: number, region: number): number;
-  newList(): number;
-  listAdd(list: number, other: number): number;
-  listCount(list: number): number;
-  listAt(list: number, index: number): number;
-  listFree(list: number): number;
+  spawn(cls: number, faction: number, marker: number, count: number, group: number): number;
+  orderGroup(group: number, type: number, marker: number): number;
+  holdGroup(group: number, on: number): number;
+  removeGroup(group: number): number;
+  groupSize(group: number): number;
+  groupIn(group: number, region: number): number;
+  objectiveState(obj: number): number;
+  timeLeft(): number;
+  aiNoAttack(faction: number, ticks: number): number;
   remove(obj: number): number;
   give(faction: number, matter: number): number;
   field(marker: number, amount: number): number;
@@ -139,43 +168,63 @@ export interface MissionCalls {
   objective(obj: number, state: number): number;
   win(): number;
   lose(): number;
+  next(level: number): number;
   enable(trigger: number): number;
   disable(trigger: number): number;
   after(ticks: number, id: number): number;
   wait(ticks: number): number;
-  cutscene(mode: number): number;
-  endCutscene(): number;
-  say(text: number): number;
-  camera(marker: number, ticks: number, zoom: number): number;
-  follow(object: number, ticks: number, zoom: number): number;
-  fade(level: number, ticks: number): number;
-  ping(marker: number): number;
-  highlight(region: number, ticks: number): number;
-  arrow(object: number, ticks: number): number;
   lookup(name: number): number;
   strEq(a: number, b: number): number;
   strLen(s: number): number;
   substr(s: number, start: number, length: number): number;
   indexOf(s: number, needle: number): number;
+  say(str: number, ticks: number): number;
+  camera(marker: number, zoom: number, ticks: number): number;
+  follow(obj: number, zoom: number, ticks: number): number;
+  fade(to: number, ticks: number): number;
+  cutscene(mode: number): number;
+  endCutscene(): number;
+  hint(str: number, ticks: number): number;
+  comms(str: number, mode: number, ticks: number, wait: boolean): number;
+  choice(prompt: number, options: readonly number[]): number;
+  poi(marker: number): number;
+  poiRegion(region: number): number;
+  movePoi(id: number, marker: number): number;
+  clearPoi(id: number): number;
+  poiShown(id: number): number;
+  highlight(region: number): number;
+  arrow(obj: number): number;
+  clearOverlay(id: number): number;
+  effect(kind: number, marker: number, size: number): number;
+  sound(which: number): number;
+  music(str: number): number;
   drop(faction: number, marker: number): number;
+  terrain(marker: number, radius: number, elevation: number): number;
   explode(marker: number, radius: number, damage: number): number;
+  startFires(marker: number, count: number): number;
   stun(obj: number, ticks: number): number;
   breakModule(obj: number, index: number): number;
   repair(obj: number): number;
+  setModule(obj: number, index: number, on: number): number;
+  patrol(obj: number, a: number, b: number): number;
+  aiAttack(faction: number, marker: number): number;
+  aiPace(faction: number, percent: number): number;
   aiOn(faction: number): number;
   aiOff(faction: number): number;
 }
 
 /** Cycle costs: every call is bounded work, and a scan costs more than a flag. */
 export const MISSION_API: HostApi<MissionCalls> = [
-  { name: 'spawn', argc: 4, kind: 'action', cost: 30, group: 'World', args: ['class', 'faction', 'marker', 'count'], doc: 'Makes up to `count` (at most 16) of a class for a faction near a marker, finished and charged. Returns a list of the new units (-1 if none could be made), to give orders at once: `const squad = spawn(C_GRUNT, F_FOES, MK_GATE, 4); order(squad, ATTACK, MK_BASE);`. Calls that take an object also take a list and act on every member still alive.', fn: (c, a) => c.spawn(a[0], a[1], a[2], a[3]) },
-  { name: 'find', argc: 3, kind: 'action', cost: 30, group: 'Lists', args: ['faction', 'class', 'region'], doc: 'A list of the finished units and buildings of a faction and class inside a region (ANY for any of the three), at most 64. The list is a snapshot: units made later are not added.', fn: (c, a) => c.find(a[0], a[1], a[2]) },
-  { name: 'newList', argc: 0, kind: 'action', cost: 3, group: 'Lists', args: [], doc: 'A new empty list, to collect units into with `listAdd`. Returns -1 if the script holds too many lists (64; free the ones you are done with).', fn: (c) => c.newList() },
-  { name: 'listAdd', argc: 2, kind: 'action', cost: 10, group: 'Lists', args: ['list', 'other'], doc: 'Adds the live members of another list, or one unit, to a list (at most 64, no duplicates). Returns how many were added.', fn: (c, a) => c.listAdd(a[0], a[1]) },
-  { name: 'listCount', argc: 1, kind: 'query', cost: 5, group: 'Lists', args: ['list'], doc: 'How many members of the list are still alive.', fn: (c, a) => c.listCount(a[0]) },
-  { name: 'listAt', argc: 2, kind: 'query', cost: 5, group: 'Lists', args: ['list', 'index'], doc: 'The unit at a position (0 is the first) among the members still alive, to use wherever a unit goes; -1 if there is none. To visit every member: `let i = 0; while (i < listCount(squad)) { arrow(listAt(squad, i), 50); i = i + 1; }`. At most 256 units can be given a number this way in a match.', fn: (c, a) => c.listAt(a[0], a[1]) },
-  { name: 'listFree', argc: 1, kind: 'action', cost: 2, group: 'Lists', args: ['list'], doc: 'Lets go of a list so its place can be used again (the units are not touched). Lists whose members have all died are also reclaimed when the pool is full. Returns 1 if it was a live list.', fn: (c, a) => c.listFree(a[0]) },
-  { name: 'remove', argc: 1, kind: 'action', cost: 5, group: 'World', args: ['object'], doc: 'Removes a named object, or every member of a list, from the world without a death. Returns how many were there.', fn: (c, a) => c.remove(a[0]) },
+  { name: 'spawn', argc: 5, minArgc: 4, kind: 'action', cost: 30, group: 'World', args: ['class', 'faction', 'marker', 'count', 'group'], doc: 'Makes up to `count` (at most 16) of a class for a faction near a marker, finished and charged. Returns how many appeared. With a `group` number (1 to 8) the new units are also kept in that group (at most 32 live units in a group; a call that would overfill it makes fewer), so they can be handled together with `orderGroup`, `holdGroup`, `removeGroup`, `groupSize` and `groupIn`.', fn: (c, a) => c.spawn(a[0], a[1], a[2], a[3], a[4] ?? 0) },
+  { name: 'orderGroup', argc: 3, kind: 'action', cost: 40, group: 'Units', args: ['group', 'type', 'marker'], doc: 'Gives every live unit of a spawn group (1 to 8) an order, as `order` does one named unit. Returns how many accepted it.', fn: (c, a) => c.orderGroup(a[0], a[1], a[2]) },
+  { name: 'holdGroup', argc: 2, kind: 'action', cost: 20, group: 'Units', args: ['group', 'on'], doc: 'Like `hold`, for every live unit of a spawn group. Returns how many it reached.', fn: (c, a) => c.holdGroup(a[0], a[1]) },
+  { name: 'removeGroup', argc: 1, kind: 'action', cost: 30, group: 'World', args: ['group'], doc: 'Removes every unit of a spawn group from the world without a death, and empties the group. Returns how many went.', fn: (c, a) => c.removeGroup(a[0]) },
+  { name: 'groupSize', argc: 1, kind: 'query', cost: 10, group: 'Queries', args: ['group'], doc: 'How many units of a spawn group (1 to 8) are still in the world.', fn: (c, a) => c.groupSize(a[0]) },
+  { name: 'groupIn', argc: 2, kind: 'query', cost: 15, group: 'Queries', args: ['group', 'region'], doc: 'How many live units of a spawn group stand inside the region.', fn: (c, a) => c.groupIn(a[0], a[1]) },
+  { name: 'objectiveState', argc: 1, kind: 'query', cost: 2, group: 'Queries', args: ['objective'], doc: 'The state of an objective as a number: HIDDEN, SHOWN, DONE or FAILED (compare with those constants). -1 if there is no such objective.', fn: (c, a) => c.objectiveState(a[0]) },
+  { name: 'timeLeft', argc: 0, kind: 'query', cost: 1, group: 'Queries', args: [], doc: 'Game ticks (10 a second) left on the level\'s `survive` rule (a time limit or a hold-out victory), or -1 when it has none. The player sees the same clock in the objectives panel.', fn: (c) => c.timeLeft() },
+  { name: 'aiNoAttack', argc: 2, kind: 'action', cost: 4, group: 'AI', args: ['faction', 'ticks'], doc: 'The computer faction launches no attack wave for this many game ticks (0 to 36000) from now, while it carries on building and gathering. It never brings an attack closer. Returns 1 if the faction has an AI.', fn: (c, a) => c.aiNoAttack(a[0], a[1]) },
+  { name: 'remove', argc: 1, kind: 'action', cost: 5, group: 'World', args: ['object'], doc: 'Removes a named object from the world without a death. Returns 1 if it was there.', fn: (c, a) => c.remove(a[0]) },
   { name: 'give', argc: 2, kind: 'action', cost: 5, group: 'World', args: ['faction', 'matter'], doc: 'Puts matter into the faction\'s silos, as far as they have room. Returns how much fitted.', fn: (c, a) => c.give(a[0], a[1]) },
   { name: 'field', argc: 2, kind: 'action', cost: 5, group: 'World', args: ['marker', 'amount'], doc: 'A new resource field at a marker (amount 1 to 65535).', fn: (c, a) => c.field(a[0], a[1]) },
   { name: 'weather', argc: 2, kind: 'action', cost: 5, group: 'World', args: ['sky', 'intensity'], doc: 'Forces the weather: DRY, RAIN, STORM, HEAT, DUST, MIST (or NATURAL), at an intensity of 0 to 100 (-1: full).', fn: (c, a) => c.weather(a[0], a[1]) },
@@ -187,38 +236,60 @@ export const MISSION_API: HostApi<MissionCalls> = [
   { name: 'immune', argc: 2, kind: 'action', cost: 3, group: 'World', args: ['faction', 'on'], doc: 'ON: nothing the faction (or ALL factions) owns loses hit points or modules to hits, until switched OFF. Never switched on or off by anything else.', fn: (c, a) => c.immune(a[0], a[1]) },
   { name: 'immuneNow', argc: 1, kind: 'query', cost: 1, group: 'World', args: ['faction'], doc: '1 if the faction (or, for ALL, every faction) is immune now.', fn: (c, a) => c.immuneNow(a[0]) },
   { name: 'count', argc: 3, kind: 'query', cost: 20, group: 'Queries', args: ['faction', 'class', 'region'], doc: 'Finished units and buildings of a faction and class inside a region; ANY for any of the three.', fn: (c, a) => c.count(a[0], a[1], a[2]) },
-  { name: 'alive', argc: 1, kind: 'query', cost: 2, group: 'Queries', args: ['object'], doc: '1 if the named object is still in the world; for a list, how many members are.', fn: (c, a) => c.alive(a[0]) },
-  { name: 'inRegion', argc: 2, kind: 'query', cost: 3, group: 'Queries', args: ['object', 'region'], doc: '1 if the named object stands inside the region; for a list, how many members do.', fn: (c, a) => c.inRegion(a[0], a[1]) },
+  { name: 'alive', argc: 1, kind: 'query', cost: 2, group: 'Queries', args: ['object'], doc: '1 if the named object is still in the world.', fn: (c, a) => c.alive(a[0]) },
+  { name: 'inRegion', argc: 2, kind: 'query', cost: 3, group: 'Queries', args: ['object', 'region'], doc: '1 if the named object stands inside the region.', fn: (c, a) => c.inRegion(a[0], a[1]) },
   { name: 'pool', argc: 1, kind: 'query', cost: 15, group: 'Queries', args: ['faction'], doc: 'Matter in the faction\'s silos.', fn: (c, a) => c.pool(a[0]) },
   { name: 'time', argc: 0, kind: 'query', cost: 1, group: 'Queries', args: [], doc: 'Game ticks since the match began (10 a second).', fn: (c) => c.time() },
   { name: 'objective', argc: 2, kind: 'action', cost: 3, group: 'Mission', args: ['objective', 'state'], doc: 'Sets an objective to HIDDEN, SHOWN, DONE or FAILED.', fn: (c, a) => c.objective(a[0], a[1]) },
   { name: 'win', argc: 0, kind: 'action', cost: 2, group: 'Mission', args: [], doc: 'The player wins the level now.', fn: (c) => c.win() },
   { name: 'lose', argc: 0, kind: 'action', cost: 2, group: 'Mission', args: [], doc: 'The player loses the level now.', fn: (c) => c.lose() },
+  { name: 'next', argc: 1, kind: 'action', cost: 3, group: 'Mission', args: ['level'], doc: 'Chooses the level the campaign goes to after this one is won: a level of the campaign (L_...), END to finish the campaign, or DEFAULT for the campaign\'s own order. Call it any time before `win()`; the last call wins. This level itself and unknown levels are refused (logged, returns 0). In a level played outside a campaign it is only logged.', fn: (c, a) => c.next(a[0]) },
   { name: 'enable', argc: 1, kind: 'action', cost: 2, group: 'Mission', args: ['trigger'], doc: 'Arms a trigger (also one that fired as a `once`).', fn: (c, a) => c.enable(a[0]) },
   { name: 'disable', argc: 1, kind: 'action', cost: 2, group: 'Mission', args: ['trigger'], doc: 'Disarms a trigger: its event no longer starts it (a run already under way finishes).', fn: (c, a) => c.disable(a[0]) },
   { name: 'after', argc: 2, kind: 'action', cost: 3, group: 'Mission', args: ['ticks', 'id'], doc: 'Raises Timer with this id after the given ticks (at most 16 pending). Returns 0 when full.', fn: (c, a) => c.after(a[0], a[1]) },
   { name: 'wait', argc: 1, kind: 'action', cost: 2, blocking: true, group: 'Mission', args: ['ticks'], doc: 'Pauses this trigger for the given ticks of the mission clock, then carries on with the next statement. Other triggers keep running.', fn: (c, a) => c.wait(a[0]) },
-  { name: 'cutscene', argc: 1, minArgc: 0, kind: 'action', cost: 3, group: 'Scene', args: ['mode'], doc: 'Starts a scene: the screen is letterboxed and input is locked, and a Skip is offered. By default the world is held (PAUSING) until `endCutscene()`; `cutscene(RUNNING)` lets it run. Blocking calls (`wait`, `say`, `camera`, `follow`, `fade`) count the scene clock, which runs one tick per server tick whether or not the world does. A scene ends at `endCutscene()`, or when the trigger that started it finishes.', fn: (c, a) => c.cutscene(a[0]) },
-  { name: 'endCutscene', argc: 0, kind: 'action', cost: 3, group: 'Scene', args: [], doc: 'Ends the scene (paused or running): the world carries on, the bars go, the player has the camera back.', fn: (c) => c.endCutscene() },
-  { name: 'say', argc: 1, kind: 'action', cost: 5, blocking: true, group: 'Scene', args: ['string'], doc: 'Shows a dialogue line (an S_ constant: a string of the level with its speaker) and waits until it has been on screen long enough to read, a time fixed by how long the line is. The player may click to read it faster, which changes nothing here.', fn: (c, a) => c.say(a[0]) },
-  { name: 'camera', argc: 3, minArgc: 1, kind: 'action', cost: 5, blocking: true, group: 'Scene', args: ['marker', 'ticks', 'zoom'], doc: 'Moves the view to a marker over `ticks` (0: cut) and waits for the move. `zoom` is how many tiles the shorter side of the screen shows (8 to 200; 0 keeps the zoom). The player cannot pan while a scene holds the camera; it goes back to where it was when the scene ends.', fn: (c, a) => c.camera(a[0], a[1], a[2]) },
-  { name: 'follow', argc: 3, minArgc: 1, kind: 'action', cost: 5, blocking: true, group: 'Scene', args: ['object', 'ticks', 'zoom'], doc: 'Like `camera`, but the view locks on to a named unit and stays with it until the next camera cue or the end of the scene; the call waits `ticks` for the first move.', fn: (c, a) => c.follow(a[0], a[1], a[2]) },
-  { name: 'fade', argc: 2, minArgc: 1, kind: 'action', cost: 5, blocking: true, group: 'Scene', args: ['level', 'ticks'], doc: 'Fades the screen to `level` percent black (100 black, 0 clear) over `ticks` (0: at once) and waits for it. Ending the scene clears it.', fn: (c, a) => c.fade(a[0], a[1]) },
-  { name: 'ping', argc: 1, kind: 'action', cost: 5, group: 'Scene', args: ['marker'], doc: 'A pulsing ring on the map at a marker for a few seconds. Does not wait.', fn: (c, a) => c.ping(a[0]) },
-  { name: 'highlight', argc: 2, minArgc: 1, kind: 'action', cost: 5, group: 'Scene', args: ['region', 'ticks'], doc: 'Outlines a region on the map for `ticks` (default 8 seconds, at most a minute). Does not wait.', fn: (c, a) => c.highlight(a[0], a[1]) },
-  { name: 'arrow', argc: 2, minArgc: 1, kind: 'action', cost: 5, group: 'Scene', args: ['object', 'ticks'], doc: 'An arrow over a named unit (or over each member of a list) for `ticks` (default 8 seconds, at most a minute). Does not wait.', fn: (c, a) => c.arrow(a[0], a[1]) },
+  { name: 'say', argc: 2, minArgc: 1, kind: 'action', cost: 5, blocking: true, group: 'Scenes', args: ['string', 'ticks'], doc: 'Shows a line of dialogue (a string, S_...: its speaker and text) and waits while it is up. `ticks` is how long, in server ticks (10 a second); left out or 0, the length follows the text. A player may shorten what is shown, never what the script waits.', fn: (c, a) => c.say(a[0], a[1]) },
+  { name: 'camera', argc: 3, minArgc: 1, kind: 'action', cost: 5, blocking: true, group: 'Scenes', args: ['marker', 'zoom', 'ticks'], doc: 'Inside a cutscene: moves the camera to a marker over `ticks` (0: a cut) and waits that long. `zoom` is a percent (100 or 0: normal). The camera stays there until the scene ends.', fn: (c, a) => c.camera(a[0], a[1], a[2]) },
+  { name: 'follow', argc: 3, minArgc: 1, kind: 'action', cost: 5, blocking: true, group: 'Scenes', args: ['object', 'zoom', 'ticks'], doc: 'Inside a cutscene: like `camera`, onto a named unit. The camera eases onto it over `ticks` (0: a cut), waits that long, and keeps the unit in the middle of the screen until the scene ends or another `camera` or `follow` comes. If the unit dies the camera stays where it fell and the wait ends early.', fn: (c, a) => c.follow(a[0], a[1], a[2]) },
+  { name: 'fade', argc: 2, minArgc: 1, kind: 'action', cost: 3, blocking: true, group: 'Scenes', args: ['to', 'ticks'], doc: 'Inside a cutscene: fades the screen to black (ON) or back from black (OFF) over `ticks`, and waits that long.', fn: (c, a) => c.fade(a[0], a[1]) },
+  { name: 'hint', argc: 2, minArgc: 1, kind: 'action', cost: 5, group: 'Scenes', args: ['string', 'ticks'], doc: 'Shows a short banner in the objectives area (a string, S_...: its text; the speaker is not shown) and writes it to the mission log. It is not part of a scene and does not wait. `ticks` is how long it stays, in server ticks (10 a second); left out or 0, the length follows the text. At most 8 cues are made in a tick.', fn: (c, a) => c.hint(a[0], a[1]) },
+  { name: 'comms', argc: 3, minArgc: 2, kind: 'action', cost: 5, group: 'Scenes', args: ['string', 'mode', 'ticks'], doc: 'Shows a message from an NPC (a string, S_...: its speaker and text; the portrait comes from the string or the level\'s speaker table, else a static-filled screen is shown). `mode` is BOTTOM (a box over the bottom of the screen; the game keeps running) or MODAL (a centred box that dims the screen until the player clicks, presses Esc or Enter, or `ticks` run out). It does not wait. Messages are shown one at a time in the order they were sent, at most 8 waiting; `ticks` is how long each stays at most, in server ticks (10 a second), left out or 0 the length follows the text. The text may use the briefing tags `[wait 2s]` and `[play sound]`. A modal message does not stop the world: wrap it in `cutscene(PAUSED)` for that. Returns 1 if it was queued.', fn: (c, a) => c.comms(a[0], a[1], a[2], false) },
+  { name: 'commsWait', argc: 3, minArgc: 2, kind: 'action', cost: 5, blocking: true, group: 'Scenes', args: ['string', 'mode', 'ticks'], doc: 'Like `comms`, but this trigger waits until the message has been on screen for its whole length (and any earlier queued messages have had their turn). A player may close it early; the script still waits the server\'s time.', fn: (c, a) => c.comms(a[0], a[1], a[2], true) },
+  { name: 'ask', argc: 3, kind: 'action', cost: 8, group: 'Scenes', args: ['prompt', 'optionA', 'optionB'], doc: 'Asks the player to choose between two buttons: a prompt and two options, all strings (S_...) shown as their text. It does not wait: the pick comes back as the PlayerChoice event, 1 for the first button and 2 for the second. Works inside a cutscene. A new prompt replaces one still on screen. Returns 1 if it was shown. `ask3` and `ask4` take three and four options.', fn: (c, a) => c.choice(a[0], [a[1], a[2]]) },
+  { name: 'ask3', argc: 4, kind: 'action', cost: 8, group: 'Scenes', args: ['prompt', 'optionA', 'optionB', 'optionC'], doc: 'Like `ask` with three buttons.', fn: (c, a) => c.choice(a[0], [a[1], a[2], a[3]]) },
+  { name: 'ask4', argc: 5, kind: 'action', cost: 8, group: 'Scenes', args: ['prompt', 'optionA', 'optionB', 'optionC', 'optionD'], doc: 'Like `ask` with four buttons.', fn: (c, a) => c.choice(a[0], [a[1], a[2], a[3], a[4]]) },
+  { name: 'cutscene', argc: 1, minArgc: 0, kind: 'action', cost: 3, group: 'Scenes', args: ['mode'], doc: 'Starts a cutscene: the screen gets bars, the interface hides and the player cannot give orders. `cutscene()` stops the world until `endCutscene()`; `cutscene(RUNNING)` lets it run (then use `hold` and `immune` for what must stand still or stay safe). A player may skip a scene: its waits end at once and its cues are not shown, but every other call still runs.', fn: (c, a) => c.cutscene(a[0]) },
+  { name: 'endCutscene', argc: 0, kind: 'action', cost: 3, group: 'Scenes', args: [], doc: 'Ends the cutscene: the camera, bars and interface come back. It does not switch immunity off.', fn: (c) => c.endCutscene() },
+  { name: 'poi', argc: 1, kind: 'action', cost: 4, group: 'Mission', args: ['marker'], doc: 'Marks a marker as a point of interest: a bouncing triangle that shows on the map even through the fog of war, and goes for good once the player\'s units or buildings can see the spot (with the fog switched off it stays until cleared). At most 16 at once. Returns its id (use it with `movePoi`, `clearPoi` and `poiShown`), or 0 when there are too many or the marker does not exist.', fn: (c, a) => c.poi(a[0]) },
+  { name: 'poiRegion', argc: 1, kind: 'action', cost: 4, group: 'Mission', args: ['region'], doc: 'Like `poi`, at the centre of a region.', fn: (c, a) => c.poiRegion(a[0]) },
+  { name: 'movePoi', argc: 2, kind: 'action', cost: 4, group: 'Mission', args: ['id', 'marker'], doc: 'Moves a point of interest that is still shown to another marker. Returns 1 if it did.', fn: (c, a) => c.movePoi(a[0], a[1]) },
+  { name: 'clearPoi', argc: 1, kind: 'action', cost: 4, group: 'Mission', args: ['id'], doc: 'Removes a point of interest by id, or every one for ANY. Returns how many were removed.', fn: (c, a) => c.clearPoi(a[0]) },
+  { name: 'poiShown', argc: 1, kind: 'query', cost: 1, group: 'Queries', args: ['id'], doc: '1 if the point of interest with this id is still on the map, 0 if it was seen, cleared or never made.', fn: (c, a) => c.poiShown(a[0]) },
+  { name: 'highlight', argc: 1, kind: 'action', cost: 4, group: 'Mission', args: ['region'], doc: 'Draws a soft pulsing outline round a region on the map (above the fog), until `clearOverlay`. At most 8 overlays at once. Returns its id, or 0 when there are too many or the region does not exist.', fn: (c, a) => c.highlight(a[0]) },
+  { name: 'arrow', argc: 1, kind: 'action', cost: 4, group: 'Mission', args: ['object'], doc: 'Puts a bobbing arrow over a named unit or building while the player can see it; it goes when the object is gone or `clearOverlay` is called. Shares the 8 overlays with `highlight`. Returns its id, or 0.', fn: (c, a) => c.arrow(a[0]) },
+  { name: 'clearOverlay', argc: 1, kind: 'action', cost: 4, group: 'Mission', args: ['id'], doc: 'Removes a highlight or an arrow by id, or every one for ANY. Returns how many were removed.', fn: (c, a) => c.clearOverlay(a[0]) },
+  { name: 'effect', argc: 3, minArgc: 2, kind: 'action', cost: 6, group: 'Scenes', args: ['effect', 'marker', 'size'], doc: 'A visual-only effect at a marker: FX_EXPLOSION, FX_SPARKS or FX_SMOKE, `size` tiles across (1 to 8, default 3). Nothing is hurt. Counts towards the 8 cues a tick and is not shown to a player who skips the scene.', fn: (c, a) => c.effect(a[0], a[1], a[2]) },
+  { name: 'sound', argc: 1, kind: 'action', cost: 4, group: 'Scenes', args: ['sound'], doc: 'Plays a sound for the player: SND_PING, SND_ALARM, SND_BEACON or SND_RUMBLE. Counts towards the 8 cues a tick.', fn: (c, a) => c.sound(a[0]) },
+  { name: 'music', argc: 1, kind: 'action', cost: 4, group: 'Scenes', args: ['string'], doc: 'Plays the music track named by a string (S_...: its text is the track id) in place of the usual choice; `musicClear()` gives the usual choice back. A track the game does not have is ignored.', fn: (c, a) => c.music(a[0]) },
+  { name: 'musicClear', argc: 0, kind: 'action', cost: 4, group: 'Scenes', args: [], doc: 'Gives the usual choice of music back after `music`.', fn: (c) => c.music(-1) },
+  { name: 'drop', argc: 2, kind: 'action', cost: 40, group: 'World', args: ['faction', 'marker'], doc: 'Drops a pod for a faction with its starting base round a marker (the marker is where the headquarters goes), as at the start of a match with a drop start. A faction can have one drop under way at a time. Returns 1 if it began.', fn: (c, a) => c.drop(a[0], a[1]) },
+  { name: 'terrain', argc: 3, kind: 'action', cost: 40, group: 'World', args: ['marker', 'radius', 'elevation'], doc: 'Reshapes the ground within `radius` (0 to 6) tiles of a marker, except under buildings: an elevation above 0 raises rock of that height (up to 8), 0 makes dry ground, below 0 makes liquid (-1 to -2 shallow water, -3 to -5 deep, -6 to -8 lava, -9 void). Returns how many tiles changed.', fn: (c, a) => c.terrain(a[0], a[1], a[2]) },
+  { name: 'explode', argc: 3, kind: 'action', cost: 40, group: 'World', args: ['marker', 'radius', 'damage'], doc: 'A blast at a marker: every unit and building within `radius` (1 to 8) tiles takes `damage` (1 to 1000) hit points, up to 128 of them. Immune factions are not hurt. Returns how many were hit.', fn: (c, a) => c.explode(a[0], a[1], a[2]) },
+  { name: 'fire', argc: 2, minArgc: 1, kind: 'action', cost: 30, group: 'World', args: ['marker', 'count'], doc: 'Starts `count` (1 to 8; 1 if left out) fires on the ground round a marker. Returns how many started.', fn: (c, a) => c.startFires(a[0], a[1]) },
+  { name: 'stun', argc: 2, kind: 'action', cost: 5, group: 'Units', args: ['object', 'ticks'], doc: 'Stops a named unit\'s program for `ticks` (1 to 600) game ticks, as an ion bolt would. It never shortens a stun or a `hold`. Returns 1 if it did.', fn: (c, a) => c.stun(a[0], a[1]) },
+  { name: 'breakModule', argc: 2, kind: 'action', cost: 5, group: 'Units', args: ['object', 'index'], doc: 'Breaks the module at this position (counted from 0 in the class\'s part list) outright, until it is repaired. Returns 1 if it broke.', fn: (c, a) => c.breakModule(a[0], a[1]) },
+  { name: 'repair', argc: 1, kind: 'action', cost: 5, group: 'Units', args: ['object'], doc: 'Mends every broken or worn module of a named unit and brings its hit points back to the maximum. Returns 1 if it was there.', fn: (c, a) => c.repair(a[0]) },
+  { name: 'setModule', argc: 3, kind: 'action', cost: 5, group: 'Units', args: ['object', 'index', 'on'], doc: 'Switches the module at this position (from 0) of a named unit ON or OFF, if it can be switched (a broken module stays out). Returns 1 if it is now as asked.', fn: (c, a) => c.setModule(a[0], a[1], a[2]) },
+  { name: 'patrol', argc: 3, kind: 'action', cost: 8, group: 'Units', args: ['object', 'markerA', 'markerB'], doc: 'The named unit attack-moves back and forth between two markers whenever it is idle, until `patrol(object, ANY, ANY)` or another order. At most 8 patrols at once; checked every second. Returns 1 if it began (or, for ANY, ended).', fn: (c, a) => c.patrol(a[0], a[1], a[2]) },
+  { name: 'aiAttack', argc: 2, kind: 'action', cost: 8, group: 'AI', args: ['faction', 'marker'], doc: 'The computer faction sends every idle fighter to attack-move to the marker at its next think. Returns 1 if the faction has an AI.', fn: (c, a) => c.aiAttack(a[0], a[1]) },
+  { name: 'aiPace', argc: 2, kind: 'action', cost: 4, group: 'AI', args: ['faction', 'percent'], doc: 'Sets how patient the computer faction is, 25 to 400 (100: normal; higher waits longer between attacks and sends smaller waves). Returns 1 if the faction has an AI.', fn: (c, a) => c.aiPace(a[0], a[1]) },
+  { name: 'aiOn', argc: 1, kind: 'action', cost: 3, group: 'AI', args: ['faction'], doc: 'Lets the computer faction think again after `aiOff`. Returns 1 if the faction has an AI.', fn: (c, a) => c.aiOn(a[0]) },
+  { name: 'aiOff', argc: 1, kind: 'action', cost: 3, group: 'AI', args: ['faction'], doc: 'Freezes the computer faction\'s thinking: it builds and orders nothing, and its units carry on with what they were doing. Returns 1 if the faction has an AI.', fn: (c, a) => c.aiOff(a[0]) },
   { name: 'lookup', argc: 1, kind: 'query', cost: 8, group: 'Text', args: ['name'], text: [0], doc: 'The number of a thing of the level from its name as text, for when the name is only known while the script runs: `disable(lookup("T_" + n))`. The name is written as its constant is (`T_BOSS`, `R_NORTH_GATE`, `MK_GATE`, `U_CHIEF`, `F_FOES`, `C_GRUNT`, `S_INTRO`, `O_CLEAR`, or a built-in such as `RAIN`), in any case. The prefix picks the table, so a lookup costs the same however many things the level has. Returns NOT_FOUND (-2) if there is no such name.', fn: (c, a) => c.lookup(a[0]) },
   { name: 'strEq', argc: 2, kind: 'query', cost: 3, group: 'Text', args: ['a', 'b'], text: [0, 1], doc: '1 if the two texts are the same. Use this, not `==`, to compare text.', fn: (c, a) => c.strEq(a[0], a[1]) },
   { name: 'strLen', argc: 1, kind: 'query', cost: 2, group: 'Text', args: ['text'], text: [0], doc: 'How many characters a text has (at most 40; longer joined text is cut).', fn: (c, a) => c.strLen(a[0]) },
   { name: 'substr', argc: 3, minArgc: 2, kind: 'query', cost: 5, group: 'Text', args: ['text', 'start', 'length'], text: [0], doc: 'The part of a text that begins at `start` (0 is the first character) and runs `length` characters (to the end if left out). Out-of-range values are trimmed, so the result may be empty. `substr("T_WAVE_3", 7, 1)` is "3". The result is text, like joined text.', fn: (c, a) => c.substr(a[0], a[1], a[2]) },
   { name: 'indexOf', argc: 2, kind: 'query', cost: 5, group: 'Text', args: ['text', 'part'], text: [0, 1], doc: 'Where `part` first appears in `text` (0 is the first character), or -1 if it does not.', fn: (c, a) => c.indexOf(a[0], a[1]) },
-  { name: 'drop', argc: 2, kind: 'action', cost: 60, group: 'World', args: ['faction', 'marker'], doc: 'Flies the faction\'s base in on a cargo pod that comes down at a marker (the marker is the top-left tile of its HQ), as at the start of a drop-in match: the HQ, its Builder and its units, and the starting base as a queue of sites. Uses the faction\'s starter classes (made if it has none). Returns 1, or 0 if the faction has a drop still in progress or there is no such faction or marker.', fn: (c, a) => c.drop(a[0], a[1]) },
-  { name: 'explode', argc: 3, kind: 'action', cost: 40, group: 'World', args: ['marker', 'radius', 'damage'], doc: 'A blast at a marker: every unit and building within `radius` tiles (1 to 12) takes `damage` hit points (1 to 10000), whoever owns it, as a hit from nobody (enough destroys it). At most 64 things are hit. Returns how many were hit.', fn: (c, a) => c.explode(a[0], a[1], a[2]) },
-  { name: 'stun', argc: 2, kind: 'action', cost: 5, group: 'Units', args: ['object', 'ticks'], doc: 'Freezes the unit\'s processor for `ticks` (1 to 6000; never shortens a stun it already has): its program stops and it does nothing meanwhile. Returns how many were stunned.', fn: (c, a) => c.stun(a[0], a[1]) },
-  { name: 'breakModule', argc: 2, kind: 'action', cost: 5, group: 'Units', args: ['object', 'index'], doc: 'Breaks one part of the unit outright, as enough hits would: `index` is the part\'s place in its design (0 is the first). A broken part does nothing until `repair`. Returns how many were broken.', fn: (c, a) => c.breakModule(a[0], a[1]) },
-  { name: 'repair', argc: 1, kind: 'action', cost: 5, group: 'Units', args: ['object'], doc: 'Restores full hit points and mends every broken or worn part (not energy; see `setEnergy`). Returns how many it acted on.', fn: (c, a) => c.repair(a[0]) },
-  { name: 'aiOn', argc: 1, kind: 'action', cost: 3, group: 'World', args: ['faction'], doc: 'Lets the computer player of a `bot` faction play again after `aiOff`. Has no effect on factions that have none. Returns 1 if the faction exists.', fn: (c, a) => c.aiOn(a[0]) },
-  { name: 'aiOff', argc: 1, kind: 'action', cost: 3, group: 'World', args: ['faction'], doc: 'Stops the computer player of a `bot` faction from planning, building and attacking (what it already has keeps running its own programs) until `aiOn`. Returns 1 if the faction exists.', fn: (c, a) => c.aiOff(a[0]) },
 ];
 
 /** The mission script host without the level's own names (`levelNames` adds them as constants). */

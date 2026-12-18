@@ -652,11 +652,11 @@ export const PART_TUNING: Readonly<Record<string, PartTuning>> = {
   'motor.huge': { mass: 8, thrust: 450, use: 8 },
   // Legs: `climb` is the highest rock they walk onto (open ground is 0, a wall's rim 1, cliffs 3 and up).
   // Legs climb, but break easily: a broken pair leaves the unit stuck until a repair module mends them.
-  // The trade-off: legs push about two thirds as hard as the wheels of the same tier (motor.small 60, motor.large 160,
-  // motor.huge 450), so a walker is slower than a wheeled unit on open ground and pays for the ability to climb.
-  'legs.light': { mass: 2, thrust: 40, climb: 1, use: 2, integrity: 12 },
-  'legs.heavy': { mass: 5, thrust: 110, climb: 2, use: 4, integrity: 30 },
-  'legs.colossus': { mass: 14, thrust: 330, climb: 9, use: 10, integrity: 100 },
+  // The trade-off: legs push about half as hard as the wheels of the same tier (motor.small 60, motor.large 160,
+  // motor.huge 450), so a walker is clearly slower than a wheeled unit on open ground and pays for the ability to climb.
+  'legs.light': { mass: 2, thrust: 28, climb: 1, use: 2, integrity: 12 },
+  'legs.heavy': { mass: 5, thrust: 75, climb: 2, use: 4, integrity: 30 },
+  'legs.colossus': { mass: 14, thrust: 225, climb: 9, use: 10, integrity: 100 },
   // Liquids: an amphibious drive wades into deep water (slowed); a hover skirt skims over water and lava at full
   // speed (lava scorches it) but is heavy on energy and cannot climb.
   'motor.amphibious': { mass: 3, thrust: 130, use: 3, wade: AMPHIBIOUS_WADE },

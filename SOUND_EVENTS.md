@@ -196,6 +196,19 @@ Naming: `group.event`. Falling back to a parent tag is automatic (see below), so
 
 Background music stays with the existing `music.ts` track list and is not part of this manifest.
 
+## 6. Mission cues
+
+Played by a level's script with `sound(SND_...)` (`engine/src/mission/cues.ts`, `client/src/cueEffects.ts`). Not positional, not hooked to anything else. A tag with no sound in the manifest (it is shipped separately: add `{ "tag": "mission.ping", "use": [] }` entries, or give a reference such as `"use": ["ui.notify"]`) plays nothing.
+
+| Tag | Trigger | Source |
+|---|---|---|
+| `mission.ping` | `sound(SND_PING)`: a short ping (for example when something is marked) | msg `cue` |
+| `mission.alarm` | `sound(SND_ALARM)`: something is wrong | msg `cue` |
+| `mission.beacon` | `sound(SND_BEACON)`: a beacon or arrival | msg `cue` |
+| `mission.rumble` | `sound(SND_RUMBLE)`: a distant rumble (pair with an explosion effect) | msg `cue` |
+
+Music cues (`music(S_TRACK)`, text is a track id the server lists; `musicClear()` restores the level's or the usual choice) go through `MusicPlayer.prefer`, not this manifest.
+
 ## Implementation notes
 
 - **Low overhead:** all resolution happens once, when the manifest loads. Each tag is flattened into a plain array of ready sounds (own sounds + references + parent-tag fallback, de-duplicated) and stored in a `Map<string, Sound[]>` (or an object keyed by tag id). Triggering is one lookup, one `Math.random()` index and one play call, with no string splitting or manifest walking at event time. Tags with no sound at all resolve to an empty array, so an unused event costs a single failed lookup. Audio files are decoded once into `AudioBuffer`s (Web Audio) on first use or idle preload and reused, so repeated plays don't make new elements.

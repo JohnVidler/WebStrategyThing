@@ -12,7 +12,7 @@ import { VisitReason, type UnitContext } from './api';
 import { DEFAULT_DESIGNS, type DesignEntry } from './designs';
 import { SimEvent } from './events';
 import { FEATURES, FeatureKind } from './features';
-import { BlueprintError, BlueprintRegistry, isDroneDesign, locksDesign, Caps, CHASSIS_HIT, statsFor, type Blueprint, type BlueprintStats } from './blueprint';
+import { BlueprintError, BlueprintRegistry, isDroneDesign, Caps, CHASSIS_HIT, statsFor, type Blueprint, type BlueprintStats } from './blueprint';
 import {
   Builder,
   Repairer,
@@ -65,7 +65,7 @@ import { PARTS, SWITCHABLE, TILE } from './parts';
 import { findPath, searchWork } from './path';
 import { emptyNetwork, powerLinks, powerNetworks, powerTopology, wind, Weather, type PowerNetwork, type PowerNode } from './power';
 import { dropSystem, type DropPlan } from './drop';
-import { LOB_RADAR_TICKS, factoryCanBuild, FACTORY_TIER_NAMES, FLAME_VULNERABILITY, BASE_LINK_RANGE, BUILD_RANGE, BUILDING_BUILD_RANGE, BUILDING_TRANSFER_RANGE, DEMOLISH_REFUND, DOCK_RANGE, FLY_LOITER_RADIUS, HARVEST_RANGE, MAX_PRODUCTION_QUEUE, MAX_SITES_PER_PLAYER, MOONLIGHT, PLAN_WORK_PER_TICK, RADAR_COOLDOWN_TICKS, RADAR_ENERGY_PER_TILE, SITE_START_HP, STARTING_SHOTS, UNIT_TRANSFER_RANGE } from './rules';
+import { LOB_RADAR_TICKS, factoryCanBuild, FACTORY_TIER_NAMES, FLAME_VULNERABILITY, BASE_LINK_RANGE, BUILD_RANGE, BUILDING_BUILD_RANGE, BUILDING_TRANSFER_RANGE, DEMOLISH_REFUND, DOCK_RANGE, FLY_LOITER_RADIUS, HARVEST_RANGE, MAX_PRODUCTION_QUEUE, MAX_SITES_PER_PLAYER, MAX_UNITS_PER_PLAYER, MOONLIGHT, PLAN_WORK_PER_TICK, RADAR_COOLDOWN_TICKS, RADAR_ENERGY_PER_TILE, SITE_START_HP, STARTING_SHOTS, UNIT_TRANSFER_RANGE } from './rules';
 import { SpatialGrid } from './spatial';
 import { inSight, viewersOf, VisionGrid } from './vision';
 import {
@@ -109,8 +109,6 @@ export interface DesignLoadReport {
   updated: number;
   retired: number;
   readonly errors: string[];
-  /** Names of entries left out because this mission does not allow them (a forbidden part, a held-back starter, or a name its own class uses). Not errors. */
-  readonly unavailable: string[];
 }
 
 export class CommandError extends Error {
@@ -177,7 +175,7 @@ export function loadDesignsInto(
   maxActive: number,
   merge = false,
 ): DesignLoadReport {
-  const report: DesignLoadReport = { changed: [], programs: [], defined: 0, updated: 0, retired: 0, errors: [], unavailable: [] };
+  const report: DesignLoadReport = { changed: [], programs: [], defined: 0, updated: 0, retired: 0, errors: [] };
   const changed = new Set<Blueprint>();
   const used = new Set<Blueprint>();
   const active = () => host.blueprints.ownedBy(owner).filter((b) => !b.retired).length;
@@ -201,27 +199,22 @@ export function loadDesignsInto(
     }
   };
   const sameParts = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((p, i) => p === b[i]);
+  const levelNames = new Set(host.blueprints.ownedBy(owner).filter((b) => b.origin === 'level').map((b) => b.name));
 
   for (const entry of entries) {
-    const all = host.blueprints.ownedBy(owner);
-    // A level's own class is never matched, replaced or retired by a saved one of the same name.
-    if (all.some((b) => b.origin === 'level' && b.name === entry.name)) {
-      report.unavailable.push(entry.name);
-      continue;
-    }
-    const mine = all.filter((b) => b.name === entry.name && !used.has(b));
+    // A class the level gave the owner is never matched, replaced or retired by a saved set.
+    if (levelNames.has(entry.name)) continue;
+    const mine = host.blueprints.ownedBy(owner).filter((b) => b.name === entry.name && !used.has(b) && b.origin !== 'level');
     const match = mine.find((b) => !b.retired && sameParts(b.parts, entry.parts)) ?? mine.find((b) => sameParts(b.parts, entry.parts));
     const retired = entry.retired === true;
-    // Parts this mission does not allow: listed as unavailable, not as a load error.
-    if (match ? match.retired && !retired && host.blueprints.refuseRestore(match) : host.blueprints.forbiddenPart(owner, entry.parts)) {
-      report.unavailable.push(entry.name);
-      if (match) used.add(match);
-      continue;
-    }
     if (match) {
       used.add(match);
       const before = match.program?.source ?? '';
       if (match.retired !== retired) {
+        if (!retired && match.barred) {
+          report.errors.push(`${entry.name}: not available in this mission`);
+          continue;
+        }
         if (!retired && active() >= maxActive) {
           report.errors.push(`${entry.name}: class limit (${maxActive}) reached`);
           continue;
@@ -255,7 +248,7 @@ export function loadDesignsInto(
   }
   const named = new Set(entries.map((e) => e.name));
   for (const bp of host.blueprints.ownedBy(owner)) {
-    if (used.has(bp) || bp.retired || merge || bp.origin === 'level') continue; // merging leaves classes the set doesn't mention alone; a level's class is never retired by a saved set
+    if (used.has(bp) || bp.retired || merge || bp.origin === 'level') continue; // merging leaves classes the set doesn't mention alone
     if (!named.has(bp.name) && DEFAULT_DESIGNS.has(bp.name)) continue; // a default this set predates
     retire(bp);
   }
@@ -263,8 +256,8 @@ export function loadDesignsInto(
   return report;
 }
 
-/** Most hits `Simulation.hits` keeps in a tick. */
-export const HIT_LOG = 256;
+/** Hits a tick keeps for the mission's Damaged event (the rest are not seen by it). */
+export const DAMAGE_SEEN_MAX = 64;
 
 export class Simulation {
   readonly world = new World(GAME_COMPONENTS, 1024);
@@ -361,11 +354,15 @@ export class Simulation {
   /** Units and finished buildings lost this tick as (entity, owner, blueprint id) triples, and construction sites finished this tick as the same; cleared by `commit`. Read by the mission director. */
   readonly deaths: number[] = [];
   readonly finishedSites: number[] = [];
-  /** Units a factory finished this tick as (entity, owner, blueprint id) triples; cleared by `commit`. Read by the mission director. */
+  /** Sites queued as a drop pod's starting base, until they finish (the mission's Built event can leave them out). */
+  readonly starterSites = new Set<number>();
+  /** Matter each owner's harvesters have taken from fields since the match began, by owner id (the mission's Held event reads it). */
+  readonly harvested: number[] = [];
+  /** Units a factory finished this tick, as (entity, owner, blueprint) triples (the mission director reads it; cleared by `commit`). */
   readonly produced: number[] = [];
-  /** Hits taken this tick as (entity, owner, blueprint id, amount) quads, recorded only while `trackHits` is set (the mission director sets it when a trigger listens for Damaged), at most `HIT_LOG` entries; cleared by `commit`. */
-  readonly hits: number[] = [];
-  trackHits = false;
+  /** Hits landed this tick as (victim, attacker's owner, amount) triples, at most `DAMAGE_SEEN_MAX` of them, and only while `trackDamage` is on (a mission with a Damaged trigger switches it on). Cleared by `commit`. */
+  readonly damageSeen: number[] = [];
+  trackDamage = false;
   /** Building -> generation left over from last tick (in 1/100 of 1/GENERATION_SCALE energy). */
   readonly genCarry: number[] = [];
   /** Per building with steam turbines: how many vents its footprint covers (worked out when the networks are rebuilt). */
@@ -389,6 +386,8 @@ export class Simulation {
   /** Dev tools only: a fixed sunlight / wind level 0..100 for testing, or -1 for the natural cycle (see `sunNow`, `windNow`). */
   devSun = -1;
   devWind = -1;
+  /** Most units one player may own (buildings and drones do not count); a level may set it lower (`unitCap`). */
+  unitCap: number = MAX_UNITS_PER_PLAYER;
   /** The weather (`Sky` mix and its effects); the dev tools can force a kind and scale it (`weather.setDev`). Read it through `weatherNow()`. */
   readonly weather = new Weather();
   /** Dev tools only: the forced `Sky`, or -1 for the natural weather. */
@@ -397,7 +396,7 @@ export class Simulation {
   }
   /** Sunlight 0..100 now: the natural cycle, unless the dev tools fixed it. */
   sunNow(): number {
-    return this.devSun >= 0 ? this.devSun : this.weather.light(this.tick);
+    return this.devSun >= 0 ? this.devSun : this.weather.sunAt(this.tick);
   }
 
   /**
@@ -423,7 +422,8 @@ export class Simulation {
 
   /** Sunlight that solar panels get now: `sunNow` scaled and capped by the weather (a heatwave lifts it above 100; the dev tools' fixed level is used as is). */
   solarNow(): number {
-    return this.devSun >= 0 ? this.devSun : this.weatherNow().solar(this.weather.sunRaw(this.tick));
+    const sun = this.sunNow();
+    return this.devSun >= 0 ? sun : this.weatherNow().solar(sun);
   }
 
   /** Haze 0..100 now (mist, dust and the like), which shrinks every viewer's sight. */
@@ -630,11 +630,9 @@ export class Simulation {
   retireClass(owner: number, blueprintId: number, retired: boolean): Blueprint {
     const bp = this.blueprints.get(blueprintId);
     if (!bp || bp.owner !== owner) throw new CommandError('Not your class');
-    if (bp.origin === 'level' && retired && (locksDesign(bp) || bp.required)) throw new CommandError(`${bp.name} is part of this mission and cannot be retired`);
-    if (!retired && bp.retired) {
-      const why = this.blueprints.refuseRestore(bp);
-      if (why) throw new CommandError(why);
-    }
+    if (!retired && bp.barred) throw new CommandError(`${bp.name} is not available in this mission`);
+    if (retired && bp.required) throw new CommandError(`${bp.name} is needed in this mission`);
+    if (bp.lock === 'design' || bp.lock === 'both') throw new CommandError(`${bp.name} is locked in this mission`);
     bp.retired = retired;
     return bp;
   }
@@ -854,10 +852,10 @@ export class Simulation {
    */
   damage(t: number, amount: number, owner: number, aim = 0): void {
     if (this.immune[this.unit.f.owner[t]] === 1) return; // mission immunity: one array read
+    if (this.trackDamage && amount > 0 && this.damageSeen.length < DAMAGE_SEEN_MAX * 3) this.damageSeen.push(t, owner, amount);
     if (carriesFlame(this, t)) amount = Math.ceil(amount * FLAME_VULNERABILITY); // full of fuel
     this.health.f.hp[t] -= amount;
     this.lastHitBy[t] = owner;
-    if (this.trackHits && this.hits.length < HIT_LOG * 4) this.hits.push(t, this.unit.f.owner[t], this.unit.f.blueprint[t], amount);
     if (this.health.f.hp[t] > 0) this.hitModule(t, amount, aim);
     const victim = this.flows[t];
     if (victim && handles(victim.program, EventId.Damaged)) {
@@ -1524,6 +1522,7 @@ export class Simulation {
     if (!bp || bp.owner !== owner) throw new CommandError('Not your class');
     if (bp.stats.structure) throw new CommandError('Buildings cannot be produced by a factory');
     if (bp.retired) throw new CommandError(`${bp.name} is retired`);
+    if (bp.barred || bp.noProduce) throw new CommandError(`${bp.name} is not available in this mission`);
     if (isDroneDesign(bp.parts)) throw new CommandError(`${bp.name} is a drone design: a drone bay builds it, not a factory`);
     if (!factoryCanBuild(this.stats(building).factoryTiers, bp.stats.size)) {
       const tier = FACTORY_TIER_NAMES[bp.stats.size] ?? `tier ${bp.stats.size}`;
@@ -1595,6 +1594,7 @@ export class Simulation {
     if (!bp || bp.owner !== owner) throw new CommandError('Not your class');
     if (!bp.stats.structure) throw new CommandError(`${bp.name} is not a building`);
     if (bp.retired) throw new CommandError(`${bp.name} is retired`);
+    if (bp.barred || bp.noProduce) throw new CommandError(`${bp.name} is not available in this mission`);
     const sites = this.construction.dense.filter((e) => this.unit.f.owner[e] === owner).length;
     if (sites >= MAX_SITES_PER_PLAYER) throw new CommandError(`At most ${MAX_SITES_PER_PLAYER} construction sites at once`);
     if (this.requirePlacementVision && !this.canSeeTile(owner, tx + bp.stats.footprint / 2, ty + bp.stats.footprint / 2)) {
@@ -1884,7 +1884,7 @@ export class Simulation {
     this.deaths.length = 0;
     this.finishedSites.length = 0;
     this.produced.length = 0;
-    this.hits.length = 0;
+    this.damageSeen.length = 0;
     this.alerts.length = 0;
     this.notices.length = 0;
     this.radarPulses.length = 0;

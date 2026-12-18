@@ -1,8 +1,9 @@
-import type { BlueprintInfo, PartLimits } from '../game/blueprint';
+import type { BlueprintInfo } from '../game/blueprint';
 import { MAX_DESIGNS, type DesignEntry } from '../game/designs';
 import type { GameMode } from '../game/map';
 import type { Climate } from '../game/power';
 import type { CpuProfile } from '../flow/run';
+import type { Cue, SceneMode } from '../mission/cues';
 import { parseDevCommand, type DevCommand } from './dev';
 
 export const TICK_RATE = 10;
@@ -69,12 +70,30 @@ export type ClientMessage =
   | { t: 'place'; blueprint: number; x: number; y: number; builders: number[]; queue: boolean }
   /** Ask where an own unit's CPU goes (the info panel polls this about once a second while one unit is selected). */
   | { t: 'cpuProfile'; unit: number }
-  /** The Designer was opened or closed. A Single Player room (skirmish or campaign) holds the game while it is open; other rooms ignore it. */
+  /** The Designer is open (on) or closed (off): a single-player room pauses quietly while it is open. Other rooms ignore it. */
   | { t: 'designing'; on: boolean }
-  /** The player asked to skip the running cutscene (Esc). Ignored when none is running; the mission carries on as if it had been watched. */
+  /** Skip the cutscene that is playing (a mission only). Applied at a tick like any command; ignored when no scene is on. */
   | { t: 'skipScene' }
+  /** The player picked option `choice` (1 to 99) of a mission's prompt: raises the script's PlayerChoice event at the next tick. Ignored by a match with no such trigger. */
+  | { t: 'choice'; choice: number }
   /** Developer tools (Dev Options menu): refused unless the server runs with WST_DEV_TOOLS=1. */
   | { t: 'dev'; cmd: DevCommand };
+
+/** The level's `survive` clock for the objectives panel: whole seconds left, and whether running out loses the level (a time limit) or wins it (hold out). Sent again each second while it runs. */
+export interface MissionClock {
+  readonly seconds: number;
+  readonly limit: boolean;
+}
+
+/** A highlight or arrow the mission put on the map: a region (`w` and `h` above 0, tiles), or an arrow over the unit with entity index `unit` (or, with no unit, over the spot `x`, `y`). */
+export interface OverlayInfo {
+  id: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  unit: number;
+}
 
 export type ServerMessage =
   | {
@@ -87,12 +106,12 @@ export type ServerMessage =
       seed: number;
       /** The level's limits on weather, wind and sunlight (campaign missions); the client applies them to its own weather. */
       climate?: Climate;
-      /** The level's cap on the player's units (at or below the game's own); absent: the game's own limit. */
+      /** The level's faction colours by owner id (0xRRGGBB), when it has any (campaign missions); the client draws those owners in them. */
+      colours?: Record<number, number>;
+      /** The most units the player may own, when the level sets it below the game's own limit. */
       unitCap?: number;
-      /** A campaign level: the room plays a level document, so the client keeps the player's saved designs out of it (no autosave). */
-      campaign?: boolean;
-      /** The level's part limits for the player (absent: no limit): the Designer offers only these parts, and the server refuses any other. */
-      partLimits?: PartLimits;
+      /** The level's part limits for the player (campaign missions): the Designer offers only these. A kind left out has no limit. */
+      limits?: { chassis?: string[]; modules?: string[]; counts?: Record<string, number>; designs?: number };
       /** Terrain.encode(): one character per cell, row-major: '0' open ground, '1'-'9' rock height, 'a'-'i' liquid depth 1-9. */
       terrain: string;
       /** Fog of war: the client only receives what its units and buildings can see (never for spectators). */
@@ -132,11 +151,15 @@ export type ServerMessage =
   /** Every present player's score and tallies (broadcast to all, when they change). */
   | { t: 'scoreboard'; players: ScoreEntry[] }
   /** The game is stopped for these reasons; away players include their reconnect deadline. */
-  | { t: 'pause'; reasons: string[]; away: { name: string; remainingMs: number }[]; designing?: boolean }
+  | { t: 'pause'; reasons: string[]; designing?: boolean; away: { name: string; remainingMs: number }[] }
   /** A resignation has been accepted and the player is being removed immediately. */
   | { t: 'resigned' }
-  /** Sent once when the match has a winner: `winner` is their player id. In team matches `winners` lists every winning side (the humans, or the bots). */
-  | { t: 'matchOver'; winner: number; reason: MatchEndReason; standings: ScoreEntry[]; winners?: number[] }
+  /**
+   * Sent once when the match has a winner: `winner` is their player id. In team matches `winners` lists every winning side (the humans, or the bots).
+   * A campaign level the human won also carries `next`: the id of the level the campaign goes to (chosen by the level's script, else the campaign's
+   * order), or '' when the campaign is finished. The client checks it against the campaign's own level list.
+   */
+  | { t: 'matchOver'; winner: number; reason: MatchEndReason; standings: ScoreEntry[]; winners?: number[]; next?: string }
   /**
    * Answer to a cpuProfile request: the unit's counters since its program started (cumulative, so the client
    * turns two answers into rates), at server tick `tick`. Null when the unit has no running program.
@@ -145,7 +168,7 @@ export type ServerMessage =
   /** Answer to controlValues: per own unit with controls, [entity, value of each control in the order its class declares them]. */
   | { t: 'controlValues'; values: number[][] }
   /** Result of a loadDesigns request. */
-  | { t: 'designsLoaded'; reason: 'session' | 'upload' | 'reset'; defined: number; updated: number; retired: number; errors: string[]; /** Saved classes this mission does not allow (listed as not available, not as errors). */ unavailable?: string[] }
+  | { t: 'designsLoaded'; reason: 'session' | 'upload' | 'reset'; defined: number; updated: number; retired: number; errors: string[] }
   | { t: 'error'; message: string }
   /** A pop-up alert raised by one of the player's own programs (`notify()`); `kind` indexes `NOTICE_KINDS`. Only sent to the owner. */
   | { t: 'notice'; kind: number; text: string }
@@ -157,45 +180,16 @@ export type ServerMessage =
   | { t: 'terrainPatch'; cells: number[] }
   /** The outcome of a developer command: shown in the Dev Options menu. */
   | { t: 'devNote'; text: string; ok: boolean }
+  /** The level's climate (time of day, light range, weather limits) and unit cap changed while the match runs (a developer command); the client applies both. */
+  | { t: 'settings'; climate: Climate; unitCap: number }
   /** Dev tools: sunlight and wind are fixed at these levels the sky forced to a `Sky` (-1: natural), all weather scaled to `intensity` 0..100, and changes taking `change` seconds (-1: natural). Sent to everyone when they change, and on joining. */
   | { t: 'weather'; sun: number; wind: number; sky: number; intensity: number; change: number }
-  /** The level's climate (time of day, light range, skies) and unit cap as they now stand: sent to everyone when the dev tools change them. */
-  | { t: 'levelRules'; climate: Climate; unitCap: number }
   /** A campaign level's mission objectives and their states (`hidden`, `shown`, `done`, `failed`). Sent to the player when any changes, and on joining a level that has objectives. `triggers` (the trigger names) goes only to a server started with dev tools, for the Dev Options Mission tab. */
-  | { t: 'missionState'; objectives: { key: string; text: string; state: string }[]; triggers?: string[]; scene?: SceneSnapshot }
-  /** Dev tools only: new lines of the mission director's log (triggers started and finished, faults, objective changes, scenes, the outcome), oldest first. Sent to a server started with dev tools as they are written, and the whole log on joining. */
-  | { t: 'missionLog'; entries: { tick: number; text: string }[] }
-  /** One presentation cue from the mission (dialogue line, camera move, fade, map overlay): shows the player something, changes nothing in the game. `ticks` is how long it lasts. */
-  | { t: 'cue'; id: number; ticks: number; body: CueBody };
-
-/**
- * What a cue shows. Positions are tiles; `zoom` is how many tiles the shorter side of the screen takes in (0: keep the
- * view's zoom); `follow` is an entity index, or -1 to look at the point. `fade` is how black the screen goes, 0 to 100.
- */
-export type CueBody =
-  | { kind: 'say'; speaker: string; text: string }
-  | { kind: 'camera'; x: number; y: number; zoom: number; follow: number }
-  | { kind: 'fade'; level: number }
-  | { kind: 'ping'; x: number; y: number }
-  | { kind: 'highlight'; x: number; y: number; w: number; h: number }
-  | { kind: 'arrow'; unit: number };
-
-/** A cue still showing: `left` ticks remain of `ticks`. A camera or fade cue stays until the next one or the end of the scene (`left` 0). */
-export interface ActiveCue {
-  id: number;
-  ticks: number;
-  left: number;
-  body: CueBody;
-}
-
-/** The presentation state of a mission, resent whole on joining so a page reload in the middle of a scene recovers. */
-export interface SceneSnapshot {
-  /** A cutscene is running: the client letterboxes, hides its panels and locks input. */
-  on: boolean;
-  /** The world is held for the scene. */
-  pausing: boolean;
-  cues: ActiveCue[];
-}
+  | { t: 'missionState'; objectives: { key: string; text: string; state: string }[]; clock?: MissionClock; triggers?: string[]; scene?: SceneMode; skipping?: boolean; pois?: { id: number; x: number; y: number }[]; overlays?: OverlayInfo[] }
+  /** Dev tools only: the mission log. `from` is the number of the first entry (entries are numbered from 0 as they are made); a server sends the entries made since the last message, and the whole log (at most 200) to a client that joins. */
+  | { t: 'missionLog'; from: number; entries: { tick: number; text: string }[] }
+  /** One presentation cue of a mission (a line of dialogue, a camera move, a fade): it only changes what the player sees. A client that joins mid-scene gets the current ones again, with what is left of their length. */
+  | { t: 'cue'; cue: Cue };
 
 /**
  * Why a match ended: every other side was destroyed, every other player left,
@@ -300,7 +294,6 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
     case 'leave':
     case 'startGame':
     case 'spectate':
-    case 'skipScene':
       return { t: m.t };
     case 'addBot':
       if (typeof m.name !== 'string' || !isInt(m.level)) return null;
@@ -374,12 +367,16 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
     case 'setModule':
       if (!isUnitList(m.units) || !isInt(m.index) || typeof m.on !== 'boolean') return null;
       return { t: m.t, units: m.units, index: m.index, on: m.on };
-    case 'cpuProfile':
-      if (!isInt(m.unit) || m.unit < 0) return null;
-      return { t: m.t, unit: m.unit };
+    case 'skipScene':
+      return { t: m.t };
+    case 'choice':
+      return isInt(m.choice) && m.choice >= 1 && m.choice <= 99 ? { t: m.t, choice: m.choice } : null;
     case 'designing':
       if (typeof m.on !== 'boolean') return null;
       return { t: m.t, on: m.on };
+    case 'cpuProfile':
+      if (!isInt(m.unit) || m.unit < 0) return null;
+      return { t: m.t, unit: m.unit };
     case 'dev': {
       const cmd = parseDevCommand(m.cmd);
       return cmd ? { t: m.t, cmd } : null;

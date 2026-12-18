@@ -1,4 +1,4 @@
-import { FlowError, FLOW_HOST, testRun, type TestProfile, type TestRunOptions } from '@wst/engine';
+import { CLASS_TEMPLATES, FlowError, FLOW_HOST, SCRIPT_CONSTANT_DOCS, testRun, type TestProfile, type TestRunOptions } from '@wst/engine';
 import { diffLines, withContext } from '../diff';
 import { createTextView, type TextView } from '../editor';
 import { FlowDocument, sourceToText, type Draft } from '../flow/FlowDocument';
@@ -96,7 +96,7 @@ export class CodeTab {
     this.textSlot = q('editor');
     this.modeButtons = [...this.toolbar.querySelectorAll<HTMLButtonElement>('.mode-switch button')];
     for (const b of this.modeButtons) b.onclick = () => this.setMode(b.dataset.mode as Mode);
-    this.text = createTextView(q('editor'), this.doc, { stats: () => m.stats });
+    this.text = createTextView(q('editor'), this.doc, { stats: () => m.stats, constants: () => SCRIPT_CONSTANT_DOCS });
     this.applyMode();
     // Whatever changes the program (typing, loading) is the draft for the class on show, as before.
     this.doc.subscribe(() => {
@@ -181,18 +181,12 @@ export class CodeTab {
   /** The graph editor (Rete and the node components) loads the first time it is wanted. */
   private ensureGraph(): Promise<GraphView> {
     this.graphLoading ??= import('../flow/graphView').then(({ GraphView }) => {
-      const view = new GraphView({ doc: this.doc, host: FLOW_HOST, notify: (message, ok) => this.m.showResult(message, ok) });
+      const view = new GraphView({ doc: this.doc, host: FLOW_HOST, templates: CLASS_TEMPLATES, notify: (message, ok) => this.m.showResult(message, ok) });
       this.graphSlot.appendChild(view.element);
       this.graph = view;
       return view;
     });
     return this.graphLoading;
-  }
-
-  /** A program the mission has locked: shown in both views but not changeable, and not uploadable. */
-  setLocked(locked: boolean): void {
-    this.panel.classList.toggle('program-locked', locked);
-    this.text.setReadOnly(locked);
   }
 
   /** Loads the selected class's (or the draft's) program. */

@@ -3,8 +3,7 @@ import { applyTick, DEFAULT_MAP_ID, MAX_TERRAIN_PATCH_CELLS, MAX_UNITS_PER_PLAYE
 import { Connection } from './connection';
 import { ConnectingScreen, STAGE } from './connecting';
 import { DesignStore } from './designs';
-import { campaignActions, matchStore } from './campaignActions';
-import { LevelClassKeeper } from './campaignDesigns';
+import { campaignStore, LIBRARY_STORE } from './designStores';
 import { GameSounds } from './gameSounds';
 import type { Designer } from './designer';
 import type { DevTools } from './devTools';
@@ -13,16 +12,22 @@ import { showLobby } from './lobby';
 import { MusicPlayer } from './music';
 import { getPlayerName, getSavedPlayerName } from './playerName';
 import { randomHex } from './random';
-import { Renderer } from './renderer';
+import { Renderer, setOwnerColours } from './renderer';
 import { ObjectivesPanel } from './objectivesPanel';
-import { SceneView } from './scene';
+import { SceneView } from './sceneView';
 import { playSound, sound } from './sound';
+import { readPois } from './poi';
+import { readColours } from './factionColours';
+import { playCue } from './cueEffects';
+import { portraitUrl } from './portraitBox';
+import { readOverlays } from './overlays';
 import { ClientState } from './state';
 import { showToast } from './toast';
 import { Ui } from './ui';
 import { briefingUrl, fetchCampaigns, startCampaignLevel } from './campaignMenu';
-import { fetchRoom } from './roomApi';
+import { createRoom, fetchRoom, roomUrl } from './roomApi';
 import { completeLevel } from './campaignProgress';
+import { levelMusic } from './campaignEnd';
 import { hideDropIntro, setDropCaption, showDropIntro } from './dropIntro';
 import { initSettings } from './settings';
 import { optionsMenuUrl, showFlashingWarning } from './flashingWarning';
@@ -35,6 +40,31 @@ async function main(): Promise<void> {
   initSettings();
   // Level editor (dev builds only): `?editor` replaces the game page with the editor; `?editor=<campaign>/<level>` is accepted too. The branch is a build-time constant, so other builds drop the editor module.
   if (__WST_DEV_TOOLS__ && new URLSearchParams(location.search).has('editor')) return import('./leveleditor/editor').then(({ openLevelEditor }) => openLevelEditor(`${location.origin}/api/v1`, new URLSearchParams(location.search).get('editor') ?? '')).then(() => undefined);
+  // Level editor play-test (dev builds only): `?mode=campaign&test=<id>` opens a campaign room from the editor's temporary level and moves on to it.
+  const testId = __WST_DEV_TOOLS__ ? new URLSearchParams(location.search).get('test') : null;
+  if (testId) {
+    try {
+      const q = new URLSearchParams(location.search);
+      const seconds = Number(q.get('ff'));
+      const marker = q.get('marker');
+      location.replace(
+        roomUrl(
+          await createRoom(`${location.origin}/api/v1`, {
+            mode: 'campaign',
+            campaign: 'test',
+            level: testId,
+            index: 0,
+            ...(q.get('fog') === 'off' && { testFog: 'off' as const }),
+            ...(marker && { testMarker: marker }),
+            ...(seconds > 0 && { testSeconds: seconds }),
+          }),
+        ),
+      );
+    } catch (err) {
+      document.body.textContent = `The test level could not be started: ${(err as Error).message} Press Test in the editor again.`;
+    }
+    return;
+  }
   // index.html paints this cover in advance (dark, with the same box), so the page never flashes white; the screen takes it over
   // here and keeps it going: real steps as they finish, flavour text between them, then it fades once the page is ready.
   const connecting = new ConnectingScreen(document.getElementById('connecting')!);
@@ -68,8 +98,12 @@ async function main(): Promise<void> {
   // Background music follows the game: menu tracks in the lobby, idle or combat tracks in a match.
   const music = new MusicPlayer(apiBase, !!room && !!getSavedPlayerName());
   const musicLoaded = music.load();
-  // A campaign level plays its campaign's own track, when it names one the music manifest has.
-  if (mode === 'campaign') void fetchCampaigns(apiBase).then((all) => music.setCampaignTrack(all?.find((c) => c.id === campaignId)?.music));
+  // A campaign level plays its own music, or its campaign's (existing tracks only; unknown ids are ignored).
+  let levelTrack: string | undefined;
+  if (mode === 'campaign' && campaignId !== 'test') void musicLoaded.then(() => fetchCampaigns(apiBase)).then((all) => {
+    const c = all?.find((x) => x.id === campaignId);
+    if (c) music.prefer((levelTrack = levelMusic(music.trackIds, c, c.levels.find((l) => l.id === levelId))));
+  });
   // Sound effects: the manifest loads in the background, and every button on the page gets its click sound.
   installUiSounds();
   const soundLoaded = sound.load(apiBase);
@@ -136,11 +170,8 @@ async function main(): Promise<void> {
     requestCpuProfile: (unit) => send({ t: 'cpuProfile', unit }),
   });
   // Designs and scripts persist in this browser and can be downloaded, uploaded or reset.
-  // A campaign level plays with (and saves into) its campaign's own store; the library is written only when the player asks.
-  const designStore = matchStore(mode, campaignId);
-  const designs = new DesignStore(state, { send, notify: (text, ok) => ui.showResult(text, ok) }, designStore);
-  // The player's reprogramming of the classes a level gave them is kept for the rest of the campaign.
-  const levelClasses = designStore.kind === 'campaign' ? new LevelClassKeeper(state, campaignId, (blueprint, source) => send({ t: 'setProgram', blueprint, source })) : undefined;
+  // A campaign match keeps its designs in the campaign's own store, never in the library (EDITOR_PLAN M3c); the editor's play-test saves nothing.
+  const designs = new DesignStore(state, { send, notify: (text, ok) => ui.showResult(text, ok) }, mode === 'campaign' ? campaignStore(campaignId) : LIBRARY_STORE, { autosave: !(mode === 'campaign' && campaignId === 'test') });
   const fileInput = document.getElementById('designs-file') as HTMLInputElement;
   document.getElementById('designs-download')!.onclick = () => designs.download();
   document.getElementById('designs-upload')!.onclick = () => fileInput.click();
@@ -182,14 +213,30 @@ async function main(): Promise<void> {
           retireClass: (blueprint, retired) => send({ t: 'retireClass', blueprint, retired }),
           preview: (parts, pxPerTile, rival, fit) => renderer.previewImage(parts, pxPerTile, rival ? (state.myId === 1 ? 2 : 1) : state.myId, fit),
           iconFor: (blueprint) => renderer.iconFor(state.blueprints.get(blueprint)!),
-          // Single Player holds the game while the designer is open (the server decides; other rooms ignore this).
-          designing: (on) => conn.send({ t: 'designing', on }),
-          // A cutscene has locked input: the designer cannot be opened under it.
-          blocked: () => state.sceneOn,
-          campaign: levelClasses && campaignActions({ state, designs, campaign: campaignId, notify: (text, ok) => designer?.showResult(text, ok), changed: () => designer?.updateClasses() }),
+          // Campaign missions: designs are saved for the campaign; the player may copy one to the library or bring some from it (M3c).
+          ...(mode === 'campaign' && {
+            campaign: {
+              saveToLibrary: (blueprint: number) =>
+                void import('./designStoresUi').then(async (m) => {
+                  const r = await m.saveToLibrary(designs, blueprint);
+                  ui.showResult(r.text, r.ok);
+                }),
+              openPanel: () =>
+                void import('./designStoresUi').then((m) =>
+                  m.openCampaignDesigns(
+                    designs,
+                    () => state.blueprints.ownedBy(state.myId).filter((b) => !b.barred).map((b) => ({ id: b.id, name: b.name, level: b.origin === 'level' })),
+                    () => state.partLimits && { chassis: state.partLimits.chassis, modules: state.partLimits.modules },
+                  ),
+                ),
+            },
+          }),
         })),
     );
-    (await loading).toggle(true);
+    const d = await loading;
+    d.onToggle ??= (open) => send({ t: 'designing', on: open });
+    if (state.inputLocked) return; // a cutscene or drop-in holds input: the two pauses never overlap
+    d.toggle(true);
   };
   document.getElementById('designer-open')!.onclick = () => void openDesigner();
   window.addEventListener('keydown', (ev) => {
@@ -207,13 +254,16 @@ async function main(): Promise<void> {
   // Campaign levels: retrying starts the same level again, and a win saves progress and offers the next level.
   const retryLevel = () => void startCampaignLevel(apiBase, campaignId, levelId, levelIndex).catch((err: Error) => alert(err.message));
   if (mode === 'campaign') ui.setCampaign({ retry: retryLevel });
-  const prepareCampaignEnd = async (winners: readonly number[]): Promise<void> => {
+  const prepareCampaignEnd = async (winners: readonly number[], chosen?: string): Promise<void> => {
     if (!winners.includes(state.myId)) return;
-    completeLevel(campaignId, levelIndex);
     const campaign = (await fetchCampaigns(apiBase))?.find((c) => c.id === campaignId);
-    const next = campaign?.levels[levelIndex + 1];
-    if (next) ui.setCampaign({ retry: retryLevel, next: { label: `Next mission: ${next.name}`, go: () => (location.href = briefingUrl(campaignId, levelIndex + 1)) } });
-    else ui.setCampaign({ retry: retryLevel, next: { label: 'Campaign complete: continue', go: () => (location.href = location.pathname + '?campaign=' + encodeURIComponent(campaignId) + '&level=-1&ending=1') } });
+    const order = campaign?.levels.map((l) => l.id) ?? [];
+    // The level's script may have chosen the next level (`next(...)`); the server's answer is checked against the campaign's own list.
+    const nextId = completeLevel(campaignId, order, levelId, chosen);
+    const nextIndex = nextId ? order.indexOf(nextId) : -1;
+    const next = nextIndex >= 0 ? campaign?.levels[nextIndex] : undefined;
+    if (next) ui.setCampaign({ retry: retryLevel, next: { label: `Next mission: ${next.name}`, go: () => (location.href = briefingUrl(campaignId, nextIndex)) } });
+    else ui.setCampaign({ retry: retryLevel, next: { label: 'Campaign complete: finish the story', go: () => (location.href = location.pathname + '?campaign=' + encodeURIComponent(campaignId) + '&level=-1&end=1') } });
   };
   let resignFallback: number | undefined;
   /** Goes back to the menu: the server frees the seat first, with a fallback if it never answers. */
@@ -255,23 +305,23 @@ async function main(): Promise<void> {
 
   // Mission objectives (campaign levels only): hidden until the server sends a `missionState` with a visible objective.
   const objectives = new ObjectivesPanel(document.getElementById('map')!, (tag) => playSound(tag));
-  // Cutscenes and cues (campaign levels): letterbox, dialogue, fade (`scene.ts`), the camera and overlays (renderer). Presentation only.
-  const scene = new SceneView({
+  // Mission cutscenes: bars, dialogue, fades, the camera cues and Skip; it only shows what the server's `missionState` and `cue` messages say.
+  const scene = new SceneView(document.body, {
     skip: () => send({ t: 'skipScene' }),
-    sceneChanged: (on) => {
-      state.sceneOn = on;
-      renderer.holdCamera(on);
-      if (on && designer?.isOpen) designer.toggle(false);
-    },
-    camera: (x, y, span, follow, ms) => renderer.moveCamera(x, y, span, follow, ms),
+    camera: (x, y, zoom, ms) => renderer.sceneCamera(x, y, zoom, ms),
+    follow: (unit, x, y, zoom, ms) => renderer.sceneCamera(x, y, zoom, ms, unit),
+    releaseCamera: () => renderer.releaseSceneCamera(),
+    setLocked: (on) => (state.sceneOn = on),
+    tickRate: () => state.tickRate,
+    choose: (n) => send({ t: 'choice', choice: n }),
+    portraitUrl: (ref) => portraitUrl(ref, apiBase, campaignId || undefined),
   });
-  state.sceneMarks = scene.model.marks;
 
   // Dev Options: only in a client built with WST_DEV_TOOLS=1. The condition is a build-time constant, so any other build drops the branch and the module.
   let devTools: DevTools | undefined;
   if (__WST_DEV_TOOLS__) {
     void import('./devTools').then(({ DevTools }) => {
-      devTools = new DevTools(document.getElementById('map')!, state, { send, view: () => renderer.listener(), drop: () => conn.drop(), canvas: () => renderer.canvas, screenToTile: (sx, sy) => renderer.screenToTile(sx, sy), tileToScreen: (x, y) => renderer.tileToScreen(x, y), effects: () => renderer.devSinks(), selection: () => [...input.selection] });
+      devTools = new DevTools(document.getElementById('map')!, state, { send, view: () => renderer.listener(), drop: () => conn.drop(), canvas: () => renderer.canvas, screenToTile: (sx, sy) => renderer.screenToTile(sx, sy), tileToScreen: (x, y) => renderer.tileToScreen(x, y), effects: () => renderer.devSinks(), selection: () => [...input.selection], designerLabel: (on) => (designer ? (designer.setGamePaused(on), true) : false), feed: (msg) => handle(msg), restyle: () => renderer.restyle() });
     });
   }
 
@@ -282,15 +332,16 @@ async function main(): Promise<void> {
         state.myId = msg.playerId;
         state.resetSession();
         objectives.reset();
-        scene.model.setTickRate(msg.tickRate);
-        scene.model.reset();
+        scene.reset();
         devTools?.setMission(undefined);
         hideDropIntro();
         state.seed = msg.seed;
         state.setClimate(msg.climate);
+        setOwnerColours(readColours(msg.colours));
+        state.pois = [];
+        state.overlays = [];
         state.unitCap = msg.unitCap ?? MAX_UNITS_PER_PLAYER;
-        state.campaign = msg.campaign === true;
-        state.blueprints.restrict(state.myId, msg.partLimits); // the level's part limits: the Designer offers only these parts
+        state.partLimits = msg.limits && { ...(msg.limits.chassis && { chassis: new Set(msg.limits.chassis) }), ...(msg.limits.modules && { modules: new Set(msg.limits.modules) }), ...(msg.limits.counts && { counts: msg.limits.counts }), ...(msg.limits.designs !== undefined && { designs: msg.limits.designs }) };
         state.tickRate = msg.tickRate;
         state.terrain = Terrain.decode(msg.width, msg.height, msg.terrain);
         state.fog = msg.fog;
@@ -314,13 +365,11 @@ async function main(): Promise<void> {
         designer?.updateClasses();
         renderer.restyle();
         designs.onClassesChanged();
-        levelClasses?.sync();
         break;
       case 'program':
         state.programs.set(msg.blueprint, msg.source);
         ui.renderActions(input.actions(), input.aiming, performance.now() < input.demolishArmedUntil); // its buttons may have changed
         designs.onClassesChanged();
-        levelClasses?.sync();
         designer?.setSource(msg.blueprint, msg.source);
         break;
       case 'programResult':
@@ -349,8 +398,8 @@ async function main(): Promise<void> {
         break;
       case 'pause':
         // A match waiting for another player offers the invite link again.
+        designer?.setGamePaused(msg.designing === true);
         ui.showPause(msg.reasons, msg.away, msg.reasons.some((reason) => reason.includes('Waiting for another player')) ? location.href : undefined);
-        designer?.setHeld(msg.designing === true); // the quiet pause: a label in the Designer, not the notice
         break;
       case 'lobby':
         ui.showWaitingRoom(msg, location.href);
@@ -377,7 +426,7 @@ async function main(): Promise<void> {
         location.href = location.pathname;
         break;
       case 'matchOver':
-        if (mode === 'campaign') void prepareCampaignEnd(msg.winners ?? [msg.winner]).then(() => ui.showStandings(msg.winner, msg.standings, msg.reason, msg.winners));
+        if (mode === 'campaign') void prepareCampaignEnd(msg.winners ?? [msg.winner], msg.next).then(() => ui.showStandings(msg.winner, msg.standings, msg.reason, msg.winners));
         else ui.showStandings(msg.winner, msg.standings, msg.reason, msg.winners);
         break;
       case 'radar':
@@ -391,14 +440,14 @@ async function main(): Promise<void> {
       case 'designsLoaded':
         designs.onLoaded(msg);
         break;
+      case 'settings':
+        state.setClimate(msg.climate);
+        state.unitCap = msg.unitCap;
+        break;
       case 'weather':
         state.devSun = msg.sun;
         state.devWind = msg.wind;
         state.setSky(msg.sky, msg.intensity, msg.change);
-        break;
-      case 'levelRules':
-        state.setClimate(msg.climate);
-        state.unitCap = msg.unitCap;
         break;
       case 'terrainPatch': {
         // Cells the server changed (a developer command paints them): apply them exactly and redraw the ground.
@@ -414,15 +463,17 @@ async function main(): Promise<void> {
         break;
       }
       case 'missionState':
-        objectives.update(msg.objectives);
-        scene.model.apply(state.spectating ? undefined : msg.scene, performance.now());
+        objectives.update(msg.objectives, msg.clock);
+        state.pois = readPois(msg.pois);
+        state.overlays = readOverlays(msg.overlays);
+        scene.update(msg);
         devTools?.setMission(msg);
         break;
       case 'missionLog':
-        devTools?.addMissionLog(msg.entries);
+        devTools?.addMissionLog(msg.from, msg.entries);
         break;
       case 'cue':
-        if (!state.spectating) scene.model.cue(msg.id, msg.ticks, msg.body, performance.now());
+        if (!playCue(msg.cue, { sinks: () => renderer.devSinks(), now: () => performance.now(), playSound: (tag) => void playSound(tag), prefer: (track) => music.prefer(track || levelTrack) })) scene.cue(msg.cue);
         break;
       case 'devNote':
         devTools?.note(msg.text, msg.ok);
@@ -452,8 +503,8 @@ async function main(): Promise<void> {
     open: () => {
       ui.setStatus('connected');
       connecting.step(STAGE.link);
-      // The server clears the flag when a socket closes: say it again if the designer is still open after a reconnect.
-      if (designer?.isOpen) conn.send({ t: 'designing', on: true });
+      // A reconnect clears the flag on the server: say again that the Designer is open.
+      if (designer?.isOpen) send({ t: 'designing', on: true });
     },
     close: (retrying) => {
       if (retrying) connecting.retrying('Server not answering, retrying');
@@ -476,7 +527,6 @@ async function main(): Promise<void> {
       const inCombat = state.tick - state.lastCombatTick <= COMBAT_MUSIC_SECONDS * state.tickRate;
       music.setContext(inCombat ? 'combat' : 'idle');
       sound.setAmbient('combat', inCombat ? 'ambient.combat' : undefined);
-      if (scene.model.marks.length > 0 || scene.model.say) scene.model.expire(performance.now());
       if (state.fog || state.spectating) state.updateVision();
       renderer.sync(info);
       const view = renderer.listener();

@@ -5,11 +5,10 @@ import { mapById, parseClientMessage, parseBotLevel, parseGameMode, parseScenari
 import { WebSocketServer, type WebSocket } from 'ws';
 import { Match } from './match';
 import { traffic } from './traffic';
-import { campaignLevel, campaignMap, refreshCampaigns } from './campaign';
-import { sendCampaignImage } from './campaignImages';
+import { campaignLevel, campaignMap, refreshCampaigns, sendCampaignImage } from './campaign';
 import { devToolsEnabled } from './devTools';
 import { handleDevLevels } from './devLevels';
-import { handleDevPlaytest, playtestLevel, TEST_CAMPAIGN } from './devPlaytest';
+import { handleDevTestLevels, parseTestOptions, startAtMarker, TEST_CAMPAIGN, testLevel } from './devTestLevels';
 import { loadTracks, sendTrack } from './music';
 import { loadSounds, sendSound } from './sound';
 
@@ -141,16 +140,15 @@ const http = createServer((req, res) => {
       .catch(() => failed(res));
     return;
   }
-  if ((req.method === 'GET' || req.method === 'HEAD') && path.startsWith(`${CAMPAIGNS_PATH}/`)) {
-    // /campaigns/<campaign>/images/<file>: read-only pictures; anything else under /campaigns/ is a 404.
-    let parts: string[] = [];
+  const image = (req.method === 'GET' || req.method === 'HEAD') && path.startsWith(`${CAMPAIGNS_PATH}/`) ? /^\/([^/]+)\/images\/([^/]+)$/.exec(path.slice(CAMPAIGNS_PATH.length)) : null;
+  if (image) {
+    let name = '';
     try {
-      parts = decodeURIComponent(path.slice(CAMPAIGNS_PATH.length + 1)).split('/');
+      name = decodeURIComponent(image[2]);
     } catch {
       // malformed escape: falls through to 404
     }
-    if (parts.length === 3 && parts[1] === 'images') void sendCampaignImage(req, res, parts[0], parts[2]);
-    else res.writeHead(404).end();
+    void sendCampaignImage(req, res, image[1], name).catch(() => failed(res));
     return;
   }
   if ((req.method === 'GET' || req.method === 'HEAD') && path === SOUND_PATH) {
@@ -218,7 +216,7 @@ const http = createServer((req, res) => {
     return;
   }
   // Dev-only level editor endpoints: false (a plain 404 below) unless dev tools are on.
-  if (handleDevPlaytest(req, res, path, API_ROOT, clientAddress(req))) return;
+  if (handleDevTestLevels(req, res, path, API_ROOT, clientAddress(req))) return;
   if (handleDevLevels(req, res, path, API_ROOT, clientAddress(req))) return;
   res.writeHead(404).end();
 });
@@ -281,17 +279,20 @@ function openRoom(address: string, spec: Record<string, unknown>): { id: string;
   const campaignId = text(spec.campaign) ?? '';
   const levelId = text(spec.level) ?? '';
   // A campaign room needs a level that exists; the client's saved progress is trusted (it is a single-player game).
-  // The level editor's play-test (dev tools only): the level is the unsaved one kept by devPlaytest.ts.
-  const test = mode === 'campaign' && campaignId === TEST_CAMPAIGN ? playtestLevel(levelId) : undefined;
-  const level = test ? test.level : mode === 'campaign' ? campaignLevel(campaignId, levelId) : campaignMap(mapId ?? '');
+  // The editor's play-test levels (campaign "test", only with dev tools on) live in memory under a temporary id.
+  const level = mode === 'campaign' ? ((campaignId === TEST_CAMPAIGN && devToolsEnabled() ? testLevel(levelId) : undefined) ?? campaignLevel(campaignId, levelId)) : campaignMap(mapId ?? '');
   if (mode === 'campaign' && !level) return { status: 404, error: 'No such campaign level' };
+  // The editor's Test options only apply to its own test levels, and only with dev tools.
+  const testing = mode === 'campaign' && campaignId === TEST_CAMPAIGN && devToolsEnabled();
+  const testOptions = testing ? parseTestOptions(spec) : undefined;
+  const played = level && testOptions && 'doc' in level ? startAtMarker(level, testOptions.marker) : level;
   const prefix = mode === 'campaign' ? 'campaign' : mode === 'solo' ? 'solo' : 'room';
   let id: string;
   do id = `${prefix}-${randomBytes(6).toString('hex')}`;
   while (rooms.has(id));
   const index = Number(spec.index);
   const room: Room = {
-    match: new Match({ fog: process.env.FOG !== 'off' && test?.fog !== false, mapId: mapById(mapId).id, mode, scenario: parseScenario(text(spec.scenario)), bots: parseBotList(spec.bots), difficulty: parseBotLevel(Number(spec.difficulty)), level, devTools: devToolsEnabled() }),
+    match: new Match({ fog: process.env.FOG !== 'off' && !testOptions?.fogOff, mapId: mapById(mapId).id, mode, scenario: parseScenario(text(spec.scenario)), bots: parseBotList(spec.bots), difficulty: parseBotLevel(Number(spec.difficulty)), level: played, devTools: devToolsEnabled(), fastForwardTicks: testOptions?.fastForwardTicks }),
     emptySince: undefined,
     creator: address,
     title: cleanTitle(text(spec.title) ?? null),

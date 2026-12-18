@@ -1,10 +1,10 @@
-import { isImageName } from '../game/campaign';
 import { DRONE_PRESETS, NEUTRAL_CLASS, STARTER_CLASSES } from '../game/content';
+import { cleanPortrait } from '../game/campaignMedia';
 import { DEFAULT_BOT_LEVEL, parseBotLevel } from '../game/difficulty';
 import { FEATURES, FeatureKind } from '../game/features';
 import { PARTS } from '../game/parts';
 import { Sky } from '../game/power';
-import { DAY_LENGTH, MAX_LIQUID_DEPTH, MAX_TERRAIN_HEIGHT, MAX_UNITS_PER_PLAYER, RESOURCE_PATCH_AMOUNT } from '../game/rules';
+import { DAY_LENGTH, MAX_LIQUID_DEPTH, MAX_UNITS_PER_PLAYER, MAX_TERRAIN_HEIGHT, RESOURCE_PATCH_AMOUNT } from '../game/rules';
 import { LIMITS, TICK_RATE } from '../net/protocol';
 import {
   FACTION_KINDS,
@@ -66,6 +66,8 @@ export const LEVEL_CAPS = {
   briefingLines: 40,
   lineLength: 1000,
   speakerLength: 40,
+  /** Entries of the speaker portrait table. */
+  speakers: 64,
   textLength: 2000,
   /** A class's flow program, characters (the same cap as a program sent over the wire). */
   programLength: LIMITS.sourceLength,
@@ -103,8 +105,6 @@ export const FEATURE_KIND_OF: Readonly<Record<FeatureName, number>> = {
 
 const rec = (v: unknown): Record<string, unknown> | undefined => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : undefined);
 const text = (v: unknown, max: number): string => (typeof v === 'string' ? v.trim().slice(0, max) : '');
-/** Seconds in the day and night cycle (the range of `climate.dayStart`). */
-export const DAY_SECONDS = DAY_LENGTH / TICK_RATE;
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const whole = (v: unknown, lo: number, hi: number, fallback: number): number => (isNum(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : fallback);
 const lines = (v: unknown, max: number, each: number): string[] => (Array.isArray(v) ? v.slice(0, max).map((s) => text(s, each)).filter(Boolean) : []);
@@ -153,11 +153,6 @@ function read(json: unknown, warnings: string[], errors: string[]): LevelDoc | u
   const meta = rec(root.meta) ?? {};
   const brief = rec(meta.briefing) ?? {};
   const levelName = text(meta.name, LEVEL_CAPS.levelNameLength) || 'Untitled level';
-  let image: string | undefined;
-  if (brief.image !== undefined) {
-    if (isImageName(brief.image)) image = brief.image;
-    else warnings.push('meta.briefing.image must be a file name ending in .png, .jpg or .webp (no folders); dropping it.');
-  }
 
   const factions = readFactions(root.factions, point, warnings);
   if (!factions.some((f) => f.kind === 'player')) {
@@ -212,9 +207,11 @@ function read(json: unknown, warnings: string[], errors: string[]): LevelDoc | u
   const climate = readClimate(root.climate, warnings);
   let unitCap: number | undefined;
   if (root.unitCap !== undefined) {
-    if (isNum(root.unitCap)) unitCap = whole(root.unitCap, 1, MAX_UNITS_PER_PLAYER, MAX_UNITS_PER_PLAYER);
-    else warnings.push('unitCap must be a number; ignoring it.');
-    if (unitCap === MAX_UNITS_PER_PLAYER) unitCap = undefined;
+    if (isNum(root.unitCap)) {
+      unitCap = whole(root.unitCap, 1, MAX_UNITS_PER_PLAYER, MAX_UNITS_PER_PLAYER);
+      if (unitCap !== root.unitCap) warnings.push(`unitCap must be 1 to ${MAX_UNITS_PER_PLAYER}; using ${unitCap}.`);
+      if (unitCap === MAX_UNITS_PER_PLAYER) unitCap = undefined;
+    } else warnings.push('unitCap must be a number; ignoring it.');
   }
   const objectNames = new Map<string, string>();
   for (const o of objects) if (o.type === 'unit' && o.name) objectNames.set(o.name.toLowerCase(), o.name);
@@ -233,7 +230,6 @@ function read(json: unknown, warnings: string[], errors: string[]): LevelDoc | u
         story: lines(brief.story, LEVEL_CAPS.briefingLines, LEVEL_CAPS.lineLength),
         objectives: lines(brief.objectives, LEVEL_CAPS.briefingLines, LEVEL_CAPS.lineLength),
         tips: lines(brief.tips, LEVEL_CAPS.briefingLines, LEVEL_CAPS.lineLength),
-        ...(image && { image }),
       },
     },
     terrain,
@@ -252,6 +248,7 @@ function read(json: unknown, warnings: string[], errors: string[]): LevelDoc | u
     defeat,
     triggers: readTriggers(root.triggers, warnings),
     strings: readStrings(root.strings, warnings),
+    ...speakers(root.speakers, warnings),
   };
   return doc;
 }
@@ -460,7 +457,15 @@ function readObjects(
   return out;
 }
 
-function readLimits(v: unknown, warnings: string[]): LevelLimits | undefined {
+/** Campaign defaults under a level's own limits: a key the level sets replaces the default's; the rest is kept. */
+export function mergeLimits(base: LevelLimits | undefined, own: LevelLimits | undefined): LevelLimits | undefined {
+  if (!base) return own;
+  if (!own) return base;
+  return { ...base, ...own };
+}
+
+/** Reads a `limits` object (a level's, or a campaign's defaults); problems become warnings. */
+export function readLimits(v: unknown, warnings: string[]): LevelLimits | undefined {
   if (v === undefined) return undefined;
   const l = rec(v);
   if (!l) {
@@ -485,6 +490,24 @@ function readLimits(v: unknown, warnings: string[]): LevelLimits | undefined {
       if (good.length !== names.length) warnings.push('limits.starters: unknown class names are dropped.');
       out.starters = good;
     } else warnings.push('limits.starters must be a list; ignoring it.');
+  }
+  if (l.counts !== undefined) {
+    const c = rec(l.counts);
+    if (!c) warnings.push('limits.counts must be an object; ignoring it.');
+    else {
+      const counts: Record<string, number> = {};
+      let dropped = false;
+      for (const [id, n] of Object.entries(c).slice(0, LEVEL_CAPS.limitEntries)) {
+        if (id in PARTS && typeof n === 'number' && Number.isFinite(n) && n >= 0) counts[id] = Math.min(64, Math.floor(n));
+        else dropped = true;
+      }
+      if (dropped || Object.keys(c).length > LEVEL_CAPS.limitEntries) warnings.push('limits.counts: unknown parts and bad numbers are dropped.');
+      if (Object.keys(counts).length) out.counts = counts;
+    }
+  }
+  if (l.designs !== undefined) {
+    if (typeof l.designs === 'number' && Number.isFinite(l.designs) && l.designs >= 0) out.designs = Math.min(64, Math.floor(l.designs));
+    else warnings.push('limits.designs must be a number; ignoring it.');
   }
   return Object.keys(out).length ? out : undefined;
 }
@@ -512,23 +535,24 @@ function readClimate(v: unknown, warnings: string[]): LevelClimate | undefined {
     if (isNum(c[key])) out[key] = whole(c[key], 0, 100, 0);
     else warnings.push(`climate.${key} must be a number; ignoring it.`);
   }
-  if (c.dayStart !== undefined) {
-    if (isNum(c.dayStart)) out.dayStart = whole(c.dayStart, 0, DAY_SECONDS - 1, 0);
-    else warnings.push('climate.dayStart must be a number of seconds; ignoring it.');
-  }
-  if (c.dayFixed !== undefined) {
-    if (typeof c.dayFixed === 'boolean') out.dayFixed = c.dayFixed;
-    else warnings.push('climate.dayFixed must be true or false; ignoring it.');
-  }
   for (const key of ['lightMin', 'lightMax'] as const) {
     if (c[key] === undefined) continue;
     if (isNum(c[key])) out[key] = whole(c[key], 0, 100, 0);
     else warnings.push(`climate.${key} must be a number; ignoring it.`);
   }
+  if (c.startTime !== undefined) {
+    if (isNum(c.startTime)) out.startTime = whole(c.startTime, 0, DAY_LENGTH / TICK_RATE - 1, 0);
+    else warnings.push('climate.startTime must be a number of seconds; ignoring it.');
+  }
+  if (c.dayCycle !== undefined) {
+    if (typeof c.dayCycle === 'boolean') {
+      if (!c.dayCycle) out.dayCycle = false;
+    } else warnings.push('climate.dayCycle must be true or false; ignoring it.');
+  }
   if (c.startSky !== undefined) {
-    const name = text(c.startSky, 20).toLowerCase();
+    const name = typeof c.startSky === 'string' ? c.startSky.toLowerCase() : '';
     if (name in SKY_NAMES) out.startSky = name;
-    else warnings.push(`climate.startSky must be a weather name (${Object.keys(SKY_NAMES).join(', ')}); ignoring it.`);
+    else warnings.push(`climate.startSky must be one of ${Object.keys(SKY_NAMES).join(', ')}; ignoring it.`);
   }
   for (const [lo, hi] of [['windMin', 'windMax'], ['solarMin', 'solarMax'], ['lightMin', 'lightMax']] as const) {
     if (out[lo] !== undefined && out[hi] !== undefined && out[lo]! > out[hi]!) {
@@ -562,7 +586,7 @@ function readCondition(what: 'victory' | 'defeat', v: unknown, objectNames: Read
     case 'reach-region': {
       const wanted = typeof c.region === 'string' ? c.region.toLowerCase() : '';
       const region = regions.find((r) => r.name.toLowerCase() === wanted);
-      if (region) return { type: 'reach-region', region: region.name };
+      if (region) return isNum(c.hold) && c.hold >= 1 ? { type: 'reach-region', region: region.name, hold: whole(c.hold, 1, 3600, 1) } : { type: 'reach-region', region: region.name };
       warnings.push(`${what}: reach-region names a region that does not exist.`);
       return fallback;
     }
@@ -615,6 +639,35 @@ function readTriggers(v: unknown, warnings: string[]): unknown {
   return cloned.value;
 }
 
+const portraitWarning = (what: string): string =>
+  `${what} has a portrait that is not an image file name in the campaign's images folder (png, jpg or webp; no addresses or folders) or a shipped portrait; dropped.`;
+
+/** The speaker portrait table as `{ speakers }`, or nothing when it is empty. */
+function speakers(v: unknown, warnings: string[]): { speakers?: Record<string, string> } {
+  if (v === undefined) return {};
+  const s = rec(v);
+  if (!s) {
+    warnings.push('speakers must be an object of speaker name to portrait; ignoring it.');
+    return {};
+  }
+  const out: Record<string, string> = {};
+  let n = 0;
+  for (const name of Object.keys(s)) {
+    if (!name.trim() || name.length > LEVEL_CAPS.speakerLength) {
+      warnings.push(`speakers: "${name.slice(0, 40)}" is not a speaker name of 1 to ${LEVEL_CAPS.speakerLength} characters; dropped.`);
+      continue;
+    }
+    if (++n > LEVEL_CAPS.speakers) {
+      warnings.push(`speakers: only the first ${LEVEL_CAPS.speakers} are kept.`);
+      break;
+    }
+    const p = cleanPortrait(s[name]);
+    if (p) out[name] = p;
+    else warnings.push(portraitWarning(`speakers: "${name.slice(0, 40)}"`));
+  }
+  return Object.keys(out).length ? { speakers: out } : {};
+}
+
 function readStrings(v: unknown, warnings: string[]): Record<string, LevelString> {
   const out: Record<string, LevelString> = {};
   const s = rec(v);
@@ -631,7 +684,13 @@ function readStrings(v: unknown, warnings: string[]): Record<string, LevelString
       warnings.push(`strings: only the first ${LEVEL_CAPS.strings} are kept.`);
       break;
     }
-    out[key] = { speaker: text(e.speaker, LEVEL_CAPS.speakerLength), text: e.text.slice(0, LEVEL_CAPS.textLength) };
+    const line: LevelString = { speaker: text(e.speaker, LEVEL_CAPS.speakerLength), text: e.text.slice(0, LEVEL_CAPS.textLength) };
+    if (e.portrait !== undefined) {
+      const p = cleanPortrait(e.portrait);
+      if (p) line.portrait = p;
+      else warnings.push(portraitWarning(`strings: "${key.slice(0, 40)}"`));
+    }
+    out[key] = line;
   }
   return out;
 }

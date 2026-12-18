@@ -23,8 +23,6 @@ export interface LevelBriefing {
   story: string[];
   objectives: string[];
   tips: string[];
-  /** An image file name (png, jpg or webp) in the campaign's `images/` folder, shown on the briefing. */
-  image?: string;
 }
 
 export interface LevelMeta {
@@ -159,6 +157,10 @@ export interface LevelLimits {
   modules?: string[];
   /** Names of starter classes the player begins with. */
   starters?: string[];
+  /** Most of a part (by id) one design may carry; 0 forbids it. */
+  counts?: Record<string, number>;
+  /** Most designs of the player's own at a time. */
+  designs?: number;
 }
 
 /** Weather limits, as in the v1 file's `climate` (see `campaigns/README.md`). */
@@ -169,28 +171,34 @@ export interface LevelClimate {
   windMax?: number;
   solarMin?: number;
   solarMax?: number;
-  /** Second of the day cycle (0..119; the cycle is 120 s: sunrise at 0, midday at 42, night from 84) the level opens at. Absent: dawn. */
-  dayStart?: number;
-  /** The day and night cycle stops at `dayStart` (absent or false: it runs). */
-  dayFixed?: boolean;
-  /** The light (0..100) at full dark and at full sun, for what units see by; not what solar panels get. Absent: 0 and 100. */
+  /** Seconds into the day cycle the level opens at, 0 to 119 (0 sunrise, 42 midday, 84 dusk, then night). Default 0. */
+  startTime?: number;
+  /** `false`: the day and night cycle stands still at `startTime`. Written only when false (the cycle runs by default). */
+  dayCycle?: boolean;
+  /** The weather the level opens with (a name as in `skies`); the usual spells follow it. */
+  startSky?: string;
+  /** Held range of the daylight itself (what is seen, night sight), 0 to 100. Not the solar range. */
   lightMin?: number;
   lightMax?: number;
-  /** The weather the level opens with (one of the sky names), before the normal spells take over. Absent: the seed decides. */
-  startSky?: string;
 }
 
 export type LevelCondition =
   | { type: 'eliminate' }
   | { type: 'survive'; seconds: number }
   | { type: 'destroy-named'; names: string[] }
-  | { type: 'reach-region'; region: string }
+  /** `hold`: seconds (1 to 3600) the region must be held without a break; left out, getting in is enough. */
+  | { type: 'reach-region'; region: string; hold?: number }
   | { type: 'script' };
 
 export interface LevelString {
   speaker: string;
   text: string;
+  /** Optional portrait reference for this line: an image file name in the campaign's `images/` folder, or a shipped portrait id (`cleanPortrait`). Overrides the speaker table. */
+  portrait?: string;
 }
+
+/** The portrait for a line: its own, else the one set for its speaker in `doc.speakers`. */
+export const portraitOf = (doc: Pick<LevelDoc, 'speakers'>, line: LevelString): string | undefined => line.portrait ?? (line.speaker ? doc.speakers?.[line.speaker] : undefined);
 
 export interface LevelDoc {
   format: typeof LEVEL_FORMAT;
@@ -207,7 +215,7 @@ export interface LevelDoc {
   paths: LevelPath[];
   classes: LevelClass[];
   limits?: LevelLimits;
-  /** The most units the player may own, 1 to the game's own limit. Absent: the game's limit. */
+  /** Most units the player may own, 1 to the game's own limit. Absent: the game's limit. */
   unitCap?: number;
   climate?: LevelClimate;
   /** Fog of war (and vision-limited building). */
@@ -218,6 +226,8 @@ export interface LevelDoc {
   triggers: unknown;
   /** Dialogue text by key. */
   strings: Record<string, LevelString>;
+  /** Portrait per speaker name (`cleanPortrait` references), so a name is set once for every line it speaks. */
+  speakers?: Record<string, string>;
 }
 
 export interface ParsedLevel {

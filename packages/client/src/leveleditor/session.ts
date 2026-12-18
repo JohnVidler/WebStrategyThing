@@ -26,6 +26,23 @@ export class EditorSession {
     if (next === this.current) return false;
     this.history.push(this.current);
     this.current = next;
+    this.burst = false;
+    return true;
+  }
+
+  /** True while the last change was a burst step (arrow-key nudges), so the next one may join it. */
+  private burst = false;
+
+  /** Like `commit`, but when `join` and the last change was a burst step too, it replaces that step instead of adding one (one undo per burst). */
+  commitBurst(next: LevelDoc, join: boolean): boolean {
+    if (next === this.current) return false;
+    if (join && this.burst && this.history.canUndo) {
+      this.current = next;
+      return true;
+    }
+    this.history.push(this.current);
+    this.current = next;
+    this.burst = true;
     return true;
   }
 
@@ -33,6 +50,7 @@ export class EditorSession {
     const back = this.history.undo(this.current);
     if (!back) return false;
     this.current = back;
+    this.burst = false;
     return true;
   }
 
@@ -40,12 +58,14 @@ export class EditorSession {
     const next = this.history.redo(this.current);
     if (!next) return false;
     this.current = next;
+    this.burst = false;
     return true;
   }
 
   /** Replaces the document outright (New, Open): no undo across it. */
   replace(doc: LevelDoc, saved = true): void {
     this.current = doc;
+    this.burst = false;
     this.history.clear();
     this.saved = saved ? serialiseLevel(doc) : '';
   }

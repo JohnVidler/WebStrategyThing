@@ -257,13 +257,6 @@ describe('footprints on rock and water', () => {
     expect(occ.featureFits('hall', 5, 5)).toBe(true);
   });
 
-  it('lets resource fields overlap one another, but not buildings or scenery', () => {
-    const two = addField(addField(doc, 5, 5, 1200), 5, 5, 800);
-    expect(Occupancy.of(addField(doc, 5, 5, 1200)).fieldFits(5, 5)).toBe(true);
-    expect(placementProblems(two).filter((p) => /resource field/i.test(p.text))).toEqual([]);
-    expect(Occupancy.of(addFeature(doc, 'hall', 5, 5)).fieldFits(5, 5)).toBe(false);
-  });
-
   it('refuses overlapping footprints, but lets units share a tile', () => {
     const placed = addPlaced(addPlaced(addFeature(doc, 'hall', 2, 20), 1, 'Laser Turret', 5, 5), 1, 'Scout', 7, 7);
     const o = Occupancy.of(placed);
@@ -330,7 +323,7 @@ describe('factions', () => {
     expect(editFaction(base, 2, { name: 'you' }).error).toMatch(/already called/);
     expect(editFaction(base, 2, { kind: 'player' }).error).toMatch(/exactly one player/);
     expect(editFaction(base, 1, { kind: 'bot' }).error).toMatch(/exactly one player/);
-    expect(editFaction(base, 1, { kind: 'neutral' }).error).toMatch(/exactly one player/);
+    expect(editFaction(base, 2, { kind: 'neutral' }).error).toBeUndefined(); // any slot above 0 may be neutral
     expect(editFaction(base, 2, { start: { type: 'drop', x: 99, y: 0 } }).error).toBeDefined();
     const bot = editFaction(base, 2, { kind: 'bot' }).doc;
     expect(bot.factions[1].bot).toEqual({ skill: 2, pace: 1 });
@@ -338,38 +331,6 @@ describe('factions', () => {
     expect(tuned.factions[1].bot).toEqual({ skill: 5, pace: 8, home: { x: 5, y: 6 } });
     expect(editFaction(tuned, 2, { bot: { home: null } }).doc.factions[1].bot).toEqual({ skill: 5, pace: 8 });
     expect(editFaction(tuned, 2, { kind: 'scripted' }).doc.factions[1]).not.toHaveProperty('bot');
-  });
-
-  it('adds and edits neutral factions: any number, no start, team and matter allowed, slot 0 stays the built-in one', () => {
-    let doc = addFaction(addFaction(island(), 'neutral'), 'neutral');
-    expect(doc.factions.map((f) => [f.slot, f.kind, f.name])).toEqual([
-      [1, 'player', expect.any(String)],
-      [2, 'neutral', 'Neutral 2'],
-      [3, 'neutral', 'Neutral 3'],
-    ]);
-    expect(doc.factions[1]).toMatchObject({ team: 0, matter: 0, start: { type: 'none' } });
-    expect(doc.factions[1]).not.toHaveProperty('bot');
-    doc = editFaction(doc, 2, { name: 'Wildlife', colour: 0x00ff00, team: 1, matter: 50 }).doc;
-    expect(doc.factions[1]).toMatchObject({ name: 'Wildlife', kind: 'neutral', colour: 0x00ff00, team: 1, matter: 50 });
-    expect(editFaction(doc, 2, { start: { type: 'drop', x: 5, y: 5 } }).error).toMatch(/neutral faction has none/);
-    // To and from neutral: a start and bot settings go with the old kind.
-    const bot = editFaction(addFaction(island(), 'bot'), 2, { start: { type: 'base', x: 20, y: 20 } }).doc;
-    const calm = editFaction(bot, 2, { kind: 'neutral' }).doc;
-    expect(calm.factions[1]).toMatchObject({ kind: 'neutral', start: { type: 'none' } });
-    expect(calm.factions[1]).not.toHaveProperty('bot');
-    expect(editFaction(calm, 2, { kind: 'bot' }).doc.factions[1]).toMatchObject({ kind: 'bot', bot: { skill: 2, pace: 1 } });
-    expect(editFaction(calm, 2, { kind: 'player' }).error).toMatch(/exactly one player/);
-    // Slot 0 cannot change kind.
-    const withZero = { ...doc, factions: [{ slot: 0, name: 'Neutral', colour: 0x888888, kind: 'neutral' as const, team: 0, matter: 0, start: { type: 'none' as const } }, ...doc.factions] };
-    expect(editFaction(withZero, 0, { kind: 'scripted' }).error).toMatch(/stays neutral/);
-    // Placing for a neutral faction, and removing it with a count of what goes.
-    const placed = addPlaced(doc, 2, 'Wanderer', 6, 6);
-    expect(orphansOfFaction(placed, 2)).toEqual({ objects: 1, classes: 0 });
-    expect(removeFaction(placed, 2, false).error).toMatch(/still owns/);
-    expect(removeFaction(placed, 2, true).doc.factions.map((f) => f.slot)).toEqual([1, 3]);
-    expect(parseLevel(JSON.parse(serialiseLevel(placed))).warnings).toEqual([]);
-    expect(placementProblems(placed).filter((p) => /Wildlife/.test(p.text))).toEqual([]);
-    expect(placementProblems(doc).some((p) => p.level === 'warning' && /Neutral 3 is a neutral faction with no units/.test(p.text))).toBe(true);
   });
 
   it('says what removing a faction would orphan, and removes it all as one step', () => {

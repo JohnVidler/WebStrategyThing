@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { liquidKind, parseLevel, serialiseLevel, type LevelDoc } from '@wst/engine';
+import { parseLevel, serialiseLevel, type LevelDoc } from '@wst/engine';
 import { gridOf, newLevel, sameTerrain } from '../src/leveleditor/doc';
 import { clearDraft, loadDraft, saveDraft, type DraftStorage } from '../src/leveleditor/draft';
 import { History } from '../src/leveleditor/history';
@@ -7,7 +7,7 @@ import { levelProblems, unreachableGround } from '../src/leveleditor/problems';
 import { linesOf, paragraphsOf, EditorSession, withBriefing } from '../src/leveleditor/session';
 import { FileStore, fileNameOf } from '../src/leveleditor/store';
 import { TerrainStroke, type TerrainBrush } from '../src/leveleditor/strokes';
-import { featherCore, fillFrom, generateLevel, mirrorPoints, paintDisc, paintLine, paintRect } from '../src/leveleditor/terrainTools';
+import { ANCHORS, featherCore, fillFrom, generateLevel, mirrorPoints, paintDisc, paintLine, paintRect, resizeLevel } from '../src/leveleditor/terrainTools';
 import { PALETTE } from '../src/leveleditor/palette';
 
 const at = (doc: LevelDoc, x: number, y: number): number => gridOf(doc)[y * doc.terrain.width + x];
@@ -106,6 +106,48 @@ describe('terrain tools', () => {
   });
 });
 
+describe('resize', () => {
+  const marked = (() => {
+    let d = newLevel(30, 30);
+    d = stroke(d, brush('brush', 9), [[0, 0]]);
+    d = stroke(d, brush('brush', 8), [[29, 29]]);
+    return d;
+  })();
+
+  it('every anchor holds the old map where it says', () => {
+    for (const anchor of ANCHORS) {
+      const big = resizeLevel(marked, 40, 36, anchor);
+      expect(big.terrain.width).toBe(40);
+      expect(big.terrain.rows.every((r) => r.length === 40)).toBe(true);
+      const g = gridOf(big);
+      expect(g.filter((e) => e === 9).length).toBe(1);
+      expect(g.filter((e) => e === 8).length).toBe(1);
+      const dx = anchor.includes('w') ? 0 : anchor.includes('e') ? 10 : 5;
+      const dy = anchor.includes('n') ? 0 : anchor.includes('s') ? 6 : 3;
+      expect(at(big, dx, dy)).toBe(9);
+      expect(at(big, 29 + dx, 29 + dy)).toBe(8);
+    }
+  });
+
+  it('shrinking cuts what falls off and moves the start inside', () => {
+    const small = resizeLevel(marked, 24, 24, 'se');
+    expect(small.terrain.width).toBe(24);
+    expect(at(small, 23, 23)).toBe(8);
+    const start = small.factions[0].start;
+    expect(start.type === 'drop' && start.x >= 0 && start.x < 24).toBe(true);
+  });
+
+  it('clamps to the allowed size and returns the same document if nothing changes', () => {
+    expect(resizeLevel(marked, 30, 30, 'c')).toBe(marked);
+    expect(resizeLevel(marked, 1000, 5, 'nw').terrain.width).toBe(192);
+    expect(resizeLevel(marked, 1000, 5, 'nw').terrain.height).toBe(24);
+  });
+
+  it('the result still parses', () => {
+    expect(parseLevel(JSON.parse(serialiseLevel(resizeLevel(marked, 50, 24, 'c')))).doc).toBeDefined();
+  });
+});
+
 describe('generate', () => {
   it('generate, serialise and parse gives the same document, and the seed decides the ground', () => {
     const doc = generateLevel(newLevel(48, 48), 'scattered', 7, 'lakes');
@@ -124,6 +166,7 @@ describe('undo and redo', () => {
     const steps: ((d: LevelDoc) => LevelDoc)[] = [
       (d) => stroke(d, brush('rect', 4), [[3, 3], [9, 9]]),
       (d) => stroke(d, brush('brush', -1, 3), [[15, 15], [25, 20]]),
+      (d) => resizeLevel(d, 40, 28, 'se'),
       (d) => generateLevel(d, 'ridges', 3),
       (d) => withBriefing(d, 'Renamed', { title: 'T', story: ['One'], objectives: ['Win'], tips: [] }),
       (d) => stroke(d, brush('fill', 2), [[1, 1]]),
@@ -241,9 +284,11 @@ describe('files and briefing', () => {
     expect(doc.meta.briefing.objectives).toEqual(['o']);
   });
 
-  it('the palette lists every terrain (the placing sections are built per owner, see leveleditor-place.test.ts)', () => {
+  it('the palette lists every terrain, then resources, features, units, buildings and markup', () => {
     const terrain = PALETTE[0].items;
     expect(terrain.map((i) => i.elevation)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, -1, -4, -7, -9]);
+    expect(PALETTE.slice(1).map((s) => s.label)).toEqual(['Resources', 'Features', 'Units', 'Buildings', 'Markup']);
+    expect(PALETTE.slice(1).every((s) => s.items.length > 0)).toBe(true);
     // fillFrom is exported for the fill tool
     expect(typeof fillFrom).toBe('function');
   });
@@ -316,20 +361,5 @@ describe('brush feathering', () => {
     expect(featherCore(8, 0)).toBe(Infinity);
     expect(featherCore(8, 3)).toBeGreaterThan(featherCore(8, 5));
     expect(featherCore(2, 20)).toBe(0);
-  });
-});
-
-describe('lava feathering', () => {
-  it('lava and void never fade into water at the edge', () => {
-    for (const e of [-7, -9]) {
-      const doc = stroke(newLevel(32, 32), { tool: 'brush', elevation: e, size: 9, mirror: 'off', feather: 5 }, [[16, 16]]);
-      expect(at(doc, 16, 16)).toBe(e);
-      for (const v of gridOf(doc)) expect(v === 0 || v === e || liquidKind(-v) === liquidKind(-e)).toBe(true);
-    }
-  });
-
-  it('deep water still fades to shallow', () => {
-    const doc = stroke(newLevel(32, 32), { tool: 'brush', elevation: -4, size: 9, mirror: 'off', feather: 5 }, [[16, 16]]);
-    expect(at(doc, 24, 16)).toBe(-1);
   });
 });

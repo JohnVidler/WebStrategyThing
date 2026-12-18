@@ -36,7 +36,7 @@ describe('design files', () => {
       ],
     };
     const file = parseDesignFile(old);
-    expect(file.version).toBe(3);
+    expect(file.version).toBe(3); // parsed files are always the current version
     expect(file.migrated).toEqual(['Scout', 'Mine']);
     expect(file.classes[0].program).toBe(SCOUT_CLASS.program);
     expect(file.classes[1].program).toBe(NEW_CLASS_PROGRAM);
@@ -54,17 +54,6 @@ describe('design files', () => {
     expect(back.classes[0].base).toBe(defaultHash('Scout'));
     expect(back.classes[1].base).toBeNull();
     expect(() => parseDesignFile({ format: 'nope' })).toThrow(/Not a WebStrategyThing/);
-  });
-
-  it('carries the deck flag: absent means in the deck, and it survives a round trip', () => {
-    const old = { format: 'wst-designs', version: 2, build: '', savedAt: '', classes: [{ name: 'Mine', parts: ['chassis.light', 'cpu.basic'], program: '' }, { name: 'Odd', parts: [], program: '', deck: 'no', extra: 1 }] };
-    const parsed = parseDesignFile(old);
-    expect(parsed.classes.map((c) => c.deck)).toEqual([true, true]); // only an explicit false takes a design out
-    const file = makeDesignFile([{ name: 'In', parts: ['chassis.light'], program: '' }, { name: 'Out', parts: ['chassis.light'], program: '', deck: false }]);
-    const back = parseDesignFile(JSON.parse(JSON.stringify(file)));
-    expect(back.version).toBe(3);
-    expect(back.classes.map((c) => c.deck)).toEqual([true, false]);
-    expect(() => parseDesignFile({ ...old, version: 4 })).toThrow(/Unsupported/);
   });
 
   it('tells player edits, outdated defaults, upstream conflicts and broken classes apart', () => {

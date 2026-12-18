@@ -197,12 +197,10 @@ const joinCampaign = (apiBase: string, campaign: string, level: string, index: n
 };
 
 /** "?campaign=id&level=n" opens that level's briefing (where "Continue" after a won mission lands). */
-const campaignTarget = (): { campaign: string; level: number; ending?: boolean } | undefined => {
-  if (!devMode()) return undefined;
+const campaignTarget = (): { campaign: string; level: number; end?: boolean } | undefined => {
   const params = new URLSearchParams(location.search);
   const campaign = params.get('campaign');
-  // "&ending=1" (after the last level is won) opens the Campaign complete screen; the menu checks that the campaign really is complete.
-  return campaign ? { campaign, level: Number(params.get('level') ?? 0) || 0, ...(params.get('ending') === '1' && { ending: true }) } : undefined;
+  return campaign ? { campaign, level: Number(params.get('level') ?? 0) || 0, ...(params.get('end') === '1' && { end: true }) } : undefined;
 };
 
 type View = 'main' | 'multi' | 'solo' | 'credits' | 'options' | 'campaigns' | 'news';
@@ -512,7 +510,7 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
       <div class="menu-columns">
       <div class="menu-main">
         <section class="menu-panel"><nav class="menu-buttons" aria-label="Play">
-          ${devMode() ? '<button data-go="campaigns" data-sound="menu.click"><b>Campaigns</b><small>Story missions and the tutorial</small></button>' : ''}
+          <button data-go="campaigns" data-sound="menu.click"><b>Campaigns</b><small>Story missions and the tutorial</small></button>
           ${devMode() ? '<button id="menu-level-editor" data-sound="menu.click"><b>Level editor</b><small>Build and edit campaign levels (developer builds)</small></button>' : ''}
           <button data-go="solo" data-sound="menu.click"><b>Single Player</b><small>You against a bot that sends waves of units</small></button>
           <div class="menu-anchor"><button data-go="multi" data-sound="menu.click"><b>Multiplayer</b><small>Free-for-all, or co-op against bots</small></button>
@@ -545,6 +543,12 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
     const levelEditor = view.querySelector<HTMLButtonElement>('#menu-level-editor');
     if (levelEditor) levelEditor.onclick = () => (location.href = `${location.pathname}?editor`);
     watchOnline(apiBase, view.querySelector<HTMLElement>('.menu-online')!);
+    // Dev builds only: a collapsed panel for the design library, deck and campaign stores (the Designer's storage). A separate chunk.
+    if (__WST_DEV_TOOLS__) {
+      const devHost = document.createElement('div');
+      view.append(devHost);
+      void import('./devStoresPanel').then((m) => devHost.isConnected && m.mountStoresPanel(devHost));
+    }
     if (touchDevice()) {
       if (!touchWarningDismissed) showTouchWarning();
     } else if (smallScreen() && !smallScreenWarningDismissed) showSmallScreenWarning();

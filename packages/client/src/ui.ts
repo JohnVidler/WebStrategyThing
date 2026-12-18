@@ -694,7 +694,7 @@ export class Ui {
     });
     if (grids.length === 0) env.push(this.tileIn(drop, 'none', { cls: 'env-plain env-sub', icon: '', value: '', label: 'No generators or batteries yet', pct: 0, title: 'Build solar panels, wind turbines, steam turbines on a vent, or batteries' }));
     if (unlinked > 0) env.push(this.tileIn(drop, 'unlinked', { cls: 'env-plain env-sub', icon: '', value: '', label: `${unlinked} building${unlinked === 1 ? '' : 's'} on a grid with no generator or battery`, pct: 0, title: 'Link them to a grid with a generator by building closer or adding a power pylon' }));
-    env.push(this.tileIn(drop, 'world', { cls: 'env-plain env-grid-head', icon: '◍', value: '', label: 'World', extra: `${timeOfDay(this.state.dayPhase, daySun, this.state.devSun >= 0)} · ${weatherOf(air, sky)}`, pct: 0, title: `The conditions your generators follow: ${timeOfDay(this.state.dayPhase, daySun, this.state.devSun >= 0).toLowerCase()}, ${weatherOf(air, sky).toLowerCase()}` }));
+    env.push(this.tileIn(drop, 'world', { cls: 'env-plain env-grid-head', icon: '◍', value: '', label: 'World', extra: `${timeOfDay(this.state.dayTick, daySun, this.state.devSun >= 0)} · ${weatherOf(air, sky)}`, pct: 0, title: `The conditions your generators follow: ${timeOfDay(this.state.dayTick, daySun, this.state.devSun >= 0).toLowerCase()}, ${weatherOf(air, sky).toLowerCase()}` }));
     if (sky !== Sky.Dry) {
       const strength = this.state.skyStrength;
       const look = skyLook(sky);

@@ -1,4 +1,4 @@
-import { FEATURE_KIND_OF, FEATURES, generateTerrain, liquidKind, Rng, type LevelDoc, type LiquidSpec, type TerrainLayout } from '@wst/engine';
+import { FEATURE_KIND_OF, FEATURES, generateTerrain, Rng, type LevelDoc, type LiquidSpec, type TerrainLayout } from '@wst/engine';
 import { clampSize, gridOf, rowsOf, withRows } from './doc';
 
 /**
@@ -47,7 +47,7 @@ export const inFeatherCore = (dx: number, dy: number, core: number): boolean => 
 
 /**
  * What a feathered brush paints at (dx, dy): `e` in the middle, stepping down to 1 (rock) or -1 (liquid) at the rim. Ground
- * (0) is never feathered. Lava and void skip straight to ground (0) at the edge instead of passing through water.
+ * (0) is never feathered.
  */
 export function featheredElevation(dx: number, dy: number, r: number, core: number, e: number): number {
   if (e === 0 || core === Infinity) return e;
@@ -55,10 +55,7 @@ export function featheredElevation(dx: number, dy: number, r: number, core: numb
   if (d <= core) return e;
   const t = Math.min(1, (d - core) / Math.max(0.5, rimOf(r) - 0.5 - core));
   const edge = e > 0 ? 1 : -1;
-  const f = Math.round(e + (edge - e) * t);
-  // Lava and void must not fade through the water depths: where the fall-off leaves their band, it is ground instead (0).
-  if (e < 0 && liquidKind(-e) >= 3 && liquidKind(-f) !== liquidKind(-e)) return 0;
-  return f;
+  return Math.round(e + (edge - e) * t);
 }
 
 /** Sets one cell if it differs, recording the change. With `soft`, rock or liquid already past `e` (higher, or deeper) stays. */
@@ -106,12 +103,7 @@ export function paintDisc(grid: Int8Array, w: number, h: number, cx: number, cy:
   const soft = feather > 0 && e !== 0;
   const core = soft ? featherCore(r, feather) : Infinity;
   for (let y = cy - r; y <= cy + r; y++)
-    for (let x = cx - r; x <= cx + r; x++) {
-      if (!inDisc(x - cx, y - cy, r)) continue;
-      const v = soft ? featheredElevation(x - cx, y - cy, r, core, e) : e;
-      if (soft && v === 0) continue; // lava or void fell off to ground: leave the cell as it is
-      putMirrored(grid, w, h, x, y, v, mirror, out, soft);
-    }
+    for (let x = cx - r; x <= cx + r; x++) if (inDisc(x - cx, y - cy, r)) putMirrored(grid, w, h, x, y, soft ? featheredElevation(x - cx, y - cy, r, core, e) : e, mirror, out, soft);
 }
 
 /** Paints discs along the line from (x0, y0) to (x1, y1), so a fast drag leaves no gaps. */
@@ -154,6 +146,64 @@ export function fillFrom(grid: Int8Array, w: number, h: number, sx: number, sy: 
       if (y < h - 1 && grid[i + w] === target) (grid[i + w] = e), out.push(i + w, e), stack.push(i + w);
     }
   }
+}
+
+// --- resize ------------------------------------------------------------------------------------
+
+export const ANCHORS = ['nw', 'n', 'ne', 'w', 'c', 'e', 'sw', 's', 'se'] as const;
+export type Anchor = (typeof ANCHORS)[number];
+
+/** How far the old map's top-left corner moves when the canvas goes from `oldSize` to `newSize` held at `anchor` (per axis: 0 start, 1 middle, 2 end). */
+const shiftOf = (side: 0 | 1 | 2, oldSize: number, newSize: number): number => (side === 0 ? 0 : side === 2 ? newSize - oldSize : Math.floor((newSize - oldSize) / 2));
+const sidesOf = (a: Anchor): [0 | 1 | 2, 0 | 1 | 2] => [a.includes('w') ? 0 : a.includes('e') ? 2 : 1, a.includes('n') ? 0 : a.includes('s') ? 2 : 1];
+
+/**
+ * Resizes the canvas, holding the old map at `anchor` (northwest, north, ..., southeast). New ground is open; what falls off
+ * the edge is cut. Everything placed on the map moves with the ground, and what ends up outside is dropped (a region is
+ * clipped, a faction's start is pulled back inside).
+ */
+export function resizeLevel(doc: LevelDoc, newWidth: number, newHeight: number, anchor: Anchor): LevelDoc {
+  const w = clampSize(newWidth);
+  const h = clampSize(newHeight);
+  const { width: ow, height: oh } = doc.terrain;
+  if (w === ow && h === oh) return doc;
+  const [sx, sy] = sidesOf(anchor);
+  const dx = shiftOf(sx, ow, w);
+  const dy = shiftOf(sy, oh, h);
+  const old = gridOf(doc);
+  const grid = new Int8Array(w * h);
+  for (let y = 0; y < oh; y++) {
+    const ny = y + dy;
+    if (ny < 0 || ny >= h) continue;
+    for (let x = 0; x < ow; x++) {
+      const nx = x + dx;
+      if (nx >= 0 && nx < w) grid[ny * w + nx] = old[y * ow + x];
+    }
+  }
+  const inside = (x: number, y: number, size = 1) => x >= 0 && y >= 0 && x + size <= w && y + size <= h;
+  const clampPoint = (p: { x: number; y: number }) => ({ x: Math.max(0, Math.min(w - 1, p.x + dx)), y: Math.max(0, Math.min(h - 1, p.y + dy)) });
+  return {
+    ...doc,
+    terrain: { width: w, height: h, rows: rowsOf(grid, w, h) },
+    features: doc.features.map((f) => ({ ...f, x: f.x + dx, y: f.y + dy })).filter((f) => inside(f.x, f.y, FEATURES[FEATURE_KIND_OF[f.kind]].size)),
+    factions: doc.factions.map((f) => ({
+      ...f,
+      start: f.start.type === 'none' ? f.start : { type: f.start.type, ...clampPoint(f.start) },
+      ...(f.bot && { bot: { ...f.bot, ...(f.bot.home && { home: clampPoint(f.bot.home) }) } }),
+    })),
+    objects: doc.objects.map((o) => ({ ...o, x: o.x + dx, y: o.y + dy })).filter((o) => inside(o.x, o.y)),
+    regions: doc.regions
+      .map((r) => {
+        const x0 = Math.max(0, r.x + dx);
+        const y0 = Math.max(0, r.y + dy);
+        const x1 = Math.min(w, r.x + dx + r.w);
+        const y1 = Math.min(h, r.y + dy + r.h);
+        return { ...r, x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+      })
+      .filter((r) => r.w > 0 && r.h > 0),
+    markers: doc.markers.map((m) => ({ ...m, x: m.x + dx, y: m.y + dy })).filter((m) => inside(m.x, m.y)),
+    paths: doc.paths.map((p) => ({ ...p, points: p.points.map((q) => ({ x: q.x + dx, y: q.y + dy })).filter((q) => inside(q.x, q.y)) })).filter((p) => p.points.length > 0),
+  };
 }
 
 // --- generate ----------------------------------------------------------------------------------

@@ -273,9 +273,9 @@ describe('graph operations keep the program expressible as text', () => {
 
   it('adds variables and event blocks under the same rules as the text', () => {
     let p = program('on(Idle, () => {});\n');
-    expect(() => addHandler(p, 'Idle')).toThrow(/only have one Idle/);
-    expect(() => addHandler(p, 'nope')).toThrow(/Unknown event/);
-    p = addHandler(p, 'Order').program;
+    expect(() => addHandler(p, 'Idle', FLOW_HOST)).toThrow(/only have one Idle/);
+    expect(() => addHandler(p, 'nope', FLOW_HOST)).toThrow(/Unknown event/);
+    p = addHandler(p, 'Order', FLOW_HOST).program;
     expect(p.doc.handlers.map((h) => h.event)).toEqual(['Idle', 'Order']);
     expect(p.doc.handlers[1].params).toEqual(['type', 'tx', 'ty', 'target']);
     p = addVariable(p, 'count', 3, FLOW_HOST);
@@ -339,21 +339,21 @@ describe('events of your own in the graph', () => {
 
   it('adds, resizes and renames events, keeping the text in step', () => {
     let p = program(OWN);
-    const name = newEventName(p);
+    const name = newEventName(p, FLOW_HOST);
     expect(name).toBe('MyEvent');
     const added = addStatement(p, { k: 'emit', event: name, argc: 0 });
     expect(added.program.scratch.chains).toHaveLength(1);
     p = connectExec(added.program, { k: 'next', stmt: p.doc.handlers[0].body[0].id }, added.id);
     p = setEmitArgs(p, added.id, 2);
     expect(textOf(p)).toContain('emit(MyEvent, 0, 0);');
-    p = renameEvent(p, 'Greeted', 'Hello');
+    p = renameEvent(p, 'Greeted', 'Hello', FLOW_HOST);
     expect(textOf(p)).toContain('emit(Hello, 7);');
     expect(textOf(p)).toContain('on(Hello, (who) => {');
-    expect(() => renameEvent(p, 'Hello', 'Idle')).toThrow(OpError);
+    expect(() => renameEvent(p, 'Hello', 'Idle', FLOW_HOST)).toThrow(OpError);
     expect(() => setEmitArgs(p, added.id, 5)).toThrow(OpError);
-    p = setHandlerParams(p, p.doc.handlers[1].id, 'who, b');
+    p = setHandlerParams(p, p.doc.handlers[1].id, 'who, b', FLOW_HOST);
     roundTrips(p);
-    p = addHandler(p, 'MyEvent').program;
+    p = addHandler(p, 'MyEvent', FLOW_HOST).program;
     expect(textOf(p)).toContain('on(MyEvent, () => {');
   });
 });
@@ -375,14 +375,14 @@ describe('built-in blocks in the graph', () => {
 
   it('adds a block once, changes its settings, deletes it, and expands it into plain event blocks', () => {
     let p = program('');
-    const added = addBlock(p, 'HarvestLoop');
+    const added = addBlock(p, 'HarvestLoop', FLOW_HOST);
     p = added.program;
-    expect(() => addBlock(p, 'HarvestLoop')).toThrow(/already in the program/);
-    p = setBlockSetting(p, added.id, 'minMatter', 25);
+    expect(() => addBlock(p, 'HarvestLoop', FLOW_HOST)).toThrow(/already in the program/);
+    p = setBlockSetting(p, added.id, 'minMatter', 25, FLOW_HOST);
     expect(textOf(p)).toBe('use(HarvestLoop, { minMatter: 25 });\n');
-    expect(() => setBlockSetting(p, added.id, 'minMatter', 5000)).toThrow(OpError);
+    expect(() => setBlockSetting(p, added.id, 'minMatter', 5000, FLOW_HOST)).toThrow(OpError);
     // The events a block raises can be hooked straight away.
-    p = addHandler(p, 'Delivered').program;
+    p = addHandler(p, 'Delivered', FLOW_HOST).program;
     expect(textOf(p)).toContain('on(Delivered, () => {');
     const expanded = expandBlock(p, added.id, FLOW_HOST);
     expect(expanded.doc.blocks).toBeUndefined();

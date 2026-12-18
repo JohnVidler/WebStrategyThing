@@ -11,7 +11,9 @@
         "Funnel the training drones through the gaps and destroy them."
       ],
       "objectives": [
-        "Destroy the training drone's forces"
+        "Raise a Laser Turret beside one of the gaps",
+        "Destroy the training drone's forces",
+        "Keep the ridge beacon standing"
       ],
       "tips": [
         "Narrow gaps slow a crowd of units; put your defences where they have to squeeze through."
@@ -123,7 +125,7 @@
     {
       "slot": 1,
       "name": "You",
-      "colour": 5153279,
+      "colour": 5154815,
       "kind": "player",
       "team": 0,
       "matter": 0,
@@ -135,7 +137,7 @@
     },
     {
       "slot": 2,
-      "name": "Opposition",
+      "name": "Training Drones",
       "colour": 16739163,
       "kind": "bot",
       "team": 0,
@@ -377,7 +379,8 @@
       "x": 39,
       "y": 39,
       "hp": 100,
-      "energy": 100
+      "energy": 100,
+      "name": "Drone_HQ"
     },
     {
       "type": "unit",
@@ -477,19 +480,191 @@
       "y": 39,
       "hp": 100,
       "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 1,
+      "class": "Power Pylon",
+      "x": 24,
+      "y": 14,
+      "hp": 100,
+      "energy": 100,
+      "name": "Ridge_Beacon"
     }
   ],
-  "regions": [],
-  "markers": [],
+  "regions": [
+    {
+      "name": "West_Gap",
+      "x": 7,
+      "y": 17,
+      "w": 10,
+      "h": 14
+    },
+    {
+      "name": "Mid_Gap",
+      "x": 19,
+      "y": 17,
+      "w": 10,
+      "h": 14
+    },
+    {
+      "name": "East_Gap",
+      "x": 31,
+      "y": 17,
+      "w": 10,
+      "h": 14
+    },
+    {
+      "name": "Wall",
+      "x": 6,
+      "y": 22,
+      "w": 36,
+      "h": 4
+    }
+  ],
+  "markers": [
+    {
+      "name": "Drop",
+      "x": 6,
+      "y": 6
+    },
+    {
+      "name": "Ridge",
+      "x": 24,
+      "y": 11
+    },
+    {
+      "name": "Beacon",
+      "x": 24,
+      "y": 14
+    },
+    {
+      "name": "Mid_Gap",
+      "x": 24,
+      "y": 23
+    },
+    {
+      "name": "Drone_Gate",
+      "x": 36,
+      "y": 33
+    }
+  ],
   "paths": [],
-  "classes": [],
+  "classes": [
+    {
+      "name": "Training Drone",
+      "parts": [
+        "chassis.light",
+        "cpu.basic",
+        "motor.small",
+        "sensor.short",
+        "gun.light"
+      ],
+      "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"TakeOrders\",\"note\":\"Follows MOVE / ATTACK / STOP / CHARGE orders. Its sensor sweeps every 5 ticks and it shoots the nearest\\nenemy in range without chasing it. ATTACK without a target (the Attack button on open ground) is an\\nattack-move. The \\\"Hold fire\\\" button toggles shooting at things that wander into range.\",\"settings\":{\"types\":[1,5,6],\"urgent\":1}},{\"id\":\"n2\",\"block\":\"RechargeWhenLow\",\"settings\":{\"below\":25}},{\"id\":\"n3\",\"block\":\"ReviveFlatUnits\",\"settings\":{}},{\"id\":\"n4\",\"block\":\"EngageEnemies\",\"settings\":{\"holdFireKey\":\"F\",\"interval\":5,\"watch\":[1]}}],\"handlers\":[],\"vars\":[]}",
+      "owners": [
+        2
+      ],
+      "playerMay": false,
+      "required": false,
+      "lock": "both"
+    }
+  ],
   "fog": true,
   "victory": {
     "type": "eliminate"
   },
   "defeat": {
-    "type": "eliminate"
+    "type": "destroy-named",
+    "names": [
+      "Ridge_Beacon"
+    ]
   },
-  "triggers": [],
-  "strings": {}
+  "triggers": {
+    "script": "// The Gauntlet: a grace period, a Laser Turret lesson at the gaps, a scripted wave and a beacon to keep standing.\nlet squeezed = 0;\nlet turreted = 0;\nlet finished = 0;\n\non(Start, () => {\n  aiOff(F_TRAINING_DRONES);\n});\n\non(Landed, { faction: F_YOU }, () => {\n  comms(S_BRIEFING, BOTTOM);\n  objective(O_BEACON, SHOWN);\n  objective(O_GAPS, SHOWN);\n  objective(O_DESTROY, SHOWN);\n  poi(MK_RIDGE);\n  highlight(R_WEST_GAP);\n  highlight(R_MID_GAP);\n  highlight(R_EAST_GAP);\n  arrow(U_RIDGE_BEACON);\n  after(300, 1);\n  after(1500, 2);\n});\n\non(Timer, { ids: [1] }, () => {\n  comms(S_GAPS, BOTTOM);\n});\n\non(Timer, { ids: [2] }, () => {\n  clearOverlay(ANY);\n  aiOn(F_TRAINING_DRONES);\n  spawn(C_TRAINING_DRONE, F_TRAINING_DRONES, MK_DRONE_GATE, 5);\n  aiAttack(F_TRAINING_DRONES, MK_BEACON);\n  hint(S_WAVE);\n});\n\n// A Laser Turret of your own beside any of the three gaps.\non(Built, { class: C_LASER_TURRET, faction: F_YOU, starter: 0 }, () => {\n  if (turreted === 0) {\n    if (count(F_YOU, C_LASER_TURRET, R_WEST_GAP) + count(F_YOU, C_LASER_TURRET, R_MID_GAP) + count(F_YOU, C_LASER_TURRET, R_EAST_GAP) > 0) {\n      turreted = 1;\n      objective(O_GAPS, DONE);\n      hint(S_TURRET);\n    }\n  }\n});\n\non(Entered, { region: R_WALL, faction: F_TRAINING_DRONES }, () => {\n  if (squeezed === 0) {\n    squeezed = 1;\n    hint(S_SQUEEZE);\n  }\n});\n\non(Destroyed, { unit: U_RIDGE_BEACON }, () => {\n  objective(O_BEACON, FAILED);\n});\n\non(Destroyed, { faction: F_TRAINING_DRONES }, () => {\n  if (finished === 0 && count(F_TRAINING_DRONES, ANY, ANY) === 0) {\n    finished = 1;\n    objective(O_DESTROY, DONE);\n    objective(O_BEACON, DONE);\n    comms(S_DONE, BOTTOM);\n  }\n});\n",
+    "triggers": [
+      {
+        "name": "start",
+        "enabled": true,
+        "once": true
+      },
+      {
+        "name": "landed",
+        "enabled": true,
+        "once": true
+      },
+      {
+        "name": "gaps_note",
+        "enabled": true,
+        "once": true
+      },
+      {
+        "name": "first_wave",
+        "enabled": true,
+        "once": true
+      },
+      {
+        "name": "turret_at_gap",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "drones_at_wall",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "beacon_lost",
+        "enabled": true,
+        "once": true
+      },
+      {
+        "name": "drones_down",
+        "enabled": true,
+        "once": false
+      }
+    ],
+    "objectives": [
+      {
+        "key": "gaps",
+        "text": "Raise a Laser Turret beside one of the gaps",
+        "state": "hidden"
+      },
+      {
+        "key": "destroy",
+        "text": "Destroy the training drone's forces",
+        "state": "hidden"
+      },
+      {
+        "key": "beacon",
+        "text": "Keep the ridge beacon standing",
+        "state": "hidden"
+      }
+    ]
+  },
+  "strings": {
+    "briefing": {
+      "speaker": "Instructor",
+      "text": "The range crew built this wall by hand, Commander. Three gaps, one ridge beacon to keep standing, and every drone has to squeeze through a gap to reach it."
+    },
+    "gaps": {
+      "speaker": "Instructor",
+      "text": "Those are the gaps. Whatever you put beside one gets a free shot at everything that comes through."
+    },
+    "squeeze": {
+      "speaker": "Instructor",
+      "text": "Here they come, through the gaps. Make them pay for it."
+    },
+    "wave": {
+      "speaker": "Instructor",
+      "text": "The range crew is sending in the first drones. Hold the wall."
+    },
+    "turret": {
+      "speaker": "Instructor",
+      "text": "A turret beside a gap: that is the idea. Keep it supplied with energy."
+    },
+    "done": {
+      "speaker": "Instructor",
+      "text": "Every drone is down and the beacon still stands. That is the course finished, Commander."
+    }
+  }
 }

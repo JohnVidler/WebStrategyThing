@@ -1,8 +1,6 @@
 import { LitPlugin, Presets as LitPresets, type LitArea2D } from '@retejs/lit-plugin';
 import {
-  CLASS_TEMPLATES,
   configFromText,
-  FLOW_HOST,
   hostBlocks,
   hostEvents,
   type BinOp,
@@ -16,7 +14,7 @@ import { ConnectionPlugin, Presets as ConnectionPresets } from 'rete-connection-
 import './components';
 import type { NodeCallbacks, PaletteItem, VariableRow, WstFlowPalette, WstFlowVariables } from './components';
 import type { FlowDocument } from './FlowDocument';
-import { buildGraph, slotForInput, type GNode, type GraphModel } from './graphModel';
+import { buildGraph, OP_TITLE, slotForInput, type GNode, type GraphModel } from './graphModel';
 import {
   addBlock,
   addExpression,
@@ -56,9 +54,6 @@ import {
   type Program,
 } from './graphOps';
 import { layout, NODE_WIDTH } from './layout';
-import { paletteItems } from './palette';
-
-export { paletteItems };
 
 /*
  * The Graph view: Rete.js draws the program as blocks and wires, our Lit components draw each
@@ -110,10 +105,64 @@ const edgeKey = (e: { from: { node: string; key: string }; to: { node: string; k
 export interface GraphHost {
   doc: FlowDocument;
   host: FlowHost;
-  /** Starting points the Template menu offers (default: the class templates for the unit host, none for any other host). */
-  templates?: readonly { readonly name: string; readonly about: string; readonly text: string }[];
   /** A short message for the player (the Code tab's status line, plus a toast over the graph). */
   notify(message: string, ok: boolean): void;
+  /** Starting points offered in the toolbar (the unit editor passes the class templates; a host with none shows no chooser). */
+  templates?: readonly { readonly name: string; readonly about: string; readonly text: string }[];
+}
+
+/** What the palette offers: everything a program can contain. */
+export function paletteItems(host: FlowHost, vars: readonly string[], existing: ReadonlySet<string>, own: readonly string[] = [], blocksUsed: ReadonlySet<string> = new Set()): PaletteItem[] {
+  const items: PaletteItem[] = [];
+  const events = hostEvents(host);
+  for (const b of hostBlocks(host).defs) {
+    items.push({ id: `bl:${b.name}`, label: b.name, group: 'Blocks', kind: 'block', doc: b.doc, disabled: blocksUsed.has(b.name) ? `${b.name} is already in the program` : undefined });
+  }
+  for (const e of events.defs) {
+    items.push({
+      id: `ev:${e.name}`, label: e.name, group: 'Events', kind: 'event', doc: e.doc,
+      disabled: !e.multi && existing.has(e.name) ? `A class can only have one ${e.name} block` : undefined,
+    });
+  }
+  for (const name of own) {
+    items.push(
+      { id: `ev:${name}`, label: `on ${name}`, group: 'Your events', kind: 'event', doc: `A block that runs when this unit raises ${name}` },
+      { id: `st:emit:${name}`, label: `emit ${name}`, group: 'Your events', kind: 'action', doc: `Raises ${name} for this unit's blocks` },
+    );
+  }
+  if (events.custom) {
+    items.push(
+      { id: 'ev:new', label: 'New event block…', group: 'Your events', kind: 'event', doc: 'A block for an event of your own, raised with emit' },
+      { id: 'st:emit:new', label: 'emit (new event)', group: 'Your events', kind: 'action', doc: 'Raises an event of your own' },
+    );
+  }
+  items.push(
+    { id: 'st:if', label: 'Branch (if)', group: 'Flow', kind: 'flow', doc: 'Runs one of two chains, then continues' },
+    { id: 'st:while', label: 'While loop', group: 'Flow', kind: 'flow', doc: 'Repeats a chain while a condition holds' },
+    { id: 'st:set', label: 'Set variable', group: 'Flow', kind: 'flow', doc: 'Assigns a variable', disabled: vars.length ? undefined : 'Add a variable first' },
+    { id: 'st:note', label: 'Note', group: 'Flow', kind: 'note', doc: 'A comment' },
+  );
+  const callGroups: Record<string, string> = { action: 'Actions', config: 'Runtime settings', query: 'Queries' };
+  for (const b of host.api) {
+    if (b.kind === 'query') {
+      items.push({ id: `ex:call:${b.name}`, label: `${b.name}(${(b.args ?? []).join(', ')})`, group: callGroups.query, kind: 'query', doc: b.doc ?? '' });
+    } else {
+      items.push({ id: `st:call:${b.name}`, label: `${b.kind === 'config' ? 'config.' : ''}${b.name}(${(b.args ?? []).join(', ')})`, group: callGroups[b.kind], kind: b.kind, doc: b.doc ?? '' });
+    }
+  }
+  const math: [string, readonly BinOp[]][] = [
+    ['Maths', ['+', '-', '*', '/', '%']],
+    ['Compare', ['==', '!=', '<', '<=', '>', '>=']],
+    ['Logic', ['&&', '||', '&', '|']],
+  ];
+  for (const [group, ops] of math) for (const op of ops) items.push({ id: `ex:bin:${op}`, label: OP_TITLE[op] ?? op, group, kind: 'logic', doc: `Operator ${op}` });
+  items.push(
+    { id: 'ex:un:!', label: 'NOT', group: 'Logic', kind: 'logic', doc: 'Logical not' },
+    { id: 'ex:un:-', label: 'Negate', group: 'Maths', kind: 'logic', doc: 'Negative of a number' },
+    { id: 'ex:cond', label: 'Select', group: 'Logic', kind: 'logic', doc: 'Picks one of two values' },
+  );
+  for (const v of vars) items.push({ id: `ex:var:${v}`, label: `Get ${v}`, group: 'Variables', kind: 'variable', doc: `Reads the variable ${v}` });
+  return items;
 }
 
 export class GraphView {
@@ -123,7 +172,6 @@ export class GraphView {
   private readonly variables: WstFlowVariables;
   private readonly banner: HTMLDivElement;
   private readonly toast: HTMLDivElement;
-  private readonly templates: NonNullable<GraphHost['templates']>;
   private readonly undoBtn: HTMLButtonElement;
   private readonly redoBtn: HTMLButtonElement;
 
@@ -153,7 +201,6 @@ export class GraphView {
   private readonly callbacks: NodeCallbacks = { control: (id, key, value) => this.control(id, key, value), action: (id, key) => this.action(id, key) };
 
   constructor(private readonly g: GraphHost) {
-    this.templates = g.templates ?? (g.host === FLOW_HOST ? CLASS_TEMPLATES : []);
     this.element = document.createElement('div');
     this.element.className = 'graph-pane';
     this.element.innerHTML = `
@@ -163,7 +210,7 @@ export class GraphView {
           <button data-act="side" class="side-toggle" title="Show or hide the block palette" aria-pressed="true">☰ Blocks</button>
           <button data-act="undo" title="Undo (Ctrl+Z)">↶ Undo</button>
           <button data-act="redo" title="Redo (Ctrl+Y)">↷ Redo</button>
-          ${this.templates.length ? `<select data-act="template" title="Start the class from a template made of blocks"><option value="">Template…</option>${this.templates.map((t) => `<option value="${t.name}" title="${t.about}">${t.name}</option>`).join('')}</select>` : ''}
+          <select data-act="template"${g.templates?.length ? '' : ' hidden'} title="Start the class from a template made of blocks"><option value="">Template…</option>${(g.templates ?? []).map((t) => `<option value="${t.name}" title="${t.about}">${t.name}</option>`).join('')}</select>
           <button data-act="tidy" title="Lay the whole program out again">Tidy</button>
           <button data-act="fit" title="Zoom to fit everything">Fit</button>
           <button data-act="delete" title="Delete the selected nodes (Delete)">Delete</button>
@@ -193,13 +240,11 @@ export class GraphView {
     this.redoBtn = click('redo');
     click('undo').onclick = () => this.undo();
     click('redo').onclick = () => this.redo();
-    const chooser = this.element.querySelector<HTMLSelectElement>('[data-act="template"]');
-    if (chooser) {
-      chooser.onchange = () => {
-        this.applyTemplate(chooser.value);
-        chooser.value = '';
-      };
-    }
+    const chooser = this.element.querySelector<HTMLSelectElement>('[data-act="template"]')!;
+    chooser.onchange = () => {
+      this.applyTemplate(chooser.value);
+      chooser.value = '';
+    };
     const sideBtn = click('side');
     sideBtn.onclick = () => {
       const hidden = this.element.classList.toggle('side-hidden');
@@ -468,7 +513,7 @@ export class GraphView {
 
   /** Replaces the program with a starting point for a new class (asks first when there is something to lose). */
   private applyTemplate(name: string): void {
-    const t = this.templates.find((x) => x.name === name);
+    const t = this.g.templates?.find((x) => x.name === name);
     if (!t) return;
     if (!this.g.doc.isEmpty && !window.confirm(`Replace the whole program with the "${t.name}" template?`)) return;
     this.pos = {};

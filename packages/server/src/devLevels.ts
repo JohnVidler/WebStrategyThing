@@ -2,8 +2,8 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { lstat, mkdir, readdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join, resolve, sep } from 'node:path';
-import { CAMPAIGN_ID, ENDING_CAPS, isImageName, isMusicId, parseLevel, serialiseLevel } from '@wst/engine';
-import { CAMPAIGNS_DIR, normaliseCampaignJson } from './campaign';
+import { CAMPAIGN_ID, mediaProblems, parseLevel, serialiseLevel } from '@wst/engine';
+import { CAMPAIGNS_DIR } from './campaign';
 import { devToolsEnabled } from './devTools';
 
 /**
@@ -13,25 +13,24 @@ import { devToolsEnabled } from './devTools';
  *   GET  <root>/dev/levels/<campaign>/<level>   { text, hash }
  *   PUT  <root>/dev/levels/<campaign>/<level>   { text, baseHash? } -> { hash, warnings }   (409 + current hash when stale)
  *   POST <root>/dev/campaigns                   { id, name, summary? } -> the new campaign folder
- *   GET  <root>/dev/campaigns                   as /dev/levels, each campaign also with `fields` (its whole campaign.json) and `hash`
- *   PUT  <root>/dev/campaigns/<campaign>        { fields, baseHash } -> { hash, fields, warnings }   (validated; 409 when stale; 422 + errors)
+ *   GET  <root>/dev/campaigns/<campaign>        { text, hash } (campaign.json as stored)
+ *   PUT  <root>/dev/campaigns/<campaign>        { text, baseHash } -> { hash } (validated; 409 + current hash when stale)
+ *   POST <root>/dev/campaigns/<campaign>/reorder { maps, baseHash } -> { hash } (maps must be the same levels, reordered)
+ *   DELETE <root>/dev/levels/<campaign>/<level> { confirm: "<campaign>/<level>" } -> { removed } (refused with 409 while campaign.json lists it)
  *
  * They exist only while `devToolsEnabled()` (WST_DEV_TOOLS=1 and not NODE_ENV=production), checked on every request;
- * otherwise `handleDevLevels` returns false and the server answers 404 like for any unknown path. Nothing is ever deleted.
+ * otherwise `handleDevLevels` returns false and the server answers 404 like for any unknown path. A removed level is only renamed to `<level>.json.removed` (never read again, still on disk).
  */
 
 /** A 192 x 192 level with hundreds of objects is well under 1 MB of JSON; the body is `{ text, baseHash }` with the file as an escaped string, so allow some headroom. */
 export const MAX_LEVEL_BODY = 1024 * 1024;
 /** A new campaign is three short fields. */
 export const MAX_CAMPAIGN_BODY = 4096;
-/** Saving campaign.json: up to 40 story paragraphs of 2000 characters, 100 level ids and a few more fields. */
-export const MAX_CAMPAIGN_WRITE_BODY = 160 * 1024;
-const MAX_NAME = 60;
-const MAX_SUMMARY = 200;
-const MAX_STORY_LINES = 40;
+/** campaign.json for editing: a title, a summary, a few story paragraphs and the level list. */
+export const MAX_CAMPAIGN_JSON_BODY = 32 * 1024;
+const MAX_CAMPAIGN_LEVELS = 100;
+const MAX_STORY_LINES = 20;
 const MAX_STORY_LINE = 2000;
-const MAX_CAMPAIGN_MAPS = 100;
-const MAX_CAMPAIGN_KEYS = 40;
 /** Writes per client address: a burst that refills steadily. Listing and reading are not limited (they are cheap, dev only). */
 const WRITE_BURST = 20;
 const WRITES_PER_SECOND = 2;
@@ -48,13 +47,13 @@ export const hashOf = (text: string): string => createHash('sha256').update(text
 type Json = Record<string, unknown>;
 const record = (v: unknown): Json | undefined => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Json) : undefined);
 
-export function reply(res: ServerResponse, status: number, body: unknown): void {
+function reply(res: ServerResponse, status: number, body: unknown): void {
   if (res.headersSent) return;
   res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
   res.end(JSON.stringify(body));
 }
 
-export class Refusal extends Error {
+class Refusal extends Error {
   constructor(
     readonly status: number,
     message: string,
@@ -88,7 +87,7 @@ function writeAllowed(address: string): boolean {
 }
 
 /** Reads a capped JSON object body; rejects with a Refusal. */
-export function readBody(req: IncomingMessage, cap: number): Promise<Json> {
+function readBody(req: IncomingMessage, cap: number): Promise<Json> {
   return new Promise((resolveBody, reject) => {
     if (!/^application\/json\b/i.test(req.headers['content-type'] ?? '')) return reject(new Refusal(415, 'Send JSON'));
     const declared = Number(req.headers['content-length']);
@@ -216,8 +215,6 @@ async function listCampaigns(dir: string): Promise<unknown[]> {
       summary: typeof json.summary === 'string' ? json.summary : '',
       order: typeof json.order === 'number' && Number.isFinite(json.order) ? json.order : null,
       levels,
-      fields: json,
-      hash: hashOf(raw),
     });
   }
   return found;
@@ -306,78 +303,103 @@ async function createCampaign(dir: string, body: Json): Promise<{ id: string }> 
   });
 }
 
-/** What is wrong with a campaign.json the editor wants to write (empty when it is fine). Unknown fields are allowed and kept. */
-function campaignErrors(fields: Json, hasLevel: (id: string) => boolean): string[] {
+/** Checks campaign.json text for editing and returns the object to store (unknown fields kept); throws a 422 Refusal naming every problem. */
+export function validateCampaignJson(text: unknown, existing: readonly string[]): Json {
+  if (typeof text !== 'string') throw new Refusal(400, 'text must be a string');
+  let json: Json | undefined;
+  try {
+    json = record(JSON.parse(text));
+  } catch {
+    throw new Refusal(400, 'The campaign text is not JSON');
+  }
+  if (!json) throw new Refusal(400, 'campaign.json must be an object');
   const errors: string[] = [];
-  const keys = Object.keys(fields);
-  if (keys.length > MAX_CAMPAIGN_KEYS || keys.some((k) => k.length > 64)) errors.push(`Use at most ${MAX_CAMPAIGN_KEYS} fields with short names.`);
-  const name = typeof fields.name === 'string' ? fields.name.trim() : '';
-  if (typeof fields.name !== 'string' || !name) errors.push('A campaign needs a name.');
-  else if (name.length > MAX_NAME) errors.push(`The name is at most ${MAX_NAME} characters.`);
-  if (fields.order !== undefined && (typeof fields.order !== 'number' || !Number.isFinite(fields.order) || Math.abs(fields.order) > 1e6)) errors.push('The order is a number (up to a million either way).');
-  if (fields.summary !== undefined && typeof fields.summary !== 'string') errors.push('The summary is text.');
-  else if (typeof fields.summary === 'string' && fields.summary.trim().length > MAX_SUMMARY) errors.push(`The summary is at most ${MAX_SUMMARY} characters.`);
-  if (fields.story !== undefined && (!Array.isArray(fields.story) || fields.story.some((s) => typeof s !== 'string'))) errors.push('The story is a list of paragraphs.');
-  else if (Array.isArray(fields.story) && fields.story.length > MAX_STORY_LINES) errors.push(`The story has at most ${MAX_STORY_LINES} paragraphs.`);
-  else if (Array.isArray(fields.story) && fields.story.some((s) => (s as string).length > MAX_STORY_LINE)) errors.push(`A story paragraph is at most ${MAX_STORY_LINE} characters.`);
-  if (fields.music !== undefined && (typeof fields.music !== 'string' || (fields.music.trim() !== '' && !isMusicId(fields.music.trim())))) errors.push('The music is a track file name (up to 80 characters, no folders).');
-  if (fields.image !== undefined && (typeof fields.image !== 'string' || (fields.image.trim() !== '' && !isImageName(fields.image.trim())))) errors.push('The image is a file name ending in .png, .jpg or .webp (no folders).');
-  if (fields.ending !== undefined) {
-    const e = record(fields.ending);
-    if (!e) errors.push('The ending is an object with a title, a story and an optional image.');
-    else {
-      if (e.title !== undefined && (typeof e.title !== 'string' || e.title.trim().length > ENDING_CAPS.title)) errors.push(`The ending title is text of at most ${ENDING_CAPS.title} characters.`);
-      if (e.story !== undefined && (!Array.isArray(e.story) || e.story.some((s) => typeof s !== 'string'))) errors.push('The ending story is a list of paragraphs.');
-      else if (Array.isArray(e.story) && e.story.length > ENDING_CAPS.paragraphs) errors.push(`The ending has at most ${ENDING_CAPS.paragraphs} paragraphs.`);
-      else if (Array.isArray(e.story) && e.story.some((s) => (s as string).length > ENDING_CAPS.paragraph)) errors.push(`An ending paragraph is at most ${ENDING_CAPS.paragraph} characters.`);
-      if (e.image !== undefined && (typeof e.image !== 'string' || (e.image.trim() !== '' && !isImageName(e.image.trim())))) errors.push('The ending image is a file name ending in .png, .jpg or .webp (no folders).');
-    }
+  if (typeof json.name !== 'string' || !json.name.trim() || json.name.length > 60) errors.push('name must be 1 to 60 characters');
+  if (json.summary !== undefined && (typeof json.summary !== 'string' || json.summary.length > 200)) errors.push('summary must be text of at most 200 characters');
+  if (json.order !== undefined && (typeof json.order !== 'number' || !Number.isFinite(json.order) || Math.abs(json.order) > 1e6)) errors.push('order must be a number');
+  if (json.story !== undefined) {
+    if (!Array.isArray(json.story) || json.story.length > MAX_STORY_LINES || json.story.some((l) => typeof l !== 'string' || l.length > MAX_STORY_LINE)) errors.push(`story must be at most ${MAX_STORY_LINES} paragraphs of at most ${MAX_STORY_LINE} characters`);
   }
-  if (fields.maps !== undefined && (!Array.isArray(fields.maps) || fields.maps.some((m) => !isId(m)))) errors.push('The levels are a list of level ids (letters, digits, - and _).');
-  else if (Array.isArray(fields.maps) && fields.maps.length > MAX_CAMPAIGN_MAPS) errors.push(`A campaign lists at most ${MAX_CAMPAIGN_MAPS} levels.`);
-  else if (Array.isArray(fields.maps)) {
-    const maps = fields.maps as string[];
-    const dup = maps.find((m, i) => maps.indexOf(m) !== i);
-    if (dup) errors.push(`The level "${dup}" is listed twice.`);
-    for (const m of maps) if (!hasLevel(m)) errors.push(`The level "${m}" has no file in this campaign's maps folder.`);
+  errors.push(...mediaProblems(json));
+  const maps: unknown = json.maps;
+  if (!Array.isArray(maps) || maps.length > MAX_CAMPAIGN_LEVELS || !maps.every(isId)) errors.push('maps must be a list of level ids');
+  else {
+    if (new Set(maps).size !== maps.length) errors.push('maps lists a level twice');
+    for (const m of maps as string[]) if (!existing.includes(m)) errors.push(`maps lists "${m}", which has no file`);
   }
-  return errors;
+  if (errors.length) throw new Refusal(422, 'campaign.json is not valid', { errors });
+  return json;
 }
 
-/** Writes campaign.json: the known fields as the loader reads them, every other field as it was sent. */
-async function writeCampaignFile(dir: string, campaign: string, body: Json): Promise<{ hash: string; fields: Json; warnings: string[] }> {
-  const fields = record(body.fields);
-  if (!fields) throw new Refusal(400, 'fields must be an object');
-  if (typeof body.baseHash !== 'string' || body.baseHash.length > 128) throw new Refusal(400, 'baseHash must be a string');
-  const baseHash = body.baseHash;
+const levelFiles = async (folder: string): Promise<string[]> =>
+  (await readdir(join(folder, 'maps')).catch(() => [] as string[])).filter((f) => f.endsWith('.json') && CAMPAIGN_ID.test(f.slice(0, -5))).map((f) => f.slice(0, -5)).slice(0, MAX_LEVEL_FILES);
+
+const storedCampaignText = (json: Json, crlf: boolean): string => {
+  const text = `${JSON.stringify(json, null, 2)}\n`;
+  return crlf ? text.replace(/\n/g, '\r\n') : text;
+};
+
+async function readCampaignFile(dir: string, campaign: string): Promise<{ text: string; hash: string }> {
+  const { folder } = await campaignFolder(dir, campaign);
+  const text = await readIfThere(join(folder, 'campaign.json'));
+  if (text === undefined) throw new Refusal(404, 'No such campaign');
+  return { text, hash: hashOf(text) };
+}
+
+/** Writes campaign.json after a hash check. `change` gets the stored object and returns the one to write (and may refuse). */
+async function writeCampaignFile(dir: string, campaign: string, baseHash: unknown, change: (stored: Json, existing: string[]) => Json): Promise<{ hash: string }> {
+  if (typeof baseHash !== 'string' || baseHash.length > 128) throw new Refusal(400, 'baseHash must be a string');
   return exclusive(async () => {
-    const { root, folder } = await campaignFolder(dir, campaign);
-    const mapsDir = join(folder, 'maps');
-    let mapsOk = false;
-    try {
-      mapsOk = inside(root, await realpath(mapsDir));
-    } catch {
-      // No maps folder: no level can be listed.
-    }
-    const present = new Set<string>();
-    if (mapsOk && Array.isArray(fields.maps)) {
-      for (const m of fields.maps.slice(0, MAX_CAMPAIGN_MAPS + 1)) if (isId(m) && (await readIfThere(join(mapsDir, `${m}.json`)).catch(() => undefined)) !== undefined) present.add(m);
-    }
-    const errors = campaignErrors(fields, (id) => present.has(id));
-    if (errors.length) throw new Refusal(422, 'campaign.json was not saved', { errors });
+    const { folder } = await campaignFolder(dir, campaign);
     const path = join(folder, 'campaign.json');
     const current = await readIfThere(path);
-    if (current === undefined) throw new Refusal(409, 'campaign.json no longer exists', { currentHash: null });
+    if (current === undefined) throw new Refusal(404, 'No such campaign');
     const now = hashOf(current);
     if (baseHash !== now) throw new Refusal(409, 'campaign.json changed since it was opened', { currentHash: now });
-    const normal = normaliseCampaignJson(fields, campaign);
-    const merged: Json = { ...fields, ...normal };
-    // An emptied optional field is dropped from the file rather than kept as "".
-    for (const k of ['music', 'image', 'ending'] as const) if (!(k in normal)) delete merged[k];
-    const text = `${JSON.stringify(merged, null, 2)}\n`;
-    const out = current.includes('\r\n') ? text.replace(/\n/g, '\r\n') : text;
-    await writeAtomic(path, out);
-    return { hash: hashOf(out), fields: merged, warnings: [] };
+    let stored: Json = {};
+    try {
+      stored = record(JSON.parse(current)) ?? {};
+    } catch {
+      // An unreadable file is replaced by what the editor sends.
+    }
+    const next = change(stored, await levelFiles(folder));
+    const text = storedCampaignText(next, current.includes('\r\n'));
+    await writeAtomic(path, text);
+    return { hash: hashOf(text) };
+  });
+}
+
+const putCampaign = (dir: string, campaign: string, body: Json) =>
+  writeCampaignFile(dir, campaign, body.baseHash, (_stored, existing) => validateCampaignJson(body.text, existing));
+
+const reorderCampaign = (dir: string, campaign: string, body: Json) =>
+  writeCampaignFile(dir, campaign, body.baseHash, (stored) => {
+    const was = Array.isArray(stored.maps) ? (stored.maps as unknown[]) : [];
+    const maps = body.maps;
+    if (!Array.isArray(maps) || !maps.every(isId) || maps.length !== was.length || new Set(maps).size !== maps.length || !maps.every((m) => was.includes(m))) {
+      throw new Refusal(422, 'The new order must list exactly the levels the campaign has now');
+    }
+    return { ...stored, maps };
+  });
+
+/** Removes a level file (renamed to `.json.removed`) once campaign.json no longer lists it and the caller repeated its id. */
+async function removeLevel(dir: string, campaign: string, level: string, body: Json): Promise<{ removed: string }> {
+  if (body.confirm !== `${campaign}/${level}`) throw new Refusal(400, `Send confirm: "${campaign}/${level}" to remove this level`);
+  return exclusive(async () => {
+    const { folder } = await campaignFolder(dir, campaign);
+    const raw = await readIfThere(join(folder, 'campaign.json'));
+    let listed: unknown[] = [];
+    try {
+      const maps = raw === undefined ? undefined : record(JSON.parse(raw))?.maps;
+      listed = Array.isArray(maps) ? maps : [];
+    } catch {
+      throw new Refusal(409, 'campaign.json is not readable, so references cannot be checked');
+    }
+    if (listed.includes(level)) throw new Refusal(409, `The campaign still lists "${level}"; take it out of the level order first`, { referencedBy: [`${campaign}/campaign.json`] });
+    const file = join(folder, 'maps', `${level}.json`);
+    if ((await readIfThere(file)) === undefined) throw new Refusal(404, 'No such level');
+    await rename(file, `${file}.removed`);
+    return { removed: `${campaign}/${level}` };
   });
 }
 
@@ -414,21 +436,31 @@ export function handleDevLevels(
       write = true;
       job = async () => reply(res, 200, await writeLevelFile(dir, campaign, level, await readBody(req, MAX_LEVEL_BODY)));
     }
-  } else if (rel === CAMPAIGNS && method === 'POST') {
-    write = true;
-    job = async () => reply(res, 201, await createCampaign(dir, await readBody(req, MAX_CAMPAIGN_BODY)));
-  } else if (rel === CAMPAIGNS && method === 'GET') {
-    job = async () => reply(res, 200, await listCampaigns(dir));
-  } else if (rel.startsWith(`${CAMPAIGNS}/`) && parts.length === 4 && method === 'PUT') {
-    const campaign = parts[3];
-    if (!isId(campaign)) {
-      reply(res, 400, { error: 'Bad campaign id' });
+  } else if (rel.startsWith(`${LEVELS}/`) && parts.length === 5 && method === 'DELETE') {
+    const [, , , campaign, level] = parts;
+    if (!isId(campaign) || !isId(level)) {
+      reply(res, 400, { error: 'Bad campaign or level id' });
       return true;
     }
     write = true;
-    job = async () => reply(res, 200, await writeCampaignFile(dir, campaign, await readBody(req, MAX_CAMPAIGN_WRITE_BODY)));
+    job = async () => reply(res, 200, await removeLevel(dir, campaign, level, await readBody(req, MAX_CAMPAIGN_BODY)));
+  } else if (rel.startsWith(`${CAMPAIGNS}/`) && (parts.length === 4 || (parts.length === 5 && parts[4] === 'reorder')) && (method === 'GET' || method === 'PUT' || method === 'POST')) {
+    const campaign = parts[3];
+    const reorder = parts.length === 5;
+    if (!isId(campaign) || (reorder ? method !== 'POST' : method === 'POST')) {
+      reply(res, isId(campaign) ? 405 : 400, { error: isId(campaign) ? 'Method not allowed' : 'Bad campaign id' });
+      return true;
+    }
+    if (method === 'GET') job = async () => reply(res, 200, await readCampaignFile(dir, campaign));
+    else {
+      write = true;
+      job = async () => reply(res, 200, await (reorder ? reorderCampaign : putCampaign)(dir, campaign, await readBody(req, MAX_CAMPAIGN_JSON_BODY)));
+    }
+  } else if (rel === CAMPAIGNS && method === 'POST') {
+    write = true;
+    job = async () => reply(res, 201, await createCampaign(dir, await readBody(req, MAX_CAMPAIGN_BODY)));
   } else {
-    const known = rel === LEVELS || rel === CAMPAIGNS || (rel.startsWith(`${LEVELS}/`) && parts.length === 5) || (rel.startsWith(`${CAMPAIGNS}/`) && parts.length === 4);
+    const known = rel === LEVELS || rel === CAMPAIGNS || (rel.startsWith(`${LEVELS}/`) && parts.length === 5) || (rel.startsWith(`${CAMPAIGNS}/`) && (parts.length === 4 || parts.length === 5));
     reply(res, known ? 405 : 404, { error: known ? 'Method not allowed' : 'Not found' });
     return true;
   }

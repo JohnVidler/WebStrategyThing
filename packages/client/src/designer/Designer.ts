@@ -1,4 +1,4 @@
-import { deriveStats, isDroneDesign, locksDesign, locksScript, NEW_CLASS_TEXT, PARTS, type BlueprintStats } from '@wst/engine';
+import { deriveStats, isDroneDesign, NEW_CLASS_TEXT, PARTS, type BlueprintStats } from '@wst/engine';
 import type { Draft } from '../flow/FlowDocument';
 import { placeMusic } from '../music';
 import type { ClientState } from '../state';
@@ -6,9 +6,7 @@ import { isShown, setShown } from '../transition';
 import { CodeTab } from './CodeTab';
 import { ClassLibrary } from './ClassLibrary';
 import { DesignTab } from './DesignTab';
-import { CampaignControls } from './campaignControls';
-import { badgesHtml } from './levelBadges';
-import { ProgramHistory, type DesignerActions, type DesignerModel } from './shared';
+import { capProblem, LOCK_BADGE, partAllowed, ProgramHistory, type DesignerActions, type DesignerModel } from './shared';
 
 type TabName = 'design' | 'code';
 const TAB_KEY = 'wst-designer-tab';
@@ -33,12 +31,11 @@ export class Designer implements DesignerModel {
   private readonly createBtn: HTMLButtonElement;
   private readonly uploadBtn: HTMLButtonElement;
   private readonly copyBtn: HTMLButtonElement;
+  private readonly toLibraryBtn: HTMLButtonElement;
   private readonly retireBtn: HTMLButtonElement;
   private readonly tabButtons: HTMLButtonElement[];
   private readonly classChip: HTMLButtonElement;
   private readonly library: ClassLibrary;
-  /** Campaign matches only: the save targets and the library picker. */
-  private readonly campaignControls?: CampaignControls;
   private readonly filesMenu: HTMLDetailsElement;
   private readonly designTab: DesignTab;
   private readonly codeTab: CodeTab;
@@ -86,13 +83,13 @@ export class Designer implements DesignerModel {
           </nav>
           <div class="class-chip-wrap">
             <button data-role="class-chip" class="class-chip" title="Back to all your classes"><span aria-hidden="true">▦</span><img alt=""><span class="class-chip-name"></span></button>
-            <span class="class-badges" data-role="class-badges"></span>
           </div>
         </div>
         <div class="designer-centre" data-role="context"></div>
         <div class="designer-right">
-          <span class="designer-held" data-role="held" hidden>Game paused while you design</span>
+          <span class="designer-paused" data-role="paused" role="status" hidden>Game paused while you design</span>
           <span data-role="meta"></span>
+          <button data-role="campaign" class="designer-campaign" title="Designs saved for this campaign, and bringing designs from your library" hidden>Campaign designs…</button>
           <span class="designer-music"></span>
           <details class="designer-files" data-role="files" hidden>
             <summary title="Download, upload or reset your saved designs">Files</summary>
@@ -100,6 +97,7 @@ export class Designer implements DesignerModel {
               <button data-role="download" data-sound="ui.design_download" title="Save your unit and building designs and their scripts as a JSON file">⬇ Download designs</button>
               <button data-role="upload-designs" title="Load designs from a JSON file (asks first)">⬆ Upload designs</button>
               <button data-role="reset-designs" title="Put every default class back and retire your own (asks first)">Reset to defaults…</button>
+              <button data-role="deck" title="See your library and choose which designs go into your deck for multiplayer" hidden>Library and deck…</button>
             </div>
             <input data-role="designs-file" type="file" accept=".json,application/json" hidden>
           </details>
@@ -111,6 +109,7 @@ export class Designer implements DesignerModel {
         <div data-role="status" class="status" role="status"></div>
         <button data-role="retire" title="Retired classes can't be produced or placed; units already built carry on">Retire class</button>
         <button data-role="copy">Copy as new design</button>
+        <button data-role="to-library" title="Save a copy of this class in your library, for multiplayer and other campaigns" hidden>Save to my library</button>
         <button data-role="upload" class="primary" data-sound="ui.confirm">Upload program</button>
         <button data-role="create" class="primary" data-sound="ui.confirm">Create class</button>
       </div>`;
@@ -126,13 +125,6 @@ export class Designer implements DesignerModel {
     this.uploadBtn = q('upload');
     this.copyBtn = q('copy');
     this.retireBtn = q('retire');
-    if (actions.campaign) {
-      this.campaignControls = new CampaignControls(actions.campaign, () => {
-        const bp = this.state.blueprints.get(this.selected);
-        return bp && bp.owner === this.state.myId ? bp : undefined;
-      });
-      this.retireBtn.before(...this.campaignControls.buttons);
-    }
     this.classChip = q('class-chip');
     this.filesMenu = q('files');
     this.classChip.onclick = () => this.showLibrary();
@@ -152,11 +144,24 @@ export class Designer implements DesignerModel {
       q<HTMLButtonElement>('download').onclick = () => (this.filesMenu.open = false, files.download());
       q<HTMLButtonElement>('upload-designs').onclick = () => (this.filesMenu.open = false, input.click());
       q<HTMLButtonElement>('reset-designs').onclick = () => (this.filesMenu.open = false, files.reset());
+      if (files.deck) {
+        const deck = q<HTMLButtonElement>('deck');
+        deck.hidden = false;
+        deck.onclick = () => (this.filesMenu.open = false, files.deck!());
+      }
       input.onchange = () => {
         const file = input.files?.[0];
         input.value = '';
         if (file) files.upload(file);
       };
+    }
+    const campaign = actions.campaign;
+    this.toLibraryBtn = q('to-library');
+    if (campaign) {
+      const panel = q<HTMLButtonElement>('campaign');
+      panel.hidden = false;
+      panel.onclick = () => campaign.openPanel();
+      this.toLibraryBtn.onclick = () => this.selected >= 0 && campaign.saveToLibrary(this.selected);
     }
     this.createBtn.onclick = () => this.create();
     // The diff is part of the Code tab, so uploading from the Design tab switches there first.
@@ -198,20 +203,21 @@ export class Designer implements DesignerModel {
     return isShown(this.root);
   }
 
-  /** Shows or hides the "Game paused while you design" label: the server says whether it is holding the game. */
-  setHeld(held: boolean): void {
-    this.root.querySelector<HTMLElement>('[data-role="held"]')!.hidden = !held;
-  }
-
   /** Called when the overlay goes from open to closed, by whatever means. */
   onClose?: () => void;
+  /** Called whenever the overlay opens or closes (the server pauses a single-player match while it is open). */
+  onToggle?: (open: boolean) => void;
+
+  /** Shows the quiet pause label: the server says the game is waiting for the designer. */
+  setGamePaused(paused: boolean): void {
+    const label = this.root.querySelector<HTMLElement>('[data-role="paused"]');
+    if (label) label.hidden = !paused;
+  }
 
   toggle(open: boolean): void {
-    // Hook for cutscenes (not built yet): input is locked during one, so the designer stays shut and the two pauses never overlap.
-    if (open && this.actions.blocked?.()) return;
     const wasOpen = this.isOpen;
     setShown(this.root, open);
-    if (open !== wasOpen) this.actions.designing?.(open);
+    if (wasOpen !== open) this.onToggle?.(open);
     // The music widget lives in the top bar while the designer covers the page.
     placeMusic(open ? this.root.querySelector<HTMLElement>('.designer-music') : null);
     if (wasOpen && !open) {
@@ -322,19 +328,36 @@ export class Designer implements DesignerModel {
     const drone = isDroneDesign(parts);
     for (const btn of this.tabButtons) if (btn.dataset.tab === 'code') btn.hidden = drone;
     if (drone && this.tab === 'code') this.setTab('design');
+    // What the mission lets the player change of a class it gave them (the server enforces the same; this only hides the controls).
+    const designLocked = bp?.origin === 'level' && (bp.lock === 'design' || bp.lock === 'both');
+    const scriptLocked = bp?.origin === 'level' && (bp.lock === 'script' || bp.lock === 'both');
     this.createBtn.hidden = !editable;
-    // A mission's own class: the server refuses what its lock forbids; here the controls are simply not offered.
-    const mission = bp?.origin === 'level' ? bp : undefined;
-    const scriptLocked = !!mission && locksScript(mission);
     this.uploadBtn.hidden = editable || scriptLocked;
     this.copyBtn.hidden = editable;
-    this.retireBtn.hidden = editable || (!!mission && (locksDesign(mission) || mission.required === true));
-    this.codeTab.setLocked(scriptLocked);
-    this.campaignControls?.update();
+    this.toLibraryBtn.hidden = editable || !this.actions.campaign || bp?.barred === true;
+    this.retireBtn.hidden = editable || designLocked || bp?.required === true || bp?.barred === true;
     this.retireBtn.textContent = bp?.retired ? 'Restore class' : 'Retire class';
+    this.applyScriptLock(scriptLocked ? bp : undefined);
     this.designTab.render();
     this.renderChip();
     this.codeTab.refresh();
+  }
+
+  /** A program the mission fixes is shown but cannot be edited: the code panel stops taking input and says why. */
+  private applyScriptLock(bp: { name: string; lock?: 'design' | 'script' | 'both' } | undefined): void {
+    const panel = this.codeTab.panel;
+    panel.classList.toggle('script-locked', bp !== undefined);
+    panel.querySelectorAll('.cm-content').forEach((el) => el.setAttribute('contenteditable', bp ? 'false' : 'true'));
+    let note = panel.querySelector<HTMLElement>('.lock-note');
+    if (bp && !note) {
+      note = document.createElement('div');
+      note.className = 'lock-note';
+      panel.prepend(note);
+    }
+    if (note) {
+      note.hidden = bp === undefined;
+      note.textContent = bp ? `${LOCK_BADGE[bp.lock ?? 'script'].title} (${bp.name})` : '';
+    }
   }
 
   /** The class named in the top bar; clicking it returns to the library. */
@@ -342,7 +365,6 @@ export class Designer implements DesignerModel {
     const bp = this.state.blueprints.get(this.selected);
     const name = bp ? bp.name : `${this.draftName || 'New design'} (new)`;
     this.classChip.querySelector('.class-chip-name')!.textContent = name;
-    this.root.querySelector<HTMLElement>('[data-role="class-badges"]')!.innerHTML = bp ? badgesHtml(bp) : '';
     const img = this.classChip.querySelector('img')!;
     img.hidden = !bp;
     if (bp) this.actions.iconFor(bp.id).then((src) => (img.src = src)).catch(() => (img.hidden = true));
@@ -369,13 +391,6 @@ export class Designer implements DesignerModel {
     this.applyTab();
     this.refresh();
     if (this.tab === 'code') this.codeTab.shown();
-  }
-
-  /** Goes straight to the workspace on a class, or on a new design when no id is given (the level editor's Edit and New buttons). */
-  showClass(id?: number): void {
-    if (id === undefined) this.newDesign();
-    else this.select(id);
-    this.showWork();
   }
 
   select(id: number): void {
@@ -407,10 +422,15 @@ export class Designer implements DesignerModel {
       this.showResult(`Fix the program first: ${(err as Error).message}`, false);
       return;
     }
+    const banned = this.draft.filter((id) => !partAllowed(this.state, id));
+    if (banned.length) {
+      this.showResult(`Not available in this mission: ${banned.map((id) => PARTS[id]?.name ?? id).join(', ')}.`, false);
+      return;
+    }
     const name = this.draftName.trim() || 'Unnamed';
-    const bad = this.state.blueprints.forbiddenPart(this.state.myId, this.draft);
-    if (bad) {
-      this.showResult(`${PARTS[bad]?.name ?? bad} is not available in this mission.`, false);
+    const capped = capProblem(this.state, name, this.draft);
+    if (capped) {
+      this.showResult(`${capped}.`, false);
       return;
     }
     this.awaiting = { name, source, draft: this.codeTab.draft() };

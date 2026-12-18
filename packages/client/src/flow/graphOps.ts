@@ -2,7 +2,6 @@ import {
   checkBlocks,
   customEventNames,
   expandOne,
-  FLOW_HOST,
   hostBlocks,
   hostEvents,
   isCustomEventName,
@@ -599,7 +598,7 @@ export function addExpression(program: Program, what: NewExpr): { program: Progr
 }
 
 /** Adds an event block with its default settings (and no code). */
-export function addHandler(program: Program, event: string, host: FlowHost = FLOW_HOST): { program: Program; id: string } {
+export function addHandler(program: Program, event: string, host: FlowHost): { program: Program; id: string } {
   const table = hostEvents(host);
   const def = table.byName.get(event);
   const own = !def && isCustomEventName(event, table);
@@ -614,8 +613,8 @@ export function addHandler(program: Program, event: string, host: FlowHost = FLO
 // --- events of the program's own -------------------------------------------------------------------------------
 
 /** The names of the events this program makes up. */
-export const ownEvents = (program: Program, host: FlowHost = FLOW_HOST): string[] => {
-  const names = customEventNames(program.doc, hostEvents(host));
+export const ownEvents = (program: Program, host: FlowHost): string[] => {
+  const names = hostEvents(host).custom ? customEventNames(program.doc, hostEvents(host)) : [];
   // What the blocks in use raise can be hooked too.
   for (const u of program.doc.blocks ?? []) for (const e of hostBlocks(host).byName.get(u.block)?.emits ?? []) if (!names.includes(e)) names.push(e);
   return names;
@@ -624,7 +623,7 @@ export const ownEvents = (program: Program, host: FlowHost = FLOW_HOST): string[
 // --- built-in blocks -------------------------------------------------------------------------------------------
 
 /** Adds a built-in block with its default settings. Each block can be used once. */
-export function addBlock(program: Program, name: string, host: FlowHost = FLOW_HOST): { program: Program; id: string } {
+export function addBlock(program: Program, name: string, host: FlowHost): { program: Program; id: string } {
   if (!hostBlocks(host).byName.has(name)) throw new OpError(`Unknown block '${name}'`);
   if (program.doc.blocks?.some((b) => b.block === name)) throw new OpError(`${name} is already in the program: change its settings instead`);
   const p = cloneProgram(program);
@@ -634,7 +633,7 @@ export function addBlock(program: Program, name: string, host: FlowHost = FLOW_H
 }
 
 /** Changes one setting of a block. */
-export function setBlockSetting(program: Program, id: string, key: string, value: ConfigValue, host: FlowHost = FLOW_HOST): Program {
+export function setBlockSetting(program: Program, id: string, key: string, value: ConfigValue, host: FlowHost): Program {
   const p = cloneProgram(program);
   const u = (p.doc.blocks ?? []).find((b: { id: string }) => b.id === id);
   if (!u) throw new OpError('That block no longer exists');
@@ -656,7 +655,7 @@ export function expandBlock(program: Program, id: string, host: FlowHost): Progr
 }
 
 /** A name for a new event of the program's own that nothing uses yet (`MyEvent`, `MyEvent2`, ...). */
-export function newEventName(program: Program, host: FlowHost = FLOW_HOST): string {
+export function newEventName(program: Program, host: FlowHost): string {
   const used = new Set(ownEvents(program, host));
   let name = 'MyEvent';
   for (let i = 2; used.has(name); i++) name = `MyEvent${i}`;
@@ -664,7 +663,7 @@ export function newEventName(program: Program, host: FlowHost = FLOW_HOST): stri
 }
 
 /** Points an emit node at another event of the program's own. */
-export function setEmitEvent(program: Program, id: string, event: string, host: FlowHost = FLOW_HOST): Program {
+export function setEmitEvent(program: Program, id: string, event: string, host: FlowHost): Program {
   const table = hostEvents(host);
   if (table.byName.has(event)) throw new OpError(`${event} is a built-in event: emit is for events of your own`);
   if (!isCustomEventName(event, table)) throw new OpError(`'${event}' is not a valid event name: start with a capital letter, then letters and digits`);
@@ -688,7 +687,7 @@ export function setEmitArgs(program: Program, id: string, count: number): Progra
 }
 
 /** Renames an event of the program's own everywhere: its blocks and every emit. */
-export function renameEvent(program: Program, from: string, to: string, host: FlowHost = FLOW_HOST): Program {
+export function renameEvent(program: Program, from: string, to: string, host: FlowHost): Program {
   const table = hostEvents(host);
   if (table.byName.has(to)) throw new OpError(`${to} is a built-in event`);
   if (!isCustomEventName(to, table)) throw new OpError(`'${to}' is not a valid event name: start with a capital letter, then letters and digits`);
@@ -711,7 +710,7 @@ export function renameEvent(program: Program, from: string, to: string, host: Fl
 }
 
 /** Names the values a block of an event of the program's own receives (a comma-separated list). */
-export function setHandlerParams(program: Program, id: string, text: string, host: FlowHost = FLOW_HOST): Program {
+export function setHandlerParams(program: Program, id: string, text: string, host: FlowHost): Program {
   const names = text.split(',').map((s) => s.trim()).filter(Boolean);
   if (names.length > MAX_CUSTOM_PARAMS) throw new OpError(`An event carries at most ${MAX_CUSTOM_PARAMS} values`);
   for (const n of names) if (!isIdentifier(n)) throw new OpError(`'${n}' is not a valid name`);

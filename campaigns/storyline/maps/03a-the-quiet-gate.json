@@ -1,0 +1,420 @@
+{
+  "format": "wst-level",
+  "version": 2,
+  "seed": 313,
+  "meta": {
+    "name": "The Quiet Gate",
+    "briefing": {
+      "title": "Chapter 3 (the quiet way): The Quiet Gate",
+      "story": [
+        "You took the rival fragment at its word. Its Warden has opened a back way to the Citadel, past the outer walls. It did not promise the sentries would be told.",
+        "[say Warden]There are two sentry patrols and a courtyard gun. Take your units in light and fast: heavy engines make noise. I cannot help you past the second wall.",
+        "[say]Get a unit into the courtyard before the Citadel wakes up."
+      ],
+      "objectives": [
+        "Move a unit of yours into the Citadel court",
+        "Optional: do not destroy a single sentry"
+      ],
+      "tips": [
+        "This level only lets you build light, fast units and no guns: avoid the patrols, do not fight them.",
+        "Both walls have a single gap. Patrols swing past them: watch their rhythm."
+      ]
+    }
+  },
+  "terrain": {
+    "width": 64,
+    "height": 48,
+    "rows": [
+      "0000000000000000000000001310000000000000000000000000000000000000",
+      "0000000000000000000000001310000000000000000000000000000000000000",
+      "0000000000000000000000001310000000000000000000000000000000000000",
+      "0000000000000000000000001310000000000000000000000000000000000000",
+      "0000000000000000000000001310000000000000000000000000000000000000",
+      "0000000000000000000000001310000000000000000000000000000000000000",
+      "0000000000000000000000001310000000000000000000000000000000000000",
+      "0000000000000000000000001310000000000000000000000000000000000000",
+      "0000000000000000000000000000000000000000000000000000000000000000",
+      "0000000000000000000000000000000000000000000000000000000000000000",
+      "0000000000000000000000000000000000000000000000000000000000000000",
+      "0000000000000000000000000000000000000000000000000000000000000000",
+      "0000000000000000000000000000000000000000000000000000000000000000",
+      "0000000000000000000000001310000000000000000000000000000000000000",
+      "0000000000000000000000001310000000000000000000000000000000000000",
+      "0000000000000000000000001310000000000000000000000000000000000000",
+      "0000000000000000000000001310000000000000000000000000000000000000",
+      "0000000000000000000000001310000000000000000000000000000000000000",
+      "0000000000000000000000001310000000000000000000000000000000000000",
+      "0000000000000000000000001310000000000000000000000000000000000000",
+      "0000000000000000000000001310000000000000000000000000000000000000",
+      "0000000000000000000000001310000000000000000000000000000000000000",
+      "0000000000000000000000001310000000000000000000000000000000000000",
+      "0000000000000000000000001310000000000000000000000000000000000000",
+      "0000000000000000000000001310000000000000000000000000000000000000",
+      "0000000000000000000000001310000000000000000000000000000000000000",
+      "0000000000000000000000001310000000000000000000000000000000000000",
+      "0000000000000000000000001310000000000000000000000000000000000000",
+      "1111111111111111111111111111111111111111000001111111111111111111",
+      "3333333333333333333333333333333333333333000003333333333333333333",
+      "1111111111111111111111111111111111111111000001111111111111111111",
+      "0000000000000000000000001310000000000000000000000000000000000000",
+      "0000000000000000000000001310000000000000000000000000000000000000",
+      "0000000000000000000000001310000000000000000000000000000000000000",
+      "0000000000000000000000001310000000000000000000000000000000000000",
+      "0000000000000000000000001310000000000000000000000000000000000000",
+      "0000000000000000000000001310000000000000000000000000000000000000",
+      "0000000000000000000000001310000000000000000000000000000000000000",
+      "0000000000000000000000001310000000000000000000000000000000000000",
+      "0000000000000000000000001310000000000000000000000000000000000000",
+      "0000000000000000000000001310000000000000000000000000000000000000",
+      "0000000000000000000000001310000000000000000000000000000000000000",
+      "0000000000000000000000001310000000000000000000000000000000000000",
+      "0000000000000000000000001310000000000000000000000000000000000000",
+      "0000000000000000000000001310000000000000000000000000000000000000",
+      "0000000000000000000000001310000000000000000000000000000000000000",
+      "0000000000000000000000001310000000000000000000000000000000000000",
+      "0000000000000000000000001310000000000000000000000000000000000000"
+    ]
+  },
+  "features": [
+    {
+      "kind": "vent",
+      "x": 12,
+      "y": 38
+    },
+    {
+      "kind": "shack",
+      "x": 40,
+      "y": 10
+    },
+    {
+      "kind": "tank",
+      "x": 44,
+      "y": 12
+    }
+  ],
+  "factions": [
+    {
+      "slot": 1,
+      "name": "You",
+      "colour": 5154815,
+      "kind": "player",
+      "team": 0,
+      "matter": 0,
+      "start": {
+        "type": "drop",
+        "x": 6,
+        "y": 6
+      }
+    },
+    {
+      "slot": 2,
+      "name": "Citadel Sentries",
+      "colour": 16765514,
+      "kind": "scripted",
+      "team": 0,
+      "matter": 0,
+      "start": {
+        "type": "none"
+      }
+    }
+  ],
+  "objects": [
+    {
+      "type": "field",
+      "x": 11,
+      "y": 8,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 12,
+      "y": 8,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 10,
+      "y": 10,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 12,
+      "y": 11,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 11,
+      "y": 11,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 8,
+      "y": 20,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 9,
+      "y": 21,
+      "amount": 3000
+    },
+    {
+      "type": "unit",
+      "owner": 0,
+      "class": "Wanderer",
+      "x": 20,
+      "y": 20,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Citadel Sentry",
+      "x": 34,
+      "y": 6,
+      "hp": 100,
+      "energy": 100,
+      "name": "Patrol_A"
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Citadel Sentry",
+      "x": 34,
+      "y": 18,
+      "hp": 100,
+      "energy": 100,
+      "name": "Patrol_B"
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Citadel Sentry",
+      "x": 45,
+      "y": 33,
+      "hp": 100,
+      "energy": 100,
+      "name": "Patrol_C"
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Laser Turret",
+      "x": 56,
+      "y": 36,
+      "hp": 100,
+      "energy": 100,
+      "name": "Court_Gun"
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Laser Turret",
+      "x": 56,
+      "y": 44,
+      "hp": 100,
+      "energy": 100,
+      "name": "Court_Gun_Two"
+    }
+  ],
+  "regions": [
+    {
+      "name": "Court",
+      "x": 52,
+      "y": 32,
+      "w": 10,
+      "h": 12
+    },
+    {
+      "name": "Outer_Gap",
+      "x": 21,
+      "y": 6,
+      "w": 10,
+      "h": 8
+    },
+    {
+      "name": "Inner_Gap",
+      "x": 38,
+      "y": 26,
+      "w": 8,
+      "h": 8
+    }
+  ],
+  "markers": [
+    {
+      "name": "Drop",
+      "x": 6,
+      "y": 6
+    },
+    {
+      "name": "Court",
+      "x": 57,
+      "y": 40
+    },
+    {
+      "name": "Patrol_A_Start",
+      "x": 34,
+      "y": 6
+    },
+    {
+      "name": "Patrol_A_End",
+      "x": 46,
+      "y": 6
+    },
+    {
+      "name": "Patrol_B_Start",
+      "x": 34,
+      "y": 18
+    },
+    {
+      "name": "Patrol_B_End",
+      "x": 46,
+      "y": 18
+    },
+    {
+      "name": "Patrol_C_Start",
+      "x": 40,
+      "y": 33
+    },
+    {
+      "name": "Patrol_C_End",
+      "x": 50,
+      "y": 33
+    }
+  ],
+  "paths": [],
+  "classes": [
+    {
+      "name": "Citadel Sentry",
+      "parts": [
+        "chassis.medium",
+        "cpu.basic",
+        "motor.small",
+        "sensor.short",
+        "gun.light",
+        "armor.plate"
+      ],
+      "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"TakeOrders\",\"note\":\"Follows MOVE / ATTACK / STOP / CHARGE orders. Its sensor sweeps every 5 ticks and it shoots the nearest\\nenemy in range without chasing it. ATTACK without a target (the Attack button on open ground) is an\\nattack-move. The \\\"Hold fire\\\" button toggles shooting at things that wander into range.\",\"settings\":{\"types\":[1,5,6],\"urgent\":1}},{\"id\":\"n2\",\"block\":\"RechargeWhenLow\",\"settings\":{\"below\":25}},{\"id\":\"n3\",\"block\":\"ReviveFlatUnits\",\"settings\":{}},{\"id\":\"n4\",\"block\":\"EngageEnemies\",\"settings\":{\"holdFireKey\":\"F\",\"interval\":5,\"watch\":[1]}}],\"handlers\":[],\"vars\":[]}",
+      "owners": [
+        2
+      ],
+      "playerMay": false,
+      "required": false,
+      "lock": "both"
+    }
+  ],
+  "limits": {
+    "chassis": [
+      "chassis.light"
+    ],
+    "modules": [
+      "cpu.basic",
+      "motor.small",
+      "motor.large",
+      "motor.turbo",
+      "sensor.short",
+      "sensor.long",
+      "cargo.bay",
+      "battery.cell",
+      "build.arm"
+    ],
+    "designs": 6
+  },
+  "climate": {
+    "skies": [
+      "mist",
+      "mist",
+      "dry"
+    ],
+    "startTime": 84,
+    "dayCycle": false,
+    "lightMin": 0,
+    "lightMax": 40
+  },
+  "fog": true,
+  "victory": {
+    "type": "reach-region",
+    "region": "Court"
+  },
+  "defeat": {
+    "type": "survive",
+    "seconds": 600
+  },
+  "triggers": {
+    "script": "// The Quiet Gate: the presets decide the level (a unit in the court wins, ten minutes is the limit). The script runs the patrols,\n// notes when the player is noisy and chooses the last line.\nlet quiet = 1;\n\non(Start, () => {\n  patrol(U_PATROL_A, MK_PATROL_A_START, MK_PATROL_A_END);\n  patrol(U_PATROL_B, MK_PATROL_B_START, MK_PATROL_B_END);\n  patrol(U_PATROL_C, MK_PATROL_C_START, MK_PATROL_C_END);\n});\n\non(Landed, { faction: F_YOU }, () => {\n  comms(S_BRIEFING, BOTTOM);\n  objective(O_COURT, SHOWN);\n  objective(O_QUIET, SHOWN);\n  poi(MK_COURT);\n  after(4800, 1);\n});\n\non(Entered, { region: R_OUTER_GAP, faction: F_YOU }, () => {\n  hint(S_PATROL);\n  arrow(U_PATROL_A);\n});\n\non(Destroyed, { faction: F_CITADEL_SENTRIES }, () => {\n  if (quiet === 1) {\n    quiet = 0;\n    objective(O_QUIET, FAILED);\n    hint(S_LOUD);\n  }\n});\n\non(Entered, { region: R_COURT, faction: F_YOU }, () => {\n  objective(O_COURT, DONE);\n  if (quiet === 1) {\n    objective(O_QUIET, DONE);\n    comms(S_COURT_QUIET, BOTTOM);\n  }\n  if (quiet === 0) {\n    comms(S_COURT, BOTTOM);\n  }\n});\n\non(Timer, { ids: [1] }, () => {\n  hint(S_TIME);\n  sound(SND_ALARM);\n});\n",
+    "triggers": [
+      {
+        "name": "start",
+        "enabled": true,
+        "once": true
+      },
+      {
+        "name": "landed",
+        "enabled": true,
+        "once": true
+      },
+      {
+        "name": "outer_gap",
+        "enabled": true,
+        "once": true
+      },
+      {
+        "name": "noise",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "court",
+        "enabled": true,
+        "once": true
+      },
+      {
+        "name": "two_minutes",
+        "enabled": true,
+        "once": true
+      }
+    ],
+    "objectives": [
+      {
+        "key": "court",
+        "text": "Move a unit of yours into the Citadel court",
+        "state": "hidden"
+      },
+      {
+        "key": "quiet",
+        "text": "Optional: do not destroy a single sentry",
+        "state": "hidden"
+      }
+    ]
+  },
+  "strings": {
+    "briefing": {
+      "speaker": "Warden",
+      "text": "Quietly, Commander. Two patrols and a gun in the courtyard. Be fast, be light."
+    },
+    "patrol": {
+      "speaker": "Warden",
+      "text": "That is the first patrol. Wait for it to swing away from the gap."
+    },
+    "loud": {
+      "speaker": "Warden",
+      "text": "You have made noise. The Citadel is awake now: the sentries will come."
+    },
+    "court": {
+      "speaker": "Warden",
+      "text": "You are in. You have done what I could not. The Citadel is yours."
+    },
+    "court_quiet": {
+      "speaker": "Warden",
+      "text": "Not one sentry destroyed. Nobody will know you were here until it is too late."
+    },
+    "time": {
+      "speaker": "Warden",
+      "text": "Two minutes left before the guard changes."
+    }
+  }
+}

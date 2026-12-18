@@ -5,7 +5,8 @@
  * main.ts imports this behind `__WST_DEV_TOOLS__`, so any other build neither contains nor loads it. The server
  * obeys it only when started with WST_DEV_TOOLS=1 (npm run dev does that); otherwise it answers that the tools are off.
  */
-import { DEV_TEMPLATES, NEUTRAL, Sky, type ClientMessage, type DevCommand, type DevOutcome, type ScoreEntry } from '@wst/engine';
+import { DEV_TEMPLATES, MAX_UNITS_PER_PLAYER, NEUTRAL, Sky, type ClientMessage, type DevCommand, type DevOutcome, type ScoreEntry, type ServerMessage } from '@wst/engine';
+import { gallerySections } from './devGallery';
 import { barrage, EFFECT_GROUPS, spawnAll, type EffectOptions, type EffectSinks } from './devEffects';
 import { ownerColour } from './renderer';
 import { showToast, type ToastKind } from './toast';
@@ -26,11 +27,13 @@ export interface DevToolsActions {
   effects(): EffectSinks;
   /** Ids of the selected units and buildings. */
   selection(): number[];
+  /** Shows or hides the Designer's "game is paused" label, as when the server pauses for it; false when the Designer has not been opened yet. */
+  designerLabel(on: boolean): boolean;
+  /** Hands a message to the client's own handler as if the server had sent it (the Gallery tab's previews). */
+  feed(msg: ServerMessage): void;
+  /** Redraws what depends on faction colours. */
+  restyle(): void;
 }
-
-/** The mission log view keeps this many lines, each cut to this many characters (the server is not trusted to be polite). */
-const MISSION_LOG_LINES = 300;
-const MISSION_LOG_LINE_CHARS = 200;
 
 const OUTCOMES: readonly { outcome: DevOutcome; label: string; title: string }[] = [
   { outcome: 'win', label: 'Victory', title: 'All opposing forces destroyed' },
@@ -73,8 +76,8 @@ export class DevTools {
   private readonly missionBody = make('div', { className: 'dev-mission' });
   private readonly missionTriggers = make('select');
   private readonly missionObjectives = make('select');
-  /** The mission log view: lines appended as `missionLog` messages arrive (newest at the bottom), capped in count and length. */
-  private readonly missionLogView = make('div', { className: 'dev-log' });
+  private readonly missionLogBox = make('pre', { className: 'dev-mission-log' });
+  private missionLogCount = 0;
 
   constructor(
     host: HTMLElement,
@@ -103,14 +106,15 @@ export class DevTools {
       make('div', { className: 'dev-row dev-targetbar' }, make('span', { textContent: 'Target:' }), this.targetOut, pick, centre),
       this.tabs([
         { id: 'world', label: 'World', title: 'Fog, pausing and the connection', sections: [this.worldSection()] },
-        { id: 'weather', label: 'Weather', title: 'Sunlight, wind, rain and storms', sections: [this.weatherSection(), this.levelRulesSection()] },
+        { id: 'weather', label: 'Weather', title: 'Sunlight, wind, rain and storms', sections: [this.weatherSection(), this.levelSettingsSection()] },
         { id: 'spawn', label: 'Spawn', title: 'Units, buildings, matter and fire', sections: [this.spawnSection(), this.dropSection(), this.matterSection(), this.fireSection()] },
         { id: 'terrain', label: 'Terrain', title: 'Paint water, lava, voids, rock and dry ground', sections: [this.terrainSection()] },
         { id: 'combat', label: 'Combat', title: 'Hurt or destroy the selected units and buildings', sections: [this.damageSection(), this.weaponsSection()] },
         { id: 'fix', label: 'Clean-up', title: 'Remove things, heal, finish construction', sections: [this.removeSection(), this.repairSection()] },
         { id: 'effects', label: 'Effects', title: 'Blasts, sparks, fragments and lights, for looking at', sections: this.effectsSections() },
         { id: 'ui', label: 'Interface', title: 'Previews of interface pieces', sections: [this.alertsSection()] },
-        { id: 'mission', label: 'Mission', title: 'Campaign levels: fire triggers, set objectives, switch immunity', sections: [this.missionSection()] },
+        { id: 'gallery', label: 'Gallery', title: 'Show the campaign and level-editor interface pieces (comms, objectives, scenes, markers, cues, colours, Designer limits) with no mission', sections: gallerySections({ feed: (m) => this.actions.feed(m), view: () => this.actions.view(), restyle: () => this.actions.restyle(), state: this.state }) },
+        { id: 'mission', label: 'Mission', title: 'Campaign levels: fire triggers, set objectives, switch immunity', sections: [this.missionSection(), this.section('Mission log', this.missionLogBox)] },
         { id: 'match', label: 'Match', title: 'End the match', sections: [this.endSection()] },
       ]),
     );
@@ -136,6 +140,10 @@ export class DevTools {
     this.noteLine.textContent = text;
     this.noteLine.className = `dev-note ${ok ? 'ok' : 'bad'}`;
     this.fogBox.checked = this.state.fog;
+  }
+
+  private designerLabel(on: boolean): void {
+    if (!this.actions.designerLabel(on)) this.note('Open the Designer once first (F2 or the Designer button).', false);
   }
 
   private show(open: boolean): void {
@@ -333,6 +341,14 @@ export class DevTools {
         pauseButton('Fake disconnect', 'disconnect', 'Show the “waiting for a player” pause, as when someone drops'),
       ),
       this.row(this.button('Drop my connection', () => this.actions.drop(), 'Close the socket so the client reconnects with its token')),
+      this.row(
+        this.button('Designer pause label on', () => this.designerLabel(true), 'Shows the label the open Designer gets while the server holds time still for it (open the Designer first, F2; client only, the simulation is not paused)'),
+        this.button('off', () => this.designerLabel(false)),
+      ),
+      this.row(
+        this.labelled('Simulate cutscene input lock', make('input', { type: 'checkbox', onchange: (ev: Event) => (this.state.sceneOn = (ev.target as HTMLInputElement).checked) })),
+        make('span', { className: 'muted', textContent: 'Input is held and the Designer refuses to open, as in a cutscene (client only; untick to release)' }),
+      ),
     );
   }
 
@@ -538,36 +554,27 @@ export class DevTools {
     );
   }
 
-  /** Time of day and its light range, and the unit cap: the level settings a campaign level can make (sent to the server). */
-  private levelRulesSection(): HTMLElement {
-    const start = make('input', { type: 'number', value: '-1', min: '-1', max: '119', step: '1', title: 'Second of the 120 s day to open at (0 dawn, 42 midday, 84 to 119 night); -1 is the natural cycle' });
-    const fixed = make('input', { type: 'checkbox' });
-    const min = make('input', { type: 'number', value: '0', min: '0', max: '100', step: '1', title: 'Light at full dark, 0..100' });
-    const max = make('input', { type: 'number', value: '100', min: '0', max: '100', step: '1', title: 'Light at full sun, 0..100' });
-    const cap = make('input', { type: 'number', value: '-1', min: '-1', max: '256', step: '1', title: 'Most units a player may own; -1 is the level\'s own' });
-    const whole = (input: HTMLInputElement, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.round(Number(input.value) || 0)));
-    const apply = () => this.run({ kind: 'daylight', start: whole(start, -1, 119), fixed: fixed.checked, min: whole(min, 0, 100), max: whole(max, 0, 100) });
-    for (const control of [start, fixed, min, max]) control.onchange = apply;
-    cap.onchange = () => this.run({ kind: 'unitCap', cap: Math.max(-1, Math.min(256, Math.round(Number(cap.value)) || -1)) || -1 });
+  /** The level's own tunables, as a level can set them: time of day, a stopped clock, a held light range and the unit cap. */
+  private levelSettingsSection(): HTMLElement {
+    const time = this.number(-1, -1, 119, 1);
+    const cycle = make('input', { type: 'checkbox', checked: true });
+    const lightMin = this.number(0, 0, 100, 1);
+    const lightMax = this.number(100, 0, 100, 1);
+    const cap = this.number(MAX_UNITS_PER_PLAYER, 1, MAX_UNITS_PER_PLAYER, 1);
+    const apply = () =>
+      this.run({
+        kind: 'levelSettings',
+        time: Math.max(-1, Math.min(119, Math.round(Number(time.value) || 0))),
+        cycle: cycle.checked,
+        lightMin: Math.max(0, Math.min(100, Math.round(Number(lightMin.value) || 0))),
+        lightMax: Math.max(0, Math.min(100, Math.round(Number(lightMax.value) || 0))),
+        unitCap: Math.max(1, Math.min(MAX_UNITS_PER_PLAYER, Math.round(Number(cap.value) || 1))),
+      });
     return this.section(
-      'Time of day and unit cap',
-      this.row(this.labelled('Opening second (-1 natural)', start), make('label', { className: 'dev-check' }, fixed, 'Stop the cycle')),
-      this.row(this.labelled('Light at night', min), this.labelled('Light at noon', max)),
-      this.row(this.labelled('Unit cap (-1 level)', cap)),
-      this.row(
-        this.button('Fixed night', () => {
-          start.value = '100';
-          fixed.checked = true;
-          apply();
-        }, 'Stop the day at night, so it stays dark'),
-        this.button('Natural day', () => {
-          start.value = '-1';
-          fixed.checked = false;
-          min.value = '0';
-          max.value = '100';
-          apply();
-        }, 'Day and night run as normal again, at the full light range'),
-      ),
+      'Level settings',
+      this.row(this.labelled('Time of day (s; 0 sunrise, 42 midday, 84 dusk; -1 natural)', time), make('label', { className: 'dev-check' }, cycle, 'Day cycle runs')),
+      this.row(this.labelled('Light min', lightMin), this.labelled('Light max', lightMax), this.labelled('Unit cap', cap)),
+      this.row(this.button('Apply', apply, 'Jump the clock, hold the light to a range and set the unit cap, for everyone in the room')),
     );
   }
 
@@ -649,17 +656,16 @@ export class DevTools {
     this.missionBody.hidden = msg === undefined;
   }
 
-  /** New lines of the mission director's log (the `missionLog` message). The view follows the newest line unless the user scrolled up. */
-  addMissionLog(entries: readonly { tick: number; text: string }[] | undefined): void {
-    if (!Array.isArray(entries)) return;
-    const view = this.missionLogView;
-    const follow = view.scrollHeight - view.scrollTop - view.clientHeight < 24;
-    for (const e of entries.slice(-MISSION_LOG_LINES)) {
-      if (!e || typeof e.text !== 'string' || !Number.isFinite(e.tick)) continue;
-      view.append(make('div', { textContent: `${(Math.trunc(e.tick) / 10).toFixed(1).padStart(7)}s  ${e.text.slice(0, MISSION_LOG_LINE_CHARS)}` }));
-    }
-    while (view.childElementCount > MISSION_LOG_LINES) view.firstElementChild?.remove();
-    if (follow) view.scrollTop = view.scrollHeight;
+  /** A `missionLog` message: entries numbered from `from`; ones already shown are skipped, and at most 200 lines are kept. */
+  addMissionLog(from: number, entries: readonly { tick: number; text: string }[]): void {
+    const skip = Math.max(0, this.missionLogCount - from);
+    const lines = entries.slice(skip).map((e) => `${e.tick}  ${e.text}`);
+    if (!lines.length) return;
+    this.missionLogCount = Math.max(this.missionLogCount, from) + lines.length;
+    const box = this.missionLogBox;
+    const text = (box.textContent ? `${box.textContent}\n` : '') + lines.join('\n');
+    box.textContent = text.split('\n').slice(-200).join('\n');
+    box.scrollTop = box.scrollHeight;
   }
 
   private missionSection(): HTMLElement {
@@ -668,8 +674,22 @@ export class DevTools {
     const states = make('select');
     for (const s of ['hidden', 'shown', 'done', 'failed']) states.append(make('option', { value: s, textContent: s }));
     states.value = 'done';
+    const choice = this.number(1, 1, 99);
+    const aiSlot = this.number(2, 1, 8);
+    const groupNo = this.number(1, 1, 8);
+    const nextLevel = make('input', { type: 'text', value: '', maxLength: 40, placeholder: 'level id' });
+    nextLevel.title = 'A level of this campaign (its file name without .json)';
+    const hintText = make('input', { type: 'text', value: 'Try this first', maxLength: 400 });
+    const hintTicks = this.number(50, 0, 6000);
+    const commsSpeaker = make('input', { type: 'text', value: 'Command', maxLength: 48 });
+    const commsPortrait = make('input', { type: 'text', value: '', maxLength: 100, placeholder: 'none: static' });
+    const commsText = make('input', { type: 'text', value: 'Commander, this is Command. [wait 1s]Do you read me?', maxLength: 400 });
+    const commsTicks = this.number(0, 0, 6000);
+    const raiseComms = (mode: 'bottom' | 'modal'): void => this.run({ kind: 'missionComms', mode, speaker: commsSpeaker.value, text: commsText.value, portrait: commsPortrait.value.trim(), ticks: Math.trunc(commsTicks.valueAsNumber) || 0 });
+    const askPrompt = make('input', { type: 'text', value: 'Which way?', maxLength: 400 });
+    const askOptions = [make('input', { type: 'text', value: 'Left', maxLength: 60 }), make('input', { type: 'text', value: 'Right', maxLength: 60 }), make('input', { type: 'text', placeholder: '(optional)', maxLength: 60 }), make('input', { type: 'text', placeholder: '(optional)', maxLength: 60 })];
+    aiSlot.title = 'The slot of a computer faction of the level';
     const slot = this.number(-1, -1, 8);
-    const aiSlot = this.number(1, 0, 8);
     slot.title = 'The faction slot (1 is you); -1 means every faction';
     this.missionBody.replaceChildren(
       this.row(
@@ -699,20 +719,71 @@ export class DevTools {
         this.button('Off', () => this.run({ kind: 'missionImmune', slot: Math.trunc(slot.valueAsNumber), on: false })),
       ),
       this.row(
-        this.labelled('Computer player: slot', aiSlot),
-        this.button('Hold', () => this.run({ kind: 'missionAi', slot: Math.trunc(aiSlot.valueAsNumber), on: false }), 'Stop the faction\'s computer player planning, building and attacking, as the aiOff call does'),
-        this.button('Release', () => this.run({ kind: 'missionAi', slot: Math.trunc(aiSlot.valueAsNumber), on: true }), 'Let it play again, as aiOn does'),
-      ),
-      this.row(
         make('span', { textContent: 'Cutscene' }),
-        this.button('Skip', () => this.run({ kind: 'missionScene', action: 'skip' }), 'Skip the running scene as the Skip button does: its world calls still run'),
-        this.button('End', () => this.run({ kind: 'missionScene', action: 'end' }), 'End the running scene where it stands, whether or not its script has finished'),
+        this.button('Skip', () => this.run({ kind: 'missionScene', action: 'skip' }), 'Skip the cutscene as the player\'s Skip does: its waits end at once, its world calls still run'),
+        this.button('End', () => this.run({ kind: 'missionScene', action: 'end' }), 'End the cutscene at once, without playing the rest of it'),
+        this.button('Follow unit here', () => this.run({ kind: 'missionFollow', ...this.tile(), zoom: 200, ticks: 20 }), 'The camera eases onto the unit nearest the target (or the middle of the view) and keeps it centred, as follow(U_X, 200, 20) does; starts a scene that lets the world run if none is on. Press End to let go'),
       ),
       this.row(
-        make('span', { textContent: 'Mission log' }),
-        this.button('Clear', () => this.missionLogView.replaceChildren(), 'Empty this view only; the server keeps its log'),
+        this.labelled('AI: slot', aiSlot),
+        this.button('On', () => this.run({ kind: 'missionAi', slot: Math.trunc(aiSlot.valueAsNumber), action: 'on' }), 'Let that computer faction think again'),
+        this.button('Off', () => this.run({ kind: 'missionAi', slot: Math.trunc(aiSlot.valueAsNumber), action: 'off' }), 'Freeze that computer faction: it builds and orders nothing'),
+        this.button('Attack here', () => this.run({ kind: 'missionAi', slot: Math.trunc(aiSlot.valueAsNumber), action: 'attack', ...this.tile() }), 'Send its idle fighters to the target (or the middle of the view)'),
+        this.button('No attacks 2 min', () => this.run({ kind: 'missionAi', slot: Math.trunc(aiSlot.valueAsNumber), action: 'quiet', ticks: 1200 }), 'Hold its attack waves back for two minutes, as aiNoAttack does; it carries on building'),
       ),
-      this.missionLogView,
+      this.row(
+        this.labelled('Spawn group', groupNo),
+        ...(['spawn', 'order', 'hold', 'release', 'remove'] as const).map((action) =>
+          this.button(action, () => this.run({ kind: 'missionGroup', action, group: Math.trunc(groupNo.valueAsNumber), slot: Math.trunc(aiSlot.valueAsNumber), ...this.tile() }), 'Spawn group, as spawn(..., group) and the group calls do: spawn four Scouts for the AI slot above at the target (or the middle of the view); order attack-moves them there; hold and release freeze and free them; remove takes them out'),
+        ),
+      ),
+      this.row(
+        this.labelled('Player choice', choice),
+        this.button('Choose', () => this.run({ kind: 'missionChoice', choice: Math.trunc(choice.valueAsNumber) }), 'Act as if the player had picked this option: raises the script\'s PlayerChoice event'),
+      ),
+      this.row(
+        this.labelled('Next level', nextLevel),
+        this.button('Go there', () => this.run({ kind: 'missionNext', mode: 'level', level: nextLevel.value.trim() }), 'After a win the campaign goes to this level, as next(L_...) does'),
+        this.button('End', () => this.run({ kind: 'missionNext', mode: 'end' }), 'After a win the campaign finishes, as next(END) does'),
+        this.button('Default', () => this.run({ kind: 'missionNext', mode: 'default' }), 'The campaign\'s own order again, as next(DEFAULT) does'),
+      ),
+      this.row(
+        this.labelled('Hint text', hintText),
+        this.labelled('ticks', hintTicks),
+        this.button('Hint', () => this.run({ kind: 'missionHint', text: hintText.value, ticks: Math.trunc(hintTicks.valueAsNumber) || 0 }), 'Show the hint banner under the objectives, as the hint call does (0 ticks: the length follows the text)'),
+      ),
+      this.row(
+        this.labelled('Comms speaker', commsSpeaker),
+        this.labelled('portrait file', commsPortrait),
+        this.labelled('text', commsText),
+        this.labelled('ticks', commsTicks),
+        this.button('Bottom', () => raiseComms('bottom'), 'Show an NPC message in a box over the bottom of the screen, as comms(S_..., BOTTOM) does. Leave the portrait empty (or name a file that is not in the campaign) to see the CRT static'),
+        this.button('Modal', () => raiseComms('modal'), 'Show it centred over a dimmed screen until closed (click, Esc or Enter), as comms(S_..., MODAL) does. Messages queue one at a time'),
+      ),
+      this.row(
+        this.labelled('Prompt', askPrompt),
+        ...askOptions,
+        this.button('Ask', () => this.run({ kind: 'missionAsk', prompt: askPrompt.value, options: askOptions.map((o) => o.value.trim()).filter((v) => v.length > 0) }), 'Raise a choice prompt with the filled options (2 to 4), as the ask calls do; the pick raises PlayerChoice'),
+      ),
+      this.row(
+        make('span', { textContent: 'Point of interest' }),
+        this.button('Place here', () => this.run({ kind: 'missionPoi', action: 'add', ...this.tile() }), 'Mark the target (or the middle of the view) as a point of interest: a bouncing triangle that goes once the spot is in sight (with fog on), raising the script\'s Seen event with its id; off screen it also gets an edge arrow'),
+        this.button('Clear all', () => this.run({ kind: 'missionPoi', action: 'clear' }), 'Remove every point of interest'),
+      ),
+      this.row(
+        make('span', { textContent: 'Overlay' }),
+        this.button('Highlight here', () => this.run({ kind: 'missionOverlay', action: 'region', ...this.tile() }), 'Outline a 6 by 6 region round the target (or the middle of the view)'),
+        this.button('Arrow here', () => this.run({ kind: 'missionOverlay', action: 'arrow', ...this.tile() }), 'Put a bobbing arrow over the target tile'),
+        this.button('Clear all', () => this.run({ kind: 'missionOverlay', action: 'clear' }), 'Remove every highlight and arrow'),
+      ),
+      this.row(
+        make('span', { textContent: 'Cue' }),
+        this.button('Explosion', () => this.run({ kind: 'missionCue', cue: 'effect', effect: 0, ...this.tile() }), 'A visual-only fireball at the target, as the effect call makes it'),
+        this.button('Sparks', () => this.run({ kind: 'missionCue', cue: 'effect', effect: 1, ...this.tile() }), 'A burst of sparks at the target'),
+        this.button('Smoke', () => this.run({ kind: 'missionCue', cue: 'effect', effect: 2, ...this.tile() }), 'A cloud of dust and smoke at the target'),
+        this.button('Ping', () => this.run({ kind: 'missionCue', cue: 'sound', sound: 0 }), 'Play the ping cue sound'),
+        this.button('Alarm', () => this.run({ kind: 'missionCue', cue: 'sound', sound: 1 }), 'Play the alarm cue sound'),
+      ),
     );
     this.setMission(undefined);
     return this.section('Mission', this.missionNote, this.missionBody);

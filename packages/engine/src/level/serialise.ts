@@ -33,7 +33,7 @@ const object = (o: LevelObject) =>
       };
 
 const condition = (c: LevelCondition) =>
-  c.type === 'survive' ? { type: c.type, seconds: c.seconds } : c.type === 'destroy-named' ? { type: c.type, names: c.names } : c.type === 'reach-region' ? { type: c.type, region: c.region } : { type: c.type };
+  c.type === 'survive' ? { type: c.type, seconds: c.seconds } : c.type === 'destroy-named' ? { type: c.type, names: c.names } : c.type === 'reach-region' ? { type: c.type, region: c.region, ...(c.hold ? { hold: c.hold } : {}) } : { type: c.type };
 
 /** The document with its keys in the order they are written. */
 function ordered(doc: LevelDoc): unknown {
@@ -44,7 +44,7 @@ function ordered(doc: LevelDoc): unknown {
     meta: {
       name: doc.meta.name,
       ...(doc.meta.description && { description: doc.meta.description }),
-      briefing: { title: doc.meta.briefing.title, story: doc.meta.briefing.story, objectives: doc.meta.briefing.objectives, tips: doc.meta.briefing.tips, ...(doc.meta.briefing.image && { image: doc.meta.briefing.image }) },
+      briefing: { title: doc.meta.briefing.title, story: doc.meta.briefing.story, objectives: doc.meta.briefing.objectives, tips: doc.meta.briefing.tips },
     },
     terrain: { width: doc.terrain.width, height: doc.terrain.height, rows: doc.terrain.rows },
     features: doc.features.map((f) => ({ kind: f.kind, x: f.x, y: f.y })),
@@ -59,6 +59,8 @@ function ordered(doc: LevelDoc): unknown {
         ...(doc.limits.chassis && { chassis: doc.limits.chassis }),
         ...(doc.limits.modules && { modules: doc.limits.modules }),
         ...(doc.limits.starters && { starters: doc.limits.starters }),
+        ...(doc.limits.counts && { counts: doc.limits.counts }),
+        ...(doc.limits.designs !== undefined && { designs: doc.limits.designs }),
       },
     }),
     ...(doc.unitCap !== undefined && { unitCap: doc.unitCap }),
@@ -70,18 +72,19 @@ function ordered(doc: LevelDoc): unknown {
         ...(doc.climate.windMax !== undefined && { windMax: doc.climate.windMax }),
         ...(doc.climate.solarMin !== undefined && { solarMin: doc.climate.solarMin }),
         ...(doc.climate.solarMax !== undefined && { solarMax: doc.climate.solarMax }),
-        ...(doc.climate.dayStart !== undefined && { dayStart: doc.climate.dayStart }),
-        ...(doc.climate.dayFixed !== undefined && { dayFixed: doc.climate.dayFixed }),
+        ...(doc.climate.startTime !== undefined && { startTime: doc.climate.startTime }),
+        ...(doc.climate.dayCycle === false && { dayCycle: false }),
+        ...(doc.climate.startSky !== undefined && { startSky: doc.climate.startSky }),
         ...(doc.climate.lightMin !== undefined && { lightMin: doc.climate.lightMin }),
         ...(doc.climate.lightMax !== undefined && { lightMax: doc.climate.lightMax }),
-        ...(doc.climate.startSky !== undefined && { startSky: doc.climate.startSky }),
       },
     }),
     fog: doc.fog,
     victory: condition(doc.victory),
     defeat: condition(doc.defeat),
     triggers: doc.triggers,
-    strings: Object.fromEntries(Object.entries(doc.strings).map(([k, s]) => [k, { speaker: s.speaker, text: s.text }])),
+    strings: Object.fromEntries(Object.entries(doc.strings).map(([k, s]) => [k, s.portrait ? { speaker: s.speaker, text: s.text, portrait: s.portrait } : { speaker: s.speaker, text: s.text }])),
+    ...(doc.speakers && Object.keys(doc.speakers).length > 0 && { speakers: doc.speakers }),
   };
 }
 

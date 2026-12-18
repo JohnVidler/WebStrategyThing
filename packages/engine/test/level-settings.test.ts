@@ -1,139 +1,145 @@
 import { describe, expect, it } from 'vitest';
-import {
-  clampDayStart,
-  clampUnitCap,
-  climateOf,
-  createLevelMatch,
-  DAY_LENGTH,
-  LEVEL_FORMAT,
-  MAX_UNITS_PER_PLAYER,
-  parseLevel,
-  serialiseLevel,
-  setLightRange,
-  setStartSky,
-  setTimeOfDay,
-  setUnitCap,
-  Sky,
-  Weather,
-  type LevelDoc,
-} from '../src';
+import { climateOf, createLevelMatch, DAY_LENGTH, daylight, LEVEL_FORMAT, LEVEL_VERSION, MAX_UNITS_PER_PLAYER, parseLevel, Rng, serialiseLevel, Sky, Weather, type LevelClimate, type LevelDoc } from '../src';
 
-const minimal = (extra: Record<string, unknown> = {}): Record<string, unknown> => ({
-  format: LEVEL_FORMAT,
-  version: 2,
-  terrain: { rows: Array.from({ length: 24 }, () => '0'.repeat(24)) },
-  factions: [{ slot: 1, kind: 'player' }],
-  ...extra,
-});
+/** A small level: an open 32 by 32 field, a player and a scripted enemy with a named turret. */
+function sampleDoc(): LevelDoc {
+  return {
+    format: LEVEL_FORMAT,
+    version: LEVEL_VERSION,
+    seed: 77,
+    meta: { name: 'Settings', briefing: { title: 'Settings', story: ['Go.'], objectives: [], tips: [] } },
+    terrain: { width: 32, height: 32, rows: Array.from({ length: 32 }, () => '0'.repeat(32)) },
+    features: [],
+    factions: [
+      { slot: 1, name: 'You', colour: 0x4ea1ff, kind: 'player', team: 0, matter: 100, start: { type: 'drop', x: 5, y: 5 } },
+      { slot: 2, name: 'Raiders', colour: 0xff6b5b, kind: 'scripted', team: 0, matter: 0, start: { type: 'none' } },
+    ],
+    objects: [{ type: 'unit', owner: 2, class: 'Laser Turret', x: 24, y: 24, hp: 100, energy: 100, name: 'Gate_Turret' }],
+    regions: [],
+    markers: [],
+    paths: [],
+    classes: [],
+    fog: true,
+    victory: { type: 'eliminate' },
+    defeat: { type: 'eliminate' },
+    triggers: [],
+    strings: {},
+  };
+}
 
-const docOf = (extra: Record<string, unknown> = {}): LevelDoc => parseLevel(minimal(extra)).doc!;
+/** The sample level with these settings (the weather ranges and everything new in M3e). */
+function withSettings(climate: LevelClimate | undefined, extra: Partial<LevelDoc> = {}): LevelDoc {
+  return { ...sampleDoc(), climate, ...extra };
+}
 
-describe('level settings: time of day, light, opening sky and unit cap', () => {
-  it('round-trips through the file text with a stable key order', () => {
-    const doc = docOf({ unitCap: 120, climate: { dayStart: 90, dayFixed: true, lightMin: 15, lightMax: 60, startSky: 'storm', skies: ['dry'] } });
-    expect(doc.unitCap).toBe(120);
-    expect(doc.climate).toEqual({ skies: ['dry'], dayStart: 90, dayFixed: true, lightMin: 15, lightMax: 60, startSky: 'storm' });
+describe('level settings: the file', () => {
+  it('writes and reads the new climate fields and the unit cap, and round-trips them', () => {
+    const doc = withSettings({ skies: ['dry', 'dry', 'mist'], startTime: 84, dayCycle: false, startSky: 'storm', lightMin: 15, lightMax: 70, windMin: 10, windMax: 40 }, { unitCap: 12 });
     const text = serialiseLevel(doc);
     const back = parseLevel(JSON.parse(text));
     expect(back.warnings).toEqual([]);
     expect(back.doc).toEqual(doc);
     expect(serialiseLevel(back.doc!)).toBe(text);
-    expect(Object.keys(JSON.parse(text).climate)).toEqual(['skies', 'dayStart', 'dayFixed', 'lightMin', 'lightMax', 'startSky']);
+    const json = JSON.parse(text) as { climate: Record<string, unknown>; unitCap: number };
+    expect(Object.keys(json.climate)).toEqual(['skies', 'windMin', 'windMax', 'startTime', 'dayCycle', 'startSky', 'lightMin', 'lightMax']);
+    expect(json.unitCap).toBe(12);
   });
 
-  it('holds every field to its limits and drops what it cannot read', () => {
-    const r = parseLevel(minimal({ unitCap: 9999, climate: { dayStart: 500, lightMin: 80, lightMax: 20, startSky: 'fog', dayFixed: 'yes' } }));
+  it('leaves the new fields out when they are the defaults', () => {
+    const r = parseLevel(JSON.parse(serialiseLevel(withSettings({ startTime: 0, dayCycle: true } as LevelClimate, { unitCap: MAX_UNITS_PER_PLAYER }))));
+    expect(r.doc!.climate).toEqual({ startTime: 0 });
+    expect(r.doc!.unitCap).toBeUndefined();
+  });
+
+  it('caps and repairs bad values with warnings, never throwing', () => {
+    const json = JSON.parse(serialiseLevel(sampleDoc())) as Record<string, unknown>;
+    json.climate = { startTime: 9999, dayCycle: 'yes', startSky: 'hail', lightMin: 80, lightMax: 20 };
+    json.unitCap = 100000;
+    const r = parseLevel(json);
     expect(r.errors).toEqual([]);
-    expect(r.doc!.unitCap).toBeUndefined(); // at the game's own limit is no cap
-    expect(r.doc!.climate).toEqual({ dayStart: 119, lightMin: 20, lightMax: 80 });
-    expect(r.warnings.join('\n')).toMatch(/startSky/);
-    expect(r.warnings.join('\n')).toMatch(/dayFixed/);
-    expect(docOf({ unitCap: -5 }).unitCap).toBe(1);
-    expect(docOf({ unitCap: 'many' }).unitCap).toBeUndefined();
-    expect(docOf({ climate: { dayStart: -3 } }).climate?.dayStart).toBe(0);
+    expect(r.doc!.climate).toEqual({ startTime: DAY_LENGTH / 10 - 1, lightMin: 20, lightMax: 80 });
+    expect(r.doc!.unitCap).toBeUndefined();
+    expect(r.warnings.some((w) => w.includes('dayCycle'))).toBe(true);
+    expect(r.warnings.some((w) => w.includes('startSky'))).toBe(true);
+    expect(r.warnings.some((w) => w.includes('unitCap'))).toBe(true);
+    json.unitCap = 0;
+    expect(parseLevel(json).doc!.unitCap).toBe(1);
+    json.unitCap = 'many';
+    expect(parseLevel(json).doc!.unitCap).toBeUndefined();
   });
+});
 
-  it('turns the level form into the simulation form (seconds into ticks, names into skies)', () => {
-    const c = climateOf(docOf({ climate: { dayStart: 30, dayFixed: true, lightMin: 10, startSky: 'rain' } }).climate!);
-    expect(c).toEqual({ dayStart: 300, dayFixed: true, lightMin: 10, startSky: Sky.Rain });
-  });
-
-  it('keeps the light inside the daylight range through a whole day', () => {
-    const w = new Weather();
-    w.setClimate({ lightMin: 30, lightMax: 70 });
-    let lo = 100;
-    let hi = 0;
-    for (let t = 0; t < DAY_LENGTH * 2; t++) {
-      const l = w.light(t);
-      lo = Math.min(lo, l);
-      hi = Math.max(hi, l);
+describe('level settings: the game obeys them', () => {
+  it('holds the daylight, wind and solar to their ranges over a full day', () => {
+    const doc = withSettings({ skies: ['dry', 'rain', 'storm', 'heat'], spellSeconds: 20, lightMin: 25, lightMax: 60, windMin: 30, windMax: 55, solarMin: 5, solarMax: 40 });
+    const { sim } = createLevelMatch(doc);
+    let sawLow = Infinity;
+    let sawHigh = -Infinity;
+    for (let t = 0; t <= DAY_LENGTH + 50; t++) {
+      const sun = sim.sunNow();
+      expect(sun).toBeGreaterThanOrEqual(25);
+      expect(sun).toBeLessThanOrEqual(60);
+      expect(sim.windNow()).toBeGreaterThanOrEqual(30);
+      expect(sim.windNow()).toBeLessThanOrEqual(55);
+      expect(sim.solarNow()).toBeGreaterThanOrEqual(5);
+      expect(sim.solarNow()).toBeLessThanOrEqual(40);
+      sawLow = Math.min(sawLow, sun);
+      sawHigh = Math.max(sawHigh, sun);
+      sim.step();
     }
-    expect(lo).toBe(30);
-    expect(hi).toBe(70);
-    // Solar panels still follow the sun itself, down to nothing at night.
-    expect(w.sunRaw(DAY_LENGTH - 1)).toBe(0);
+    // The whole range is used: it dims to the minimum at night and reaches the maximum at midday.
+    expect(sawLow).toBe(25);
+    expect(sawHigh).toBe(60);
   });
 
-  it('opens at the given time and can stop the cycle (a fixed night stays dark)', () => {
-    const running = new Weather();
-    running.setClimate({ dayStart: 420 }); // midday
-    expect(running.light(0)).toBe(100);
-    expect(running.light(420)).toBe(0); // half a day on: night
-    const stopped = new Weather();
-    stopped.setClimate({ dayStart: 1000, dayFixed: true });
-    for (let t = 0; t < DAY_LENGTH * 3; t += 13) expect(stopped.light(t)).toBe(0);
-    stopped.setClimate({ dayStart: 1000, dayFixed: true, lightMin: 12 });
-    for (let t = 0; t < DAY_LENGTH * 3; t += 13) expect(stopped.light(t)).toBe(12);
-    // The default climate is the natural cycle.
-    expect(new Weather().light(0)).toBe(0);
-    expect(new Weather().light(420)).toBe(100);
+  it('starts at the chosen time of day, and the clock runs on or stands still', () => {
+    const running = createLevelMatch(withSettings({ startTime: 42 })).sim;
+    expect(running.sunNow()).toBe(100); // midday
+    for (let i = 0; i < 600; i++) running.step();
+    expect(running.sunNow()).toBe(daylight(420 + 600)); // the day moved on (dusk)
+    const night = createLevelMatch(withSettings({ startTime: 100, dayCycle: false })).sim;
+    expect(night.sunNow()).toBe(0);
+    for (let i = 0; i < DAY_LENGTH * 2; i++) {
+      night.step();
+      expect(night.sunNow()).toBe(0);
+    }
+    const noon = createLevelMatch(withSettings({ startTime: 42, dayCycle: false, lightMax: 80 })).sim;
+    for (let i = 0; i < 700; i++) noon.step();
+    expect(noon.sunNow()).toBe(80);
+    expect(noon.lightAt(0, 0)).toBeGreaterThan(night.lightAt(0, 0));
   });
 
-  it('the simulation and a separate weather (the client) agree on light and sunlight', () => {
-    const doc = docOf({ climate: { dayStart: 20, lightMin: 20, lightMax: 90, skies: ['rain'], startSky: 'dust' } });
+  it('opens in the chosen sky, then the normal spells follow', () => {
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const { sim } = createLevelMatch(withSettings({ startSky: 'storm' }, { seed }));
+      expect(sim.weatherNow().kind).toBe(Sky.Storm);
+      expect(sim.weatherNow().mix[Sky.Storm]).toBe(100); // already in it, not sliding in
+    }
+    const { sim } = createLevelMatch(withSettings({ startSky: 'mist', skies: ['dry'], spellSeconds: 30 }));
+    for (let i = 0; i < 300; i++) sim.step();
+    expect(sim.weatherNow().kind).toBe(Sky.Mist);
+    for (let i = 0; i < 900; i++) sim.step();
+    expect(sim.weatherNow().kind).toBe(Sky.Dry);
+  });
+
+  it('gives the client the same answers from the same data, and never touches the simulation Rng', () => {
+    const doc = withSettings({ skies: ['dry', 'rain', 'dust'], spellSeconds: 40, startTime: 70, startSky: 'rain', lightMin: 10, lightMax: 90, windMin: 20, solarMax: 70 }, { seed: 4242 });
     const { sim } = createLevelMatch(doc);
     const client = new Weather();
     client.setClimate(climateOf(doc.climate!));
-    for (let t = 0; t < DAY_LENGTH; t += 11) {
+    for (let t = 0; t < 3000; t += 7) {
       sim.tick = t;
-      expect(sim.sunNow()).toBe(client.light(t));
-      expect(sim.solarNow()).toBe((client.update(sim.config.seed, t), client.solar(client.sunRaw(t))));
+      client.update(doc.seed, t);
+      expect(client.sunAt(t)).toBe(sim.sunNow());
+      expect(client.kind).toBe(sim.weatherNow().kind);
+      expect(client.windy(50)).toBe(sim.weatherNow().windy(50));
+      expect(client.solar(client.sunAt(t))).toBe(sim.solarNow());
     }
+    expect(sim.rng.nextU32()).toBe(new Rng(4242).nextU32());
   });
 
-  it('opens with the start sky and then follows the normal spells, without touching the random stream', () => {
-    const doc = docOf({ climate: { startSky: 'mist', skies: ['storm'] } });
-    const { sim } = createLevelMatch(doc);
-    // The settings never draw from the simulation's random stream: the same level without them gives the same numbers.
-    const plain = createLevelMatch(docOf()).sim;
-    expect(sim.rng.nextU32()).toBe(plain.rng.nextU32());
-    sim.tick = 0;
-    expect(sim.weatherNow().kind).toBe(Sky.Mist);
-    expect(sim.weatherNow().mix[Sky.Mist]).toBe(100);
-    sim.tick = 3000; // long after the first spell
-    sim.weather.setClimate(climateOf(doc.climate!));
-    expect(sim.weatherNow().kind).toBe(Sky.Storm);
-  });
-
-  it('has pure edits for the editor that leave defaults out of the file', () => {
-    let doc = docOf();
-    doc = setTimeOfDay(doc, 130, true);
-    expect(doc.climate).toEqual({ dayStart: 10, dayFixed: true });
-    doc = setTimeOfDay(doc, 0, false);
-    expect(doc.climate).toBeUndefined();
-    doc = setLightRange(doc, 90, 10);
-    expect(doc.climate).toEqual({ lightMin: 10, lightMax: 90 });
-    doc = setLightRange(doc, 0, 100);
-    expect(doc.climate).toBeUndefined();
-    doc = setStartSky(doc, 'heat');
-    expect(doc.climate).toEqual({ startSky: 'heat' });
-    expect(setStartSky(doc, undefined).climate).toBeUndefined();
-    doc = setUnitCap(doc, 50);
-    expect(doc.unitCap).toBe(50);
-    expect(setUnitCap(doc, MAX_UNITS_PER_PLAYER + 10).unitCap).toBeUndefined();
-    expect(setUnitCap(doc, undefined).unitCap).toBeUndefined();
-    expect(parseLevel(JSON.parse(serialiseLevel(doc))).doc).toEqual(doc);
-    expect(clampDayStart(-1)).toBe(119);
-    expect(clampUnitCap(0)).toBe(1);
+  it('sets the unit cap on the simulation, and absent means the game limit', () => {
+    expect(createLevelMatch(withSettings(undefined, { unitCap: 7 })).sim.unitCap).toBe(7);
+    expect(createLevelMatch(withSettings(undefined)).sim.unitCap).toBe(MAX_UNITS_PER_PLAYER);
   });
 });

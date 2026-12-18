@@ -1,154 +1,265 @@
-import { CAMPAIGN_ID, DEFAULT_DESIGNS, makeDesignFile, type DesignEntry, type DesignFile } from '@wst/engine';
+import {
+  DEFAULT_DESIGNS,
+  designHash,
+  makeDesignFile,
+  mergeDesigns,
+  parseDesignFile,
+  PARTS,
+  type DesignEntry,
+  type DesignFile,
+} from '@wst/engine';
+import { GAME_VERSION } from './version';
 
 /*
- * The player's design stores, as plain data (no DOM, no storage access: designs.ts reads and
- * writes the text).
+ * Where the player's designs live in this browser (EDITOR_PLAN M3c). There are two kinds of store, both
+ * a design file (see `engine/src/game/designs.ts`) under their own `localStorage` key:
  *
- *  - Library: every design the player has (`wst-designs`). Each design is in or out of the
- *    DECK, the part taken into multiplayer and skirmish matches.
- *  - Campaign deck: one store per campaign (`wst-campaign-designs-<campaign id>`), same shape.
+ *  - the library (`wst-designs`): every design the player has. Each carries a deck flag; only the deck is
+ *    taken into multiplayer and skirmish matches.
+ *  - a campaign's store (`wst-campaign-designs-<campaign id>`): the designs made for that campaign, plus the
+ *    player's version of the mission classes they reprogrammed.
  *
- * A design file without deck flags (everything saved before the deck existed) loads with every
- * design in the deck, so nothing changes for the player until they move a design out.
+ * Nothing here talks to a match; `designs.ts` (the in-match store) and `localdesigns.ts` (the menu Designer)
+ * use it. Every write goes through `writeStore`, which caps the size and says so when a save does not fit.
  */
 
-export type StoreKind = 'library' | 'campaign';
-
-/** Which saved set a DesignStore reads and writes. */
-export interface StoreKey {
-  readonly kind: StoreKind;
-  /** The localStorage key. */
+export interface DesignStoreSpec {
+  readonly kind: 'library' | 'campaign';
+  /** The `localStorage` key. */
   readonly key: string;
-  /** Campaign stores only. */
   readonly campaign?: string;
+  /** Plain words for messages. */
+  readonly label: string;
 }
 
-export const LIBRARY_KEY = 'wst-designs';
-export const LIBRARY_STORE: StoreKey = { kind: 'library', key: LIBRARY_KEY };
+export const LIBRARY_STORE: DesignStoreSpec = { kind: 'library', key: 'wst-designs', label: 'your designs' };
 
-const CAMPAIGN_PREFIX = 'wst-campaign-designs-';
+export const CAMPAIGN_STORE_PREFIX = 'wst-campaign-designs-';
 
-/** The store of one campaign. Throws if the id is not a plain campaign id (it becomes part of a storage key). */
-export function campaignStore(campaignId: string): StoreKey {
-  if (typeof campaignId !== 'string' || !CAMPAIGN_ID.test(campaignId)) throw new Error(`Not a valid campaign id: ${String(campaignId).slice(0, 40)}`);
-  return { kind: 'campaign', key: CAMPAIGN_PREFIX + campaignId, campaign: campaignId };
+export const campaignStore = (campaign: string): DesignStoreSpec => ({
+  kind: 'campaign',
+  key: `${CAMPAIGN_STORE_PREFIX}${campaign}`,
+  campaign,
+  label: 'this campaign’s designs',
+});
+
+/** Most characters one store may take in `localStorage` (about 5 MB is shared by the whole site, so each store is capped). */
+export const STORE_CAPS: Readonly<Record<DesignStoreSpec['kind'], number>> = { library: 1_500_000, campaign: 600_000 };
+
+export type WriteResult = { ok: true } | { ok: false; reason: 'cap' | 'blocked'; message: string };
+
+export function readStoreText(spec: DesignStoreSpec): string | null {
+  try {
+    return localStorage.getItem(spec.key);
+  } catch {
+    return null;
+  }
 }
 
-/** A design in a library or campaign deck: an entry that always carries its deck flag. */
-export type LibraryDesign = DesignEntry & { readonly deck: boolean };
-
-const plain = (e: DesignEntry): DesignEntry => ({ name: e.name, parts: [...e.parts], program: e.program, retired: e.retired === true });
-
-export class Library {
-  private readonly byName = new Map<string, LibraryDesign>();
-
-  /** From design entries; `deck` absent means in the deck. */
-  static fromEntries(entries: readonly DesignEntry[]): Library {
-    const lib = new Library();
-    for (const e of entries) lib.put(e, e.deck !== false);
-    return lib;
+/** Stores text, refusing (without touching what is stored) when it is over the store's cap or the browser will not take it. */
+export function writeStoreText(spec: DesignStoreSpec, text: string): WriteResult {
+  if (text.length > STORE_CAPS[spec.kind]) {
+    return { ok: false, reason: 'cap', message: `${spec.label[0].toUpperCase()}${spec.label.slice(1)} are too big to save here (${Math.round(text.length / 1000)} KB; the limit is ${Math.round(STORE_CAPS[spec.kind] / 1000)} KB). Download them to keep a copy, and retire or delete designs you no longer need.` };
   }
-
-  /** From a parsed design file (version 1 and 2 files have no flags: every design starts in the deck). */
-  static fromFile(file: DesignFile): Library {
-    return Library.fromEntries(file.classes);
+  try {
+    localStorage.setItem(spec.key, text);
+    return { ok: true };
+  } catch {
+    return { ok: false, reason: 'blocked', message: 'This browser has no room left to store designs (or is blocking storage); use Download designs to keep a copy.' };
   }
+}
 
-  get size(): number {
-    return this.byName.size;
+export function clearStore(spec: DesignStoreSpec): void {
+  try {
+    localStorage.removeItem(spec.key);
+  } catch {
+    // nothing to clear
   }
+}
 
-  /** Every design, in the order they were added. */
-  list(): LibraryDesign[] {
-    return [...this.byName.values()];
+/** The file in a store, or undefined when there is none or it cannot be read. */
+export function readStoreFile(spec: DesignStoreSpec): DesignFile | undefined {
+  const text = readStoreText(spec);
+  if (!text) return undefined;
+  try {
+    return parseDesignFile(JSON.parse(text));
+  } catch {
+    return undefined;
   }
+}
 
-  get(name: string): LibraryDesign | undefined {
-    return this.byName.get(name);
-  }
+/** The designs in a store exactly as saved (deck flags and all), or an empty list. */
+export function storedEntries(spec: DesignStoreSpec): DesignEntry[] {
+  return [...(readStoreFile(spec)?.classes ?? [])];
+}
 
-  has(name: string): boolean {
-    return this.byName.has(name);
-  }
+/**
+ * Saved files carry the git hash of the game they were last accepted under. Until the player has answered
+ * the "game was updated" question, saves keep the old stamp (the menu designer saves too, and must not
+ * hide the question from the match). One stamp per store.
+ */
+const stamps = new Map<string, string>();
 
-  /** The designs taken into matches. */
-  inDeck(): LibraryDesign[] {
-    return this.list().filter((d) => d.deck);
-  }
+export function currentStamp(spec: DesignStoreSpec): string {
+  let s = stamps.get(spec.key);
+  if (s === undefined) s = readStoreFile(spec)?.game ?? GAME_VERSION;
+  stamps.set(spec.key, s);
+  return s;
+}
 
-  /** The designs kept but not taken into matches. */
-  outOfDeck(): LibraryDesign[] {
-    return this.list().filter((d) => !d.deck);
-  }
+/** The player has dealt with this game version's changes to the defaults. */
+export function acceptGameVersion(spec: DesignStoreSpec): void {
+  stamps.set(spec.key, GAME_VERSION);
+}
 
-  /** Adds or replaces a design (the original position is kept when replacing). */
-  put(entry: DesignEntry, deck = true): void {
-    this.byName.set(entry.name, { ...plain(entry), deck });
-  }
+export function writeStoreEntries(spec: DesignStoreSpec, entries: readonly DesignEntry[], game = currentStamp(spec)): WriteResult {
+  return writeStoreText(spec, JSON.stringify(makeDesignFile(entries, game)));
+}
 
-  /** Moves a design in or out of the deck. False if there is no such design. */
-  setDeck(name: string, on: boolean): boolean {
-    const d = this.byName.get(name);
-    if (!d) return false;
-    this.byName.set(name, { ...d, deck: on });
-    return true;
-  }
+/** Drops default classes that are still exactly the current default and active: a campaign store only holds the player's own work. */
+export function withoutPlainDefaults(entries: readonly DesignEntry[]): DesignEntry[] {
+  return entries.filter((e) => {
+    if (e.levelClass || e.retired) return true;
+    const t = DEFAULT_DESIGNS.get(e.name);
+    return !t || designHash(t.parts, t.program) !== designHash(e.parts, e.program);
+  });
+}
 
-  /** Deletes a design from the store. False if there is no such design. */
-  remove(name: string): boolean {
-    return this.byName.delete(name);
-  }
+/**
+ * Saves what a match (or the menu Designer) holds into a store, merging by name: designs the match did not
+ * load stay. `keepDeck` is for the menu Designer, which holds the whole library, so being active there does
+ * not put a design in the deck. A campaign store never keeps plain defaults.
+ */
+export function mergeIntoStore(
+  spec: DesignStoreSpec,
+  fromMatch: readonly DesignEntry[],
+  opts: { keepDeck?: boolean; levelVersions?: ReadonlyMap<string, DesignEntry | null>; levelParts?: ReadonlyMap<string, readonly string[]> } = {},
+): WriteResult {
+  const stored = storedEntries(spec);
+  let merged = mergeDesigns(stored, fromMatch, opts.keepDeck === true);
+  if (opts.levelVersions || opts.levelParts) merged = mergeLevelVersions(merged, opts.levelVersions ?? new Map(), opts.levelParts ?? new Map());
+  if (spec.kind === 'campaign') merged = withoutPlainDefaults(merged);
+  return writeStoreEntries(spec, merged);
+}
 
-  /**
-   * What an in-match autosave does: the match's classes update or add designs by name, and designs
-   * the match did not load are never dropped. A design made or changed in a match joins the deck.
-   * The exception is a retired copy of a design that is out of the deck: the match holds those only
-   * because they were sent as "left out on purpose" (see `matchEntries`), so they change nothing.
-   */
-  mergeByName(incoming: readonly DesignEntry[]): { added: string[]; updated: string[] } {
-    const added: string[] = [];
-    const updated: string[] = [];
-    for (const e of incoming) {
-      const old = this.byName.get(e.name);
-      if (old && !old.deck && e.retired === true) continue;
-      this.put(e, true);
-      (old ? updated : added).push(e.name);
+/**
+ * The player's versions of mission classes in a campaign store. `versions` has, per class name the match holds,
+ * the player's program (a `levelClass` entry) or null when it is back to the mission's own. A stored version
+ * whose parts differ from the mission's class of that name (`levelParts`) belongs to a different class and is dropped.
+ */
+export function mergeLevelVersions(
+  entries: readonly DesignEntry[],
+  versions: ReadonlyMap<string, DesignEntry | null>,
+  levelParts: ReadonlyMap<string, readonly string[]>,
+): DesignEntry[] {
+  const out: DesignEntry[] = [];
+  const placed = new Set<string>();
+  for (const e of entries) {
+    if (!e.levelClass) {
+      out.push(e);
+      continue;
     }
-    return { added, updated };
-  }
-
-  /**
-   * The offline Designer owns the whole library: replaces the designs with `entries` (which hold
-   * every design) but keeps each design's deck flag. A name not seen before joins the deck.
-   */
-  syncFrom(entries: readonly DesignEntry[]): void {
-    const flags = new Map([...this.byName].map(([n, d]) => [n, d.deck]));
-    this.byName.clear();
-    for (const e of entries) this.put(e, flags.get(e.name) ?? true);
-  }
-
-  /** Sets deck flags from entries that carry one (an uploaded file). Names not in the library are ignored. */
-  applyFlags(entries: readonly DesignEntry[]): void {
-    for (const e of entries) if (e.deck !== undefined) this.setDeck(e.name, e.deck);
-  }
-
-  /**
-   * What joining a match sends: the deck, without flags. A STARTER or preset class that is out of
-   * the deck is sent retired, because the server spares defaults a set does not mention (so a
-   * default would otherwise stay in the match): retired means "left out on purpose". Any other
-   * out-of-deck design is simply not sent. The library itself is not changed.
-   */
-  matchEntries(): DesignEntry[] {
-    const out: DesignEntry[] = [];
-    for (const d of this.byName.values()) {
-      if (d.deck) out.push(plain(d));
-      else if (DEFAULT_DESIGNS.has(d.name)) out.push({ ...plain(d), retired: true });
+    const parts = levelParts.get(e.name);
+    if (parts && parts.join(',') !== e.parts.join(',')) continue; // a different class of that name: not this one's version
+    if (versions.has(e.name)) {
+      const v = versions.get(e.name);
+      placed.add(e.name);
+      if (v) out.push({ ...v, levelClass: true, deck: true, base: null });
+      continue; // null: back to the mission's own program
     }
-    return out;
+    out.push(e);
   }
+  for (const [name, v] of versions) if (v && !placed.has(name)) out.push({ ...v, levelClass: true, deck: true, base: null });
+  return out;
+}
 
-  /** The store as a design file (carries every design and its deck flag). */
-  toFile(game = ''): DesignFile {
-    return makeDesignFile(this.list(), game);
+/** Sets the deck flag of designs by name in the library. */
+export function setDeck(spec: DesignStoreSpec, names: readonly string[], inDeck: boolean): WriteResult {
+  const set = new Set(names);
+  const entries = storedEntries(spec).map((e) => (set.has(e.name) && !e.levelClass ? { ...e, deck: inDeck } : e));
+  return writeStoreEntries(spec, entries);
+}
+
+/**
+ * Puts designs into a store, by name, with their own deck flags (an upload, or a copy between stores).
+ * `replace` also keeps the store's other designs, retired (what loading a replacing set does in a match).
+ */
+export function overlayIntoStore(spec: DesignStoreSpec, incoming: readonly DesignEntry[], replace = false): WriteResult {
+  const stored = storedEntries(spec);
+  const named = new Set(incoming.map((e) => e.name));
+  const keep = stored.filter((e) => e.levelClass || !named.has(e.name)).map((e) => (replace && !e.levelClass && !DEFAULT_DESIGNS.has(e.name) ? { ...e, retired: true } : e));
+  return writeStoreEntries(spec, [...keep, ...incoming.filter((e) => !e.levelClass)]);
+}
+
+/** Takes designs out of a store by name; returns what was removed. */
+export function removeFromStore(spec: DesignStoreSpec, names: readonly string[]): { removed: DesignEntry[]; result: WriteResult } {
+  const set = new Set(names);
+  const stored = storedEntries(spec);
+  const removed = stored.filter((e) => !e.levelClass && set.has(e.name));
+  const result = writeStoreEntries(
+    spec,
+    stored.filter((e) => e.levelClass || !set.has(e.name)),
+  );
+  return { removed, result };
+}
+
+export const sameDesign = (a: DesignEntry, b: DesignEntry): boolean =>
+  designHash(a.parts, a.program) === designHash(b.parts, b.program) && (a.retired === true) === (b.retired === true);
+
+/**
+ * Copies designs from one store to another. A design whose name is already in the target with different
+ * contents is a clash: it is only replaced when its name is in `replace`, never quietly. Returns what went in
+ * and what was left alone for a clash.
+ */
+export function copyBetween(
+  from: DesignStoreSpec,
+  to: DesignStoreSpec,
+  names: readonly string[],
+  opts: { deck: boolean; replace?: ReadonlySet<string> } = { deck: true },
+): { copied: string[]; clashed: string[]; result: WriteResult } {
+  const source = storedEntries(from).filter((e) => !e.levelClass && names.includes(e.name));
+  return copyEntries(to, source, opts);
+}
+
+/** As `copyBetween`, for entries already in hand (a design that is only in the open match). */
+export function copyEntries(
+  to: DesignStoreSpec,
+  source: readonly DesignEntry[],
+  opts: { deck: boolean; replace?: ReadonlySet<string> } = { deck: true },
+): { copied: string[]; clashed: string[]; result: WriteResult } {
+  const target = storedEntries(to);
+  const byName = new Map(target.filter((e) => !e.levelClass).map((e) => [e.name, e]));
+  const copied: string[] = [];
+  const clashed: string[] = [];
+  const incoming: DesignEntry[] = [];
+  for (const e of source) {
+    const there = byName.get(e.name);
+    if (there && !sameDesign(there, e) && !opts.replace?.has(e.name)) {
+      clashed.push(e.name);
+      continue;
+    }
+    copied.push(e.name);
+    incoming.push({ name: e.name, parts: [...e.parts], program: e.program, retired: e.retired, deck: there && sameDesign(there, e) ? there.deck !== false : opts.deck, base: undefined });
   }
+  if (!incoming.length) return { copied, clashed, result: { ok: true } };
+  return { copied, clashed, result: overlayIntoStore(to, incoming) };
+}
+
+export interface PartLimits {
+  readonly chassis?: Iterable<string>;
+  readonly modules?: Iterable<string>;
+  readonly starters?: Iterable<string>;
+}
+
+/** Whether a mission with these limits allows this design (every part, and a starter or drone preset only when listed). */
+export function allowedByLimits(entry: Pick<DesignEntry, 'name' | 'parts'>, limits: PartLimits | undefined): boolean {
+  if (!limits) return true;
+  const chassis = limits.chassis && new Set(limits.chassis);
+  const modules = limits.modules && new Set(limits.modules);
+  for (const p of entry.parts) {
+    const set = PARTS[p]?.slot === 'chassis' ? chassis : modules;
+    if (set && !set.has(p)) return false;
+  }
+  if (limits.starters && DEFAULT_DESIGNS.has(entry.name) && !new Set(limits.starters).has(entry.name)) return false;
+  return true;
 }

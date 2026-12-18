@@ -4,6 +4,8 @@
  * not compiled into a production build.
  */
 
+import { cleanPortrait } from '../game/campaignMedia';
+
 /** How a dev "end the match" button ends it. */
 export type DevOutcome = 'win' | 'win-last-player' | 'win-no-power' | 'loss' | 'loss-no-power' | 'draw';
 
@@ -47,10 +49,8 @@ export type DevCommand =
   | { kind: 'pause'; mode: 'off' | 'dev' | 'disconnect' }
   /** Fix sunlight and wind at a level 0..100 for everyone, or -1 for the natural cycle; `sky` forces a `Sky` (0 dry, 1 rain, 2 storm, 3 heatwave, 4 dust, 5 mist), or -1 for natural; `intensity` 0..100 scales how strong all weather is (-1: full); `change` is how many seconds a change of weather takes, 0..120 (-1: the natural 15 to 45 s). */
   | { kind: 'weather'; sun: number; wind: number; sky: number; intensity: number; change: number }
-  /** Time of day: `start` is the second of the 120 s day cycle to open at (-1: the natural cycle from dawn), `fixed` stops the cycle there, `min` and `max` 0..100 are the light at full dark and full sun. */
-  | { kind: 'daylight'; start: number; fixed: boolean; min: number; max: number }
-  /** The cap on the player's units: 1..the game's limit, or -1 for the level's own. */
-  | { kind: 'unitCap'; cap: number }
+  /** The level's own tunables, live: `time` is the second of the day cycle to jump to (0 sunrise, up to 119), or -1 for the natural start; `cycle` false holds the clock still; `lightMin` / `lightMax` hold the daylight itself to a range 0..100 (0 and 100: no limit); `unitCap` is the most units a player may own, 1..256. Sent to every client as `settings`. */
+  | { kind: 'levelSettings'; time: number; cycle: boolean; lightMin: number; lightMax: number; unitCap: number }
   /** End the match now with the given outcome, for the sender's side. */
   | { kind: 'end'; outcome: DevOutcome }
   /** The sender is out: shows the defeat choice (spectate or leave) without ending the match. */
@@ -63,10 +63,38 @@ export type DevCommand =
   | { kind: 'missionObjective'; key: string; state: string }
   /** Mission: switch immunity from damage on or off for a faction slot of the level, or for every faction (slot -1). */
   | { kind: 'missionImmune'; slot: number; on: boolean }
-  /** Mission: `skip` the running cutscene as the player's Skip does (its world calls still run), or `end` it at once where it stands. */
+  /** Mission: skip the cutscene that is on (as the player's Skip does), or end it at once (`end`). */
   | { kind: 'missionScene'; action: 'skip' | 'end' }
-  /** Mission: hold (`on` false) or release the computer player of a faction slot, as `aiOff` and `aiOn` do. */
-  | { kind: 'missionAi'; slot: number; on: boolean };
+  /** Mission: the camera follows the unit nearest to a spot (tile coordinates) at a zoom in percent, as `follow` does; starts a running scene if none is on. */
+  | { kind: 'missionFollow'; x: number; y: number; zoom: number; ticks: number }
+  /** Mission: mark a spot (tile coordinates) as a point of interest, or clear every one. */
+  | { kind: 'missionPoi'; action: 'add'; x: number; y: number }
+  | { kind: 'missionPoi'; action: 'clear' }
+  /** Mission: put a highlight (a 6 by 6 region round the spot) or an arrow at a spot (tile coordinates) on the map, or clear every overlay. */
+  | { kind: 'missionOverlay'; action: 'region' | 'arrow'; x: number; y: number }
+  | { kind: 'missionOverlay'; action: 'clear' }
+  /** Mission: send the client a visual effect (`effect` 0 explosion, 1 sparks, 2 smoke) at a spot, a sound (0 to 3), or a music track id (empty: usual music). */
+  | { kind: 'missionCue'; cue: 'effect'; effect: number; x: number; y: number }
+  | { kind: 'missionCue'; cue: 'sound'; sound: number }
+  | { kind: 'missionCue'; cue: 'music'; track: string }
+  /** Mission: set the level the campaign goes to after a win, as `next(...)` does: another level of the campaign by id, the end of the campaign, or the campaign's own order again. */
+  | { kind: 'missionNext'; mode: 'level'; level: string }
+  | { kind: 'missionNext'; mode: 'end' | 'default' }
+  /** Mission: act as if the player had made choice `choice` (1 to 99), raising the script's PlayerChoice event. */
+  | { kind: 'missionChoice'; choice: number }
+  /** Mission: raise a hint banner with this text for `ticks` server ticks (0: the length follows the text), as the hint call does. */
+  | { kind: 'missionHint'; text: string; ticks: number }
+  /** Mission: raise an NPC comms message (`bottom` or `modal`), as the comms call does; `portrait` is a safe image reference or empty (the CRT static shows). */
+  | { kind: 'missionComms'; mode: 'bottom' | 'modal'; speaker: string; text: string; portrait: string; ticks: number }
+  /** Mission: raise a choice prompt (2 to 4 options), as the ask calls do; the pick raises PlayerChoice. */
+  | { kind: 'missionAsk'; prompt: string; options: string[] }
+  /** Mission: the computer faction in this slot thinks again (`on`), stops thinking (`off`), or sends its idle fighters to tile (x, y) (`attack`). */
+  | { kind: 'missionAi'; slot: number; action: 'on' | 'off' }
+  | { kind: 'missionAi'; slot: number; action: 'attack'; x: number; y: number }
+  /** Mission: hold the computer faction's attack waves back for `ticks` (what `aiNoAttack` does). */
+  | { kind: 'missionAi'; slot: number; action: 'quiet'; ticks: number }
+  /** Mission: spawn groups, as `spawn(..., group)` and the group calls do: `spawn` makes four Scouts for faction `slot` at tile (x, y); `order` attack-moves the group there; `hold`, `release` and `remove` act on it. */
+  | { kind: 'missionGroup'; action: 'spawn' | 'order' | 'hold' | 'release' | 'remove'; group: number; slot: number; x: number; y: number };
 
 export const DEV_WEAPON_ACTIONS = ['smoke', 'ion', 'rail', 'fill', 'launch', 'recall', 'spot'] as const;
 export type DevWeaponAction = (typeof DEV_WEAPON_ACTIONS)[number];
@@ -125,10 +153,10 @@ export function parseDevCommand(raw: unknown): DevCommand | null {
       return m.mode === 'off' || m.mode === 'dev' || m.mode === 'disconnect' ? { kind: 'pause', mode: m.mode } : null;
     case 'weather':
       return inRange(m.sun, -1, 100) && inRange(m.wind, -1, 100) && inRange(m.sky, -1, 5) && inRange(m.intensity, -1, 100) && inRange(m.change, -1, 120) ? { kind: 'weather', sun: m.sun, wind: m.wind, sky: m.sky, intensity: m.intensity, change: m.change } : null;
-    case 'daylight':
-      return inRange(m.start, -1, 119) && typeof m.fixed === 'boolean' && inRange(m.min, 0, 100) && inRange(m.max, 0, 100) ? { kind: 'daylight', start: m.start, fixed: m.fixed, min: m.min, max: m.max } : null;
-    case 'unitCap':
-      return inRange(m.cap, -1, 256) && m.cap !== 0 ? { kind: 'unitCap', cap: m.cap } : null;
+    case 'levelSettings':
+      return inRange(m.time, -1, 119) && typeof m.cycle === 'boolean' && inRange(m.lightMin, 0, 100) && inRange(m.lightMax, 0, 100) && inRange(m.unitCap, 1, 256)
+        ? { kind: 'levelSettings', time: m.time, cycle: m.cycle, lightMin: m.lightMin, lightMax: m.lightMax, unitCap: m.unitCap }
+        : null;
     case 'end':
       return typeof m.outcome === 'string' && (DEV_OUTCOMES as readonly string[]).includes(m.outcome) ? { kind: 'end', outcome: m.outcome as DevOutcome } : null;
     case 'defeat':
@@ -138,12 +166,48 @@ export function parseDevCommand(raw: unknown): DevCommand | null {
       return typeof m.trigger === 'string' && m.trigger.length > 0 && m.trigger.length <= 32 ? { kind: 'missionFire', trigger: m.trigger } : null;
     case 'missionObjective':
       return typeof m.key === 'string' && m.key.length > 0 && m.key.length <= 32 && typeof m.state === 'string' && ['hidden', 'shown', 'done', 'failed'].includes(m.state) ? { kind: 'missionObjective', key: m.key, state: m.state } : null;
-    case 'missionImmune':
-      return inRange(m.slot, -1, 8) && typeof m.on === 'boolean' ? { kind: 'missionImmune', slot: m.slot, on: m.on } : null;
     case 'missionScene':
       return m.action === 'skip' || m.action === 'end' ? { kind: 'missionScene', action: m.action } : null;
+    case 'missionFollow':
+      return inRange(m.x, 0, 4096) && inRange(m.y, 0, 4096) && inRange(m.zoom, 0, 800) && inRange(m.ticks, 0, 600) && Number.isInteger(m.ticks)
+        ? { kind: 'missionFollow', x: m.x, y: m.y, zoom: m.zoom, ticks: m.ticks }
+        : null;
+    case 'missionPoi':
+      if (m.action === 'clear') return { kind: 'missionPoi', action: 'clear' };
+      return m.action === 'add' && inRange(m.x, 0, 4096) && inRange(m.y, 0, 4096) ? { kind: 'missionPoi', action: 'add', x: m.x, y: m.y } : null;
+    case 'missionOverlay':
+      if (m.action === 'clear') return { kind: 'missionOverlay', action: 'clear' };
+      return (m.action === 'region' || m.action === 'arrow') && inRange(m.x, 0, 4096) && inRange(m.y, 0, 4096) ? { kind: 'missionOverlay', action: m.action, x: m.x, y: m.y } : null;
+    case 'missionCue':
+      if (m.cue === 'effect') return inRange(m.effect, 0, 2) && inRange(m.x, 0, 4096) && inRange(m.y, 0, 4096) ? { kind: 'missionCue', cue: 'effect', effect: m.effect, x: m.x, y: m.y } : null;
+      if (m.cue === 'sound') return inRange(m.sound, 0, 3) ? { kind: 'missionCue', cue: 'sound', sound: m.sound } : null;
+      return m.cue === 'music' && typeof m.track === 'string' && m.track.length <= 80 ? { kind: 'missionCue', cue: 'music', track: m.track } : null;
     case 'missionAi':
-      return inRange(m.slot, 0, 8) && typeof m.on === 'boolean' ? { kind: 'missionAi', slot: m.slot, on: m.on } : null;
+      if (!inRange(m.slot, 1, 8)) return null;
+      if (m.action === 'on' || m.action === 'off') return { kind: 'missionAi', slot: m.slot, action: m.action };
+      if (m.action === 'quiet') return isInt(m.ticks) && inRange(m.ticks, 0, 36_000) ? { kind: 'missionAi', slot: m.slot, action: 'quiet', ticks: m.ticks } : null;
+      return m.action === 'attack' && inRange(m.x, 0, 4096) && inRange(m.y, 0, 4096) ? { kind: 'missionAi', slot: m.slot, action: 'attack', x: m.x, y: m.y } : null;
+    case 'missionGroup':
+      return (m.action === 'spawn' || m.action === 'order' || m.action === 'hold' || m.action === 'release' || m.action === 'remove') && isInt(m.group) && inRange(m.group, 1, 8) && isInt(m.slot) && inRange(m.slot, 1, 8) && inRange(m.x, 0, 4096) && inRange(m.y, 0, 4096)
+        ? { kind: 'missionGroup', action: m.action, group: m.group, slot: m.slot, x: m.x, y: m.y }
+        : null;
+    case 'missionHint':
+      return typeof m.text === 'string' && m.text.length > 0 && m.text.length <= 400 && inRange(m.ticks, 0, 6000) && Number.isInteger(m.ticks) ? { kind: 'missionHint', text: m.text, ticks: m.ticks } : null;
+    case 'missionComms':
+      return (m.mode === 'bottom' || m.mode === 'modal') && typeof m.speaker === 'string' && m.speaker.length <= 48 && typeof m.text === 'string' && m.text.length > 0 && m.text.length <= 400 && typeof m.portrait === 'string' && (m.portrait === '' || cleanPortrait(m.portrait) !== undefined) && Number.isInteger(m.ticks) && inRange(m.ticks, 0, 6000)
+        ? { kind: 'missionComms', mode: m.mode, speaker: m.speaker, text: m.text, portrait: m.portrait, ticks: m.ticks }
+        : null;
+    case 'missionAsk':
+      return typeof m.prompt === 'string' && m.prompt.length > 0 && m.prompt.length <= 400 && Array.isArray(m.options) && m.options.length >= 2 && m.options.length <= 4 && m.options.every((o: unknown) => typeof o === 'string' && o.length > 0 && o.length <= 60)
+        ? { kind: 'missionAsk', prompt: m.prompt, options: [...m.options] as string[] }
+        : null;
+    case 'missionNext':
+      if (m.mode === 'end' || m.mode === 'default') return { kind: 'missionNext', mode: m.mode };
+      return m.mode === 'level' && typeof m.level === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(m.level) ? { kind: 'missionNext', mode: 'level', level: m.level } : null;
+    case 'missionChoice':
+      return inRange(m.choice, 1, 99) && Number.isInteger(m.choice) ? { kind: 'missionChoice', choice: m.choice } : null;
+    case 'missionImmune':
+      return inRange(m.slot, -1, 8) && typeof m.on === 'boolean' ? { kind: 'missionImmune', slot: m.slot, on: m.on } : null;
     default:
       return null;
   }

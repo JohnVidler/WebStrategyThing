@@ -1,14 +1,38 @@
 const STORAGE_KEY = 'wst-campaigns';
 
-/** How many levels of each campaign have been completed, in order, by campaign id. */
-type Saved = Record<string, number>;
+/**
+ * Progress through a campaign, by level id (a level's script can send the player down a branch, so "how many levels"
+ * no longer says where they are): the levels won, the levels they may start, whether the campaign was finished (a
+ * level with no successor or `next(END)` was won), and the level won last.
+ *
+ * Saved progress from before branching was one number per campaign, the count of levels won in order. It is read as
+ * "the first N levels of the campaign's order are won, and the next one is open" (see `readProgress`) and written back
+ * in the new form the next time a level is won, so nothing is lost either way.
+ */
+export interface Progress {
+  readonly done: readonly string[];
+  readonly open: readonly string[];
+  readonly ended: boolean;
+  readonly last?: string;
+}
+
+type SavedEntry = number | { done: string[]; open: string[]; ended: boolean; last?: string };
+type Saved = Record<string, SavedEntry>;
+
+const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((s): s is string => typeof s === 'string' && s.length > 0 && s.length <= 40) : []);
 
 function load(): Saved {
   try {
     const raw: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}');
     const saved: Saved = {};
     if (raw && typeof raw === 'object') {
-      for (const [id, n] of Object.entries(raw)) if (typeof n === 'number' && n > 0) saved[id] = Math.floor(n);
+      for (const [id, v] of Object.entries(raw)) {
+        if (typeof v === 'number' && v > 0) saved[id] = Math.floor(v);
+        else if (v && typeof v === 'object' && !Array.isArray(v)) {
+          const e = v as Record<string, unknown>;
+          saved[id] = { done: strings(e.done), open: strings(e.open), ended: e.ended === true, ...(typeof e.last === 'string' && { last: e.last }) };
+        }
+      }
     }
     return saved;
   } catch {
@@ -16,20 +40,7 @@ function load(): Saved {
   }
 }
 
-/** Levels completed so far (they are played in order, so this is also the index of the next one). */
-export function completedLevels(campaign: string): number {
-  return load()[campaign] ?? 0;
-}
-
-/** Levels the player may start: everything completed plus the next one, never more than the campaign has. */
-export function unlockedLevels(campaign: string, total: number): number {
-  return Math.min(total, completedLevels(campaign) + 1);
-}
-
-/** Records that level `index` (0-based) was won. Replaying an earlier level never lowers progress. */
-export function completeLevel(campaign: string, index: number): void {
-  const saved = load();
-  saved[campaign] = Math.max(saved[campaign] ?? 0, index + 1);
+function store(saved: Saved): void {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
   } catch {
@@ -37,13 +48,87 @@ export function completeLevel(campaign: string, index: number): void {
   }
 }
 
-/** Forgets how far the player got in a campaign (their saved designs are separate: see `resetCampaign`). */
-export function resetProgress(campaign: string): void {
+/** One saved entry as progress through `order` (the campaign's level ids in order); ids the campaign no longer has are dropped, and its first level is always open. */
+function progressOf(entry: SavedEntry | undefined, order: readonly string[]): Progress {
+  const first = order.slice(0, 1);
+  if (entry === undefined) return { done: [], open: first, ended: false };
+  if (typeof entry === 'number') {
+    const n = Math.min(entry, order.length);
+    return { done: order.slice(0, n), open: order.slice(0, n + 1), ended: entry >= order.length, ...(n > 0 && { last: order[n - 1] }) };
+  }
+  const known = (ids: readonly string[]) => order.filter((id) => ids.includes(id));
+  const done = known(entry.done);
+  const open = known([...entry.open, ...first]);
+  return { done, open, ended: entry.ended, ...(entry.last && order.includes(entry.last) && { last: entry.last }) };
+}
+
+/** Where the player is in a campaign whose levels have these ids, in order. */
+export function readProgress(campaign: string, order: readonly string[]): Progress {
+  return progressOf(load()[campaign], order);
+}
+
+/**
+ * The level after `level` in a campaign: the one the level's script chose (`chosen`, from the match result: an id, or '' for
+ * the end of the campaign) when the campaign has it, else the next in order; '' when there is none.
+ */
+export function successorLevel(order: readonly string[], level: string, chosen: string | undefined): string {
+  if (chosen === '') return '';
+  if (chosen !== undefined && chosen !== level && order.includes(chosen)) return chosen;
+  return order[order.indexOf(level) + 1] ?? '';
+}
+
+/**
+ * Records that `level` was won and the campaign goes on to `next` ('' means the campaign is finished). `next` opens; replaying
+ * a level never closes anything. Returns the successor that was recorded.
+ */
+export function completeLevel(campaign: string, order: readonly string[], level: string, chosen?: string): string {
+  const next = successorLevel(order, level, chosen);
+  if (!order.includes(level)) return next;
+  const saved = load();
+  const before = progressOf(saved[campaign], order);
+  const done = new Set(before.done);
+  done.add(level);
+  const open = new Set(before.open);
+  open.add(level);
+  if (next) open.add(next);
+  saved[campaign] = {
+    done: order.filter((id) => done.has(id)),
+    open: order.filter((id) => open.has(id)),
+    ended: before.ended || next === '',
+    last: level,
+  };
+  store(saved);
+  return next;
+}
+
+/** Forgets how far the player got in a campaign, so it starts again from the first level. Designs are separate: see `clearStore`. */
+export function resetCampaign(campaign: string): void {
   const saved = load();
   delete saved[campaign];
+  store(saved);
+}
+
+/** Overwrites a campaign's progress as given (ids the campaign does not have are dropped). Used by the dev panels; a normal win goes through `completeLevel`. */
+export function setProgress(campaign: string, order: readonly string[], p: Progress): void {
+  const saved = load();
+  const known = (ids: readonly string[]) => order.filter((id) => ids.includes(id));
+  saved[campaign] = { done: known(p.done), open: known(p.open), ended: p.ended, ...(p.last && order.includes(p.last) && { last: p.last }) };
+  store(saved);
+}
+
+/** The raw text stored for all campaigns' progress (`null` when none or unreadable). For the dev panels. */
+export function storedProgress(): string | null {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+    return localStorage.getItem(STORAGE_KEY);
   } catch {
-    // Not persisted.
+    return null;
   }
+}
+
+/** Levels won. */
+export const completedCount = (p: Progress): number => p.done.length;
+
+/** The level "Continue" starts: the first open level not yet won, else (a finished campaign) the one won last, else the last in order. */
+export function continueLevel(p: Progress, order: readonly string[]): string {
+  return order.find((id) => p.open.includes(id) && !p.done.includes(id)) ?? p.last ?? order[order.length - 1];
 }

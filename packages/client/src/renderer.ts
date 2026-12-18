@@ -47,7 +47,7 @@ import {
   type TickInfo,
 } from '@wst/engine';
 import { AlphaFilter, Application, Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
-import { DRONE_NOZZLE, cargoFillLevel, drawTruckHeap, isTruck, buildingHalf, dishAnchor, drawDish, drawLook, drawRotor, drawTurretSprite, drawWall, factoryAnchor, GAIT_FRAMES, gaitLength, headlampsOf, isWall, lookOf, turretAnchors, WALL_E, WALL_N, WALL_NE, WALL_NW, WALL_S, WALL_SE, WALL_SW, WALL_W, windAnchor, type Lamp, type Look } from './art';
+import { DRONE_NOZZLE, cargoFillLevel, drawTruckHeap, isTruck, buildingHalf, dishAnchor, drawDish, drawLook, drawRotor, drawTurretSprite, drawWall, factoryAnchor, FOOTFALL_AT, GAIT_FRAMES, gaitLength, legFeet, headlampsOf, isWall, lookOf, turretAnchors, WALL_E, WALL_N, WALL_NE, WALL_NW, WALL_S, WALL_SE, WALL_SW, WALL_W, windAnchor, type Lamp, type Look } from './art';
 import { contourSegments } from './contours';
 import { buildLiquids, type Liquids, type Loop } from './liquids';
 import { DEBRIS_VARIANTS, debrisStage, drawDebris } from './debris';
@@ -56,6 +56,9 @@ import { drawScenery, drawVent, drawVentSteam, SCENERY_VARIANTS } from './featur
 import { BEAM_H, BEAM_LAMP_Y, GLOW_SIZE, lampDaylight, lampLevel, makeBeamTexture, makeGlowTexture, makeMistTexture, mixColour } from './lights';
 import { unit as hash01 } from './precipitation';
 import { fogImage } from './fogmap';
+import { poiBob } from './poi';
+import { edgeSpot, type EdgeSpot } from './edgeArrow';
+import { arrowBob, highlightPulse } from './overlays';
 import { Precipitation, type SkyProbe } from './precipitation';
 import { flashesAllowed, flickerAllowed, reduceMotion, weatherDetail } from './settings';
 import { BEAM_RAYS, BeamHeadings, beamReach, drawBeam } from './spotBeam';
@@ -64,6 +67,7 @@ import { burstSparks, drawSparks, expireSparks, type Spark } from './sparks';
 import { drawIonHold, drawRailBeam, drawRailCharge, drawSmokeCloud, RAIL_BEAM_MS, SMOKE_SWELL_MS } from './weaponFx';
 import type { Hotspot } from './combatFocus';
 import { MUD_COLOUR, MUD_PER_TILE, MudTracks, TRACK_MIN_WET } from './mudTracks';
+import { Footsteps, impactChance } from './footsteps';
 import { kickOf, kickOffset, NO_KICK, type Kick } from './recoil';
 import { buildField, CrystalDust, DUST_PER_TILE, dustMask, FIELD_SKIRT, glowPoints, scatterShards, type CrystalField, type Shards } from './crystalField';
 import { DAMAGE_SMOKE_BELOW, drawDamage, drawFire, drawFireball, MAX_TONGUES, fireStrength, flicker, FIRE_LIGHT, FIRE_YELLOW, LOB_HEIGHT, lobHeight } from './flames';
@@ -71,8 +75,6 @@ import { landWrecks, wreckFireMs, wreckFlameSize, wreckThrowsFragments, MAX_WREC
 import { drawShrapnel, emberChance, emberLife, landShrapnel, throwShrapnel, type Shrapnel } from './shrapnel';
 import { renderClassImage, TEX, TEX_RESOLUTION } from './artstudio';
 import type { ClientState } from './state';
-import { moveAt, zoomForSpan, type Move, type View } from './sceneCamera';
-import { drawSceneMarks } from './sceneMarks';
 
 /** Textures are drawn at this many pixels per tile, then scaled to the current zoom. */
 const OWNER_COLOURS = [0x8a8f98, 0x4ea1ff, 0xff6b5b, 0x5bd68a, 0xf5c542, 0xc77dff, 0x4fd1c5, 0xff9f43];
@@ -151,6 +153,9 @@ const healthColour = (f: number) => (f > 0.6 ? 0x5bd68a : f > 0.3 ? 0xf5c542 : 0
 const LAUNCH_MS = 220;
 /** Missiles leave a trail of this many past positions, so their wide turns can be read. */
 const TRAIL_POINTS = 14;
+/** Edge arrows (mission markers off screen): distance in pixels from the screen edge to the arrow's centre, and its half-length. */
+const EDGE_ARROW_MARGIN = 22;
+const EDGE_ARROW_SIZE = 11;
 /** Drop shadows of units and buildings: opacity, and the offset as a fraction of the sprite's size. */
 const SHADOW_ALPHA = 0.4;
 const SHADOW_OFFSET = 0.02;
@@ -303,10 +308,14 @@ export const flowSpeed = (amount: number | null): number =>
   amount === null ? FLOW_SPEED : Math.min(FLOW_MAX_SPEED, FLOW_MIN_SPEED + 1.1 * Math.sqrt(amount));
 const PING_MS = 500;
 
-/** Per-owner colours a level sets for its factions (only the level editor fills it; empty in a match, so the lookup is skipped). */
-export const ownerColourOverrides = new Map<number, number>();
+/** A level's own faction colours by owner id (campaign missions and the level editor); owners not listed keep the default palette. */
+let colourOverride: ReadonlyMap<number, number> | undefined;
+/** Sets (or, with undefined or an empty map, clears) the per-owner colour override. Set it before the first frame of a match: drawn textures keep the colour they were made with. */
+export const setOwnerColours = (colours: ReadonlyMap<number, number> | undefined): void => {
+  colourOverride = colours && colours.size ? colours : undefined;
+};
 export const ownerColour = (owner: number) =>
-  (ownerColourOverrides.size > 0 ? ownerColourOverrides.get(owner) : undefined) ?? (owner === 0 ? OWNER_COLOURS[0] : OWNER_COLOURS[1 + ((owner - 1) % (OWNER_COLOURS.length - 1))]);
+  colourOverride?.get(owner) ?? (owner === 0 ? OWNER_COLOURS[0] : OWNER_COLOURS[1 + ((owner - 1) % (OWNER_COLOURS.length - 1))]);
 
 interface Pulse {
   e: number;
@@ -433,6 +442,8 @@ export class Renderer {
   private readonly crystalDust = new CrystalDust();
   /** Rain: muddy tracks that ground vehicles leave (`trackLayer`, flat on the ground), the mud they throw up, and per entity the mud puffs owed. */
   private readonly mudTracks = new MudTracks();
+  /** Walkers: footprints in the ground and the rings and dust of a hard step (see `footsteps.ts`). */
+  private readonly footsteps = new Footsteps();
   private readonly mudDust = new CrystalDust(MUD_COLOUR);
   /** Heavy guns: the barrel kicks back (`recoils`, per firing entity, with where each turret sprite is mounted) and the biggest throw dust (`gunDust`). See `recoil.ts`. */
   private readonly recoils = new Map<number, { born: number; kick: Kick }>();
@@ -533,6 +544,9 @@ export class Renderer {
   private readonly radarSprites: Sprite[] = [];
   private fogDrawnFor = '';
   private readonly overlay = new Graphics();
+  /** Mission points of interest: bouncing triangles above the fog (redrawn only while there are some, plus once to clear). */
+  private readonly poiGfx = new Graphics();
+  private poiDrawn = false;
   /** Rain, storm gloom and lightning, over the fog and under the interface. */
   private readonly precipitation = new Precipitation();
   /** What the weather needs to know of the view: where things are on screen, and what the player can see. */
@@ -582,7 +596,7 @@ export class Renderer {
   /** Entities known not to be trucks. */
   private readonly noHeap = new Set<number>();
   /** Walking units: how far through the gait cycle they are (cycles), where they were last frame, and when they last moved. */
-  private readonly gaits = new Map<number, { look: Look; bp: Blueprint; owner: number; phase: number; x: number; y: number; movedAt: number; poses: (Texture | undefined)[] }>();
+  private readonly gaits = new Map<number, { look: Look; bp: Blueprint; owner: number; phase: number; x: number; y: number; movedAt: number; poses: (Texture | undefined)[]; feet: { x: number; y: number; group: 0 | 1 }[] }>();
   /** Entities known not to walk, so they are not checked every frame. */
   private readonly noGait = new Set<number>();
   /** Gun turrets that swing to face their target, as child sprites of the hull (or building). */
@@ -683,25 +697,8 @@ export class Renderer {
   private combatHave = false;
   /** Called when the player takes the camera back from the follow-combat mode by panning or zooming. */
   onManualCamera: (() => void) | undefined;
-  /** Cutscene camera: while held the player cannot pan or zoom; `sceneMove` is the glide in progress (the follow target, if any, in `sceneFollow`); `sceneSaved` is the view to return to. */
-  private sceneHeld = false;
-  private sceneMove: Move | null = null;
-  private sceneFollow = -1;
-  private sceneSaved: View | null = null;
-  private readonly sceneNow: View = { x: 0, y: 0, zoom: 1 };
-  private readonly sceneGfx = new Graphics();
-  private sceneMarksDrawn = false;
-  private readonly markView = {
-    offX: 0,
-    offY: 0,
-    scale: 1,
-    unitAt: (e: number, out: { x: number; y: number }): boolean => {
-      if (!this.sprites.has(e)) return false;
-      out.x = this.tileX(e);
-      out.y = this.tileY(e);
-      return true;
-    },
-  };
+  /** A mission cutscene holds the camera: where it was before (to go back to), and the move under way (positions in tiles, zoom as a multiple of "whole map fits"). Null when the player has it. */
+  private sceneCam: { saved: { x: number; y: number; zoom: number }; fx: number; fy: number; fz: number; tx: number; ty: number; tz: number; start: number; ms: number; follow: number } | null = null;
 
   private constructor(
     private readonly app: Application,
@@ -724,7 +721,7 @@ export class Renderer {
     this.mapGeo.addChild(this.backdrop, this.rockMask); // the mask rides along when the camera slides the map (a mask is not drawn)
     this.liquidFx.setMask({ mask: this.rockMask, inverse: true });
     this.zoneLayer.setMask({ mask: this.rockMask, inverse: true }); // the charge zone lies on the ground, never over rock
-    app.stage.addChild(this.mapGeo, this.liquidFx, this.zoneLayer, this.trackLayer, this.linkLayer, this.shadowLayer, this.fieldGlow, this.fieldShards, this.groundLayer, this.beamLayer, this.layer, this.steamLayer, this.smokeLayer, this.lavaSteam, this.hissSteam, this.nightLayer, this.lightLayer, this.spotBeamLayer, this.shieldLayer, this.fogView, this.precipitation.view, this.radarLayer, this.softLayer, this.glowLayer, this.overlay, this.sceneGfx, this.haloLayer, this.damageLayer, this.bubbleLayer, this.powerLabelLayer, this.ghost);
+    app.stage.addChild(this.mapGeo, this.liquidFx, this.zoneLayer, this.trackLayer, this.linkLayer, this.shadowLayer, this.fieldGlow, this.fieldShards, this.groundLayer, this.beamLayer, this.layer, this.steamLayer, this.smokeLayer, this.lavaSteam, this.hissSteam, this.nightLayer, this.lightLayer, this.spotBeamLayer, this.shieldLayer, this.fogView, this.precipitation.view, this.radarLayer, this.softLayer, this.glowLayer, this.overlay, this.poiGfx, this.haloLayer, this.damageLayer, this.bubbleLayer, this.powerLabelLayer, this.ghost);
     app.ticker.add(() => this.frame());
   }
 
@@ -745,6 +742,7 @@ export class Renderer {
   configure(tickRate: number): void {
     this.tickMs = 1000 / tickRate;
     this.mudTracks.clear();
+    this.footsteps.clear();
     this.laidOutFor = '';
     this.geometryFor = '';
     this.resetView();
@@ -795,7 +793,7 @@ export class Renderer {
 
   /** Zooms by `factor`, keeping the tile under (sx, sy) fixed on screen. */
   zoomAt(sx: number, sy: number, factor: number): void {
-    if (this.sceneHeld) return;
+    if (this.sceneCam) return;
     this.takeCamera();
     const before = this.screenToTile(sx, sy);
     const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, this.zoom * factor));
@@ -811,7 +809,6 @@ export class Renderer {
 
   /** A spectator who moves the view themselves leaves the follow-combat camera. */
   private takeCamera(): void {
-    this.sceneMove = null; // the player has the view again: a scene's glide back to where it was stops
     if (this.state.spectatorCamera === 'free') return;
     this.state.spectatorCamera = 'free';
     this.onManualCamera?.();
@@ -846,9 +843,60 @@ export class Renderer {
     this.laidOutFor = '';
   }
 
+  /**
+   * A mission cutscene moves the camera to a tile position at a zoom (a multiple of "whole map fits", clamped) over `ms`
+   * milliseconds, easing in and out; 0 ms or Reduce motion cuts. The player's panning and zooming are off until
+   * `releaseSceneCamera`, which puts the view back where it was.
+   */
+  sceneCamera(x: number, y: number, zoom: number, ms: number, follow = -1): void {
+    const tz = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
+    const fx = Number.isNaN(this.camX) ? x : this.camX;
+    const fy = Number.isNaN(this.camY) ? y : this.camY;
+    this.sceneCam = { saved: this.sceneCam?.saved ?? { x: this.camX, y: this.camY, zoom: this.zoom }, fx, fy, fz: this.zoom, tx: x, ty: y, tz, start: performance.now(), ms: reduceMotion() ? 0 : ms, follow };
+    this.frameOwnBase = false;
+    this.stepSceneCamera(this.sceneCam.start);
+  }
+
+  /** The cutscene is over: the view goes back to where the player had it (a cut under Reduce motion). */
+  releaseSceneCamera(): void {
+    const cam = this.sceneCam;
+    if (!cam) return;
+    this.sceneCam = null;
+    if (Number.isNaN(cam.saved.x)) return;
+    this.camX = cam.saved.x;
+    this.camY = cam.saved.y;
+    this.zoom = cam.saved.zoom;
+    this.laidOutFor = '';
+  }
+
+  /** Is a cutscene holding the camera? */
+  get sceneHeld(): boolean {
+    return this.sceneCam !== null;
+  }
+
+  private stepSceneCamera(now: number): void {
+    const cam = this.sceneCam;
+    if (!cam) return;
+    // Following a unit: the target is where it is now (when this client cannot see it, the camera stays at the last spot it knew).
+    if (cam.follow >= 0 && this.sprites.has(cam.follow)) {
+      cam.tx = this.tileX(cam.follow);
+      cam.ty = this.tileY(cam.follow);
+    }
+    const t = cam.ms <= 0 ? 1 : Math.min(1, Math.max(0, (now - cam.start) / cam.ms));
+    const k = t * t * (3 - 2 * t); // smoothstep: eases in and out
+    const x = cam.fx + (cam.tx - cam.fx) * k;
+    const y = cam.fy + (cam.ty - cam.fy) * k;
+    const z = cam.fz + (cam.tz - cam.fz) * k;
+    if (x === this.camX && y === this.camY && z === this.zoom) return;
+    this.camX = x;
+    this.camY = y;
+    this.zoom = z;
+    this.laidOutFor = '';
+  }
+
   /** Pans by a screen-space delta (drag the map with the pointer). */
   panBy(dx: number, dy: number): void {
-    if (this.sceneHeld) return;
+    if (this.sceneCam) return;
     this.takeCamera();
     this.frameOwnBase = false;
     this.camX -= dx / this.scale;
@@ -895,85 +943,12 @@ export class Renderer {
 
   /** Moves the camera to a tile position, keeping the zoom. */
   centreOn(x: number, y: number): void {
-    if (this.sceneHeld) return;
+    if (this.sceneCam) return;
     this.takeCamera();
     this.frameOwnBase = false;
     this.camX = x;
     this.camY = y;
     this.laidOutFor = '';
-  }
-
-  /**
-   * A cutscene takes the camera (`on`): the player cannot pan or zoom, and the view it had is kept. When the scene ends
-   * the view glides back (a cut with Reduce motion) and the player has it again.
-   */
-  holdCamera(on: boolean): void {
-    if (on === this.sceneHeld) return;
-    this.sceneHeld = on;
-    const now = performance.now();
-    if (on) {
-      this.frameOwnBase = false;
-      this.sceneSaved = Number.isNaN(this.camX) || Number.isNaN(this.camY) ? null : { x: this.camX, y: this.camY, zoom: this.zoom };
-      return;
-    }
-    const saved = this.sceneSaved;
-    this.sceneSaved = null;
-    this.sceneFollow = -1;
-    if (saved) this.sceneMove = { from: { x: this.camX, y: this.camY, zoom: this.zoom }, to: saved, start: now, ms: reduceMotion() ? 0 : 700 };
-    else this.sceneMove = null;
-  }
-
-  /** Moves a held camera to a tile (or onto a unit, which it then keeps in the middle) over `ms`; `span` is the tiles across the shorter screen side (0 keeps the zoom). */
-  moveCamera(x: number, y: number, span: number, follow: number, ms: number): void {
-    const { width, height } = this.app.screen;
-    const t = this.state.terrain;
-    const from: View = { x: Number.isNaN(this.camX) ? t.width / 2 : this.camX, y: Number.isNaN(this.camY) ? t.height / 2 : this.camY, zoom: this.zoom };
-    const to: View = { x, y, zoom: zoomForSpan(span, Math.min(width, height), this.fitScale(), MIN_ZOOM, MAX_ZOOM, this.zoom) };
-    this.sceneFollow = follow;
-    this.sceneMove = { from, to, start: performance.now(), ms: reduceMotion() ? 0 : ms };
-  }
-
-  /** Each frame while a scene move runs (or a followed unit has to be kept in the middle): ease the camera along it. */
-  private updateSceneCamera(now: number): void {
-    const m = this.sceneMove;
-    if (this.sceneFollow >= 0 && this.sprites.has(this.sceneFollow) && m) {
-      m.to.x = this.tileX(this.sceneFollow);
-      m.to.y = this.tileY(this.sceneFollow);
-    }
-    if (!m) return;
-    const arrived = moveAt(m, now, this.sceneNow);
-    this.camX = this.sceneNow.x;
-    this.camY = this.sceneNow.y;
-    this.zoom = this.sceneNow.zoom;
-    this.laidOutFor = '';
-    if (arrived && !(this.sceneFollow >= 0 && this.sceneHeld)) this.sceneMove = null;
-    else if (arrived) {
-      m.from.x = m.to.x; m.from.y = m.to.y; m.from.zoom = m.to.zoom; m.ms = 0; // arrived on a unit: keep it centred
-    }
-  }
-
-  /** Draws the cues' overlays (pings, outlined regions, arrows over units) into one reused layer; nothing when there are none. */
-  private drawSceneMarks(now: number): void {
-    const marks = this.state.sceneMarks;
-    if (marks.length === 0) {
-      if (this.sceneMarksDrawn) {
-        this.sceneGfx.clear();
-        this.sceneMarksDrawn = false;
-      }
-      return;
-    }
-    const g = this.sceneGfx.clear();
-    this.sceneMarksDrawn = true;
-    const view = this.markView;
-    view.offX = this.offX;
-    view.offY = this.offY;
-    view.scale = this.scale;
-    drawSceneMarks(g, marks, now, view, reduceMotion());
-  }
-
-  /** Drops the cached unit pictures (keyed by blueprint id and owner colour) so the next full sync draws them afresh. The level editor calls it when a rebuild may give a blueprint id to another class, or a faction colour changes. */
-  forgetUnitTextures(): void {
-    for (const key of [...this.textures.keys()]) if (key.startsWith('bp:') || key.startsWith('owner:') || key.startsWith('turret:')) this.textures.delete(key);
   }
 
   /** The ground changed shape (painted by a developer command): redraw it, and plan routes again. */
@@ -1193,7 +1168,6 @@ export class Renderer {
     }
     for (const e of world.despawned) {
       this.lampState[e] = 0; // an id that is reused starts afresh
-      if (this.fieldStage.delete(e)) this.fieldDirty = true; // a crystal removed (the editor deleting a field): its lit ground goes too
       this.dishes.get(e)?.destroy();
       this.dishes.delete(e);
       this.noDish.delete(e);
@@ -2135,7 +2109,7 @@ export class Renderer {
         this.noGait.add(e);
         return;
       }
-      w = { look, bp, owner: unit.f.owner[e], phase: 0, x: this.tileX(e), y: this.tileY(e), movedAt: -Infinity, poses: [] };
+      w = { look, bp, owner: unit.f.owner[e], phase: 0, x: this.tileX(e), y: this.tileY(e), movedAt: -Infinity, poses: [], feet: legFeet(look, TEX) };
       this.gaits.set(e, w);
     }
     const x = this.tileX(e), y = this.tileY(e);
@@ -2143,8 +2117,12 @@ export class Renderer {
     w.x = x;
     w.y = y;
     if (d > 1e-4) {
-      w.phase = (w.phase + d / gaitLength(w.look)) % 1;
+      const before = w.phase;
+      const step = d / gaitLength(w.look);
+      w.phase = (w.phase + step) % 1;
       w.movedAt = now;
+      // A jump (teleport, drop-in) is not a stride; and nothing is seen under fog.
+      if (d < 1 && s.visible) this.footfalls(e, s, w, before, step, now);
     }
     // Standing still (for a moment): the rest pose, kept at the end of the list. Poses are looked up
     // once each, so a walking sprite allocates nothing per frame.
@@ -2153,6 +2131,34 @@ export class Renderer {
       ? this.unitTexture(w.bp, w.owner)
       : this.texture(`bp:${w.bp.id}:gait${pose}`, (g) => drawLook(g, w!.look, ownerColour(w!.owner), TEX, false, (pose / GAIT_FRAMES) * Math.PI * 2)));
     if (s.texture !== tex) s.texture = tex;
+  }
+
+  /**
+   * Puts down the feet that land as the gait moves from `before` on by `step` cycles: each leaves a print, and now and
+   * then one lands hard (a ring across the ground and a puff or two of dust, bigger for a bigger hull). Feet over
+   * liquid leave nothing. Dust and rings are motion, so not with Reduce motion; prints are marks and stay.
+   */
+  private footfalls(e: number, s: Sprite, w: { look: Look; feet: { x: number; y: number; group: 0 | 1 }[] }, before: number, step: number, now: number): void {
+    const t = this.state.terrain;
+    const cos = Math.cos(s.rotation), sin = Math.sin(s.rotation);
+    const x0 = this.tileX(e), y0 = this.tileY(e);
+    const size = w.look.size;
+    const hw = w.look.radius * 0.2 * (size >= 4 ? 1.1 : 1), hl = hw * 1.3;
+    const still = reduceMotion();
+    for (let g = 0; g < 2; g++) {
+      const u = (FOOTFALL_AT[g] - before + 1) % 1;
+      if (u <= 0 || u > step) continue;
+      for (const f of w.feet) {
+        if (f.group !== g) continue;
+        const fx = x0 + (f.x * cos - f.y * sin) / TEX, fy = y0 + (f.x * sin + f.y * cos) / TEX;
+        const tx = Math.floor(fx), ty = Math.floor(fy);
+        if (tx < 0 || ty < 0 || tx >= t.width || ty >= t.height || t.depth[ty * t.width + tx] > 0) continue;
+        this.footsteps.print(fx, fy, s.rotation + Math.PI / 2, hw, hl, this.state.weather.wetness, now);
+        if (still || Math.random() >= impactChance(size)) continue;
+        this.footsteps.impact(fx, fy, w.look.radius * (0.7 + 0.15 * size), now);
+        for (let i = 0; i < 1 + (size >= 3 ? 1 : 0); i++) this.gunDust.puff(fx, fy, now, Math.random(), Math.random(), w.look.radius * (1 + 0.2 * size));
+      }
+    }
   }
 
   /**
@@ -2444,6 +2450,7 @@ export class Renderer {
   private drawMudTracks(now: number): void {
     const g = this.trackLayer.clear();
     this.mudTracks.draw(g, now, this.state.weather.wetness, this.offX, this.offY, this.scale, this.app.screen.width, this.app.screen.height);
+    this.footsteps.draw(g, now, this.offX, this.offY, this.scale, this.app.screen.width, this.app.screen.height);
   }
 
   /** Keeps the drop shadow under a sprite: the same art in black, nudged away from the light; bigger things cast longer shadows. */
@@ -2585,7 +2592,7 @@ export class Renderer {
     const now = performance.now();
     if (this.frameOwnBase && !this.state.spectating && this.frameBase()) this.frameOwnBase = false;
     this.followCombat(now);
-    this.updateSceneCamera(now);
+    this.stepSceneCamera(now);
     this.layout();
     this.alpha = Math.min(1, (now - this.lastTickAt) / this.tickMs);
     const k = this.scale / TEX;
@@ -2629,8 +2636,8 @@ export class Renderer {
     this.drawShields(now);
     this.drawFog();
     this.drawRadar();
-    this.drawSceneMarks(now);
     this.drawOverlay(now);
+    this.drawPois(now);
     this.drawGlows(now);
     this.drawDamageNumbers(now);
     this.drawBubbles(now);
@@ -3381,6 +3388,76 @@ export class Renderer {
         .lineTo(pb.x, pb.y)
         .stroke({ width, color: lit ? 0xfff2a8 : ownerColour(unit.f.owner[a]), alpha: lit ? 0.8 : 0.4, cap: 'round' });
     }
+  }
+
+  /** Mission points of interest: a downward-pointing triangle, tip on the spot, bobbing gently; above the fog, so it shows in the dark. */
+  private drawPois(now: number): void {
+    const pois = this.state.pois;
+    const overlays = this.state.overlays;
+    if (pois.length === 0 && overlays.length === 0) {
+      if (this.poiDrawn) {
+        this.poiGfx.clear();
+        this.poiDrawn = false;
+      }
+      return;
+    }
+    const g = this.poiGfx.clear();
+    this.poiDrawn = true;
+    const still = reduceMotion();
+    const w = 10;
+    const h = 17;
+    // Edge arrows for what is off screen: not during a cutscene (the interface is hidden then).
+    const edges = !this.state.sceneOn;
+    const sw = this.app.screen.width;
+    const sh = this.app.screen.height;
+    // Mission overlays: a pulsing outline round a region, a bobbing arrow over a unit the player can see (or a spot).
+    for (const o of overlays) {
+      if (o.w > 0 && o.h > 0) {
+        const k = highlightPulse(now, o.id, still);
+        if (edges) this.drawEdgeArrow(g, this.offX + (o.x + o.w / 2) * this.scale, this.offY + (o.y + o.h / 2) * this.scale, sw, sh, 0x7fe8ff, 0.5 + 0.4 * k);
+        const x0 = this.offX + o.x * this.scale;
+        const y0 = this.offY + o.y * this.scale;
+        g.rect(x0, y0, o.w * this.scale, o.h * this.scale).fill({ color: 0x7fe8ff, alpha: 0.06 + 0.08 * k }).stroke({ width: 2, color: 0x7fe8ff, alpha: 0.35 + 0.5 * k });
+        continue;
+      }
+      let ax: number;
+      let ay: number;
+      if (o.unit >= 0) {
+        if (!this.sprites.has(o.unit)) continue;
+        const p = this.screenOf(o.unit);
+        ax = p.x;
+        ay = p.y - this.scale * 0.9;
+      } else {
+        ax = this.offX + o.x * this.scale;
+        ay = this.offY + o.y * this.scale - 6;
+      }
+      if (edges) this.drawEdgeArrow(g, ax, ay, sw, sh, 0x7fe8ff, 0.9);
+      const tip = ay - arrowBob(now, o.id, still);
+      g.poly([ax - w, tip - h, ax + w, tip - h, ax, tip]).fill({ color: 0x7fe8ff, alpha: 0.95 }).stroke({ width: 2, color: 0x00252b, alpha: 0.9, join: 'round' });
+    }
+    for (const p of pois) {
+      const x = this.offX + p.x * this.scale;
+      const tip = this.offY + p.y * this.scale - 6 - poiBob(now, p.id, still);
+      if (edges) this.drawEdgeArrow(g, x, this.offY + p.y * this.scale, sw, sh, 0xffc247, 0.9);
+      g.poly([x - w, tip - h, x + w, tip - h, x, tip]).fill({ color: 0xffc247, alpha: 0.95 }).stroke({ width: 2, color: 0x2a1c00, alpha: 0.9, join: 'round' });
+    }
+  }
+
+  private readonly edgeOut: EdgeSpot = { x: 0, y: 0, angle: 0 };
+
+  /** A small arrow on the screen edge pointing at an off-screen mission marker (nothing when it is on screen). No allocation: the path is built with moveTo and lineTo. Static (no animation), so Reduce motion needs nothing more. */
+  private drawEdgeArrow(g: Graphics, px: number, py: number, sw: number, sh: number, colour: number, alpha: number): void {
+    const s = this.edgeOut;
+    if (!edgeSpot(px, py, sw, sh, EDGE_ARROW_MARGIN, s)) return;
+    const c = Math.cos(s.angle);
+    const n = Math.sin(s.angle);
+    const r = EDGE_ARROW_SIZE;
+    g.moveTo(s.x + c * r, s.y + n * r)
+      .lineTo(s.x - c * r * 0.7 - n * r * 0.8, s.y - n * r * 0.7 + c * r * 0.8)
+      .lineTo(s.x - c * r * 0.7 + n * r * 0.8, s.y - n * r * 0.7 - c * r * 0.8)
+      .closePath()
+      .fill({ color: colour, alpha })
+      .stroke({ width: 2, color: 0x10161a, alpha: 0.85, join: 'round' });
   }
 
   private drawOverlay(now: number): void {

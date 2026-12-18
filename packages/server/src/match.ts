@@ -1,10 +1,12 @@
 import {
   BlueprintError,
+  CUE_EFFECTS,
+  CUE_SOUNDS,
+  NEXT_END,
   pickBotName,
   CommandError,
   cpuProfile,
   FlowError,
-  locksScript,
   type Corner,
   createMatch,
   HordeSpawner,
@@ -59,7 +61,7 @@ import {
   type ObjectiveState,
 } from '@wst/engine';
 import { WebSocket } from 'ws';
-import { buildLevelRoom, endsByScript, HUMAN_OWNER, levelOutcome, missionResult, setUpHuman, setUpOpponent, type LevelRoom } from './levelMatch';
+import { buildLevelRoom, HUMAN_OWNER, levelOutcome, missionResult, setUpHuman, setUpOpponent, successorOf, type LevelRoom } from './levelMatch';
 import { payloadBytes, traffic } from './traffic';
 
 /** How long a disconnected player's base is kept for them to come back to. */
@@ -108,7 +110,7 @@ interface Player extends Side {
   spectating: boolean;
   /** Messages queued for the next tick. */
   queued: number;
-  /** Has the Designer open (see `designPaused`). Cleared when the socket closes. */
+  /** Has the Designer open in a single-player room: the game waits (M3d). Cleared when the socket closes. */
   designing?: boolean;
 }
 
@@ -129,9 +131,11 @@ export interface MatchOptions {
    * Campaign mode: the level's own map definition and terrain seed (replaces `mapId`). With `doc` (a level document)
    * a campaign room builds its world, starts and opposition from it (see levelMatch.ts); without, only the map is used.
    */
-  readonly level?: { readonly map: MapDefinition; readonly seed: number; readonly doc?: LevelDoc };
+  readonly level?: { readonly map: MapDefinition; readonly seed: number; readonly doc?: LevelDoc; readonly campaign?: { readonly level: string; readonly levels: readonly string[] } };
   /** Accept the developer commands of the client's Dev Options menu (cheats). Default off: the server sets it from WST_DEV_TOOLS=1. */
   readonly devTools?: boolean;
+  /** The editor's play-test: run this many game ticks (the world, bots and mission, scenes skipped) before the player sees anything. Dev tools only. */
+  readonly fastForwardTicks?: number;
 }
 
 /**
@@ -176,8 +180,14 @@ export class Match {
   private lastScoreboard = '';
   /** The mission's objective list as last sent (`MissionDirector.revision`). */
   private missionRevision = 0;
-  /** The director's log as last sent (`MissionDirector.logSeq`), dev tools only. */
-  private missionLogSeq = 0;
+  /** The whole seconds of the `survive` clock as last sent (-1: the level has none), so the panel ticks down once a second. */
+  private clockSent = -1;
+  /** Mission log entries already sent to the clients (dev tools only). */
+  private missionLogSent = 0;
+  /** Game tick to fast-forward to (the editor's play-test); 0 when not. */
+  private fastForwardTo = 0;
+  /** The scene state as last sent (`MissionDirector.sceneRevision`). */
+  private sceneRevision = 0;
   /** Disconnected players who may still reconnect, by token. */
   private readonly away = new Map<string, { player: Player; since: number }>();
   private over = false;
@@ -216,10 +226,12 @@ export class Match {
     ({ seats: this.seats, foes: this.foes } = mapStarts(this.map, this.scenario));
     this.corners = this.seats.map(() => 0);
     this.started = this.single;
-    this.levelRoom = this.mode === 'campaign' && options.level?.doc ? buildLevelRoom(options.level.doc) : undefined;
+    this.levelRoom = this.mode === 'campaign' && options.level?.doc ? buildLevelRoom(options.level.doc, options.level.campaign) : undefined;
     this.sim = this.levelRoom?.build.sim ?? createMatch(options.level?.seed ?? 0x5eed, this.map, this.scenario);
     this.fog = (options.fog ?? true) && (this.levelRoom?.doc.fog ?? true);
     this.devTools = options.devTools ?? false;
+    if (this.levelRoom) this.levelRoom.director.recording = this.devTools;
+    if (this.devTools && this.levelRoom) this.fastForwardTo = Math.max(0, Math.min(18_000, Math.floor(options.fastForwardTicks ?? 0)));
     this.sim.requirePlacementVision = this.fog;
     this.difficulty = parseBotLevel(options.difficulty);
     // A level names its own opposition (their owner ids come from the level); they hold no seat.
@@ -428,19 +440,6 @@ export class Match {
     if (this.started) this.pending.push({ kind: 'join', player });
   }
 
-  /** Dev tools: a unit cap set by hand (null: the level's own, else the game's). */
-  private devUnitCap: number | null = null;
-
-  /** Units a player may own now: the dev tools' value, else the level's cap, else the game's limit; never above the game's limit. */
-  unitCap(): number {
-    return Math.min(MAX_UNITS_PER_PLAYER, this.devUnitCap ?? this.map.unitCap ?? MAX_UNITS_PER_PLAYER);
-  }
-
-  /** What the clients need to know of the level's rules beyond the welcome (sent again when the dev tools change them). */
-  private levelRulesMessage(): ServerMessage {
-    return { t: 'levelRules', climate: this.sim.weather.climate, unitCap: this.unitCap() };
-  }
-
   /** Brings the client up to date with the committed state; deltas follow from the next tick. */
   private sendWelcome(player: Player): void {
     const { width, height, seed } = this.sim.config;
@@ -452,21 +451,20 @@ export class Match {
       height,
       seed,
       ...(Object.keys(this.sim.weather.climate).length > 0 && { climate: this.sim.weather.climate }),
-      ...(this.unitCap() < MAX_UNITS_PER_PLAYER && { unitCap: this.unitCap() }),
+      ...(this.levelRoom && { colours: Object.fromEntries(this.levelRoom.doc.factions.map((f) => [this.levelRoom!.build.owners.get(f.slot) ?? f.slot, f.colour])) }),
+      ...(this.sim.unitCap < MAX_UNITS_PER_PLAYER && { unitCap: this.sim.unitCap }),
+      ...(this.levelRoom?.doc.limits && (this.levelRoom.doc.limits.chassis || this.levelRoom.doc.limits.modules || this.levelRoom.doc.limits.counts || this.levelRoom.doc.limits.designs !== undefined) && { limits: { ...(this.levelRoom.doc.limits.chassis && { chassis: this.levelRoom.doc.limits.chassis }), ...(this.levelRoom.doc.limits.modules && { modules: this.levelRoom.doc.limits.modules }), ...(this.levelRoom.doc.limits.counts && { counts: this.levelRoom.doc.limits.counts }), ...(this.levelRoom.doc.limits.designs !== undefined && { designs: this.levelRoom.doc.limits.designs }) } }),
       terrain: this.sim.terrain.encode(),
-      ...(this.levelRoom && { campaign: true }),
-      ...(this.levelRoom?.doc.limits && (this.levelRoom.doc.limits.chassis || this.levelRoom.doc.limits.modules) && { partLimits: { chassis: this.levelRoom.doc.limits.chassis, modules: this.levelRoom.doc.limits.modules } }),
       fog: this.fog && !player.spectating,
       lobby: !this.started,
       spectating: player.spectating,
     });
     if (!this.started) this.send(player, this.lobbyMessage());
-    if (this.levelRoom && (this.levelRoom.director.objectives.length || this.levelRoom.director.sceneSnapshot() || (this.devTools && this.levelRoom.director.triggers.length))) this.send(player, this.missionMessage(this.levelRoom.director));
-    if (this.devTools && this.levelRoom) {
-      // What the others have already been sent; the rest goes out with the next step.
-      const d = this.levelRoom.director;
-      const sent = d.log.slice(0, Math.max(0, d.log.length - (d.logSeq - this.missionLogSeq)));
-      if (sent.length) this.send(player, { t: 'missionLog', entries: sent.map((e) => ({ tick: e.tick, text: e.text })) });
+    if (this.levelRoom && (this.levelRoom.director.objectives.length || this.levelRoom.director.scene || this.levelRoom.director.pois.length || this.levelRoom.director.overlays.length || (this.devTools && this.levelRoom.director.triggers.length))) {
+      // Whole, so a refresh in the middle of a scene recovers it: the scene, then what is on show in it.
+      this.send(player, this.missionMessage(this.levelRoom.director));
+      for (const cue of this.levelRoom.director.activeCues()) this.send(player, { t: 'cue', cue });
+      if (this.devTools) this.send(player, this.missionLogMessage(this.levelRoom.director, 0));
     }
     if (this.sim.devSun >= 0 || this.sim.devWind >= 0 || this.sim.devSky >= 0 || this.sim.weather.intensity < 100 || this.sim.weather.changeTicks >= 0) this.send(player, { t: 'weather', sun: this.sim.devSun, wind: this.sim.devWind, sky: this.sim.devSky, intensity: this.sim.weather.intensity, change: this.sim.weather.changeTicks < 0 ? -1 : this.sim.weather.changeTicks / TICK_RATE });
     this.send(player, { t: 'blueprints', list: this.sim.blueprints.all().map(toInfo) });
@@ -503,7 +501,7 @@ export class Match {
     const player = this.players.get(socket);
     if (!player) return;
     this.players.delete(socket);
-    player.designing = false; // a dropped connection must not leave the match held; the client says it again after reconnecting
+    player.designing = false;
     // Nobody is kept waiting for a lobby member or a defeated player: there is no base to hold.
     if (player.token && this.started && !player.defeated) this.away.set(player.token, { player, since: Date.now() });
     else this.pending.push({ kind: 'leave', player });
@@ -566,6 +564,8 @@ export class Match {
     if (!player) return;
     if (msg.t === 'resign') this.resign(player);
     else if (msg.t === 'forfeit') this.forfeit(player);
+    // Quiet pause: only a single-player room honours it, and it takes effect at once.
+    else if (msg.t === 'designing') player.designing = this.single && this.players.size === 1 && msg.on;
     else if (msg.t === 'leave') this.leaveForGood(player);
     else if (player.queued < MAX_QUEUED_PER_PLAYER) {
       player.queued++;
@@ -583,15 +583,17 @@ export class Match {
     const reasons = this.pauseReasons;
     const paused = reasons.length > 0 || this.designPaused;
     this.reportPause(reasons);
+    if (!paused && this.fastForwardTo > this.sim.tick && this.players.size > 0 && !this.over) {
+      this.fastForward();
+      return;
+    }
     if (!paused) {
-      // A cutscene that holds the world is a pause of its own kind: no bots and no simulation step, but the director goes on (it is what ends the scene).
-      const held = this.levelRoom?.director.scenePaused === true;
-      if (!held) {
-        const aiOff = this.levelRoom?.director.aiOffOwners;
-        for (const bot of this.allBots) if (!aiOff?.has(bot.id)) bot.controller?.step();
+      // A pausing scene holds the world and the bots still; the mission director still runs, on its own clock.
+      if (!this.levelRoom?.director.scenePaused) {
+        for (const bot of this.allBots) bot.controller?.step();
         this.sim.step();
       }
-      this.stepMission(!held);
+      this.stepMission();
     }
     // Without fog: one encode, broadcast to everyone. With fog: one per client, filtered to what it sees.
     const shared = this.fog ? undefined : encodeTick(this.sim.world, this.sim.tick, this.sim.events, false, undefined, this.sim.alerts);
@@ -637,39 +639,77 @@ export class Match {
     this.sim.commit();
   }
 
+  /** Runs up to 100 game ticks without sending anything (cutscenes are skipped); once the target is reached each player gets the world whole, as when joining. */
+  private fastForward(): void {
+    const director = this.levelRoom!.director;
+    for (let i = 0; i < 100 && this.sim.tick < this.fastForwardTo && !this.over; i++) {
+      if (director.scene) director.skipScene();
+      if (!director.scenePaused) {
+        for (const bot of this.allBots) bot.controller?.step();
+        this.sim.step();
+      }
+      this.stepMission();
+      this.sim.commit();
+    }
+    if (this.sim.tick < this.fastForwardTo && !this.over) return;
+    this.fastForwardTo = 0;
+    for (const p of this.players.values()) {
+      const view = this.fog && !p.spectating ? p.interest.reset(this.visibleTo(p)) : undefined;
+      p.socket.send(encodeTick(this.sim.world, this.sim.tick, [], true, view));
+      this.send(p, { t: 'weather', sun: this.sim.devSun, wind: this.sim.devWind, sky: this.sim.devSky, intensity: this.sim.weather.intensity, change: -1 });
+    }
+  }
+
   /** The mission director's step (campaign levels): after the world, before the changes are committed, then what clients must be told. */
-  private stepMission(worldMoved: boolean): void {
+  private stepMission(): void {
     const director = this.levelRoom?.director;
     if (!director) return;
-    director.step(worldMoved);
+    director.fog = this.fog;
+    director.step();
     if (director.created.length) this.broadcast({ t: 'blueprints', list: director.created.splice(0).map(toInfo) });
     for (const plan of director.drops.splice(0)) {
       const target = [...this.players.values()].find((p) => p.id === plan.owner);
       if (target) this.sendDrop(target, plan);
     }
+    for (const cells of director.terrainPatches.splice(0)) this.broadcast({ t: 'terrainPatch', cells });
     if (director.weatherChanged) {
       director.weatherChanged = false;
       this.broadcast({ t: 'weather', sun: this.sim.devSun, wind: this.sim.devWind, sky: this.sim.devSky, intensity: this.sim.weather.intensity, change: -1 });
     }
-    if (director.revision !== this.missionRevision) {
+    const clock = director.clockLeft();
+    const clockSecond = clock && clock.ticks > 0 ? Math.ceil(clock.ticks / TICK_RATE) : clock ? 0 : -1;
+    if (director.revision !== this.missionRevision || director.sceneRevision !== this.sceneRevision || clockSecond !== this.clockSent) {
+      this.clockSent = clockSecond;
       this.missionRevision = director.revision;
+      this.sceneRevision = director.sceneRevision;
       this.broadcast(this.missionMessage(director));
     }
-    // The director's log, to a server with dev tools only, and only what was written since the last step.
-    if (director.logSeq !== this.missionLogSeq) {
-      const fresh = Math.min(director.logSeq - this.missionLogSeq, director.log.length);
-      this.missionLogSeq = director.logSeq;
-      if (this.devTools && fresh > 0) this.broadcast({ t: 'missionLog', entries: director.log.slice(-fresh).map((e) => ({ tick: e.tick, text: e.text })) });
+    for (const cue of director.cues.splice(0)) this.broadcast({ t: 'cue', cue });
+    if (this.devTools && director.logSeq !== this.missionLogSent) {
+      const m = this.missionLogMessage(director, this.missionLogSent);
+      this.missionLogSent = director.logSeq;
+      this.broadcast(m);
     }
-    // Presentation cues (dialogue, camera, fade, overlays): sent after the state above, which already holds this step's cues for a client that joined; the client ignores an id it has.
-    for (const c of director.outbox.splice(0)) this.broadcast({ t: 'cue', id: c.id, ticks: c.ticks, body: c.body });
+  }
+
+  /** The mission log entries from number `since` on (older ones that have left the ring are skipped). */
+  private missionLogMessage(director: MissionDirector, since: number): ServerMessage {
+    const first = director.logSeq - director.log.length;
+    const from = Math.max(since, first);
+    return { t: 'missionLog', from, entries: director.log.slice(from - first).map((e) => ({ tick: e.tick, text: e.text })) };
   }
 
   private missionMessage(director: MissionDirector): ServerMessage {
     const objectives = director.objectives.map((o) => ({ key: o.key, text: o.text, state: o.state }));
-    const scene = director.sceneSnapshot();
+    const left = director.clockLeft();
+    const scene = {
+      ...(left ? { clock: { seconds: Math.ceil(left.ticks / TICK_RATE), limit: left.limit } } : {}),
+      ...(director.scene ? { scene: director.scene, ...(director.skipping ? { skipping: true } : {}) } : {}),
+      ...(director.pois.length ? { pois: director.pois.map((p) => ({ id: p.id, x: p.x, y: p.y })) } : {}),
+      ...(director.overlays.length ? { overlays: director.overlays.map((o) => ({ id: o.id, x: o.x, y: o.y, w: o.w, h: o.h, unit: o.unit })) } : {}),
+    };
     // Trigger names are for the Dev Options Mission tab: only a server started with dev tools sends them.
-    return { t: 'missionState', objectives, ...(this.devTools && { triggers: director.triggers.map((t) => t.name) }), ...(scene && { scene }) };
+    return this.devTools ? { t: 'missionState', objectives, triggers: director.triggers.map((t) => t.name), ...scene } : { t: 'missionState', objectives, ...scene };
   }
 
   /** Why the game is stopped, if it is: it needs two connected players and nobody missing. */
@@ -683,13 +723,9 @@ export class Match {
     return reasons;
   }
 
-  /**
-   * Single Player (skirmish and campaign) holds the game while the player has the Designer open. It is a quiet pause:
-   * it is not in `pauseReasons` (no pause notice); the client shows a small label in the Designer instead.
-   * Rooms with more than one human seat ignore it, so nobody can stop a game others are playing.
-   */
+  /** The one human of a single-player room has the Designer open: time stands still, with no pause notice. */
   get designPaused(): boolean {
-    if (!this.single || !this.started) return false;
+    if (!this.started || !this.single) return false;
     for (const p of this.players.values()) if (p.designing) return true;
     return false;
   }
@@ -698,11 +734,11 @@ export class Match {
     return {
       t: 'pause',
       reasons: this.pauseReasons,
+      ...(this.designPaused ? { designing: true } : {}),
       away: [...this.away.values()].map(({ player, since }) => ({
         name: player.name,
         remainingMs: Math.max(0, RECONNECT_GRACE_MS - (Date.now() - since)),
       })),
-      ...(this.designPaused && { designing: true }),
     };
   }
 
@@ -777,6 +813,7 @@ export class Match {
       if (o.faction.kind !== 'bot' || !side || side.controller) continue;
       const set = setUpOpponent(room, o);
       side.controller = set.bot;
+      room.director.registerAi(o.faction.slot, set.bot);
       this.broadcast({ t: 'blueprints', list: set.classes.map(toInfo) });
     }
   }
@@ -824,8 +861,8 @@ export class Match {
     const message = this.pauseMessage();
     const key = JSON.stringify({
       reasons,
-      away: message.away.map(({ name, remainingMs }) => [name, Math.ceil(remainingMs / 1000)]),
       designing: message.designing === true,
+      away: message.away.map(({ name, remainingMs }) => [name, Math.ceil(remainingMs / 1000)]),
     });
     if (key === this.lastPause) return;
     this.lastPause = key;
@@ -875,13 +912,15 @@ export class Match {
     if (this.over || this.sim.tick === 0) return;
     // The mission is asked first: win() and lose() end a level whatever its victory preset says; the `script` preset ends only that way.
     const missionEnd = this.levelRoom ? missionResult(this.levelRoom) : undefined;
-    if (!missionEnd && this.fielded.size < 2) return;
+    if (!missionEnd && !this.levelRoom && this.fielded.size < 2) return;
     if (this.levelRoom) {
-      const result = missionEnd ?? (endsByScript(this.levelRoom) ? undefined : levelOutcome(this.levelRoom, sides.map((s) => ({ id: s.e.id, hadForces: s.p.hadForces, eliminated: s.e.eliminated })), (a, b) => this.sim.allied(a, b)));
+      const result = missionEnd ?? (levelOutcome(this.levelRoom, sides.map((s) => ({ id: s.e.id, hadForces: s.p.hadForces, eliminated: s.e.eliminated })), (a, b) => this.sim.allied(a, b)));
       if (!result) return;
       this.over = true;
       const standings = sides.map((s) => s.e).sort((a, b) => Number(a.eliminated) - Number(b.eliminated) || b.score - a.score);
-      this.broadcast({ t: 'matchOver', winner: result.winners[0] ?? 0, winners: result.winners, reason: 'eliminated', standings });
+      // A win in a campaign also says where the campaign goes next (the script's choice, else the campaign's order).
+      const next = result.winners.includes(HUMAN_OWNER) ? successorOf(this.levelRoom) : undefined;
+      this.broadcast({ t: 'matchOver', winner: result.winners[0] ?? 0, winners: result.winners, reason: 'eliminated', standings, ...(next !== undefined && { next }) });
       return;
     }
     if (this.botted) {
@@ -1065,7 +1104,7 @@ export class Match {
     // Spectators only watch, and nothing can be ordered before the match starts.
     if (!messageAllowed(phase, msg.t)) return;
     // While the pod is coming down and unloading there is nothing to command yet.
-    if (phase === 'playing' && DROP_LOCKED.has(msg.t) && dropOf(this.sim, player.id)) return;
+    if (phase === 'playing' && DROP_LOCKED.has(msg.t) && (dropOf(this.sim, player.id) || this.levelRoom?.director.scene)) return;
     switch (msg.t) {
       case 'startGame':
         if (!this.started && this.host === player && this.players.size >= this.minPlayers && (!this.chosenBots || this.opposed())) this.startMatch();
@@ -1076,6 +1115,12 @@ export class Match {
           player.spectating = true;
           this.sendWelcome(player);
         }
+        return;
+      case 'skipScene':
+        this.levelRoom?.director.skipScene();
+        return;
+      case 'choice':
+        this.levelRoom?.director.choose(msg.choice);
         return;
       case 'setName':
         player.name = cleanName(msg.name) || `Player ${player.id}`;
@@ -1089,17 +1134,13 @@ export class Match {
       case 'setTeam':
         this.setLobbyTeam(player, msg.id, msg.team);
         return;
-      case 'designing':
-        // Only a Single Player room can be held (see `designPaused`); in any other room the message does nothing.
-        // A cutscene holds the player's input, so the Designer cannot hold the game under it.
-        if (this.single && !(msg.on && this.levelRoom?.director.sceneRunning)) player.designing = msg.on;
-        return;
-      case 'skipScene':
-        this.levelRoom?.director.skipScene();
-        return;
       case 'defineBlueprint': {
         if (this.sim.blueprints.ownedBy(player.id).filter((b) => !b.retired).length >= MAX_CLASSES_PER_PLAYER) {
           throw new CommandError(`At most ${MAX_CLASSES_PER_PLAYER} classes per player`);
+        }
+        // A class the level locked the design of cannot be replaced by a design of the same name.
+        if (this.sim.blueprints.ownedBy(player.id).some((b) => b.origin === 'level' && !b.retired && b.name === msg.name && (b.lock === 'design' || b.lock === 'both'))) {
+          throw new CommandError(`${msg.name} is locked in this mission`);
         }
         this.announce(player, [this.sim.blueprints.define(player.id, msg.name, msg.parts)]);
         return;
@@ -1113,8 +1154,8 @@ export class Match {
         const report = this.sim.loadDesigns(player.id, msg.classes, MAX_CLASSES_PER_PLAYER, msg.merge === true);
         if (report.changed.length) this.broadcast({ t: 'blueprints', list: report.changed.map(toInfo) });
         for (const bp of report.programs) this.send(player, { t: 'program', blueprint: bp.id, source: bp.program?.source ?? '' });
-        const { defined, updated, retired, errors, unavailable } = report;
-        this.send(player, { t: 'designsLoaded', reason: msg.reason, defined, updated, retired, errors, ...(unavailable.length && { unavailable }) });
+        const { defined, updated, retired, errors } = report;
+        this.send(player, { t: 'designsLoaded', reason: msg.reason, defined, updated, retired, errors });
         return;
       }
       case 'retireClass': {
@@ -1128,8 +1169,8 @@ export class Match {
       case 'setProgram': {
         const bp = this.sim.blueprints.get(msg.blueprint);
         if (!bp || bp.owner !== player.id) throw new CommandError('Not your class');
-        if (bp.origin === 'level' && locksScript(bp)) {
-          this.send(player, { t: 'programResult', blueprint: msg.blueprint, ok: false, error: `The program of ${bp.name} is locked by this mission` });
+        if (bp.lock === 'script' || bp.lock === 'both') {
+          this.send(player, { t: 'programResult', blueprint: msg.blueprint, ok: false, error: `The program of ${bp.name} is locked in this mission` });
           return;
         }
         try {
@@ -1174,7 +1215,6 @@ export class Match {
         for (const e of msg.units) ignoreRefused(() => this.sim.demolish(player.id, e));
         return;
       case 'place':
-        this.refuseLevelClass(player, msg.blueprint);
         this.sim.placeBlueprint(player.id, msg.blueprint, msg.x, msg.y, msg.builders, msg.queue);
         return;
       case 'setModule':
@@ -1189,10 +1229,8 @@ export class Match {
         return;
       }
       case 'produce': {
-        this.refuseLevelClass(player, msg.blueprint);
         const owned = this.sim.unit.dense.filter((e) => this.sim.unit.f.owner[e] === player.id && !this.sim.stats(e).structure && !this.sim.drone.has(e)).length;
-        const cap = this.unitCap();
-        if (owned >= cap) throw new CommandError(`Unit cap (${cap}) reached`);
+        if (owned >= this.sim.unitCap) throw new CommandError(`Unit cap (${this.sim.unitCap}) reached`);
         this.sim.enqueueProduction(player.id, msg.building, msg.blueprint);
         return;
       }
@@ -1203,12 +1241,6 @@ export class Match {
         this.dev(player, msg.cmd);
         return;
     }
-  }
-
-  /** A level class the mission does not give the player to produce or place (its `playerMay` is off): refused whatever the client sends. */
-  private refuseLevelClass(player: Player, blueprint: number): void {
-    const bp = this.sim.blueprints.get(blueprint);
-    if (bp && bp.owner === player.id && bp.origin === 'level' && bp.playerMay === false) throw new CommandError(`${bp.name} is not yours to build in this mission`);
   }
 
   /** Free seats a computer player may still take: Co-op keeps a seat free for each human it still has room for. */
@@ -1369,27 +1401,21 @@ export class Match {
         this.broadcast({ t: 'weather', sun: cmd.sun, wind: cmd.wind, sky: cmd.sky, intensity: this.sim.weather.intensity, change: cmd.change });
         note(`Sunlight ${cmd.sun < 0 ? 'natural' : cmd.sun}, wind ${cmd.wind < 0 ? 'natural' : cmd.wind}, sky ${['dry', 'rain', 'storm', 'heatwave', 'dust', 'mist'][cmd.sky] ?? 'natural'}, intensity ${this.sim.weather.intensity}, changes ${cmd.change < 0 ? 'natural' : `${cmd.change}s`}.`);
         return;
-      case 'daylight': {
-        // start -1 is the natural cycle (from dawn at tick 0); min and max are the light at full dark and full sun.
-        const { dayStart: _s, dayFixed: _f, lightMin: _a, lightMax: _b, ...rest } = this.sim.weather.climate;
-        const lo = Math.min(cmd.min, cmd.max);
-        const hi = Math.max(cmd.min, cmd.max);
-        this.sim.weather.setClimate({
+      case 'levelSettings': {
+        const { startTick: _t, fixedDay: _f, lightMin: _a, lightMax: _b, ...rest } = this.sim.weather.climate;
+        const climate = {
           ...rest,
-          ...(cmd.start >= 0 && { dayStart: cmd.start * TICK_RATE }),
-          ...(cmd.fixed && { dayFixed: true }),
-          ...(lo > 0 && { lightMin: lo }),
-          ...(hi < 100 && { lightMax: hi }),
-        });
-        this.broadcast(this.levelRulesMessage());
-        note(`Time of day ${cmd.start < 0 ? 'natural' :`${cmd.start}s into the cycle`}${cmd.fixed ? ', stopped' : ''}, light ${lo} to ${hi}.`);
+          ...(cmd.time >= 0 && { startTick: cmd.time * TICK_RATE }),
+          ...(!cmd.cycle && { fixedDay: true }),
+          ...(cmd.lightMin > 0 && { lightMin: Math.min(cmd.lightMin, cmd.lightMax) }),
+          ...(cmd.lightMax < 100 && { lightMax: Math.max(cmd.lightMin, cmd.lightMax) }),
+        };
+        this.sim.weather.setClimate(climate);
+        this.sim.unitCap = cmd.unitCap;
+        this.broadcast({ t: 'settings', climate, unitCap: cmd.unitCap });
+        note(`Time ${cmd.time < 0 ? 'natural' : `${cmd.time}s`}, day cycle ${cmd.cycle ? 'running' : 'stopped'}, light ${cmd.lightMin}..${cmd.lightMax}, unit cap ${cmd.unitCap}.`);
         return;
       }
-      case 'unitCap':
-        this.devUnitCap = cmd.cap < 0 ? null : cmd.cap;
-        this.broadcast(this.levelRulesMessage());
-        note(`Unit cap is ${this.unitCap()}.`);
-        return;
       case 'pause':
         this.devPause = cmd.mode;
         note(cmd.mode === 'off' ? 'Simulation running.' : 'Simulation stopped.');
@@ -1399,12 +1425,114 @@ export class Match {
         return;
       case 'missionScene': {
         const director = this.levelRoom?.director;
+        const done = director ? (cmd.action === 'skip' ? director.skipScene() : director.forceEndScene()) : false;
+        note(done ? (cmd.action === 'skip' ? 'The scene is being skipped.' : 'The scene was ended.') : director ? 'No scene is on.' : 'This match has no mission script (only campaign levels do).', done);
+        return;
+      }
+      case 'missionFollow': {
+        const director = this.levelRoom?.director;
+        const done = director ? director.devFollow(cmd.x, cmd.y, cmd.zoom, cmd.ticks) : false;
+        note(done ? 'The camera follows the unit (End the scene to let go).' : director ? 'No unit within 4 tiles of the target.' : 'This match has no mission script (only campaign levels do).', done);
+        return;
+      }
+      case 'missionAi': {
+        const director = this.levelRoom?.director;
         if (!director) {
           note('This match has no mission script (only campaign levels do).', false);
           return;
         }
-        const done = cmd.action === 'skip' ? director.skipScene() : director.endCutscene() === 1;
-        note(done ? (cmd.action === 'skip' ? 'Scene skipped.' : 'Scene ended.') : 'No scene is running.', done);
+        const done =
+          cmd.action === 'attack' ? director.aiAttackAt(cmd.slot, cmd.x, cmd.y) : cmd.action === 'quiet' ? director.aiNoAttack(cmd.slot, cmd.ticks) === 1 : cmd.action === 'on' ? director.aiOn(cmd.slot) === 1 : director.aiOff(cmd.slot) === 1;
+        note(done ? `AI of faction ${cmd.slot}: ${cmd.action}.` : `Faction ${cmd.slot} has no computer player.`, done);
+        return;
+      }
+      case 'missionGroup': {
+        const director = this.levelRoom?.director;
+        if (!director) {
+          note('This match has no mission script (only campaign levels do).', false);
+          return;
+        }
+        const n = director.devGroup(cmd.action, cmd.group, cmd.slot, cmd.x, cmd.y);
+        note(n > 0 ? `Group ${cmd.group}: ${cmd.action}, ${n} unit${n === 1 ? '' : 's'}.` : `Group ${cmd.group}: ${cmd.action} reached no unit (is the group empty, or the faction slot wrong?).`, n > 0);
+        return;
+      }
+      case 'missionNext': {
+        const director = this.levelRoom?.director;
+        if (!director) {
+          note('This match has no mission script (only campaign levels do).', false);
+          return;
+        }
+        const done = director.setSuccessor(cmd.mode === 'level' ? cmd.level : cmd.mode === 'end' ? NEXT_END : undefined);
+        note(done ? (cmd.mode === 'level' ? `After a win the campaign goes to ${cmd.level}.` : cmd.mode === 'end' ? 'After a win the campaign ends.' : 'After a win the campaign follows its own order.') : 'That is not another level of this campaign (a level played outside a campaign has no next level).', done);
+        return;
+      }
+      case 'missionChoice': {
+        const director = this.levelRoom?.director;
+        const done = director ? director.choose(cmd.choice) : false;
+        note(done ? `Choice ${cmd.choice} made.` : director ? 'The script has no PlayerChoice trigger (or too many choices are waiting).' : 'This match has no mission script (only campaign levels do).', done);
+        return;
+      }
+      case 'missionHint':
+      case 'missionAsk': {
+        const director = this.levelRoom?.director;
+        if (!director) {
+          note('This match has no mission script (only campaign levels do).', false);
+          return;
+        }
+        const done = cmd.kind === 'missionHint' ? director.devHint(cmd.text, cmd.ticks) === 1 : director.devAsk(cmd.prompt, cmd.options) === 1;
+        note(done ? (cmd.kind === 'missionHint' ? 'Hint raised.' : 'Prompt raised.') : 'Too many cues this tick; try again.', done);
+        return;
+      }
+      case 'missionComms': {
+        const director = this.levelRoom?.director;
+        if (!director) {
+          note('This match has no mission script (only campaign levels do).', false);
+          return;
+        }
+        const done = director.devComms(cmd.speaker, cmd.text, cmd.portrait || undefined, cmd.mode === 'modal' ? 1 : 0, cmd.ticks) === 1;
+        note(done ? `Comms message raised (${cmd.mode}).` : 'Too many messages waiting; try again.', done);
+        return;
+      }
+      case 'missionPoi': {
+        const director = this.levelRoom?.director;
+        if (!director) {
+          note('This match has no mission script (only campaign levels do).', false);
+          return;
+        }
+        if (cmd.action === 'clear') {
+          const n = director.clearPoi(-1);
+          note(`Cleared ${n} point${n === 1 ? '' : 's'} of interest.`);
+        } else {
+          const id = director.addPoiAt(cmd.x, cmd.y);
+          note(id ? 'Point of interest placed.' : 'Too many points of interest (16).', id > 0);
+        }
+        return;
+      }
+      case 'missionOverlay': {
+        const director = this.levelRoom?.director;
+        if (!director) {
+          note('This match has no mission script (only campaign levels do).', false);
+          return;
+        }
+        if (cmd.action === 'clear') {
+          const n = director.clearOverlay(-1);
+          note(`Cleared ${n} overlay${n === 1 ? '' : 's'}.`);
+        } else {
+          const id = director.addOverlayAt(cmd.action, cmd.x, cmd.y);
+          note(id ? 'Overlay placed.' : 'Too many overlays (8).', id > 0);
+        }
+        return;
+      }
+      case 'missionCue': {
+        const director = this.levelRoom?.director;
+        if (!director) {
+          note('This match has no mission script (only campaign levels do).', false);
+          return;
+        }
+        if (cmd.cue === 'effect') director.devCue({ kind: 'effect', id: 0, ticks: 0, effect: CUE_EFFECTS[cmd.effect], x: cmd.x, y: cmd.y, size: 3 });
+        else if (cmd.cue === 'sound') director.devCue({ kind: 'sound', id: 0, ticks: 0, tag: CUE_SOUNDS[cmd.sound] });
+        else director.devCue({ kind: 'music', id: 0, ticks: 0, track: cmd.track });
+        note('Cue sent.');
         return;
       }
       case 'missionFire':
@@ -1420,16 +1548,6 @@ export class Match {
         if (cmd.kind === 'missionFire') note(done ? `Trigger ${cmd.trigger} started.` : `No trigger called ${cmd.trigger} (or the script did not compile).`, done);
         else if (cmd.kind === 'missionObjective') note(done ? `Objective ${cmd.key} is ${cmd.state}.` : `No objective called ${cmd.key}.`, done);
         else note(done ? `Immunity ${cmd.on ? 'on' : 'off'} for ${cmd.slot < 0 ? 'every faction' : `faction ${cmd.slot}`}.` : `No faction in slot ${cmd.slot}.`, done);
-        return;
-      }
-      case 'missionAi': {
-        const director = this.levelRoom?.director;
-        if (!director) {
-          note('This match has no mission script (only campaign levels do).', false);
-          return;
-        }
-        const done = director.setAi(cmd.slot, cmd.on);
-        note(done ? `Computer player of faction ${cmd.slot} ${cmd.on ? 'released' : 'held'}.` : `No faction in slot ${cmd.slot}.`, done);
         return;
       }
       case 'reopen':
@@ -1465,7 +1583,8 @@ export class Match {
       }))
       .sort((a, b) => Number(a.eliminated) - Number(b.eliminated) || b.score - a.score);
     this.over = true;
-    this.broadcast({ t: 'matchOver', winner: winners[0] ?? 0, winners, reason, standings });
+    const next = this.levelRoom && winners.includes(HUMAN_OWNER) ? successorOf(this.levelRoom) : undefined;
+    this.broadcast({ t: 'matchOver', winner: winners[0] ?? 0, winners, reason, standings, ...(next !== undefined && { next }) });
   }
 
   private send(player: Player, msg: ServerMessage): void {

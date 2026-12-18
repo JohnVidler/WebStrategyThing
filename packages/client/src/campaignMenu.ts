@@ -1,17 +1,62 @@
 /** The Campaigns screens of the main menu: campaign list, a campaign's levels, and the briefing shown before each level. */
-import type { CampaignInfo } from '@wst/engine';
-import { completedLevels, unlockedLevels } from './campaignProgress';
-import { playBriefing, type BriefingPlayback } from './briefingPlayer';
-import { bringFromLibrary, campaignDeck, libraryNow, missionRefusal, resetCampaign } from './campaignDesigns';
-import { openLibraryPicker, pickerRows } from './designer/libraryPicker';
+import type { CampaignInfo, CampaignLevelInfo } from '@wst/engine';
+import { completedCount, continueLevel, readProgress, resetCampaign } from './campaignProgress';
+import { clearStore, campaignStore, storedEntries } from './designStores';
 import { dialog } from './designs';
-import { hideBrokenImages, imageHtml, endingView, mayShowEnding } from './campaignEnding';
+import { portraitUrl } from './portraitBox';
+import { playBriefing, type BriefingPlayback } from './briefingPlayer';
+import { campaignImageUrl, endScreen } from './campaignEnd';
 import { musicPlayer } from './music';
 import { createRoom, roomUrl } from './roomApi';
 import { revealScreen, swapContent } from './transition';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const paragraphs = (lines: readonly string[]) => lines.map((l) => `<p>${esc(l)}</p>`).join('');
+
+/** The campaign's level ids in order (what saved progress is keyed by). */
+const idsOf = (c: CampaignInfo): string[] => c.levels.map((l) => l.id);
+
+/** How many designs the player has saved for a campaign. */
+const campaignDesigns = (campaign: string): number => storedEntries(campaignStore(campaign)).filter((e) => !e.levelClass).length;
+
+/** The briefing's "how do you start" choice (EDITOR_PLAN decision 15): the campaign's own designs, or designs brought from the library. */
+async function showDesignChoice(box: HTMLElement, campaign: string, limits: CampaignLevelInfo['limits']): Promise<void> {
+  const { pickFromLibrary } = await import('./designStoresUi');
+  const store = campaignStore(campaign);
+  const draw = () => {
+    const n = campaignDesigns(campaign);
+    box.innerHTML = `<h3>Your designs</h3>
+      <label><input type="radio" name="camp-start" value="own"${n ? '' : ' checked'}> <b>Use the campaign’s designs</b> <small class="muted">${n ? `and the ${n} you have saved for this campaign` : 'you start with the units this mission provides'}</small></label>
+      <label><input type="radio" name="camp-start" value="library"${n ? ' checked' : ''}> <b>Bring designs from my library…</b> <small class="muted">copies them into this campaign; your library keeps its own</small></label>`;
+    box.querySelector<HTMLInputElement>('input[value="library"]')!.onclick = async () => {
+      const pick = await pickFromLibrary(limits, storedEntries(store));
+      if (pick?.names.length) {
+        const { copyBetween, LIBRARY_STORE } = await import('./designStores');
+        const out = copyBetween(LIBRARY_STORE, store, pick.names, { deck: true, replace: pick.replace });
+        if (!out.result.ok) await dialog('Designs not saved', `<p>${out.result.message}</p>`, [{ label: 'OK', value: 'ok', kind: 'primary' }]);
+      }
+      draw();
+    };
+  };
+  draw();
+}
+
+/** Reset progress for a campaign, offering to clear the designs saved for it too (never the library). True when it went ahead. */
+async function resetProgress(c: CampaignInfo): Promise<boolean> {
+  const n = campaignDesigns(c.id);
+  const { value, form } = await dialog(
+    `Reset progress in ${c.name}?`,
+    `<p>You will start again from the first level.</p>${n ? `<label><input type="checkbox" id="camp-clear-designs"> Also clear my ${n} design(s) saved for this campaign <small class="muted">(your library is not touched)</small></label>` : ''}`,
+    [
+      { label: 'Cancel', value: 'cancel' },
+      { label: 'Reset progress', value: 'reset', kind: 'danger' },
+    ],
+  );
+  if (value !== 'reset') return false;
+  resetCampaign(c.id);
+  if (form.querySelector<HTMLInputElement>('#camp-clear-designs')?.checked) clearStore(campaignStore(c.id));
+  return true;
+}
 
 export interface CampaignHost {
   /** The element the screens are drawn into. */
@@ -48,11 +93,14 @@ export async function fetchCampaigns(apiBase: string): Promise<CampaignInfo[] | 
  * Draws the campaign list, or goes straight to a level's briefing when `target` is given (the
  * "Continue" after a won mission). The caller has already swapped the page in; later steps animate themselves.
  */
-export async function showCampaigns(host: CampaignHost, target?: { campaign: string; level: number; ending?: boolean }): Promise<void> {
+export async function showCampaigns(host: CampaignHost, target?: { campaign: string; level: number; end?: boolean }): Promise<void> {
   const { view } = host;
-  // A campaign's own music plays on its screens; the usual choice returns on the list and the main menu.
-  const campaignMusic = (c: CampaignInfo | undefined) => musicPlayer()?.setCampaignTrack(c?.music);
-  const leave = () => (campaignMusic(undefined), host.back());
+  /** A campaign's or level's music plays while its screens are open; the usual menu music returns on leaving. */
+  const music = (c: CampaignInfo | undefined, level?: CampaignLevelInfo) => {
+    const player = musicPlayer();
+    player?.prefer(c ? (level?.music && player.trackIds.includes(level.music) ? level.music : c.music) : undefined);
+  };
+  const leave = () => (music(undefined), host.back());
   view.innerHTML = `<div class="section-head"><button id="lobby-back" data-sound="menu.back">← Main menu</button><h2>Campaigns</h2></div><div class="muted">Loading…</div>`;
   view.querySelector<HTMLButtonElement>('#lobby-back')!.onclick = leave;
   const campaigns = await fetchCampaigns(host.apiBase);
@@ -61,7 +109,7 @@ export async function showCampaigns(host: CampaignHost, target?: { campaign: str
   // later screens slide as usual.
   let first = true;
   const screen = (html: string, dir: 1 | -1, wire: () => void) => {
-    const draw = () => ((view.innerHTML = html), wire(), hideBrokenImages(view));
+    const draw = () => ((view.innerHTML = html), wire());
     if (first) draw();
     else void swapContent(view, draw, dir);
     first = false;
@@ -75,8 +123,8 @@ export async function showCampaigns(host: CampaignHost, target?: { campaign: str
     if (b) b.onclick = () => (location.href = `${location.pathname}?editor`);
   };
   const list = (dir: 1 | -1) => {
+    music(undefined);
     if (!campaigns?.length) {
-      campaignMusic(undefined);
       screen(`${head('← Main menu', 'Campaigns')}<section class="campaign-panel"><p class="muted">${campaigns ? 'No campaigns are installed on this server.' : 'Can’t reach the server.'}</p>${editorButton}</section>`, dir, () => {
         view.querySelector<HTMLButtonElement>('#camp-back')!.onclick = leave;
         openEditor();
@@ -84,11 +132,11 @@ export async function showCampaigns(host: CampaignHost, target?: { campaign: str
       return;
     }
     const wasFirst = first;
-    campaignMusic(undefined);
     const cards = campaigns
       .map((c, i) => {
-        const done = Math.min(completedLevels(c.id), c.levels.length);
-        const progress = done >= c.levels.length ? 'Completed' : done ? `${done} of ${c.levels.length} levels completed` : `${c.levels.length} levels`;
+        const p = readProgress(c.id, idsOf(c));
+        const done = completedCount(p);
+        const progress = p.ended ? 'Completed' : done ? `${done} of ${c.levels.length} levels completed` : `${c.levels.length} levels`;
         return `<button data-i="${i}" data-sound="menu.click"><b>${esc(c.name)}</b><small>${esc(c.summary)}</small><small class="camp-progress">${progress}</small></button>`;
       })
       .join('');
@@ -100,47 +148,59 @@ export async function showCampaigns(host: CampaignHost, target?: { campaign: str
     });
   };
 
+  /** After the last level: the epilogue, what was done, and a way to replay or leave. */
+  const end = (c: CampaignInfo, dir: 1 | -1, completed = completedCount(readProgress(c.id, idsOf(c))), back?: () => void) => {
+    music(c);
+    const { paragraphs, stats } = endScreen(c, completed);
+    screen(
+      `${head(`← ${c.name}`, 'Campaign complete')}
+       <section class="campaign-panel campaign-end"><div class="campaign-story" tabindex="-1" id="camp-epilogue">${paragraphs.map((l) => `<p>${esc(l)}</p>`).join('')}</div>
+       <p class="muted">${stats.map(esc).join(' · ')}</p>
+       <p><button id="camp-replay" class="primary" data-sound="ui.confirm">Replay campaign</button> <button id="camp-menu" data-sound="menu.back">Back to menu</button></p></section>`,
+      dir,
+      () => {
+        view.querySelector<HTMLButtonElement>('#camp-back')!.onclick = back ?? (() => overview(c, -1));
+        view.querySelector<HTMLButtonElement>('#camp-replay')!.onclick = () => briefing(c, 0, 1);
+        view.querySelector<HTMLButtonElement>('#camp-menu')!.onclick = leave;
+        view.querySelector<HTMLElement>('#camp-epilogue')!.focus();
+      },
+    );
+  };
+
   const overview = (c: CampaignInfo, dir: 1 | -1) => {
-    const done = completedLevels(c.id);
-    const open = unlockedLevels(c.id, c.levels.length);
-    const next = Math.min(done, c.levels.length - 1);
-    const finished = mayShowEnding(c, done);
-    campaignMusic(c);
+    music(c);
+    const progress = readProgress(c.id, idsOf(c));
+    const done = completedCount(progress);
+    const next = Math.max(0, c.levels.findIndex((l) => l.id === continueLevel(progress, idsOf(c))));
+    const finished = progress.ended;
     const rows = c.levels
       .map((l, i) => {
-        const state = i < done ? 'Completed' : i < open ? 'Ready' : 'Locked';
+        const isOpen = progress.open.includes(l.id);
+        // A level no win has led to is "not reached" (a branch the script may or may not send the player down), never plain "locked".
+        const state = progress.done.includes(l.id) ? 'Completed' : isOpen ? 'Ready' : finished ? 'Not reached' : 'Not reached yet';
         // Dev builds only: Edit opens the level in the level editor (a sibling of the level button, which fills the row).
         const edit = devMode() ? `<button class="camp-edit" data-edit="${esc(l.id)}" data-sound="menu.click" style="width:auto;display:block;flex:none" title="Open in the level editor">Edit</button>` : '';
-        return `<li${edit ? ' style="display:flex;gap:6px;align-items:stretch"' : ''}><button data-i="${i}" data-sound="menu.click"${i >= open ? ' disabled' : ''}><span class="camp-num">${i + 1}</span><b>${esc(l.name)}</b>${l.description ? `<small>${esc(l.description)}</small>` : ''}<small>${l.width} × ${l.height} · ${state}</small></button>${edit}</li>`;
+        return `<li${edit ? ' style="display:flex;gap:6px;align-items:stretch"' : ''}><button data-i="${i}" data-sound="menu.click"${isOpen ? '' : ' disabled'}><span class="camp-num">${i + 1}</span><b>${esc(l.name)}</b>${l.description ? `<small>${esc(l.description)}</small>` : ''}<small>${l.width} × ${l.height} · ${state}</small></button>${edit}</li>`;
       })
       .join('');
     screen(
       `${head('← Campaigns', c.name)}
        <section class="campaign-panel">
-       ${imageHtml(host.apiBase, c.id, c.image, c.name)}
-       ${finished ? '<p class="camp-progress">Completed</p>' : ''}
        <div class="campaign-story">${paragraphs(c.story)}</div>
-       <button id="camp-continue" class="primary" data-sound="ui.confirm">${finished ? 'Replay from the last level' : done ? `Continue: ${esc(c.levels[next].name)}` : 'Start campaign'}</button>
-       ${finished ? '<button id="camp-ending" data-sound="menu.click">Watch the ending</button>' : ''}
+       <button id="camp-continue" class="primary" data-sound="ui.confirm">${finished ? 'Replay from the last level you won' : done ? `Continue: ${esc(c.levels[next].name)}` : 'Start campaign'}</button>
        <h3>Levels</h3><ol class="campaign-levels">${rows}</ol>
-       <button id="camp-reset" data-sound="menu.click" title="Start this campaign again">Reset progress…</button></section>`,
+       ${done > 0 || campaignDesigns(c.id) > 0 ? '<p><button id="camp-reset" class="link" data-sound="menu.click">Reset progress…</button></p>' : ''}
+       ${devMode() ? '<div id="camp-dev"></div>' : ''}</section>`,
       dir,
       () => {
+        // Dev builds only: the end screen, progress and design-store controls (a separate chunk, absent from production builds).
+        const devHost = __WST_DEV_TOOLS__ ? view.querySelector<HTMLElement>('#camp-dev') : null;
+        if (devHost) void import('./campaignDevPanel').then((m) => devHost.isConnected && m.mountOverviewDev(devHost, c, { showEnd: (sample, completed) => end(sample, 1, completed, () => overview(c, -1)), refresh: () => overview(c, -1) }));
         view.querySelector<HTMLButtonElement>('#camp-back')!.onclick = () => list(-1);
         view.querySelector<HTMLButtonElement>('#camp-continue')!.onclick = () => briefing(c, next, 1);
-        const watch = view.querySelector<HTMLButtonElement>('#camp-ending');
-        if (watch) watch.onclick = () => ending(c, 1);
-        view.querySelector<HTMLButtonElement>('#camp-reset')!.onclick = async () => {
-          const { value, form } = await dialog(
-            'Reset campaign progress?',
-            `<p>${esc(c.name)} starts again from level 1.</p><label><input type="checkbox" id="camp-reset-designs"> Also clear my designs for this campaign</label><p class="muted">Your library is never touched.</p>`,
-            [{ label: 'Cancel', value: 'cancel' }, { label: 'Reset progress', value: 'reset', kind: 'danger' }],
-          );
-          if (value !== 'reset') return;
-          resetCampaign(c.id, form.querySelector<HTMLInputElement>('#camp-reset-designs')?.checked === true);
-          overview(c, 1);
-        };
         view.querySelectorAll<HTMLButtonElement>('.campaign-levels button[data-i]').forEach((b) => (b.onclick = () => briefing(c, Number(b.dataset.i), 1)));
+        const reset = view.querySelector<HTMLButtonElement>('#camp-reset');
+        if (reset) reset.onclick = () => void resetProgress(c).then((did) => did && overview(c, -1));
         view.querySelectorAll<HTMLButtonElement>('.campaign-levels button[data-edit]').forEach((b) => (b.onclick = () => (location.href = `${location.pathname}?${new URLSearchParams({ editor: `${c.id}/${b.dataset.edit}` })}`)));
       },
     );
@@ -149,22 +209,18 @@ export async function showCampaigns(host: CampaignHost, target?: { campaign: str
   const briefing = (c: CampaignInfo, index: number, dir: 1 | -1) => {
     const level = c.levels[index];
     const b = level.briefing;
-    campaignMusic(c);
+    music(c, level);
     const section = (title: string, items: readonly string[]) => (items.length ? `<h3>${title}</h3><ul>${items.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : '');
     screen(
       `${head(`← ${c.name}`, b.title)}
        <section class="campaign-panel"><div class="briefing">
          <p class="muted">${esc(c.name)} · Level ${index + 1} of ${c.levels.length} · ${esc(level.name)} · ${level.width} × ${level.height}</p>
-         ${imageHtml(host.apiBase, c.id, b.image, b.title)}
-         <div class="campaign-story briefing-text" id="camp-story" title="Click to skip the typing"></div>
-         <div id="camp-after" hidden>${section('Objectives', b.objectives)}${section('Tips', b.tips)}</div>
-         <div class="briefing-designs">
-           <h3>Your designs</h3>
-           <p class="muted" id="camp-designs-note"></p>
-           <div class="briefing-designs-choice">
-             <button id="camp-use-campaign" aria-pressed="true" data-sound="menu.click">Use the campaign's designs</button>
-             <button id="camp-bring" aria-pressed="false" data-sound="menu.click">Bring designs from my library…</button>
-           </div>
+         <div class="briefing-scroll">
+           ${level.image ? `<img class="briefing-image" alt="" src="${esc(campaignImageUrl(host.apiBase, c.id, level.image))}" onerror="this.remove()">` : ''}
+           <div class="campaign-story briefing-text" id="camp-story" title="Click to skip the typing"></div>
+           <div id="camp-after" hidden>${section('Objectives', b.objectives)}${section('Tips', b.tips)}</div>
+           <div class="camp-designs" id="camp-designs"></div>
+           ${devMode() ? '<div id="camp-dev"></div>' : ''}
          </div>
          <button id="camp-begin" class="primary" data-sound="ui.confirm">Begin mission</button>
        </div></section>`,
@@ -176,61 +232,36 @@ export async function showCampaigns(host: CampaignHost, target?: { campaign: str
         view.querySelector<HTMLButtonElement>('#camp-back')!.onclick = () => (playing?.stop(), overview(c, -1));
         view.querySelector<HTMLButtonElement>('#camp-begin')!.onclick = () => (playing?.stop(), host.play(c.id, level.id, index));
         story.onclick = () => playing?.skip();
-        const note = view.querySelector<HTMLElement>('#camp-designs-note')!;
-        const useCampaign = view.querySelector<HTMLButtonElement>('#camp-use-campaign')!;
-        const bring = view.querySelector<HTMLButtonElement>('#camp-bring')!;
-        const describe = () => {
-          const n = campaignDeck(c.id).size;
-          note.textContent = n ? `${n} design${n === 1 ? ' is' : 's are'} saved for this campaign.` : 'You start with the campaign’s default designs.';
-        };
-        describe();
-        const pressed = (bringing: boolean) => (useCampaign.setAttribute('aria-pressed', String(!bringing)), bring.setAttribute('aria-pressed', String(bringing)));
-        useCampaign.onclick = () => pressed(false);
-        bring.onclick = async () => {
-          const rows = pickerRows(libraryNow().list(), (d) => missionRefusal(d, level), new Set(campaignDeck(c.id).list().map((d) => d.name)));
-          const names = await openLibraryPicker(rows, level.name);
-          if (!names?.length) return;
-          const { brought } = bringFromLibrary(c.id, names);
-          describe();
-          note.textContent += ` Brought ${brought.length} from your library.`;
-          pressed(false);
-        };
-        playing = playBriefing(story, b.story, { onDone: () => (after.hidden = false) });
-      },
-    );
-  };
-
-  /** "Campaign complete": the ending, typed out like a briefing (all at once with Reduce motion). Only reachable once every level is done. */
-  const ending = (c: CampaignInfo, dir: 1 | -1) => {
-    if (!mayShowEnding(c, completedLevels(c.id))) return overview(c, dir);
-    const v = endingView(c);
-    campaignMusic(c);
-    screen(
-      `${head(`← ${c.name}`, v.title)}
-       <section class="campaign-panel"><div class="briefing campaign-ending">
-         <p class="muted">${esc(c.name)} · ${esc(v.summary)}</p>
-         ${imageHtml(host.apiBase, c.id, v.image, v.title)}
-         <div class="campaign-story briefing-text" id="camp-end-story" title="Click to skip the typing"></div>
-         <button id="camp-end-back" class="primary" data-sound="ui.confirm">Back to campaigns</button>
-         <button id="camp-end-replay" data-sound="menu.click">Replay the last level</button>
-       </div></section>`,
-      dir,
-      () => {
-        const story = view.querySelector<HTMLElement>('#camp-end-story')!;
-        let playing: BriefingPlayback | undefined;
-        view.querySelector<HTMLButtonElement>('#camp-back')!.onclick = () => (playing?.stop(), overview(c, -1));
-        view.querySelector<HTMLButtonElement>('#camp-end-back')!.onclick = () => (playing?.stop(), list(-1));
-        view.querySelector<HTMLButtonElement>('#camp-end-replay')!.onclick = () => (playing?.stop(), briefing(c, c.levels.length - 1, 1));
-        story.onclick = () => playing?.skip();
-        playing = playBriefing(story, v.story);
+        // Dev builds only: play this briefing with or without an image, music and an NPC speaker block (a separate chunk).
+        const devHost = __WST_DEV_TOOLS__ ? view.querySelector<HTMLElement>('#camp-dev') : null;
+        if (devHost) {
+          void import('./campaignDevPanel').then((m) =>
+            m.mountBriefingDev(devHost, level, {
+              trackId: () => level.music ?? c.music ?? musicPlayer()?.trackIds[0],
+              preview: (sample) => {
+                playing?.stop();
+                view.querySelector('.briefing-image')?.remove();
+                if (sample.image) story.insertAdjacentHTML('beforebegin', `<img class="briefing-image" alt="" src="${esc(sample.image)}">`);
+                musicPlayer()?.prefer(sample.level.music);
+                after.hidden = true;
+                playing = playBriefing(story, sample.story, { speakers: level.speakers, portraitUrl: (ref) => portraitUrl(ref, host.apiBase, c.id), onDone: () => (after.hidden = false) });
+              },
+              limits: level.limits,
+              campaign: c.id,
+            }),
+          );
+        }
+        void showDesignChoice(view.querySelector<HTMLElement>('#camp-designs')!, c.id, level.limits);
+        playing = playBriefing(story, b.story, { speakers: level.speakers, portraitUrl: (ref) => portraitUrl(ref, host.apiBase, c.id), onDone: () => (after.hidden = false) });
       },
     );
   };
 
   const wanted = target && campaigns?.find((c) => c.id === target.campaign);
-  if (wanted && target.ending) {
-    ending(wanted, 1);
-  } else if (wanted && target.level >= 0 && target.level < wanted.levels.length && target.level < unlockedLevels(wanted.id, wanted.levels.length)) {
+  const wantedProgress = wanted ? readProgress(wanted.id, idsOf(wanted)) : undefined;
+  if (wanted && wantedProgress?.ended && target.end) {
+    end(wanted, 1);
+  } else if (wanted && target.level >= 0 && target.level < wanted.levels.length && wantedProgress?.open.includes(wanted.levels[target.level].id)) {
     briefing(wanted, target.level, 1);
   } else if (wanted) {
     overview(wanted, 1);

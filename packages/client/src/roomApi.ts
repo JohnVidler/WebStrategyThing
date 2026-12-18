@@ -13,6 +13,10 @@ export interface RoomSpec {
   campaign?: string;
   level?: string;
   index?: number;
+  /** The level editor's Test options (dev builds; the server ignores them elsewhere): fog off, start at a marker, fast-forward by seconds. */
+  testFog?: 'off';
+  testMarker?: string;
+  testSeconds?: number;
 }
 
 /** What the server says about an existing room. */

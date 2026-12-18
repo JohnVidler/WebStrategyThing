@@ -1,14 +1,14 @@
 import type { Blueprint } from '../game/blueprint';
-import { DRONE_PRESETS, NEUTRAL_CLASS, STARTER_CLASSES, type ClassTemplate } from '../game/content';
+import { DRONE_PRESETS, NEUTRAL_CLASS, programFromText, STARTER_CLASSES, type ClassTemplate } from '../game/content';
 import { FEATURES } from '../game/features';
 import { defineClass, setUpPlayer, type Corner } from '../game/map';
 import type { Climate } from '../game/power';
-import { TILE } from '../game/rules';
+import { DAY_LENGTH, TILE } from '../game/rules';
 import { Simulation } from '../game/simulation';
 import { Terrain } from '../game/terrain';
 import { TICK_RATE } from '../net/protocol';
 import { FEATURE_KIND_OF, SKY_BY_NAME } from './parse';
-import type { LevelClimate, LevelDoc, LevelFaction, LevelLimits, LevelPlaced } from './types';
+import type { LevelClimate, LevelDoc, LevelFaction, LevelPlaced } from './types';
 
 /** How the level's faction slots become owner ids: slot n is owner n (the neutral slot 0 is the neutral owner 0), unless `owners` says otherwise. */
 export interface LevelBuildOptions {
@@ -38,20 +38,6 @@ export interface LevelBuild {
   readonly problems: readonly string[];
 }
 
-/**
- * Applies a level's `limits` to the player's owner id: from now on the owner may only define designs from the allowed
- * parts, and the starter classes the level does not list are held back (retired, and they cannot be brought back).
- * Call it after the starter classes are defined (classes already made are not removed, only the held-back ones are retired).
- * With no limits it does nothing.
- */
-export function applyLevelLimits(sim: Simulation, owner: number, limits: LevelLimits | undefined): void {
-  if (!limits) return;
-  const listed = limits.starters;
-  const held = listed ? [...STARTER_CLASSES, ...DRONE_PRESETS].map((c) => c.name).filter((n) => !listed.includes(n)) : [];
-  for (const bp of sim.blueprints.ownedBy(owner)) if (bp.origin !== 'level' && held.includes(bp.name)) bp.retired = true;
-  sim.blueprints.restrict(owner, limits, held);
-}
-
 /** The base's top-left layout puts its clear patch on tile (8, 9); a `base` start at (x, y) moves that to the tile. */
 export const BASE_ANCHOR = { x: 8, y: 9 } as const;
 
@@ -63,11 +49,11 @@ export const climateOf = (c: LevelClimate): Climate => ({
   ...(c.windMax !== undefined && { windMax: c.windMax }),
   ...(c.solarMin !== undefined && { solarMin: c.solarMin }),
   ...(c.solarMax !== undefined && { solarMax: c.solarMax }),
-  ...(c.dayStart !== undefined && { dayStart: c.dayStart * TICK_RATE }),
-  ...(c.dayFixed !== undefined && { dayFixed: c.dayFixed }),
+  ...(c.startTime !== undefined && { startTick: Math.min(DAY_LENGTH - 1, Math.round(c.startTime * TICK_RATE)) }),
+  ...(c.dayCycle === false && { fixedDay: true }),
+  ...(c.startSky !== undefined && SKY_BY_NAME[c.startSky] !== undefined && { startSky: SKY_BY_NAME[c.startSky] }),
   ...(c.lightMin !== undefined && { lightMin: c.lightMin }),
   ...(c.lightMax !== undefined && { lightMax: c.lightMax }),
-  ...(c.startSky !== undefined && SKY_BY_NAME[c.startSky] !== undefined && { startSky: SKY_BY_NAME[c.startSky] }),
 });
 
 const BUILT_IN: readonly ClassTemplate[] = [...STARTER_CLASSES, ...DRONE_PRESETS, NEUTRAL_CLASS];
@@ -90,6 +76,7 @@ export function createLevelMatch(doc: LevelDoc, options: LevelBuildOptions = {})
   const terrain = Terrain.decode(width, height, doc.terrain.rows.join(''));
   const sim = new Simulation({ width, height, seed: options.seed ?? doc.seed }, terrain);
   if (doc.climate) sim.weather.setClimate(climateOf(doc.climate));
+  if (doc.unitCap !== undefined) sim.unitCap = doc.unitCap;
   sim.requirePlacementVision = doc.fog;
 
   // Owners.
@@ -124,6 +111,11 @@ export function createLevelMatch(doc: LevelDoc, options: LevelBuildOptions = {})
     sim.spawnResourcePatch(o.x * TILE + TILE / 2, o.y * TILE + TILE / 2, o.amount);
   }
 
+  // The player's part limits (the level's own classes and the starter classes are exempt from them).
+  const playerFaction = doc.factions.find((f) => f.kind === 'player');
+  const playerOwner = playerFaction ? owners.get(playerFaction.slot) : undefined;
+  if (playerOwner !== undefined) sim.blueprints.setLimits(playerOwner, doc.limits);
+
   // Classes: the level's own first, then starter classes as they are needed.
   const classes = new Map<string, Blueprint>();
   const key = (owner: number, name: string): string => `${owner}:${name}`;
@@ -132,12 +124,18 @@ export function createLevelMatch(doc: LevelDoc, options: LevelBuildOptions = {})
       const owner = owners.get(slot);
       if (owner === undefined) continue;
       try {
-        // A level class is flagged as the level's own (never part of the player's saved designs) and carries its rules.
-        const bp = sim.blueprints.define(owner, c.name, c.parts, { level: { lock: c.lock, required: c.required, playerMay: c.playerMay } });
+        const forPlayer = owner === playerOwner;
+        const bp = sim.blueprints.define(owner, c.name, c.parts, {
+          origin: 'level',
+          ...(forPlayer && c.lock !== 'none' && { lock: c.lock }),
+          ...(forPlayer && !c.playerMay && { noProduce: true }),
+          ...(forPlayer && c.required && { required: true }),
+        });
         classes.set(key(owner, c.name), bp);
         if (c.program) {
           try {
-            sim.setProgram(bp.id, c.program);
+            // The stored form is JSON; a program written as text (`on(Idle, ...)`) is read as text and stored the same way.
+            sim.setProgram(bp.id, c.program.trimStart().startsWith('{') ? c.program : programFromText(c.name, c.program));
           } catch (err) {
             problems.push(`The program of class "${c.name}" does not compile (${err instanceof Error ? err.message : String(err)}); it has none.`);
           }
@@ -230,4 +228,23 @@ function place(sim: Simulation, bp: Blueprint, o: LevelPlaced, problems: string[
     sim.cargo.markChanged(e);
   }
   return e;
+}
+
+/**
+ * Applies `limits.starters`: a starter or drone class the level does not list is retired and barred for the player
+ * (it stays defined, so the starter base and the pod still work, and units already placed carry on). Call it after
+ * the player's start has defined the starter classes. Returns the classes that changed, for the owner's clients.
+ */
+export function applyStarterLimits(sim: Simulation, doc: LevelDoc, owner: number): Blueprint[] {
+  const allowed = doc.limits?.starters;
+  if (!allowed) return [];
+  const names = new Set([...STARTER_CLASSES, ...DRONE_PRESETS].map((c) => c.name));
+  const changed: Blueprint[] = [];
+  for (const bp of sim.blueprints.ownedBy(owner)) {
+    if (bp.origin === 'level' || !names.has(bp.name) || allowed.includes(bp.name)) continue;
+    bp.retired = true;
+    bp.barred = true;
+    changed.push(bp);
+  }
+  return changed;
 }

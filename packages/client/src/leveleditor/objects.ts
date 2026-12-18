@@ -17,7 +17,6 @@ import {
   type LevelRegion,
 } from '@wst/engine';
 import { classKnown, featureSize, footOf } from './footprint';
-import { renameInScript } from './renames';
 
 /**
  * Edits of a level document's placed things, as pure functions: objects (fields, units, buildings), features, regions,
@@ -462,19 +461,16 @@ export function renameItem(doc: LevelDoc, item: Item, raw: string): { doc: Level
       return { doc: withObjects(doc, doc.objects.map((q, i) => (i === item.i ? (rest as LevelPlaced) : q))) };
     }
     const error = nameError(doc, name, item);
-    if (error) return { doc, error };
-    if (o.name === name) return { doc };
-    const named = withObjects(doc, doc.objects.map((q, i) => (i === item.i ? { ...o, name } : q)));
-    return { doc: o.name === undefined ? named : renameInScript(named, 'object', o.name, name) };
+    return error ? { doc, error } : { doc: o.name === name ? doc : withObjects(doc, doc.objects.map((q, i) => (i === item.i ? { ...o, name } : q))) };
   }
   if (item.kind === 'feature') return { doc, error: 'Features have no names.' };
   if (name === '') return { doc, error: `A ${item.kind} needs a name.` };
   const error = nameError(doc, name, item);
   if (error) return { doc, error };
   const rename = <T extends { name: string }>(list: readonly T[]): T[] => list.map((q, i) => (i === item.i ? { ...q, name } : q));
-  if (item.kind === 'region' && doc.regions[item.i]?.name !== name) return { doc: renameInScript({ ...doc, regions: rename(doc.regions) }, 'region', doc.regions[item.i].name, name) };
-  if (item.kind === 'marker' && doc.markers[item.i]?.name !== name) return { doc: renameInScript({ ...doc, markers: rename(doc.markers) }, 'marker', doc.markers[item.i].name, name) };
-  if (item.kind === 'path' && doc.paths[item.i]?.name !== name) return { doc: renameInScript({ ...doc, paths: rename(doc.paths) }, 'path', doc.paths[item.i].name, name) };
+  if (item.kind === 'region' && doc.regions[item.i]?.name !== name) return { doc: { ...doc, regions: rename(doc.regions) } };
+  if (item.kind === 'marker' && doc.markers[item.i]?.name !== name) return { doc: { ...doc, markers: rename(doc.markers) } };
+  if (item.kind === 'path' && doc.paths[item.i]?.name !== name) return { doc: { ...doc, paths: rename(doc.paths) } };
   return { doc };
 }
 
@@ -572,8 +568,7 @@ export function editFaction(doc: LevelDoc, slot: number, patch: FactionPatch): {
     next.bot = bot;
   } else delete next.bot;
   if (JSON.stringify(next) === JSON.stringify(f)) return { doc };
-  const edited = { ...doc, factions: doc.factions.map((o) => (o.slot === slot ? next : o)) };
-  return { doc: next.name === f.name ? edited : renameInScript(edited, 'faction', f.name, next.name) };
+  return { doc: { ...doc, factions: doc.factions.map((o) => (o.slot === slot ? next : o)) } };
 }
 
 /** What removing a faction takes with it. */

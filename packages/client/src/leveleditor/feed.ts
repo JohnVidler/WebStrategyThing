@@ -1,4 +1,6 @@
 import { applyTick, BASE_ANCHOR, createLevelMatch, encodeTick, setUpPlayer, Sky, Terrain, toInfo, type LevelBuild, type LevelDoc, type TickInfo } from '@wst/engine';
+import { levelColours } from '../factionColours';
+import { setOwnerColours } from '../renderer';
 import type { ClientState } from '../state';
 
 /**
@@ -58,6 +60,7 @@ export function feedLevel(doc: LevelDoc, state: ClientState): FeedResult {
   state.tick = 0;
   state.tickRate = 10;
   state.setClimate(undefined);
+  setOwnerColours(new Map(Object.entries(levelColours(doc.factions, build.owners)).map(([k, v]) => [Number(k), v])));
   state.terrain = Terrain.decode(doc.terrain.width, doc.terrain.height, doc.terrain.rows.join(''));
   state.terrain.shape = ++shapeEpoch;
   state.fog = false;

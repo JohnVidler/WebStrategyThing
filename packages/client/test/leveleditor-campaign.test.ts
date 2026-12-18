@@ -1,156 +1,121 @@
 import { describe, expect, it } from 'vitest';
-import { serialiseLevel } from '@wst/engine';
-import { newLevel } from '../src/leveleditor/doc';
 import { DevServerStore, SaveConflict } from '../src/leveleditor/devStore';
-import {
-  CAMPAIGN_FIELDS,
-  addableLevels,
-  blocking,
-  campaignProblems,
-  insertAt,
-  isDirty,
-  moveItem,
-  newCampaignProblem,
-  removeAt,
-  toSave,
-  withDefaults,
-} from '../src/leveleditor/campaignDoc';
+import { newLevel } from '../src/leveleditor/doc';
+import { levelScript, missionProblems, setCampaignContext } from '../src/leveleditor/missionCheck';
+import { setScript } from '../src/leveleditor/missionScript';
+import { branchProblems, nextCalls, campaignProblems, campaignText, listLevel, moveLevel, nextLevelId, parseCampaignText, unlistLevel } from '../src/leveleditor/campaignEdit';
 
-const base = { name: 'Alpha', order: 3, summary: 'First', story: ['One', 'Two'], maps: ['a', 'b'] };
-
-describe('campaign.json in the form', () => {
-  it('fills what is missing and keeps what it does not know', () => {
-    const f = withDefaults({ palette: { track: 'x' }, name: 7 });
-    expect(f).toMatchObject({ name: '', order: 100, summary: '', story: [], maps: [], palette: { track: 'x' } });
-    expect(withDefaults(base)).toMatchObject(base);
-  });
-
-  it('holds music, image and the ending, the ending as flat form fields that save as one object', () => {
-    const f = withDefaults({ ...base, music: 'calm.mp3', image: 'b.jpg', ending: { title: 'Done', story: ['A', 'B'], image: 'e.png' } });
-    expect(f).toMatchObject({ music: 'calm.mp3', image: 'b.jpg', 'ending.title': 'Done', 'ending.story': ['A', 'B'], 'ending.image': 'e.png' });
-    expect(f.ending).toBeUndefined();
-    expect(toSave(f)).toEqual({ ...base, music: 'calm.mp3', image: 'b.jpg', ending: { title: 'Done', story: ['A', 'B'], image: 'e.png' } });
-    // Emptied fields leave the file.
-    expect(toSave(withDefaults(base))).toEqual(base);
-    expect(toSave({ ...f, music: '', 'ending.title': '', 'ending.story': [' '], 'ending.image': '' })).toEqual({ ...base, image: 'b.jpg' });
-    expect(isDirty(f, withDefaults({ ...base, music: 'calm.mp3', image: 'b.jpg', ending: { title: 'Done', story: ['A', 'B'], image: 'e.png' } }))).toBe(false);
-    expect(isDirty({ ...f, 'ending.title': 'Other' }, f)).toBe(true);
-  });
-
-  it('refuses a bad image name, music id and long ending text', () => {
-    const f = withDefaults(base);
-    const p = campaignProblems({ ...f, image: '../x.png', music: 'a/b.mp3', 'ending.image': 'x.gif', 'ending.story': Array.from({ length: 13 }, () => 'p') }, ['a', 'b']);
-    expect(Object.keys(p).sort()).toEqual(['ending.image', 'ending.story', 'image', 'music']);
-    expect(campaignProblems({ ...f, image: 'ok_1.PNG', music: 'Track 1.ogg', 'ending.story': ['y'.repeat(1001)] }, ['a', 'b'])['ending.story']).toContain('1000');
-    expect(campaignProblems({ ...f, image: 'ok_1.PNG', music: 'Track 1.ogg' }, ['a', 'b'])).toEqual({});
-  });
-
-  it('saves known fields cleaned and every other field untouched', () => {
-    const f = { ...base, name: ' Alpha ', story: ['One', '  ', ' Two '], image: 'x.png', ending: { text: ['The end'] } };
-    expect(toSave(f)).toEqual({ ...base, image: 'x.png', ending: { text: ['The end'] } });
-  });
-
-  it('has a table row for each form field, so a new field is one row', () => {
-    expect(CAMPAIGN_FIELDS.map((f) => f.key)).toEqual(['name', 'order', 'summary', 'story', 'music', 'image', 'ending.title', 'ending.story', 'ending.image']);
-    const extra = { ...base, palette: 'calm' };
-    expect(Object.keys(toSave(withDefaults(extra)))).toContain('palette');
-  });
-
-  it('is dirty only when something that is saved changed', () => {
-    expect(isDirty(base, base)).toBe(false);
-    expect(isDirty({ ...base, story: ['One', 'Two', ''] }, base)).toBe(false);
-    expect(isDirty({ ...base, name: 'Alpha ' }, base)).toBe(false);
-    expect(isDirty({ ...base, maps: ['b', 'a'] }, base)).toBe(true);
-    expect(isDirty({ ...base, palette: 'x' }, base)).toBe(true);
-  });
-});
-
-describe('campaign problems', () => {
-  const files = ['a', 'b', 'c'];
-  it('accept a good campaign', () => {
-    expect(campaignProblems(base, files)).toEqual({});
-  });
-
-  it('name each bad field', () => {
-    const p = campaignProblems({ ...base, name: ' ', order: NaN, summary: 'x'.repeat(201), story: ['y'.repeat(2001)], maps: ['a', 'a'] }, files);
-    expect(Object.keys(p).sort()).toEqual(['maps', 'name', 'order', 'story', 'summary']);
-    expect(campaignProblems({ ...base, maps: ['a', 'zzz'] }, files).maps).toContain('zzz');
-    expect(campaignProblems({ ...base, story: Array.from({ length: 41 }, () => 'p') }, files).story).toContain('at most');
-  });
-
-  it('only advise about an empty level list, which does not stop a save', () => {
-    const f = { ...base, maps: [] };
-    const p = campaignProblems(f, files);
-    expect(p.maps).toBeDefined();
-    expect(blocking(p, f)).toEqual({});
-    expect(blocking(campaignProblems({ ...base, maps: ['zzz'] }, files), { ...base, maps: ['zzz'] }).maps).toBeDefined();
-  });
-
-  it('check a new campaign id', () => {
-    expect(newCampaignProblem('beta', 'Beta', ['alpha'])).toBeUndefined();
-    expect(newCampaignProblem('a b', 'Beta', [])).toContain('letters');
-    expect(newCampaignProblem('alpha', 'Beta', ['alpha'])).toContain('already');
-    expect(newCampaignProblem('beta', '  ', [])).toContain('name');
-  });
-});
-
-describe('list moves', () => {
-  it('move an item up or down and stop at the ends', () => {
-    expect(moveItem(['a', 'b', 'c'], 0, 1)).toEqual(['b', 'a', 'c']);
-    expect(moveItem(['a', 'b', 'c'], 2, 1)).toEqual(['a', 'c', 'b']);
-    expect(moveItem(['a', 'b', 'c'], 0, -1)).toEqual(['a', 'b', 'c']);
-    expect(moveItem(['a', 'b', 'c'], 2, 3)).toEqual(['a', 'b', 'c']);
-    expect(moveItem(['a'], 5, 0)).toEqual(['a']);
-  });
-
-  it('never change the list they are given', () => {
-    const list = ['a', 'b', 'c'];
-    moveItem(list, 0, 2);
-    removeAt(list, 1);
-    insertAt(list, 1, 'x');
-    expect(list).toEqual(['a', 'b', 'c']);
-    expect(removeAt(list, 1)).toEqual(['a', 'c']);
-    expect(insertAt(list, 9, 'x')).toEqual(['a', 'b', 'c', 'x']);
-  });
-
-  it('offer the level files that are not on the list yet', () => {
-    expect(addableLevels(['a', 'b', 'c'], ['b'])).toEqual(['a', 'c']);
-  });
-});
-
-describe('the dev store for campaign.json', () => {
-  const fake = (...answers: { status: number; json?: unknown }[]) => {
-    const calls: { method: string; url: string; body?: unknown }[] = [];
-    const fetcher = async (url: string, init?: RequestInit) => {
-      calls.push({ method: init?.method ?? 'GET', url, body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined });
-      const a = answers.shift() ?? { status: 500 };
-      return { ok: a.status < 300, status: a.status, json: async () => a.json ?? Promise.reject(new Error('no body')) };
-    };
-    return { calls, store: new DevServerStore('/api/v1', fetcher) };
+function fake(...answers: { status: number; json?: unknown }[]) {
+  const calls: { method: string; url: string; body?: Record<string, unknown> }[] = [];
+  const fetcher = async (url: string, init?: RequestInit) => {
+    calls.push({ method: init?.method ?? 'GET', url, body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined });
+    const a = answers.shift() ?? { status: 500 };
+    return { ok: a.status < 300, status: a.status, json: async () => (a.json === undefined ? Promise.reject(new Error('no body')) : a.json) };
   };
+  return { calls, store: new DevServerStore('http://x/api/v1', fetcher) };
+}
 
-  it('lists campaigns with their whole campaign.json and hash', async () => {
-    const { store, calls } = fake({ status: 200, json: [{ id: 'alpha', hash: 'h1', fields: { name: 'Alpha', music: 'x' }, levels: [{ id: 'a', name: 'A', listed: true, exists: true }] }, { id: 'bad' }, 5] });
-    const files = await store.campaignFiles();
-    expect(calls[0]).toMatchObject({ method: 'GET', url: '/api/v1/dev/campaigns' });
-    expect(files).toEqual([{ id: 'alpha', hash: 'h1', fields: { name: 'Alpha', music: 'x' }, levels: [{ id: 'a', name: 'A', listed: true, exists: true }] }]);
+describe('campaign edits', () => {
+  it('parse campaign.json with defaults and keep unknown fields', () => {
+    expect(parseCampaignText('nope')).toBeUndefined();
+    expect(parseCampaignText('[]')).toBeUndefined();
+    const c = parseCampaignText('{"name":"A","maps":["one","bad id",3,"two"],"extra":{"x":1}}')!;
+    expect(c).toMatchObject({ name: 'A', summary: '', order: 100, story: [], maps: ['one', 'two'], extra: { x: 1 } });
+    expect(JSON.parse(campaignText(c)).extra).toEqual({ x: 1 });
   });
 
-  it('saves with the hash, and reports a changed file as a conflict and a refusal with its problems', async () => {
-    const { store, calls } = fake({ status: 200, json: { hash: 'h2', fields: { name: 'B' } } }, { status: 409, json: { currentHash: 'h9' } }, { status: 422, json: { error: 'campaign.json was not saved', errors: ['A campaign needs a name.'] } });
-    expect(await store.saveCampaign('alpha', { name: 'B' }, 'h1')).toEqual({ hash: 'h2', fields: { name: 'B' } });
-    expect(calls[0]).toMatchObject({ method: 'PUT', url: '/api/v1/dev/campaigns/alpha', body: { fields: { name: 'B' }, baseHash: 'h1' } });
-    await expect(store.saveCampaign('alpha', {}, 'h1')).rejects.toMatchObject({ name: 'SaveConflict', currentHash: 'h9' });
-    await expect(store.saveCampaign('alpha', {}, 'h1')).rejects.toThrow('A campaign needs a name.');
-    await expect(store.saveCampaign('a/b', {}, 'h1')).rejects.toThrow('letters');
-    expect(new SaveConflict('x', null).currentHash).toBeNull();
+  it('move, unlist and list levels without touching the input', () => {
+    const maps = ['a', 'b', 'c'];
+    expect(moveLevel(maps, 0, 2)).toEqual(['b', 'c', 'a']);
+    expect(moveLevel(maps, 2, 0)).toEqual(['c', 'a', 'b']);
+    expect(moveLevel(maps, 1, 99)).toEqual(['a', 'c', 'b']);
+    expect(moveLevel(maps, 5, 0)).toEqual(maps);
+    expect(unlistLevel(maps, 'b')).toEqual(['a', 'c']);
+    expect(listLevel(maps, 'd')).toEqual(['a', 'b', 'c', 'd']);
+    expect(listLevel(maps, 'a')).toEqual(maps);
+    expect(maps).toEqual(['a', 'b', 'c']);
   });
 
-  it('reads a level for the preview without taking over its save hash', async () => {
-    const text = serialiseLevel(newLevel(32, 32));
-    const { store } = fake({ status: 200, json: { text, hash: 'hh' } });
-    const doc = await store.peek('alpha/a');
-    expect(doc.terrain.width).toBe(32);
-    expect(store.hashOf('alpha/a')).toBeUndefined();
+  it('report what the server would refuse', () => {
+    const ok = parseCampaignText('{"name":"A","maps":["a"]}')!;
+    expect(campaignProblems(ok, ['a'])).toEqual([]);
+    expect(campaignProblems({ ...ok, name: ' ' }, ['a'])).toHaveLength(1);
+    expect(campaignProblems({ ...ok, maps: ['a', 'a'] }, ['a'])).toHaveLength(1);
+    expect(campaignProblems(ok, [])).toEqual(['"a" is listed but has no file.']);
+    expect(campaignProblems({ ...ok, summary: 'x'.repeat(201) }, ['a'])).toHaveLength(1);
+  });
+
+  it('suggest an unused numbered level id', () => {
+    expect(nextLevelId('The Ridge!', [])).toBe('01-the-ridge');
+    expect(nextLevelId('Ridge', ['01-ridge', 'x'])).toBe('03-ridge');
+    expect(nextLevelId('', ['01-level'])).toBe('02-level');
+  });
+});
+
+describe('campaign store calls', () => {
+  it('reads campaign.json and writes it with the hash it was read at', async () => {
+    const { store, calls } = fake({ status: 200, json: { text: '{}', hash: 'h1' } }, { status: 200, json: { hash: 'h2' } });
+    expect(await store.readCampaign('alpha')).toEqual({ text: '{}', hash: 'h1' });
+    expect(await store.writeCampaign('alpha', '{"name":"A"}', 'h1')).toBe('h2');
+    expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual(['GET http://x/api/v1/dev/campaigns/alpha', 'PUT http://x/api/v1/dev/campaigns/alpha']);
+    expect(calls[1].body).toEqual({ text: '{"name":"A"}', baseHash: 'h1' });
+  });
+
+  it('reorders through its own endpoint, reports a stale file as a conflict and refuses bad ids before calling', async () => {
+    const { store, calls } = fake({ status: 200, json: { hash: 'h3' } }, { status: 409, json: { currentHash: 'z' } }, { status: 422, json: { error: 'campaign.json is not valid', errors: ['bad'] } });
+    expect(await store.reorderLevels('alpha', ['b', 'a'], 'h2')).toBe('h3');
+    expect(calls[0]).toMatchObject({ method: 'POST', url: 'http://x/api/v1/dev/campaigns/alpha/reorder', body: { maps: ['b', 'a'], baseHash: 'h2' } });
+    await expect(store.writeCampaign('alpha', '{}', 'old')).rejects.toBeInstanceOf(SaveConflict);
+    await expect(store.writeCampaign('alpha', '{}', 'h')).rejects.toThrow('campaign.json is not valid: bad');
+    await expect(store.readCampaign('../x')).rejects.toThrow();
+    expect(calls).toHaveLength(3);
+  });
+
+  it('removes a level with its confirmation and shows the server refusal', async () => {
+    const { store, calls } = fake({ status: 200, json: { removed: 'a/b' } }, { status: 409, json: { error: 'The campaign still lists "b"' } });
+    await store.removeLevel('a', 'b');
+    expect(calls[0]).toMatchObject({ method: 'DELETE', url: 'http://x/api/v1/dev/levels/a/b', body: { confirm: 'a/b' } });
+    await expect(store.removeLevel('a', 'b')).rejects.toThrow('still lists');
+    await expect(store.removeLevel('a', 'b/c')).rejects.toThrow();
+  });
+});
+
+describe('campaign branching in the editor', () => {
+  it('reads the first argument of each next(...) call', () => {
+    expect(nextCalls('on(Start, () => {\n  next(L_B);\n  next( END );\n  x.next(L_Z);\n  renext(L_Q);\n  next(DEFAULT);\n});')).toEqual(['L_B', 'END', 'DEFAULT']);
+  });
+
+  it('warns about next targets that are not in the campaign, and about the level itself', () => {
+    const out = branchProblems(['a', 'b'], new Map([['a', 'next(L_GHOST);\nnext(L_A);\nnext(L_B);']]));
+    expect(out).toContain('a: next(L_GHOST) names a level that is not in this campaign.');
+    expect(out.some((p) => p.includes('names the level itself'))).toBe(true);
+    expect(out.some((p) => p.includes('never be reached'))).toBe(false);
+  });
+
+  it('follows the order for levels without next calls, and the script when it has them', () => {
+    expect(branchProblems(['a', 'b', 'c'], new Map())).toEqual([]);
+    // a decides for itself and only ever goes to c, so b is out of reach.
+    expect(branchProblems(['a', 'b', 'c'], new Map([['a', 'next(L_C);']]))).toEqual(["b: no level's script or the order leads to it, so it can never be reached."]);
+    // next(DEFAULT) keeps the order as one of its ways on.
+    expect(branchProblems(['a', 'b', 'c'], new Map([['a', 'next(L_C);\nnext(DEFAULT);']]))).toEqual([]);
+    // next(END) ends the path; what comes after is unreachable unless another level points to it.
+    expect(branchProblems(['a', 'b'], new Map([['a', 'next(END);']]))).toHaveLength(1);
+    // Level ids with dashes and digits map to their constants.
+    expect(branchProblems(['01-start', '02-fork', '03-end'], new Map([['01-start', 'next(L_03_END);'], ['02-fork', 'next(L_03_END);']]))).toHaveLength(1);
+  });
+
+  it('knows the campaign levels as L_ constants only when it is told the campaign', () => {
+    const doc = setScript(newLevel(40, 40), 'on(Start, () => {\n  next(L_SECOND);\n});');
+    setCampaignContext(undefined);
+    expect(missionProblems(doc).some((p) => p.level === 'error' && p.text.includes('L_SECOND'))).toBe(true);
+    setCampaignContext({ level: 'first', levels: ['first', 'second'] });
+    try {
+      expect(missionProblems(doc).filter((p) => p.level === 'error')).toEqual([]);
+      const consts = levelScript(doc).docs;
+      expect(consts.some(([n, v]) => n === 'L_SECOND' && v === 1)).toBe(true);
+      expect(consts.some(([n]) => n === 'END') && consts.some(([n]) => n === 'DEFAULT')).toBe(true);
+    } finally {
+      setCampaignContext(undefined);
+    }
   });
 });

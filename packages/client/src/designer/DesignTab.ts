@@ -1,11 +1,20 @@
-import { DRONE_CHASSIS, DRONE_PARTS, isDroneDesign, GENERATION_SCALE, LIGHT_TILES_PER_ENERGY, STEAM_GENERATION_MULTIPLIER, PART_LIST, PARTS, TIER_NAMES, TILE, type PartDef } from '@wst/engine';
-import { PART_CATEGORIES } from './partGroups';
+import { DRONE_CHASSIS, DRONE_PARTS, isDroneDesign, GENERATION_SCALE, LIGHT_TILES_PER_ENERGY, STEAM_GENERATION_MULTIPLIER, PART_LIST, PARTS, TIER_NAMES, TILE, type PartDef, type PartSlot } from '@wst/engine';
 import { partIcon } from './partIcons';
-import { esc, type DesignerModel } from './shared';
+import { esc, partAllowed, partsLeft, type DesignerModel } from './shared';
 
 
-/** Module palette groups, in display order (shared with the level editor's part limits). */
-const CATEGORIES = PART_CATEGORIES;
+/** Module palette groups, in display order. Chassis are split into unit bodies and building frames. */
+const CATEGORIES: { title: string; match: (p: PartDef) => boolean }[] = [
+  { title: 'Unit bodies', match: (p) => p.slot === 'chassis' && !p.structure },
+  { title: 'Building frames', match: (p) => p.slot === 'chassis' && p.structure === true },
+  { title: 'Compute', match: (p) => p.slot === 'cpu' || p.slot === 'memory' },
+  { title: 'Movement', match: (p) => p.slot === 'motor' },
+  { title: 'Weapons & armour', match: (p) => p.slot === 'weapon' || p.slot === 'armor' || p.slot === 'shield' || p.slot === 'smoke' || p.slot === 'defence' },
+  { title: 'Sensors, radar & lights', match: (p) => p.slot === 'sensor' || p.slot === 'radar' || p.slot === 'light' },
+  { title: 'Radio & laser links', match: (p) => p.slot === 'comms' },
+  { title: 'Industry', match: (p) => (['cargo', 'builder', 'repair', 'factory', 'depot', 'hangar'] as PartSlot[]).includes(p.slot) },
+  { title: 'Power', match: (p) => (['battery', 'charger', 'generator', 'antenna'] as PartSlot[]).includes(p.slot) },
+];
 
 /**
  * The Design tab: class list, preview and stats, installed modules (drag to reorder),
@@ -241,7 +250,7 @@ export class DesignTab {
     const fitsOf = (p: PartDef) => p.slot === 'chassis' || ((structure ? !p.mobileOnly : !p.structureOnly) && !tooSmallFor(p) && (!drone || DRONE_PARTS.includes(p.id)));
     const listOf = (cat: (typeof CATEGORIES)[number]) =>
       PART_LIST.filter(
-        (p) => cat.match(p) && !this.m.state.blueprints.forbiddenPart(this.m.state.myId, [p.id]) && (!onlyFits || fitsOf(p)) && (!query || [p.name, p.description, p.slot, cat.title].some((t) => t?.toLowerCase().includes(query))),
+        (p) => cat.match(p) && (!editable || partAllowed(this.m.state, p.id)) && (!onlyFits || fitsOf(p)) && (!query || [p.name, p.description, p.slot, cat.title].some((t) => t?.toLowerCase().includes(query))),
       );
 
     // Category chips with how many modules each would show.
@@ -270,7 +279,6 @@ export class DesignTab {
       this.palette.appendChild(n);
     };
     if (drone && editable) note('<b>Drone design</b>: an airframe, a rotor, one light gun or repair beam, and batteries. No CPU, sensor or program: a carrier’s drone bay builds and flies it.');
-    if (this.m.state.blueprints.isRestricted(this.m.state.myId)) note('This mission limits the parts you may use: only those are listed.');
     if (!editable) note('This class is built and can’t be edited. Use <b>Copy as new design</b> below to make a changed version.');
     else if (full) note('All slots are used. Remove a module to add another, or swap the chassis.');
     let shown = 0;
@@ -291,7 +299,8 @@ export class DesignTab {
         const fits = fitsOf(p);
         const row = document.createElement('button');
         row.className = 'part-row';
-        row.disabled = !editable || !fits || (!isFrame && full);
+        const left = editable ? partsLeft(this.m.state, parts, p.id) : undefined;
+        row.disabled = !editable || !fits || (!isFrame && full) || left === 0;
         const why = drone && !DRONE_PARTS.includes(p.id) ? 'Not for drones: they have no CPU or sensor' : tooSmallFor(p) ? `Needs a ${TIER_NAMES[p.minSize!]} chassis or bigger` : `Only fits ${p.structureOnly ? 'buildings' : 'units'}`;
         row.title = !fits ? why : p.description;
         const detail = [
@@ -305,7 +314,7 @@ export class DesignTab {
           p.energy ? `+${p.energy} energy` : '',
         ].filter(Boolean).join(' · ');
         // Why the button is disabled, shown on the tile itself.
-        const reason = !editable ? '' : !fits ? why : !isFrame && full ? 'No free slots' : '';
+        const reason = !editable ? '' : !fits ? why : left === 0 ? 'Mission limit reached for this design' : !isFrame && full ? 'No free slots' : left !== undefined ? `${left} more allowed in this design` : '';
         row.innerHTML = `${partIcon(p)}<span class="part-text"><b>${esc(p.name)}</b><small class="desc">${esc(p.description)}</small><small>${esc(detail)}</small>${reason ? `<small class="why-disabled">${esc(reason)}</small>` : ''}</span>`;
         row.onclick = () => (isFrame ? this.setFrame(p) : this.addPart(p));
         grid.appendChild(row);

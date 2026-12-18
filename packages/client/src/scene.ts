@@ -1,154 +1,56 @@
-/*
- * The player's view of a cutscene: letterbox bars with a Skip button (scene mode: the other panels fade out, input is
- * locked), the dialogue box with typed-out text, and the fade to black. The decisions (what is on screen, for how long)
- * are the model's (`sceneModel.ts`); the camera and map overlays are the renderer's. See STYLE.md, "Cutscenes and cues".
+/**
+ * The cutscene's logic, apart from the DOM (`sceneView.ts`): how long a cue lasts in milliseconds, and how much of a
+ * line of dialogue is typed out at a moment. Pure, so it is unit-tested (`test/scene.test.ts`).
  *
- * Nothing here runs while there is nothing to show: the typing loop exists only while a line is being typed and not
- * under Reduce motion, and there are no timers otherwise.
+ * A cue's length is fixed in server ticks. The client may shorten what it shows (a click finishes the typing, or closes
+ * the box early) but never lengthens it, and the mission never waits for a client.
  */
-import { SceneModel, typedLength, type LiveSay, type SceneSink } from './sceneModel';
-import { reduceMotion } from './settings';
 
-export interface SceneViewActions {
-  /** The player asked to skip the scene (Skip button or Esc). */
-  skip(): void;
-  /** Scene mode started or ended (the caller closes the Designer, drops selections and so on). */
-  sceneChanged(on: boolean, pausing: boolean): void;
-  /** Move the camera. */
-  camera(x: number, y: number, span: number, follow: number, ms: number): void;
+/** Typing speed: characters a second, but a line always finishes typing within `TYPE_SHARE` of its length so a long line is readable at its end. */
+export const TYPE_CHARS_PER_SECOND = 45;
+export const TYPE_SHARE = 0.7;
+
+/** A cue's length in milliseconds. */
+export const cueMs = (ticks: number, tickRate: number): number => (ticks > 0 && tickRate > 0 ? (ticks * 1000) / tickRate : 0);
+
+/**
+ * How many characters of a line are shown `elapsedMs` after it appeared, for a line that stays up `totalMs`. With
+ * Reduce motion (or a cue of 0 ticks) all of it at once.
+ */
+export function typedChars(length: number, elapsedMs: number, totalMs: number, instant: boolean): number {
+  if (instant || length <= 0 || totalMs <= 0) return length;
+  const natural = (length * 1000) / TYPE_CHARS_PER_SECOND;
+  const duration = Math.min(natural, totalMs * TYPE_SHARE);
+  if (duration <= 0) return length;
+  return Math.max(0, Math.min(length, Math.floor((elapsedMs / duration) * length)));
 }
 
-export class SceneView implements SceneSink {
-  readonly model: SceneModel;
-  private readonly root = document.createElement('div');
-  private readonly sayBox = document.createElement('div');
-  private readonly speaker = document.createElement('div');
-  private readonly spoken = document.createElement('div');
-  private readonly typed = document.createElement('span');
-  private readonly full = document.createElement('span');
-  private readonly more = document.createElement('div');
-  private readonly fadeEl = document.createElement('div');
-  private line: LiveSay | null = null;
-  private shown = -1;
-  private typing = 0;
-  private hideTimer = 0;
-  private skipAsked = false;
+/** What the player sees of a scene, as the server last said it. */
+export interface SceneInfo {
+  readonly mode: 'paused' | 'running';
+  readonly skipping: boolean;
+}
 
-  constructor(
-    private readonly actions: SceneViewActions,
-    tickRate = 10,
-  ) {
-    this.model = new SceneModel(this, 1000 / tickRate);
-    const { root, sayBox, speaker, spoken, typed, full, more, fadeEl } = this;
-    root.id = 'scene';
-    root.hidden = true;
-    root.innerHTML = '<div class="scene-bar top"></div><div class="scene-bar bottom"></div>';
-    const skip = document.createElement('button');
-    skip.type = 'button';
-    skip.className = 'scene-skip';
-    skip.dataset.sound = 'menu.back';
-    skip.innerHTML = 'Skip <kbd>Esc</kbd>';
-    skip.onclick = () => this.requestSkip();
-    root.append(skip);
-    sayBox.id = 'scene-say';
-    sayBox.hidden = true;
-    speaker.className = 'scene-speaker';
-    spoken.className = 'scene-text';
-    full.className = 'scene-sr';
-    typed.setAttribute('aria-hidden', 'true');
-    more.className = 'scene-more';
-    more.setAttribute('aria-hidden', 'true');
-    spoken.append(full, typed);
-    sayBox.append(speaker, spoken, more);
-    sayBox.setAttribute('role', 'status');
-    sayBox.onclick = () => {
-      this.model.advance();
-    };
-    fadeEl.id = 'scene-fade';
-    document.body.append(root, sayBox, fadeEl);
-    window.addEventListener('keydown', (ev) => {
-      if (ev.key !== 'Escape' || !this.model.on) return;
-      ev.preventDefault();
-      ev.stopPropagation();
-      this.requestSkip();
-    }, true);
-  }
+/** Reads the scene part of a `missionState` message; undefined when no scene is on. */
+export function sceneOf(msg: { scene?: string; skipping?: boolean }): SceneInfo | undefined {
+  return msg.scene === 'paused' || msg.scene === 'running' ? { mode: msg.scene, skipping: msg.skipping === true } : undefined;
+}
 
-  private requestSkip(): void {
-    if (this.skipAsked || !this.model.on) return;
-    this.skipAsked = true;
-    this.root.classList.add('skipping');
-    this.actions.skip();
-  }
+/** The option a key press picks in a choice prompt of `count` buttons: the digit keys 1 to `count`; 0 for any other key. */
+export function choiceKey(key: string, count: number): number {
+  if (key.length !== 1 || key < '1' || key > '9') return 0;
+  const n = Number(key);
+  return n <= count ? n : 0;
+}
 
-  // --- SceneSink --------------------------------------------------------------------------
+/** How long a hint banner stays, in milliseconds (never 0: a hint with no length shows for a few seconds). */
+export const hintMs = (ticks: number, tickRate: number): number => cueMs(ticks, tickRate) || 4000;
 
-  scene(on: boolean, pausing: boolean): void {
-    const root = this.root;
-    window.clearTimeout(this.hideTimer);
-    document.body.classList.toggle('scene-on', on);
-    if (on) {
-      this.skipAsked = false;
-      root.classList.remove('skipping');
-      root.hidden = false;
-      if (reduceMotion()) root.classList.add('on');
-      else requestAnimationFrame(() => root.classList.add('on'));
-    } else {
-      root.classList.remove('on');
-      if (reduceMotion()) root.hidden = true;
-      else this.hideTimer = window.setTimeout(() => (root.hidden = !this.model.on), 500);
-    }
-    this.actions.sceneChanged(on, pausing);
-  }
+/** How long a comms message stays, in milliseconds (never 0: a message with no length shows for a while). */
+export const commsMs = (ticks: number, tickRate: number): number => cueMs(ticks, tickRate) || 8000;
 
-  say(line: LiveSay | null): void {
-    this.line = line;
-    if (!line || line.dismissed) {
-      this.sayBox.hidden = true;
-      this.stopTyping();
-      return;
-    }
-    this.sayBox.hidden = false;
-    if (this.shown < 0 || this.speaker.textContent !== line.speaker) this.speaker.textContent = line.speaker;
-    this.full.textContent = line.text;
-    this.shown = -1;
-    this.paint(performance.now());
-  }
-
-  camera(x: number, y: number, span: number, follow: number, ms: number): void {
-    this.actions.camera(x, y, span, follow, ms);
-  }
-
-  fade(level: number, ms: number): void {
-    const still = reduceMotion();
-    this.fadeEl.style.transitionDuration = still ? '0s' : `${Math.max(0, ms)}ms`;
-    this.fadeEl.style.opacity = String(Math.max(0, Math.min(1, level / 100)));
-  }
-
-  // --- typing -----------------------------------------------------------------------------
-
-  /** Draws as much of the line as the time allows, and keeps typing only while there is more to show and motion is allowed. */
-  private paint(now: number): void {
-    const line = this.line;
-    if (!line) return;
-    const n = typedLength(line.text, now - line.startMs, line.durationMs, line.revealed, reduceMotion());
-    if (n !== this.shown) {
-      this.shown = n;
-      this.typed.textContent = line.text.slice(0, n);
-    }
-    const done = n >= line.text.length;
-    this.more.textContent = done ? 'click to put away' : 'click to read on';
-    if (!done && !this.typing) this.typing = requestAnimationFrame(this.frame);
-    else if (done) this.stopTyping();
-  }
-
-  private readonly frame = (now: number): void => {
-    this.typing = 0;
-    this.paint(performance.now() || now);
-  };
-
-  private stopTyping(): void {
-    if (this.typing) cancelAnimationFrame(this.typing);
-    this.typing = 0;
-  }
+/** What a key does while a modal comms message is up: Esc and Enter close it, other plain keys are swallowed (so hotkeys do not reach the game), shortcuts pass. */
+export function commsKey(key: string, mods: { ctrl?: boolean; meta?: boolean; alt?: boolean }): 'close' | 'swallow' | 'pass' {
+  if (mods.ctrl || mods.meta || mods.alt) return 'pass';
+  return key === 'Escape' || key === 'Enter' ? 'close' : 'swallow';
 }

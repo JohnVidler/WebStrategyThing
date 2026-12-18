@@ -2,20 +2,24 @@ import { compileProgram, type FlowProgram } from '../flow/compile';
 import type { FlowHost } from '../flow/host';
 import { serialize } from '../flow/ir';
 import { createFlow, enqueue, raise, resumeBlocked, runFlow, running, textAt, Fault, FAULT_NAMES, type FlowState, type RunHooks } from '../flow/run';
+import type { HostApi } from '../flow/host';
 import { TextPool } from '../flow/textPool';
 import { parseText } from '../flow/text';
 import type { Blueprint } from '../game/blueprint';
-import { DRONE_PRESETS, NEUTRAL_CLASS, STARTER_CLASSES, type ClassTemplate } from '../game/content';
-import { devGive, devSpawn } from '../game/dev';
-import { dropOf, scheduleDropAt, type DropPlan } from '../game/drop';
+import { BUILDER_CLASS, DRONE_PRESETS, HQ_CLASS, NEUTRAL_CLASS, SCOUT_CLASS, STARTER_CLASSES, type ClassTemplate } from '../game/content';
+import { devFire, devGive, devPaintTerrain, devSpawn } from '../game/dev';
+import { scheduleDropAt, type DropPlan } from '../game/drop';
+import { TaskType } from '../game/tasks';
 import { defineClassOnce } from '../game/map';
 import { TILE } from '../game/rules';
+import { inSight, viewersOf } from '../game/vision';
 import type { Simulation } from '../game/simulation';
 import type { LevelBuild } from '../level/build';
 import type { LevelDoc } from '../level/types';
-import type { ActiveCue, CueBody, SceneSnapshot } from '../net/protocol';
+import { briefingLength } from '../level/briefingScript';
+import { portraitOf } from '../level/types';
+import { COMMS_MODES, CUE_EFFECTS, CUE_LIMITS, CUE_SOUNDS, type Cue, type SceneMode } from './cues';
 import { MISSION_API, MissionEvent, missionHostFor, MISSION_CONSTANTS, type MissionCalls } from './host';
-import { clampTicks, clampZoom, SCENE_LIMITS, sayTicks } from './scene';
 import { levelNames, mangle, OBJECTIVE_STATES, readMissionScript, type MissionNames, type MissionScript, type ObjectiveState, type TriggerMeta } from './script';
 
 /**
@@ -39,51 +43,37 @@ export const MISSION_LIMITS = {
   heldInterval: 10,
   heldHandlers: 8,
   spawnCount: 16,
-  /** Lists a script can hold at once, members in one list, and units that may be given an object id by `listAt`. */
-  lists: 64,
-  listMembers: 64,
-  runtimeObjects: 256,
+  /** Spawn groups (numbered from 1) and the live units one may hold. */
+  groups: 8,
+  groupSize: 32,
+  /** The longest `aiNoAttack` hold, in ticks. */
+  aiHold: 36_000,
   timers: 16,
   log: 200,
   history: 256,
   /** Repeated faults of the flow in one step (each disables one trigger). */
   faultsPerStep: 8,
-  /** Damaged events raised in one step, things one `explode` hits, and ObjectiveDone events raised in one step. */
-  damagedEvents: 4,
-  blast: 64,
-  objectiveEvents: 16,
-  blastRadius: 12,
+  /** Points of interest shown at once, and how often they are checked against what the player sees. */
+  pois: 16,
+  poiInterval: 5,
+  /** Highlights and arrows on the map at once. */
+  overlays: 8,
+  /** Produced and Damaged events raised in one step (each), objective-done events waiting, and choices waiting. */
+  eventsPerStep: 16,
+  doneQueue: 16,
+  choices: 4,
+  /** World-changing calls that cost a scan or a rebuild (drop, terrain, explode, fire) per step; the rest are refused and logged. */
+  heavyPerStep: 8,
+  explodeUnits: 128,
+  patrols: 8,
+  patrolInterval: 10,
+  terrainRadius: 6,
+  explodeRadius: 8,
+  fires: 8,
+  stunTicks: 600,
 } as const;
 
-/** A cue the server must send to the clients (the director has no sockets: it leaves them in `outbox`). */
-export interface OutCue {
-  readonly id: number;
-  readonly ticks: number;
-  readonly body: CueBody;
-}
-
-/** A cue still showing, as the director keeps it. `end` is a scene-clock tick; Infinity for a camera or fade, which last until replaced or the scene ends. */
-interface LiveCue {
-  readonly id: number;
-  readonly ticks: number;
-  readonly end: number;
-  readonly body: CueBody;
-}
-
-const isMark = (c: LiveCue): boolean => c.body.kind !== 'say' && c.body.kind !== 'camera' && c.body.kind !== 'fade';
-const isSceneCue = (c: LiveCue): boolean => !isMark(c);
-
-/**
- * A list is a whole number, like everything in a mission script: `LIST_BASE + generation * lists + slot`. Calls that
- * take an object (`order`, `setHp`, ...) also take a list and act on each member still alive. The generation makes a
- * freed or reclaimed list's old number refer to nothing instead of to whichever list reuses the slot.
- */
-export const LIST_BASE = 1_000_000;
-const LIST_GENERATIONS = 1000;
-
-/** A trigger's starts are logged at most this often (ticks), so a fast `Every` cannot flood the log. */
-const LOG_TRIGGER_GAP = 20;
-const HOLD_UNTIL =0x3fffffff;
+const HOLD_UNTIL = 0x3fffffff;
 const BUILT_IN: readonly ClassTemplate[] = [...STARTER_CLASSES, ...DRONE_PRESETS, NEUTRAL_CLASS];
 
 export interface MissionLogEntry {
@@ -97,7 +87,25 @@ export interface ObjectiveInfo {
   state: ObjectiveState;
 }
 
+/** What a mission may ask of a computer faction's AI (`AiPlayer` has it); the server registers each with `registerAi`. */
+export interface AiControl {
+  active: boolean;
+  setPace(pace: number): void;
+  attackAt(x: number, y: number): void;
+  /** No attack wave leaves before this tick (it never brings one closer). */
+  holdAttacks(until: number): void;
+}
+
 export type MissionOutcome = 'none' | 'won' | 'lost';
+
+/** The successor `next(END)` records: the campaign finishes after this level (a level id is never empty). */
+export const NEXT_END = '';
+
+/** The campaign a level is played in, for `next`: its levels' ids in order (campaign.json `maps`) and this level's own id. */
+export interface MissionCampaign {
+  readonly level: string;
+  readonly levels: readonly string[];
+}
 
 export class MissionDirector implements MissionCalls {
   readonly sim: Simulation;
@@ -113,45 +121,71 @@ export class MissionDirector implements MissionCalls {
   readonly triggers: readonly TriggerMeta[];
   readonly enabled: Uint8Array;
   outcome: MissionOutcome = 'none';
+  /** The campaign this level belongs to, if it is played in one (see `next`). */
+  readonly campaign: MissionCampaign | undefined;
+  /** The level the script chose to go to after a win: a level id, `NEXT_END`, or undefined for the campaign's own order. */
+  successor: string | undefined;
   readonly objectives: ObjectiveInfo[];
   /** Counts changes of the objective list, so a server knows when to resend it. */
   revision = 0;
   readonly history: { tick: number; key: string; state: ObjectiveState }[] = [];
+  /** The mission log: the last `MISSION_LIMITS.log` entries (problems, faults, objectives, scenes, points of interest, and, while `recording`, triggers started and calls run). */
   readonly log: MissionLogEntry[] = [];
+  /** Entries ever made; the entry `log[i]` is number `logSeq - log.length + i`. A server sends the entries it has not sent yet. */
+  logSeq = 0;
+  /** Also log every trigger start and call (a dev-tools server switches it on; it builds strings, so it stays off otherwise). */
+  recording = false;
+  /** Joined and cut text lives here, so it can sit in variables (see `TextPool`). */
+  private readonly textPool = new TextPool();
+  /** The level's constants split by prefix (`T_`, `R_`, ...; none for the built-ins), so `lookup` goes straight to one small table. */
+  private lookupTables: Map<string, Map<string, number>> | undefined;
   /** Classes made for a faction by the mission since the server last looked: tell the clients, then empty it. */
   readonly created: Blueprint[] = [];
   /** The mission forced the weather since the server last looked: tell the clients, then clear it. */
   weatherChanged = false;
-  /** Steps taken: the scene clock `wait` counts in. It runs once per server tick whether or not the world steps. */
+  /** Steps taken: the scene clock `wait` counts in. */
   clock = 0;
-  /** Cues made since the server last looked: send them to the clients, then empty it. */
-  readonly outbox: OutCue[] = [];
   /** Triggers that faulted, by name. */
   readonly faulted: string[] = [];
+  /** Pods the mission dropped since the server last looked: tell the owner (and announce the classes), then empty it. */
+  readonly drops: DropPlan[] = [];
+  /** Ground the mission reshaped since the server last looked, as flat [cell, elevation] lists (what `terrainPatch` carries): send each to the clients, then empty it. */
+  readonly terrainPatches: number[][] = [];
+  /** The scene on now (`cutscene()` ... `endCutscene()`), or none. */
+  scene: SceneMode | undefined;
+  /** Counts changes of the scene (started, ended, mode, skip), so a server knows when to resend `missionState`. */
+  sceneRevision = 0;
+  /** Cues made since the server last looked: send each to the clients, then empty it. */
+  readonly cues: Cue[] = [];
+  /** The scene is being skipped: its waits end at once and its cues are not made, but its world calls still run. */
+  skipping = false;
+  /** Points of interest on the map now (tile coordinates of the centre). `revision` is bumped when the list changes, so a server resends `missionState`. */
+  readonly pois: { id: number; x: number; y: number }[] = [];
+  /** Highlighted regions and arrows on units now. A region has its tile rectangle; an arrow has `unit` (the entity index the client knows it by) and, for a fixed arrow (dev tool), a spot. `revision` is bumped when the list changes. */
+  readonly overlays: { id: number; kind: 'region' | 'arrow'; x: number; y: number; w: number; h: number; unit: number; handle: number }[] = [];
+  /** Whether the match has fog of war; the server keeps it current. With no fog nothing is hidden, so a point of interest is never "seen" and stays until cleared. */
+  fog: boolean;
 
   private readonly owners: ReadonlyMap<number, number>;
   private readonly slotOf = new Map<number, number>();
+  private readonly ai = new Map<number, AiControl>();
+  /** Heavy world calls made in this step. */
+  private heavy = 0;
+  private heavyNoted = false;
+  /** Patrols: the unit's handle, its two markers and the one it heads for next; checked every `patrolInterval` ticks. */
+  private readonly patrols: { handle: number; a: number; b: number; toB: boolean }[] = [];
+  private readonly blast = new Int32Array(MISSION_LIMITS.explodeUnits);
+  private blastLen = 0;
+  private readonly blastFn = (e: number): void => this.blastVisit(e);
+  /** Spawn groups by number (1 to `groups`): the handles of the units `spawn(..., group)` made. Dead ones are pruned when the group is used. */
+  private readonly groups: number[][] = [];
+  /** The human's owner id while U_HQ and U_BUILDER are still to be bound (-1: nothing to do). */
+  private starterOwner = -1;
   private readonly objectHandles: number[] = [];
   private readonly nameOf = new Map<number, number>();
-  /** The lists of the script by slot (world handles of the members, in the order they were added), and each slot's generation. */
-  private readonly lists: (number[] | undefined)[] = [];
-  /** Text the script joins while it runs, kept across statements so it can sit in variables. */
-  private readonly textPool = new TextPool();
-  /** The level's constants split by prefix (`T_`, `R_`, ...; none for the built-ins), so `lookup` goes straight to one small table. */
-  private lookupTables: Map<string, Map<string, number>> | undefined;
-  private readonly listGen: number[] = [];
-  private readonly targets: number[] = [];
   private readonly classIndex = new Map<string, number>();
   private started = false;
   private readonly waits: { token: number; due: number; handler: number }[] = [];
-  private sceneOn = false;
-  private scenePausing = false;
-  private sceneOwner = -1;
-  private sceneStart = 0;
-  private skipping = false;
-  private cueSeq = 0;
-  private cuesThisStep = 0;
-  private readonly live: LiveCue[] = [];
   private readonly timers: number[] = [];
   /** Per handler: its settings as numbers (see `settingsOf`), and when an Every is next due. */
   private readonly settings: Int32Array[] = [];
@@ -167,53 +201,76 @@ export class MissionDirector implements MissionCalls {
   private scanRegion = -1;
   private readonly now = new Set<number>();
   private lastDropped = 0;
-  /** Objectives that became DONE or FAILED, as (objective, state) pairs, until the next step raises ObjectiveDone for them. */
-  private readonly doneEvents: number[] = [];
-  private readonly blast: number[] = [];
-  private blastX = 0;
-  private blastY = 0;
-  private blastR2 = 0;
-  private readonly blastFn = (e: number): void => this.blastVisit(e);
-  /** Drops the mission scheduled since the server last looked: tell the player's client (`sendDrop`), then empty it. */
-  readonly drops: DropPlan[] = [];
-  /** Owners whose computer player is switched off by `aiOff`: the server skips their controllers. */
-  readonly aiOffOwners = new Set<number>();
-  /** Entries ever noted (the log is a ring of the newest `MISSION_LIMITS.log`), so a server can send only what is new. */
-  logSeq = 0;
-  /** Per trigger: the tick before which its starts are not logged again (an Every at one tick would flood the log), and whether a start was logged. */
-  private logQuiet = new Int32Array(0);
-  private logStarted = new Uint8Array(0);
-  private readonly logHooks: RunHooks = {
-    start: (h) => {
-      if (this.sim.tick < this.logQuiet[h]) return;
-      this.logQuiet[h] = this.sim.tick + LOG_TRIGGER_GAP;
-      this.logStarted[h] = 1;
-      this.note(`trigger ${this.triggers[h]?.name ?? `#${h}`} started (${this.program?.handlers[h]?.event.name ?? '?'})`);
-    },
-    end: (h) => {
-      if (this.logStarted[h] !== 1) return;
-      this.logStarted[h] = 0;
-      if (!this.fs?.fault) this.note(`trigger ${this.triggers[h]?.name ?? `#${h}`} finished`);
-    },
-  };
+  private lastTick = -1;
+  private sceneOwner = -1;
+  private sceneStart = 0;
+  private cueSeq = 0;
+  private cuesMade = 0;
+  /** What a client that joins mid-scene needs: the line on show, where the camera is, and whether the screen is black. */
+  private lastSay: { cue: Extract<Cue, { kind: 'say' }>; end: number } | undefined;
+  /** Comms: the message on show, the messages waiting (each with the tick it starts), and the tick the channel is free again. */
+  private commsShown: { cue: Extract<Cue, { kind: 'comms' }>; end: number } | undefined;
+  private readonly commsPending: { at: number; cue: Extract<Cue, { kind: 'comms' }> }[] = [];
+  private commsFree = 0;
+  private lastCamera: Extract<Cue, { kind: 'camera' | 'follow' }> | undefined;
+  /** The unit the camera is following (its handle, its last tile position and zoom, and the wait of the trigger that asked), if any. */
+  private following: { handle: number; x: number; y: number; zoom: number; wait: { due: number } | undefined } | undefined;
+  private fadeBlack = false;
+  /** The choice prompt on screen (a joining client gets it again) and the owners whose pod landing was already raised. */
+  private pendingChoice: Extract<Cue, { kind: 'choice' }> | undefined;
+  private readonly landedSeen: number[] = [];
   // The event being raised, for `accept`.
   private f0 = 0;
   private f1 = 0;
   private f2 = 0;
+  private f3 = 0;
+  /** Tile of the building a Built event is about. */
+  private bx = 0;
+  private by = 0;
+  /** Objectives that became DONE and choices the player made, raised at the next step. */
+  private readonly doneQueue: number[] = [];
+  private readonly choiceQueue: number[] = [];
   private readonly acceptFn = (h: number): boolean => this.accept(h);
   private readonly visitFn = (e: number): void => this.visit(e);
   private readonly cycles: number;
+  private readonly api: HostApi<MissionCalls>;
+  private readonly hooks: RunHooks = {
+    start: (h, args) => {
+      if (!this.recording) return;
+      const t = this.program!.handlers[h];
+      if (t.event.id === MissionEvent.Every) return; // a repeating timer would fill the log
+      this.note(`trigger ${this.triggers[h]?.name ?? `#${h}`} started (${t.event.name}${args.length && args[0] ? ` ${args[0]}` : ''})`);
+    },
+  };
 
-  constructor(doc: LevelDoc, build: LevelBuild, options: { cyclesPerTick?: number } = {}) {
+  constructor(doc: LevelDoc, build: LevelBuild, options: { cyclesPerTick?: number; campaign?: MissionCampaign } = {}) {
+    this.campaign = options.campaign;
     this.sim = build.sim;
     this.doc = doc;
+    this.fog = doc.fog ?? true;
     this.owners = build.owners;
     this.cycles = options.cyclesPerTick ?? MISSION_CYCLES_PER_TICK;
+    // Calls that change things are logged (name and arguments) while recording; queries are not.
+    this.api = MISSION_API.map((b) =>
+      b.kind === 'action'
+        ? {
+            ...b,
+            fn: (c: MissionCalls, a: Int32Array) => {
+              if (this.recording) {
+                let text = '';
+                for (let i = 0; i < b.argc && i < a.length; i++) text += (i ? ', ' : '') + a[i];
+                this.note(`call ${b.name}(${text})`);
+              }
+              return b.fn(c, a);
+            },
+          }
+        : b,
+    );
     for (const [slot, owner] of build.owners) this.slotOf.set(owner, slot);
     const read = readMissionScript(doc.triggers);
     this.mission = read.mission;
     this.problems.push(...read.problems);
-    this.names = levelNames(doc, this.mission, MISSION_CONSTANTS);
+    this.names = levelNames(doc, this.mission, MISSION_CONSTANTS, options.campaign?.levels);
     this.problems.push(...this.names.problems);
     this.host = missionHostFor(this.names.constants);
     this.names.classes.forEach((c, i) => this.classIndex.set(c, i));
@@ -223,6 +280,8 @@ export class MissionDirector implements MissionCalls {
       this.objectHandles.push(e === undefined ? -1 : this.sim.world.handle(e));
       if (e !== undefined) this.nameOf.set(e, i);
     });
+    const human = doc.factions.find((f) => f.kind === 'player');
+    if (human && (this.names.hq >= 0 || this.names.builder >= 0)) this.starterOwner = build.owners.get(human.slot) ?? -1;
 
     let program: FlowProgram | undefined;
     if (this.mission.script.trim()) {
@@ -237,7 +296,7 @@ export class MissionDirector implements MissionCalls {
       }
     }
     this.program = program;
-    this.sim.trackHits = !!program?.byEvent[MissionEvent.Damaged];
+    this.sim.trackDamage = !!program?.byEvent[MissionEvent.Damaged];
     const n = program?.handlers.length ?? 0;
     if (n > this.mission.triggers.length) this.problems.push(`The script has ${n} triggers but ${this.mission.triggers.length} are described; the rest are called triggerN and armed.`);
     if (n < this.mission.triggers.length) this.problems.push(`${this.mission.triggers.length} triggers are described but the script has ${n}; the extra ones are ignored.`);
@@ -247,8 +306,6 @@ export class MissionDirector implements MissionCalls {
     this.enabled = new Uint8Array(n);
     this.everyDue = new Int32Array(n);
     this.heldActive = new Uint8Array(n);
-    this.logQuiet = new Int32Array(n);
-    this.logStarted = new Uint8Array(n);
     if (program) {
       this.fs = createFlow(program, 4096, MISSION_QUEUE, 0);
       // Nothing may run until the first step: boot raises no events for this host (it has no Spawned).
@@ -276,16 +333,18 @@ export class MissionDirector implements MissionCalls {
 
   // --- stepping ---------------------------------------------------------------------------------
 
-  /**
-   * One mission step: the scene clock advances, due waits resume, this tick's events are raised, and the flow runs.
-   * `worldMoved` is false while a scene holds the world (the server did not step it): only the scene clock and what
-   * waits on it go on, so the periodic and world events (`Every`, `Timer`, regions, deaths, builds, thresholds) do not
-   * fire against a world that did not change.
-   */
-  step(worldMoved = true): void {
+  /** One mission step: the scene clock advances, due waits resume, this tick's events are raised, and the flow runs. */
+  step(): void {
     this.clock++;
-    this.cuesThisStep = 0;
-    for (let i = this.live.length - 1; i >= 0; i--) if (this.live[i].end <= this.clock) this.live.splice(i, 1);
+    this.cuesMade = 0;
+    this.heavy = 0;
+    this.heavyNoted = false;
+    if (this.scene && this.clock - this.sceneStart > CUE_LIMITS.sceneTicks) {
+      this.note('the scene ran too long and was ended');
+      this.endScene();
+    }
+    this.releaseComms();
+    this.checkFollow();
     const fs = this.fs;
     if (!fs) return;
     const tick = this.sim.tick;
@@ -296,32 +355,57 @@ export class MissionDirector implements MissionCalls {
       const every = this.program!.byEvent[MissionEvent.Every];
       if (every) for (const h of every) this.everyDue[h] = tick + this.settings[h][0];
     }
-    if (this.doneEvents.length) this.raiseObjectives();
-    if (worldMoved) {
+    // While a scene holds the world still the tick does not move: nothing of the world's own is due, so only waits and calls run.
+    if (tick !== this.lastTick) {
+      this.lastTick = tick;
       this.raiseEvery(tick);
       this.raiseTimers(tick);
       this.scanRegions(tick);
-      this.raiseHits();
       this.raiseDeaths();
       this.raiseBuilt();
+      if (this.starterOwner >= 0) this.bindStarters();
+      this.raiseLanded();
       this.raiseProduced();
+      this.raiseDamaged();
       if (tick % MISSION_LIMITS.heldInterval === 0) this.checkHeld();
+      if (this.pois.length && tick % MISSION_LIMITS.poiInterval === 0) this.checkPois();
+      if (this.overlays.length && tick % MISSION_LIMITS.poiInterval === 0) this.checkOverlays();
+      if (this.patrols.length && tick % MISSION_LIMITS.patrolInterval === 0) this.stepPatrols();
     }
+    this.raiseQueued();
     this.run(fs);
-    if (this.sceneOn) this.keepScene(fs);
   }
 
-  /** A scene ends when the trigger that started it has finished (it never called `endCutscene`), and is skipped when it runs far too long. */
-  private keepScene(fs: FlowState): void {
-    if (this.clock - this.sceneStart >= SCENE_LIMITS.sceneMax && !this.skipping) {
-      this.note('the scene ran too long and was skipped');
-      this.skipScene();
-      return;
+  /** Objectives that became DONE and choices the player made since the last step. */
+  private raiseQueued(): void {
+    const done = this.doneQueue;
+    if (done.length) {
+      for (let i = 0; i < done.length; i++) {
+        this.f0 = done[i];
+        this.raiseEvent(MissionEvent.ObjectiveDone, done[i], 0, 0, 0);
+      }
+      done.length = 0;
     }
-    const owner = this.sceneOwner;
-    if (fs.parked.some((p) => p.handler === owner) || fs.pendings.some((p) => p !== undefined && p.handler === owner) || fs.running === owner) return;
-    this.note('the scene ended because its trigger finished');
-    this.endScene();
+    const choices = this.choiceQueue;
+    if (choices.length) {
+      for (let i = 0; i < choices.length; i++) {
+        this.f0 = choices[i];
+        this.raiseEvent(MissionEvent.PlayerChoice, choices[i], 0, 0, 0);
+      }
+      choices.length = 0;
+    }
+  }
+
+  /** The player chose option `n` (1 to 99): the PlayerChoice event is raised at the next step. False when the match has no such trigger or too many choices are waiting. */
+  choose(n: number): boolean {
+    if (!this.program?.byEvent[MissionEvent.PlayerChoice] || !Number.isInteger(n) || n < 1 || n > 99 || this.choiceQueue.length >= MISSION_LIMITS.choices) return false;
+    this.choiceQueue.push(n);
+    this.note(`the player chose ${n}`);
+    if (this.pendingChoice) {
+      this.pendingChoice = undefined;
+      this.cues.push({ kind: 'choice', id: ++this.cueSeq, ticks: 0, prompt: '', options: [] });
+    }
+    return true;
   }
 
   /** Settings of a handler as numbers in the order of the event's schema (lists are left out; they are read where needed). */
@@ -334,8 +418,8 @@ export class MissionDirector implements MissionCalls {
     return out;
   }
 
-  private raiseEvent(id: number, a0: number, a1: number, a2: number, a3: number): number {
-    return this.program!.byEvent[id] ? raise(this.fs!, id, a0, a1, a2, a3, this.acceptFn) : 0;
+  private raiseEvent(id: number, a0: number, a1: number, a2: number, a3: number): void {
+    if (this.program!.byEvent[id]) raise(this.fs!, id, a0, a1, a2, a3, this.acceptFn);
   }
 
   /** The filter `raise` applies: the trigger must be armed and its settings must match the event being raised. A `once` trigger disarms as it is taken. */
@@ -352,16 +436,23 @@ export class MissionDirector implements MissionCalls {
         ok = (s[0] < 0 || s[0] === this.f0) && (s[1] < 0 || s[1] === this.f1) && (s[2] < 0 || s[2] === this.f2);
         break;
       case MissionEvent.Built:
-        ok = (s[0] < 0 || s[0] === this.f1) && (s[1] < 0 || s[1] === this.f2);
+        ok = (s[0] < 0 || s[0] === this.f1) && (s[1] < 0 || s[1] === this.f2) && (s[2] !== 0 || this.f3 === 0) && (s[3] < 0 || this.inside(s[3], this.bx, this.by));
         break;
-      case MissionEvent.ObjectiveDone:
-        ok = (s[0] < 0 || s[0] === this.f0) && (s[1] < 0 || s[1] === this.f1);
+      case MissionEvent.Landed:
+        ok = s[0] < 0 || s[0] === this.f0;
         break;
       case MissionEvent.Produced:
         ok = (s[0] < 0 || s[0] === this.f1) && (s[1] < 0 || s[1] === this.f2);
         break;
       case MissionEvent.Damaged:
-        ok = (s[0] < 0 || s[0] === this.f0) && (s[1] < 0 || s[1] === this.f1) && (s[2] < 0 || s[2] === this.f2);
+        ok = (s[0] < 0 || s[0] === this.f0) && (s[1] < 0 || s[1] === this.f1) && (s[2] < 0 || s[2] === this.f2) && this.f3 >= s[3];
+        break;
+      case MissionEvent.ObjectiveDone:
+        ok = s[0] < 0 || s[0] === this.f0;
+        break;
+      case MissionEvent.PlayerChoice:
+      case MissionEvent.Seen:
+        ok = s[0] < 0 || s[0] === this.f0;
         break;
       case MissionEvent.Timer: {
         const ids = this.timerIds[h];
@@ -475,82 +566,93 @@ export class MissionDirector implements MissionCalls {
 
   private raiseBuilt(): void {
     const b = this.sim.finishedSites;
-    if (!this.program!.byEvent[MissionEvent.Built]) return;
+    const starter = this.sim.starterSites;
+    if (!this.program!.byEvent[MissionEvent.Built]) {
+      if (starter.size) for (let i = 0; i < b.length; i += 3) starter.delete(b[i]);
+      return;
+    }
     for (let i = 0; i < b.length; i += 3) {
+      this.f3 = starter.delete(b[i]) ? 1 : 0;
       const slot = this.slotOf.get(b[i + 1]) ?? -1;
       this.f1 = this.classIndex.get(this.sim.blueprints.get(b[i + 2])?.name ?? '') ?? -2;
       this.f2 = slot;
+      const e = b[i];
+      this.bx = this.sim.unit.has(e) ? this.sim.tileX(this.sim.pos.f.x[e]) : -1;
+      this.by = this.sim.unit.has(e) ? this.sim.tileY(this.sim.pos.f.y[e]) : -1;
       this.raiseEvent(MissionEvent.Built, slot, 0, 0, 0);
     }
   }
 
-  private classOfBlueprint(id: number): number {
-    return this.classIndex.get(this.sim.blueprints.get(id)?.name ?? '') ?? -2;
-  }
-
-  /** ObjectiveDone for the objectives that ended since the last step (set by script or dev tool), at most `objectiveEvents` a step. */
-  private raiseObjectives(): void {
-    const d = this.doneEvents;
-    if (!this.program!.byEvent[MissionEvent.ObjectiveDone]) {
-      d.length = 0;
-      return;
-    }
-    const n = Math.min(d.length, MISSION_LIMITS.objectiveEvents * 2);
-    for (let i = 0; i < n; i += 2) {
-      this.f0 = d[i];
-      this.f1 = d[i + 1];
-      this.raiseEvent(MissionEvent.ObjectiveDone, d[i], d[i + 1], 0, 0);
-    }
-    if (d.length > n) this.note(`${(d.length - n) / 2} ObjectiveDone events over the limit were skipped`);
-    d.length = 0;
-  }
-
-  /** Produced for the units factories finished this tick and the sites finished into buildings (the latter also raise Built). */
-  private raiseProduced(): void {
-    if (!this.program!.byEvent[MissionEvent.Produced]) return;
+  /**
+   * Gives U_HQ and U_BUILDER to the human's headquarters and Builder. With a drop it waits for the pod to land (the
+   * Builder walks out of it a few ticks later); with a ready-made base one look is enough. Runs only while something
+   * is unbound, so it costs nothing afterwards.
+   */
+  private bindStarters(): void {
     const sim = this.sim;
-    for (let pass = 0; pass < 2; pass++) {
-      const b = pass === 0 ? sim.produced : sim.finishedSites;
-      for (let i = 0; i < b.length; i += 3) {
-        const e = b[i];
-        if (!sim.unit.has(e)) continue;
-        const slot = this.slotOf.get(b[i + 1]) ?? -1;
-        this.f1 = this.classOfBlueprint(b[i + 2]);
-        this.f2 = slot;
-        if (!this.produceWanted()) continue;
-        this.raiseEvent(MissionEvent.Produced, this.objectFor(e), slot, 0, 0);
+    const plan = sim.drops.find((d) => d.owner === this.starterOwner);
+    if (plan && !plan.landed) return;
+    const names = this.names;
+    const wantHq = names.hq >= 0 && this.objectHandles[names.hq] < 0;
+    const wantBuilder = names.builder >= 0 && this.objectHandles[names.builder] < 0;
+    if (wantHq || wantBuilder) {
+      for (const e of sim.unit.dense) {
+        if (sim.unit.f.owner[e] !== this.starterOwner || sim.isSite(e)) continue;
+        const name = sim.blueprintOf(e)?.name;
+        if (wantHq && name === HQ_CLASS.name && this.objectHandles[names.hq] < 0) this.bind(names.hq, e);
+        else if (wantBuilder && name === BUILDER_CLASS.name && this.objectHandles[names.builder] < 0) this.bind(names.builder, e);
       }
+    }
+    if (!plan || plan.deployed) this.starterOwner = -1;
+  }
+
+  private bind(object: number, e: number): void {
+    this.objectHandles[object] = this.sim.world.handle(e);
+    this.nameOf.set(e, object);
+  }
+
+  /** Raises Landed once for each drop whose pod has come down. */
+  private raiseLanded(): void {
+    if (!this.sim.drops.length || !this.program!.byEvent[MissionEvent.Landed]) return;
+    for (const plan of this.sim.drops) {
+      if (!plan.landed || this.landedSeen.includes(plan.owner) || this.landedSeen.length >= MISSION_LIMITS.eventsPerStep * 4) continue;
+      this.landedSeen.push(plan.owner);
+      const slot = this.slotOf.get(plan.owner) ?? -1;
+      this.f0 = slot;
+      this.raiseEvent(MissionEvent.Landed, slot, 0, 0, 0);
     }
   }
 
-  /** Is some armed Produced trigger interested in (f1, f2)? Checked first so `objectFor` only spends an object number on a unit a trigger will see. */
-  private produceWanted(): boolean {
-    for (const h of this.program!.byEvent[MissionEvent.Produced] ?? []) {
-      const s = this.settings[h];
-      if (this.enabled[h] === 1 && (s[0] < 0 || s[0] === this.f1) && (s[1] < 0 || s[1] === this.f2)) return true;
-    }
-    return false;
-  }
-
-  /** Damaged for this tick's hits, at most `damagedEvents` a step that a trigger took; the rest are counted in the log. */
-  private raiseHits(): void {
-    const h = this.sim.hits;
-    if (h.length === 0 || !this.program!.byEvent[MissionEvent.Damaged]) return;
-    let raised = 0;
-    let skipped = 0;
-    for (let i = 0; i < h.length; i += 4) {
-      if (raised >= MISSION_LIMITS.damagedEvents) {
-        skipped++;
-        continue;
-      }
-      const slot = this.slotOf.get(h[i + 1]) ?? -1;
-      const u = this.nameOf.get(h[i]) ?? -1;
-      this.f0 = u;
-      this.f1 = this.classOfBlueprint(h[i + 2]);
+  private raiseProduced(): void {
+    const b = this.sim.produced;
+    if (!b.length || !this.program!.byEvent[MissionEvent.Produced]) return;
+    const n = Math.min(b.length, MISSION_LIMITS.eventsPerStep * 3);
+    for (let i = 0; i < n; i += 3) {
+      const slot = this.slotOf.get(b[i + 1]) ?? -1;
+      this.f1 = this.classIndex.get(this.sim.blueprints.get(b[i + 2])?.name ?? '') ?? -2;
       this.f2 = slot;
-      if (this.raiseEvent(MissionEvent.Damaged, u, slot, h[i + 3], 0) > 0) raised++;
+      this.raiseEvent(MissionEvent.Produced, slot, this.f1, 0, 0);
     }
-    if (skipped > 0) this.note(`Damaged: ${skipped} hits after the first ${MISSION_LIMITS.damagedEvents} events of a step were not looked at`);
+    if (b.length > n) this.note(`${(b.length - n) / 3} Produced events over the limit were skipped`);
+  }
+
+  private raiseDamaged(): void {
+    const d = this.sim.damageSeen;
+    if (!d.length) return;
+    const n = Math.min(d.length, MISSION_LIMITS.eventsPerStep * 3);
+    const sim = this.sim;
+    for (let i = 0; i < n; i += 3) {
+      const e = d[i];
+      if (!sim.unit.has(e)) continue;
+      const slot = this.slotOf.get(sim.unit.f.owner[e]) ?? -1;
+      const u = this.nameOf.get(e) ?? -1;
+      this.f0 = u;
+      this.f1 = this.classIndex.get(sim.blueprintOf(e)?.name ?? '') ?? -2;
+      this.f2 = slot;
+      this.f3 = d[i + 2];
+      this.raiseEvent(MissionEvent.Damaged, u, slot, d[i + 2], 0);
+    }
+    if (d.length > n) this.note(`${(d.length - n) / 3} Damaged events over the limit were skipped`);
   }
 
   private checkHeld(): void {
@@ -558,7 +660,7 @@ export class MissionDirector implements MissionCalls {
       const s = this.settings[h]; // faction, what, atLeast, class
       const owner = this.owners.get(s[0]);
       if (owner === undefined) continue;
-      const value = s[1] === 0 ? this.sim.pool(owner) : this.countUnits(owner, s[3], -1);
+      const value = s[1] === 0 ? this.sim.pool(owner) : s[1] === 2 ? (this.sim.harvested[owner] ?? 0) : this.countUnits(owner, s[3], -1);
       const reached = value >= s[2] ? 1 : 0;
       if (reached === 1 && this.heldActive[h] === 0) this.fireHandler(h);
       this.heldActive[h] = reached;
@@ -566,30 +668,6 @@ export class MissionDirector implements MissionCalls {
   }
 
   // --- running ----------------------------------------------------------------------------------
-
-  /** Resumes a suspended handler now; if the queue is full it is tried again at the next step. */
-  private release(token: number): void {
-    if (!resumeBlocked(this.fs!, token, 0)) this.waits.push({ token, due: this.clock, handler: this.fs!.running });
-  }
-
-  /** Is the handler running now the one that started a scene that is being skipped? Its blocking calls return at once and it sends no cues. */
-  private skipActive(): boolean {
-    return this.sceneOn && this.skipping && this.fs!.running === this.sceneOwner;
-  }
-
-  /** Suspends the calling handler for `ticks` of the scene clock (the body of every blocking call). */
-  private park(ticks: number): number {
-    const fs = this.fs!;
-    if (this.skipActive()) this.release(fs.blockToken);
-    else this.waits.push({ token: fs.blockToken, due: this.clock + Math.max(0, Math.min(1_000_000, ticks)), handler: fs.running });
-    return 0;
-  }
-
-  /** A blocking cue that shows nothing (bad name, dropped, skipped) must still let the handler go on. */
-  private pass(): number {
-    this.release(this.fs!.blockToken);
-    return 0;
-  }
 
   private wake(fs: FlowState): void {
     const w = this.waits;
@@ -603,13 +681,14 @@ export class MissionDirector implements MissionCalls {
   private run(fs: FlowState): void {
     for (let n = 0; n < MISSION_LIMITS.faultsPerStep; n++) {
       running.pool = this.textPool;
-      runFlow(fs, MISSION_API, this, this.cycles, this.sim.tick, this.logHooks);
+      runFlow(fs, this.api, this, this.cycles, this.sim.tick, this.hooks);
       running.pool = undefined;
       if (!fs.fault) break;
       const h = fs.running;
       const name = h >= 0 ? this.triggers[h]?.name ?? `#${h}` : '?';
       this.note(`trigger ${name} stopped: ${FAULT_NAMES[fs.fault] ?? `fault ${fs.fault}`}`);
       if (h >= 0) {
+        if (h === this.sceneOwner) this.endScene();
         this.enabled[h] = 0;
         if (!this.faulted.includes(name)) this.faulted.push(name);
       }
@@ -674,65 +753,6 @@ export class MissionDirector implements MissionCalls {
     return this.owners.get(slot) ?? -1;
   }
 
-  /** The list a number names, if it is a live one. */
-  private listOf(h: number): number[] | undefined {
-    if (h < LIST_BASE) return undefined;
-    const k = h - LIST_BASE;
-    const slot = k % MISSION_LIMITS.lists;
-    return (this.listGen[slot] ?? 0) === Math.floor(k / MISSION_LIMITS.lists) ? this.lists[slot] : undefined;
-  }
-
-  private releaseList(slot: number): void {
-    this.lists[slot] = undefined;
-    this.listGen[slot] = ((this.listGen[slot] ?? 0) + 1) % LIST_GENERATIONS;
-  }
-
-  /** A new empty list, or -1 if the pool is full (lists whose members have all died are reclaimed first). */
-  private allocList(): number {
-    for (let pass = 0; pass < 2; pass++) {
-      for (let i = 0; i < MISSION_LIMITS.lists; i++) {
-        if (this.lists[i]) continue;
-        this.lists[i] = [];
-        return LIST_BASE + (this.listGen[i] ?? 0) * MISSION_LIMITS.lists + i;
-      }
-      if (pass === 0) {
-        for (let i = 0; i < MISSION_LIMITS.lists; i++) {
-          const l = this.lists[i];
-          if (l && l.length > 0 && !l.some((h) => this.sim.world.resolve(h) >= 0)) this.releaseList(i);
-        }
-      }
-    }
-    this.note('list pool full: free lists you no longer need with listFree');
-    return -1;
-  }
-
-  /** The live entities an object or list number stands for, in a buffer reused by the next call. */
-  private targetsOf(obj: number): number[] {
-    const t = this.targets;
-    t.length = 0;
-    const list = this.listOf(obj);
-    if (list) {
-      for (const h of list) {
-        const e = this.sim.world.resolve(h);
-        if (e >= 0) t.push(e);
-      }
-    } else {
-      const e = this.entityOf(obj);
-      if (e >= 0) t.push(e);
-    }
-    return t;
-  }
-
-  /** The object number of an entity, giving it one if it has none (-1 once `runtimeObjects` are used up). */
-  private objectFor(e: number): number {
-    const known = this.nameOf.get(e);
-    if (known !== undefined) return known;
-    if (this.objectHandles.length >= this.names.objects.length + MISSION_LIMITS.runtimeObjects) return -1;
-    this.objectHandles.push(this.sim.world.handle(e));
-    this.nameOf.set(e, this.objectHandles.length - 1);
-    return this.objectHandles.length - 1;
-  }
-
   private marker(i: number): { x: number; y: number } | undefined {
     return this.doc.markers[i];
   }
@@ -748,69 +768,98 @@ export class MissionDirector implements MissionCalls {
     return bp;
   }
 
-  spawn(cls: number, faction: number, marker: number, count: number): number {
+  spawn(cls: number, faction: number, marker: number, count: number, group = 0): number {
     const owner = this.ownerOf(faction);
     const name = this.names.classes[cls];
     const m = this.marker(marker);
-    if (owner < 0 || name === undefined || !m) return -1;
+    if (owner < 0 || name === undefined || !m) return 0;
+    let list: number[] | undefined;
+    let n = Math.max(0, Math.min(MISSION_LIMITS.spawnCount, count));
+    if (group !== 0) {
+      list = this.liveGroup(group);
+      if (!list) {
+        this.note(`spawn: no group number ${group} (1 to ${MISSION_LIMITS.groups})`);
+        return 0;
+      }
+      n = Math.min(n, MISSION_LIMITS.groupSize - list.length);
+      if (n < count && n < MISSION_LIMITS.spawnCount) this.note(`spawn: group ${group} holds at most ${MISSION_LIMITS.groupSize}; made ${n}`);
+    }
     try {
       if (!this.classFor(owner, name)) {
         this.note(`spawn: faction ${faction} has no class ${name}`);
-        return -1;
+        return 0;
       }
-      const made = devSpawn(this.sim, owner, name, m.x, m.y, Math.max(0, Math.min(MISSION_LIMITS.spawnCount, count)));
-      const list = this.allocList();
-      const members = this.listOf(list);
-      if (members) for (const e of made?.entities ?? []) members.push(this.sim.world.handle(e));
-      return list;
+      const made = devSpawn(this.sim, owner, name, m.x, m.y, n);
+      if (list && made) for (const e of made.entities) list.push(this.sim.world.handle(e));
+      return made?.entities.length ?? 0;
     } catch (err) {
       this.note(`spawn failed: ${err instanceof Error ? err.message : String(err)}`);
-      return -1;
+      return 0;
     }
   }
 
-  newList(): number {
-    return this.allocList();
+  /** The live handles of a spawn group (1 to `groups`), dead ones pruned in place; undefined for a number out of range. */
+  private liveGroup(group: number): number[] | undefined {
+    if (!Number.isInteger(group) || group < 1 || group > MISSION_LIMITS.groups) return undefined;
+    const list = (this.groups[group] ??= []);
+    let k = 0;
+    for (let i = 0; i < list.length; i++) if (this.sim.world.resolve(list[i]) >= 0) list[k++] = list[i];
+    list.length = k;
+    return list;
   }
 
-  listAdd(list: number, other: number): number {
-    const dest = this.listOf(list);
-    if (!dest) return 0;
-    const add = [...this.targetsOf(other)];
+  orderGroup(group: number, type: number, marker: number): number {
+    const list = this.liveGroup(group);
+    const m = this.marker(marker);
+    if (!list || !m) return 0;
+    let ok = 0;
+    for (const h of list) ok += this.orderEntity(this.sim.world.resolve(h), type, m);
+    return ok;
+  }
+
+  holdGroup(group: number, on: number): number {
+    const list = this.liveGroup(group);
+    if (!list) return 0;
     let n = 0;
-    for (const e of add) {
-      const h = this.sim.world.handle(e);
-      if (dest.length >= MISSION_LIMITS.listMembers) break;
-      if (dest.includes(h)) continue;
-      dest.push(h);
-      n++;
-    }
+    for (const h of list) n += this.holdEntity(this.sim.world.resolve(h), on);
     return n;
   }
 
-  listCount(list: number): number {
-    return this.targetsOf(list).length;
+  removeGroup(group: number): number {
+    const list = this.liveGroup(group);
+    if (!list) return 0;
+    const n = list.length;
+    for (const h of list) {
+      const e = this.sim.world.resolve(h);
+      if (e < 0) continue;
+      this.nameOf.delete(e);
+      this.sim.destroyEntity(e);
+    }
+    list.length = 0;
+    return n;
   }
 
-  listAt(list: number, index: number): number {
-    const e = this.targetsOf(list)[index];
-    return e === undefined ? -1 : this.objectFor(e);
+  groupSize(group: number): number {
+    return this.liveGroup(group)?.length ?? 0;
   }
 
-  listFree(list: number): number {
-    if (!this.listOf(list)) return 0;
-    this.releaseList((list - LIST_BASE) % MISSION_LIMITS.lists);
-    return 1;
+  groupIn(group: number, region: number): number {
+    const list = this.liveGroup(group);
+    if (!list) return 0;
+    let n = 0;
+    for (const h of list) {
+      const e = this.sim.world.resolve(h);
+      if (e >= 0 && this.inside(region, this.sim.tileX(this.sim.pos.f.x[e]), this.sim.tileY(this.sim.pos.f.y[e]))) n++;
+    }
+    return n;
   }
 
   remove(obj: number): number {
-    let n = 0;
-    for (const e of [...this.targetsOf(obj)]) {
-      this.nameOf.delete(e);
-      this.sim.destroyEntity(e);
-      n++;
-    }
-    return n;
+    const e = this.entityOf(obj);
+    if (e < 0) return 0;
+    this.nameOf.delete(e);
+    this.sim.destroyEntity(e);
+    return 1;
   }
 
   give(faction: number, matter: number): number {
@@ -833,29 +882,27 @@ export class MissionDirector implements MissionCalls {
   }
 
   order(obj: number, type: number, marker: number): number {
+    const e = this.entityOf(obj);
     const m = this.marker(marker);
-    if (!m) return 0;
-    let n = 0;
-    for (const e of this.targetsOf(obj)) {
-      try {
-        if (this.sim.issueCommand(this.sim.unit.f.owner[e], e, type, m.x, m.y, -1, false)) n++;
-      } catch (err) {
-        this.note(`order refused: ${err instanceof Error ? err.message : String(err)}`);
-      }
+    if (e < 0 || !m) return 0;
+    return this.orderEntity(e, type, m);
+  }
+
+  private orderEntity(e: number, type: number, m: { x: number; y: number }): number {
+    if (e < 0 || !this.sim.unit.has(e)) return 0;
+    try {
+      if (!this.sim.blueprintOf(e)?.program && !this.sim.stats(e).structure) this.note(`order: ${this.sim.blueprintOf(e)?.name ?? 'the unit'} has no program, so it will not act on the order`);
+      return this.sim.issueCommand(this.sim.unit.f.owner[e], e, type, m.x, m.y, -1, false) ? 1 : 0;
+    } catch (err) {
+      this.note(`order refused: ${err instanceof Error ? err.message : String(err)}`);
+      return 0;
     }
-    return n;
   }
 
   setOwner(obj: number, faction: number): number {
+    const e = this.entityOf(obj);
     const owner = this.ownerOf(faction);
-    if (owner < 0) return 0;
-    let n = 0;
-    for (const e of this.targetsOf(obj)) n += this.setOwnerOne(e, faction, owner);
-    return n;
-  }
-
-  private setOwnerOne(e: number, faction: number, owner: number): number {
-    if (!this.sim.unit.has(e)) return 0;
+    if (e < 0 || owner < 0 || !this.sim.unit.has(e)) return 0;
     const bp = this.sim.blueprintOf(e);
     if (!bp) return 0;
     if (bp.owner === owner) return 1;
@@ -875,36 +922,30 @@ export class MissionDirector implements MissionCalls {
   }
 
   setHp(obj: number, percent: number): number {
-    let n = 0;
-    for (const e of this.targetsOf(obj)) {
-      if (!this.sim.health.has(e) || this.sim.isSite(e)) continue;
-      this.sim.health.f.hp[e] = Math.max(1, Math.floor((this.sim.stats(e).hp * Math.max(1, Math.min(100, percent))) / 100));
-      this.sim.health.markChanged(e);
-      n++;
-    }
-    return n;
+    const e = this.entityOf(obj);
+    if (e < 0 || !this.sim.health.has(e) || this.sim.isSite(e)) return 0;
+    this.sim.health.f.hp[e] = Math.max(1, Math.floor((this.sim.stats(e).hp * Math.max(1, Math.min(100, percent))) / 100));
+    this.sim.health.markChanged(e);
+    return 1;
   }
 
   setEnergy(obj: number, percent: number): number {
-    let n = 0;
-    for (const e of this.targetsOf(obj)) {
-      if (!this.sim.energy.has(e) || this.sim.isSite(e)) continue;
-      this.sim.energy.f.amount[e] = Math.floor((this.sim.stats(e).energyCapacity * Math.max(0, Math.min(100, percent))) / 100);
-      this.sim.energy.markChanged(e);
-      n++;
-    }
-    return n;
+    const e = this.entityOf(obj);
+    if (e < 0 || !this.sim.energy.has(e) || this.sim.isSite(e)) return 0;
+    this.sim.energy.f.amount[e] = Math.floor((this.sim.stats(e).energyCapacity * Math.max(0, Math.min(100, percent))) / 100);
+    this.sim.energy.markChanged(e);
+    return 1;
   }
 
   hold(obj: number, on: number): number {
-    let n = 0;
-    for (const e of this.targetsOf(obj)) {
-      if (!this.sim.unit.has(e)) continue;
-      this.sim.stunUntil[e] = on ? HOLD_UNTIL : 0;
-      if (on) this.sim.halt(e);
-      n++;
-    }
-    return n;
+    return this.holdEntity(this.entityOf(obj), on);
+  }
+
+  private holdEntity(e: number, on: number): number {
+    if (e < 0 || !this.sim.unit.has(e)) return 0;
+    this.sim.stunUntil[e] = on ? HOLD_UNTIL : 0;
+    if (on) this.sim.halt(e);
+    return 1;
   }
 
   immune(faction: number, on: number): number {
@@ -930,7 +971,7 @@ export class MissionDirector implements MissionCalls {
 
   // --- queries ----------------------------------------------------------------------------------
 
-  private countUnits(owner: number, cls: number, region: number, into?: number[]): number {
+  private countUnits(owner: number, cls: number, region: number): number {
     const sim = this.sim;
     const name = cls >= 0 ? this.names.classes[cls] : undefined;
     if (cls >= 0 && name === undefined) return 0;
@@ -940,18 +981,8 @@ export class MissionDirector implements MissionCalls {
       if (name !== undefined && sim.blueprintOf(e)?.name !== name) continue;
       if (region >= 0 && !this.inside(region, sim.tileX(sim.pos.f.x[e]), sim.tileY(sim.pos.f.y[e]))) continue;
       n++;
-      if (into && into.length < MISSION_LIMITS.listMembers) into.push(sim.world.handle(e));
     }
     return n;
-  }
-
-  find(faction: number, cls: number, region: number): number {
-    const owner = faction < 0 ? -1 : this.ownerOf(faction);
-    if (faction >= 0 && owner < 0) return -1;
-    const list = this.allocList();
-    const members = this.listOf(list);
-    if (members) this.countUnits(owner, cls, region, members);
-    return list;
   }
 
   count(faction: number, cls: number, region: number): number {
@@ -960,224 +991,13 @@ export class MissionDirector implements MissionCalls {
     return this.countUnits(owner, cls, region);
   }
 
-  /** 1 if the object is in the world; for a list, how many members are. */
   alive(obj: number): number {
-    return this.targetsOf(obj).length;
+    return this.entityOf(obj) >= 0 ? 1 : 0;
   }
 
-  /** 1 if the object stands in the region; for a list, how many members do. */
   inRegion(obj: number, region: number): number {
-    let n = 0;
-    for (const e of this.targetsOf(obj)) if (this.inside(region, this.sim.tileX(this.sim.pos.f.x[e]), this.sim.tileY(this.sim.pos.f.y[e]))) n++;
-    return n;
-  }
-
-  pool(faction: number): number {
-    const owner = this.ownerOf(faction);
-    return owner < 0 ? 0 : this.sim.pool(owner);
-  }
-
-  time(): number {
-    return this.sim.tick;
-  }
-
-  // --- mission flow -------------------------------------------------------------------------------
-
-  objective(obj: number, state: number): number {
-    const o = this.objectives[obj];
-    const s = OBJECTIVE_STATES[state];
-    if (!o || s === undefined) return 0;
-    if (o.state === s) return 1;
-    o.state = s;
-    this.revision++;
-    if (this.history.length < MISSION_LIMITS.history) this.history.push({ tick: this.sim.tick, key: o.key, state: s });
-    this.note(`objective ${o.key}: ${s}`);
-    if (s === 'done' || s === 'failed') this.doneEvents.push(obj, state);
-    return 1;
-  }
-
-  win(): number {
-    if (this.outcome === 'none') {
-      this.outcome = 'won';
-      this.note('the mission was won');
-    }
-    return 1;
-  }
-
-  lose(): number {
-    if (this.outcome === 'none') {
-      this.outcome = 'lost';
-      this.note('the mission was lost');
-    }
-    return 1;
-  }
-
-  enable(trigger: number): number {
-    if (trigger < 0 || trigger >= this.enabled.length) return 0;
-    this.enabled[trigger] = 1;
-    return 1;
-  }
-
-  disable(trigger: number): number {
-    if (trigger < 0 || trigger >= this.enabled.length) return 0;
-    this.enabled[trigger] = 0;
-    return 1;
-  }
-
-  after(ticks: number, id: number): number {
-    if (this.timers.length >= MISSION_LIMITS.timers * 2) return 0;
-    this.timers.push(this.sim.tick + Math.max(1, Math.min(1_000_000, ticks)), id);
-    return 1;
-  }
-
-  wait(ticks: number): number {
-    return this.park(ticks);
-  }
-
-  // --- scenes and cues ------------------------------------------------------------------------------
-
-  /** True while a scene holds the world: the server does not step the simulation or the bots. */
-  get scenePaused(): boolean {
-    return this.sceneOn && this.scenePausing;
-  }
-
-  get sceneRunning(): boolean {
-    return this.sceneOn;
-  }
-
-  get sceneSkipping(): boolean {
-    return this.sceneOn && this.skipping;
-  }
-
-  /** The presentation state, whole, for a client that joins (or rejoins) in the middle of it. Undefined when there is none. */
-  sceneSnapshot(): SceneSnapshot | undefined {
-    if (!this.sceneOn && this.live.length === 0) return undefined;
-    const cues: ActiveCue[] = this.live.map((c) => ({ id: c.id, ticks: c.ticks, left: c.end === Infinity ? 0 : Math.max(0, c.end - this.clock), body: c.body }));
-    return { on: this.sceneOn, pausing: this.scenePaused, cues };
-  }
-
-  /** Marks the running scene as skipping: its blocking calls return at once, it sends no more cues, its world calls still run. False if none is running. */
-  skipScene(): boolean {
-    if (!this.sceneOn || this.skipping) return false;
-    this.skipping = true;
-    for (const w of this.waits) if (w.handler === this.sceneOwner) w.due = 0;
-    this.dropLive(isSceneCue);
-    this.revision++;
-    this.note('the scene was skipped');
-    return true;
-  }
-
-  private dropLive(test: (c: LiveCue) => boolean): void {
-    for (let i = this.live.length - 1; i >= 0; i--) if (test(this.live[i])) this.live.splice(i, 1);
-  }
-
-  private endScene(): void {
-    this.sceneOn = false;
-    this.skipping = false;
-    this.sceneOwner = -1;
-    this.dropLive(isSceneCue);
-    this.revision++;
-  }
-
-  /** Sends a cue unless the scene is being skipped by this handler or the step's cap is spent. Returns its id, or 0 if nothing was sent. */
-  private cue(body: CueBody, ticks: number): number {
-    if (this.skipActive()) return 0;
-    if (this.cuesThisStep >= SCENE_LIMITS.cuesPerStep) {
-      this.note(`more than ${SCENE_LIMITS.cuesPerStep} cues in one step; a ${body.kind} cue was dropped`);
-      return 0;
-    }
-    this.cuesThisStep++;
-    const id = ++this.cueSeq;
-    this.outbox.push({ id, ticks, body });
-    const kind = body.kind;
-    if (kind === 'say' || kind === 'camera' || kind === 'fade') this.dropLive((c) => c.body.kind === kind);
-    else {
-      let marks = 0;
-      for (const c of this.live) if (isMark(c)) marks++;
-      if (marks >= SCENE_LIMITS.marks) {
-        const oldest = this.live.findIndex(isMark);
-        if (oldest >= 0) this.live.splice(oldest, 1);
-      }
-    }
-    this.live.push({ id, ticks, end: kind === 'camera' || kind === 'fade' ? Infinity : this.clock + ticks, body });
-    return id;
-  }
-
-  cutscene(mode: number): number {
-    if (this.sceneOn) {
-      this.note('cutscene: a scene is already running');
-      return 0;
-    }
-    this.sceneOn = true;
-    this.scenePausing = mode !== 1;
-    this.sceneOwner = this.fs!.running;
-    this.sceneStart = this.clock;
-    this.skipping = false;
-    this.revision++;
-    this.note(`scene started (${this.scenePausing ? 'world held' : 'world running'})`);
-    return 1;
-  }
-
-  endCutscene(): number {
-    if (!this.sceneOn) return 0;
-    this.endScene();
-    this.note('scene ended');
-    return 1;
-  }
-
-  say(text: number): number {
-    const key = this.names.strings[text];
-    const line = key === undefined ? undefined : this.doc.strings[key];
-    if (!line) {
-      this.note(`say: there is no string number ${text}`);
-      return this.pass();
-    }
-    const ticks = sayTicks(line.text);
-    return this.cue({ kind: 'say', speaker: line.speaker, text: line.text }, ticks) ? this.park(ticks) : this.pass();
-  }
-
-  camera(marker: number, ticks: number, zoom: number): number {
-    const m = this.marker(marker);
-    if (!m || !this.sceneOn) {
-      if (m) this.note('camera: only a scene may move the view');
-      return this.pass();
-    }
-    const t = clampTicks(ticks);
-    return this.cue({ kind: 'camera', x: m.x + 0.5, y: m.y + 0.5, zoom: clampZoom(zoom), follow: -1 }, t) ? this.park(t) : this.pass();
-  }
-
-  follow(obj: number, ticks: number, zoom: number): number {
     const e = this.entityOf(obj);
-    if (e < 0 || !this.sceneOn) {
-      if (e >= 0) this.note('follow: only a scene may move the view');
-      return this.pass();
-    }
-    const t = clampTicks(ticks);
-    const sim = this.sim;
-    return this.cue({ kind: 'camera', x: sim.pos.f.x[e] / TILE, y: sim.pos.f.y[e] / TILE, zoom: clampZoom(zoom), follow: e }, t) ? this.park(t) : this.pass();
-  }
-
-  fade(level: number, ticks: number): number {
-    const t = clampTicks(ticks);
-    return this.cue({ kind: 'fade', level: Math.max(0, Math.min(100, Math.floor(level) || 0)) }, t) ? this.park(t) : this.pass();
-  }
-
-  ping(marker: number): number {
-    const m = this.marker(marker);
-    return m && this.cue({ kind: 'ping', x: m.x + 0.5, y: m.y + 0.5 }, SCENE_LIMITS.pingTicks) ? 1 : 0;
-  }
-
-  highlight(region: number, ticks: number): number {
-    const r = this.doc.regions[region];
-    const t = clampTicks(ticks || SCENE_LIMITS.markDefault, SCENE_LIMITS.markMax);
-    return r && this.cue({ kind: 'highlight', x: r.x, y: r.y, w: r.w, h: r.h }, t) ? 1 : 0;
-  }
-
-  arrow(obj: number, ticks: number): number {
-    const t = clampTicks(ticks || SCENE_LIMITS.markDefault, SCENE_LIMITS.markMax);
-    let n = 0;
-    for (const e of [...this.targetsOf(obj)]) if (this.cue({ kind: 'arrow', unit: e }, t)) n++;
-    return n;
+    return e >= 0 && this.inside(region, this.sim.tileX(this.sim.pos.f.x[e]), this.sim.tileY(this.sim.pos.f.y[e])) ? 1 : 0;
   }
 
   // --- text ---------------------------------------------------------------------------------------
@@ -1221,12 +1041,494 @@ export class MissionDirector implements MissionCalls {
     return textAt(s).indexOf(textAt(needle));
   }
 
-  // --- drops, blasts, damage, computer players ----------------------------------------------------------
+  pool(faction: number): number {
+    const owner = this.ownerOf(faction);
+    return owner < 0 ? 0 : this.sim.pool(owner);
+  }
+
+  time(): number {
+    return this.sim.tick;
+  }
+
+  objectiveState(obj: number): number {
+    const o = this.objectives[obj];
+    return o ? OBJECTIVE_STATES.indexOf(o.state) : -1;
+  }
+
+  /** The level's `survive` clock: the ticks left and whether running out loses (the defeat rule; else the victory rule). Undefined: no such rule. */
+  clockLeft(): { ticks: number; limit: boolean } | undefined {
+    const { victory, defeat } = this.doc;
+    const rule = defeat.type === 'survive' ? defeat : victory.type === 'survive' ? victory : undefined;
+    return rule ? { ticks: Math.max(0, rule.seconds * 10 - this.sim.tick), limit: rule === defeat } : undefined;
+  }
+
+  timeLeft(): number {
+    return this.clockLeft()?.ticks ?? -1;
+  }
+
+  // --- mission flow -------------------------------------------------------------------------------
+
+  objective(obj: number, state: number): number {
+    const o = this.objectives[obj];
+    const s = OBJECTIVE_STATES[state];
+    if (!o || s === undefined) return 0;
+    if (o.state === s) return 1;
+    o.state = s;
+    this.revision++;
+    if (this.history.length < MISSION_LIMITS.history) this.history.push({ tick: this.sim.tick, key: o.key, state: s });
+    this.note(`objective ${o.key}: ${s}`);
+    if (s === 'done' && this.doneQueue.length < MISSION_LIMITS.doneQueue) this.doneQueue.push(obj);
+    return 1;
+  }
+
+  win(): number {
+    if (this.outcome === 'none') {
+      this.outcome = 'won';
+      this.note('the mission was won');
+    }
+    return 1;
+  }
+
+  lose(): number {
+    if (this.outcome === 'none') {
+      this.outcome = 'lost';
+      this.note('the mission was lost');
+    }
+    return 1;
+  }
+
+  /** `next(L_X)`, `next(END)` or `next(DEFAULT)`: the last call before the win decides where the campaign goes. */
+  next(level: number): number {
+    const c = this.campaign;
+    if (level === -1 || level === -2) {
+      this.note(level === -1 ? 'next: the campaign\'s own order' : 'next: the campaign ends after this level');
+      if (c) this.successor = level === -1 ? undefined : NEXT_END;
+      return 1;
+    }
+    const id = c?.levels[level];
+    if (id === undefined && c) {
+      this.note(`next: no level number ${level} in the campaign`);
+      return 0;
+    }
+    if (!c) {
+      this.note(`next: level number ${level} (not in a campaign, so nothing changes)`);
+      return 1;
+    }
+    if (id === c.level) {
+      this.note(`next: ${id} is this level; refused`);
+      return 0;
+    }
+    this.successor = id;
+    this.note(`next: the campaign goes to ${id}`);
+    return 1;
+  }
+
+  /** Dev tools: set the successor by level id (`NEXT_END`, or undefined for the campaign's own order). False when the level is not one of the campaign's other levels, or there is no campaign. */
+  setSuccessor(id: string | undefined): boolean {
+    const c = this.campaign;
+    if (!c || (id !== undefined && id !== NEXT_END && (id === c.level || !c.levels.includes(id)))) return false;
+    this.successor = id;
+    this.note(id === undefined ? 'next: the campaign\'s own order (dev)' : id === NEXT_END ? 'next: the campaign ends after this level (dev)' : `next: the campaign goes to ${id} (dev)`);
+    return true;
+  }
+
+  enable(trigger: number): number {
+    if (trigger < 0 || trigger >= this.enabled.length) return 0;
+    this.enabled[trigger] = 1;
+    return 1;
+  }
+
+  disable(trigger: number): number {
+    if (trigger < 0 || trigger >= this.enabled.length) return 0;
+    this.enabled[trigger] = 0;
+    return 1;
+  }
+
+  after(ticks: number, id: number): number {
+    if (this.timers.length >= MISSION_LIMITS.timers * 2) return 0;
+    this.timers.push(this.sim.tick + Math.max(1, Math.min(1_000_000, ticks)), id);
+    return 1;
+  }
+
+  wait(ticks: number): number {
+    return this.block(Math.max(0, Math.min(1_000_000, ticks)));
+  }
+
+  /** The blocking calls' common part: the running handler resumes after `ticks` of the scene clock, or at once if its scene is being skipped. Always returns 0. */
+  private block(ticks: number): number {
+    const fs = this.fs!;
+    const token = fs.blockToken;
+    const handler = fs.running;
+    if (this.skipping && handler === this.sceneOwner) ticks = 0;
+    this.waits.push({ token, due: this.clock + ticks, handler });
+    // A skipped wait is resumed now (this step) rather than at the next wake.
+    if (ticks === 0 && this.skipping && resumeBlocked(fs, token, 0)) this.waits.pop();
+    return 0;
+  }
+
+  // --- scenes -------------------------------------------------------------------------------------
+
+  /** Is the world held still by a scene? (`Match` skips the bots and the simulation while this is true.) */
+  get scenePaused(): boolean {
+    return this.scene === 'paused';
+  }
+
+  private endScene(): void {
+    if (!this.scene) return;
+    this.scene = undefined;
+    this.skipping = false;
+    this.sceneOwner = -1;
+    this.lastSay = undefined;
+    this.lastCamera = undefined;
+    this.following = undefined;
+    this.fadeBlack = false;
+    this.sceneRevision++;
+    this.note('the scene ended');
+  }
+
+  cutscene(mode: number): number {
+    const m: SceneMode = mode === 1 ? 'running' : 'paused';
+    if (this.scene === m) return 1;
+    if (!this.scene) {
+      this.sceneOwner = this.fs?.running ?? -1;
+      this.sceneStart = this.clock;
+      this.skipping = false;
+      this.note(`a ${m === 'paused' ? 'pausing ' : ''}scene began`);
+    }
+    this.scene = m;
+    this.sceneRevision++;
+    return 1;
+  }
+
+  endCutscene(): number {
+    if (!this.scene) return 0;
+    this.endScene();
+    return 1;
+  }
+
+  /** The player (or a dev tool) skips the scene: its waits end now and its cues stop. False if no scene is on. */
+  skipScene(): boolean {
+    if (!this.scene || this.skipping) return !!this.scene;
+    this.skipping = true;
+    for (const w of this.waits) if (w.handler === this.sceneOwner) w.due = 0;
+    this.lastSay = undefined;
+    this.commsPending.length = 0;
+    this.commsFree = Math.min(this.commsFree, this.commsShown?.end ?? 0);
+    this.sceneRevision++;
+    this.note('the scene was skipped');
+    return true;
+  }
+
+  /** Ends the scene at once without running the rest of it (the dev tool): the trigger that made it carries on from where it waits. */
+  forceEndScene(): boolean {
+    if (!this.scene) return false;
+    this.skipScene();
+    this.endScene();
+    return true;
+  }
+
+  private cue(c: Cue): void {
+    if (this.skipping) return;
+    if (this.cuesMade++ >= CUE_LIMITS.perTick) {
+      if (this.cuesMade === CUE_LIMITS.perTick + 1) this.note('too many cues in one tick; the rest were dropped');
+      return;
+    }
+    this.cues.push(c);
+  }
+
+  private cueTicks(ticks: number): number {
+    return Math.max(0, Math.min(CUE_LIMITS.ticks, ticks));
+  }
+
+  say(str: number, ticks: number): number {
+    const key = this.names.strings[str];
+    const line = key === undefined ? undefined : this.doc.strings[key];
+    if (!line) {
+      this.note(`say: no string number ${str}`);
+      return this.block(0);
+    }
+    const text = line.text.slice(0, CUE_LIMITS.textLength);
+    // Left out, the length follows the text: a short pause, then about a tenth of a second for each character and a bit.
+    const length = ticks > 0 ? this.cueTicks(ticks) : Math.min(CUE_LIMITS.ticks, 30 + Math.ceil(text.length * 0.7));
+    const cue: Extract<Cue, { kind: 'say' }> = { kind: 'say', id: ++this.cueSeq, ticks: length, speaker: line.speaker.slice(0, CUE_LIMITS.speakerLength), text };
+    this.cue(cue);
+    if (!this.skipping) this.lastSay = { cue, end: this.clock + length };
+    return this.block(length);
+  }
+
+  /** Queued comms messages whose turn has come are sent now (one channel: a message starts when the one before it has ended). */
+  private releaseComms(): void {
+    if (this.commsShown && this.commsShown.end <= this.clock) this.commsShown = undefined;
+    while (this.commsPending.length && this.commsPending[0].at <= this.clock) {
+      const { at, cue } = this.commsPending.shift()!;
+      if (this.skipping) continue;
+      const shown = { ...cue, id: ++this.cueSeq };
+      this.cues.push(shown);
+      this.commsShown = { cue: shown, end: at + cue.ticks };
+    }
+  }
+
+  comms(str: number, mode: number, ticks: number, wait: boolean): number {
+    const key = this.names.strings[str];
+    const line = key === undefined ? undefined : this.doc.strings[key];
+    if (!line) {
+      this.note(`comms: no string number ${str}`);
+      return wait ? this.block(0) : 0;
+    }
+    if (!Number.isInteger(mode) || mode < 0 || mode >= COMMS_MODES.length) {
+      this.note('comms: the mode is BOTTOM or MODAL');
+      return wait ? this.block(0) : 0;
+    }
+    return this.raiseComms(line.speaker, line.text, portraitOf(this.doc, line), COMMS_MODES[mode], ticks, wait);
+  }
+
+  /** A comms message for free text (the dev tool); the same cue a script's `comms` makes. */
+  devComms(speaker: string, text: string, portrait: string | undefined, mode: number, ticks: number): number {
+    if (!Number.isInteger(mode) || mode < 0 || mode >= COMMS_MODES.length) return 0;
+    return this.raiseComms(speaker, text, portrait, COMMS_MODES[mode], ticks, false);
+  }
+
+  private raiseComms(speaker: string, raw: string, portrait: string | undefined, mode: (typeof COMMS_MODES)[number], ticks: number, wait: boolean): number {
+    const text = raw.slice(0, CUE_LIMITS.textLength);
+    if (this.skipping) return wait ? this.block(0) : 0;
+    if (this.commsPending.length >= CUE_LIMITS.commsQueue) {
+      this.note('comms: too many messages waiting; this one was dropped');
+      return wait ? this.block(0) : 0;
+    }
+    const { chars, waitMs } = briefingLength(text);
+    // Left out, the length follows the text: a short pause, then about a tenth of a second a character and a bit, plus the waits.
+    const length = Math.max(CUE_LIMITS.commsMinTicks, ticks > 0 ? this.cueTicks(ticks) : Math.min(CUE_LIMITS.ticks, 30 + Math.ceil(chars * 0.7) + Math.ceil(waitMs / 100)));
+    const at = Math.max(this.clock, this.commsFree);
+    this.commsFree = at + length;
+    const cue: Extract<Cue, { kind: 'comms' }> = { kind: 'comms', id: 0, ticks: length, mode, speaker: speaker.slice(0, CUE_LIMITS.speakerLength), text, ...(portrait && { portrait }) };
+    this.note(`comms (${mode}): ${cue.speaker ? cue.speaker + ': ' : ''}${text}`);
+    if (at <= this.clock && this.cuesMade < CUE_LIMITS.perTick) {
+      this.cuesMade++;
+      const shown = { ...cue, id: ++this.cueSeq };
+      this.cues.push(shown);
+      this.commsShown = { cue: shown, end: this.clock + length };
+    } else this.commsPending.push({ at: Math.max(at, this.clock + (at <= this.clock ? 1 : 0)), cue });
+    return wait ? this.block(Math.max(at, this.clock) - this.clock + length) : 1;
+  }
+
+  camera(marker: number, zoom: number, ticks: number): number {
+    const m = this.marker(marker);
+    if (!this.scene || !m) {
+      this.note(!this.scene ? 'camera: only inside a cutscene' : `camera: no marker number ${marker}`);
+      return this.block(0);
+    }
+    const length = this.cueTicks(ticks);
+    const cue: Extract<Cue, { kind: 'camera' }> = { kind: 'camera', id: ++this.cueSeq, ticks: length, x: m.x + 0.5, y: m.y + 0.5, zoom: zoom <= 0 ? 100 : Math.max(CUE_LIMITS.zoomMin, Math.min(CUE_LIMITS.zoomMax, zoom)) };
+    this.cue(cue);
+    this.lastCamera = cue;
+    this.following = undefined;
+    return this.block(length);
+  }
+
+  /** `follow(U_X, zoom, ticks)`: like `camera`, onto a unit; the camera then stays on it until the scene ends or the unit dies (which also ends the wait early). */
+  follow(obj: number, zoom: number, ticks: number): number {
+    const e = this.entityOf(obj);
+    if (!this.scene || e < 0) {
+      this.note(!this.scene ? 'follow: only inside a cutscene' : `follow: no live object number ${obj}`);
+      return this.block(0);
+    }
+    if (this.skipping) return this.block(0);
+    const length = this.cueTicks(ticks);
+    const x = this.sim.pos.f.x[e] / TILE;
+    const y = this.sim.pos.f.y[e] / TILE;
+    const z = zoom <= 0 ? 100 : Math.max(CUE_LIMITS.zoomMin, Math.min(CUE_LIMITS.zoomMax, zoom));
+    this.cue({ kind: 'follow', id: ++this.cueSeq, ticks: length, unit: e, x, y, zoom: z });
+    this.lastCamera = { kind: 'follow', id: this.cueSeq, ticks: length, unit: e, x, y, zoom: z };
+    this.block(length);
+    this.following = { handle: this.sim.world.handle(e), x, y, zoom: z, wait: this.waits[this.waits.length - 1] };
+    return 0;
+  }
+
+  /**
+   * The dev tool: follows the finished unit nearest to a spot (tile coordinates, within 4 tiles), starting a running scene if none is on (end it with
+   * the scene End control). Waits for nothing. Returns false when no unit is near.
+   */
+  /**
+   * The dev tool for spawn groups: `spawn` makes four Scouts for a faction slot at a tile into the group, `order` sends the group
+   * to attack-move to a tile, `hold` and `release` freeze and free it, `remove` takes it out. Returns how many units it reached.
+   */
+  devGroup(action: 'spawn' | 'order' | 'hold' | 'release' | 'remove', group: number, slot: number, tx: number, ty: number): number {
+    switch (action) {
+      case 'spawn': {
+        const owner = this.ownerOf(slot);
+        const list = this.liveGroup(group);
+        if (owner < 0 || !list || !this.classFor(owner, SCOUT_CLASS.name)) return 0;
+        const made = devSpawn(this.sim, owner, SCOUT_CLASS.name, tx, ty, Math.min(4, MISSION_LIMITS.groupSize - list.length));
+        if (made) for (const e of made.entities) list.push(this.sim.world.handle(e));
+        return made?.entities.length ?? 0;
+      }
+      case 'order': {
+        const list = this.liveGroup(group);
+        let ok = 0;
+        if (list) for (const h of list) ok += this.orderEntity(this.sim.world.resolve(h), TaskType.Attack, { x: tx, y: ty });
+        return ok;
+      }
+      case 'hold':
+      case 'release':
+        return this.holdGroup(group, action === 'hold' ? 1 : 0);
+      default:
+        return this.removeGroup(group);
+    }
+  }
+
+  devFollow(tx: number, ty: number, zoom: number, ticks: number): boolean {
+    const sim = this.sim;
+    let best = -1;
+    let bestD = 16;
+    for (const e of sim.unit.dense) {
+      if (sim.isSite(e)) continue;
+      const dx = sim.pos.f.x[e] / TILE - tx;
+      const dy = sim.pos.f.y[e] / TILE - ty;
+      const d = dx * dx + dy * dy;
+      if (d < bestD) {
+        bestD = d;
+        best = e;
+      }
+    }
+    if (best < 0) return false;
+    if (!this.scene) {
+      this.scene = 'running';
+      this.sceneOwner = -1;
+      this.sceneStart = this.clock;
+      this.skipping = false;
+      this.sceneRevision++;
+      this.note('a scene began (dev follow)');
+    }
+    const x = sim.pos.f.x[best] / TILE;
+    const y = sim.pos.f.y[best] / TILE;
+    const z = zoom <= 0 ? 100 : Math.max(CUE_LIMITS.zoomMin, Math.min(CUE_LIMITS.zoomMax, zoom));
+    const length = this.cueTicks(ticks);
+    this.cues.push({ kind: 'follow', id: ++this.cueSeq, ticks: length, unit: best, x, y, zoom: z });
+    this.lastCamera = { kind: 'follow', id: this.cueSeq, ticks: length, unit: best, x, y, zoom: z };
+    this.following = { handle: sim.world.handle(best), x, y, zoom: z, wait: undefined };
+    return true;
+  }
+
+  /** While the camera follows a unit: keep its last position, and when it is gone cut to where it fell and end the wait of the trigger that asked. */
+  private checkFollow(): void {
+    const f = this.following;
+    if (!f) return;
+    const e = this.sim.world.resolve(f.handle);
+    if (e >= 0) {
+      f.x = this.sim.pos.f.x[e] / TILE;
+      f.y = this.sim.pos.f.y[e] / TILE;
+      if (this.lastCamera?.kind === 'follow') {
+        this.lastCamera.x = f.x;
+        this.lastCamera.y = f.y;
+      }
+      return;
+    }
+    this.following = undefined;
+    this.note('follow: the unit is gone; the camera stays where it fell');
+    const cue: Extract<Cue, { kind: 'camera' }> = { kind: 'camera', id: ++this.cueSeq, ticks: 0, x: f.x, y: f.y, zoom: f.zoom };
+    this.cue(cue);
+    this.lastCamera = cue;
+    if (f.wait && f.wait.due > this.clock) f.wait.due = this.clock;
+  }
+
+  fade(to: number, ticks: number): number {
+    if (!this.scene) {
+      this.note('fade: only inside a cutscene');
+      return this.block(0);
+    }
+    const length = this.cueTicks(ticks);
+    this.cue({ kind: 'fade', id: ++this.cueSeq, ticks: length, to: to ? 1 : 0 });
+    this.fadeBlack = to !== 0;
+    return this.block(length);
+  }
+
+  hint(str: number, ticks: number): number {
+    const key = this.names.strings[str];
+    const line = key === undefined ? undefined : this.doc.strings[key];
+    if (!line) {
+      this.note(`hint: no string number ${str}`);
+      return 0;
+    }
+    return this.showHint(line.text, ticks);
+  }
+
+  /** The hint banner for free text (the dev tool); the same cue a script's `hint` makes. */
+  devHint(text: string, ticks: number): number {
+    return this.showHint(text, ticks);
+  }
+
+  private showHint(raw: string, ticks: number): number {
+    const text = raw.slice(0, CUE_LIMITS.textLength);
+    this.note(`hint: ${text}`);
+    this.cue({ kind: 'hint', id: ++this.cueSeq, ticks: ticks > 0 ? this.cueTicks(ticks) : Math.min(CUE_LIMITS.ticks, 50 + Math.ceil(text.length * 0.7)), text });
+    return 1;
+  }
+
+  /** A choice prompt for free text (the dev tool); the same cue a script's `ask` makes. */
+  devAsk(prompt: string, options: readonly string[]): number {
+    return this.raiseChoice(prompt, options.map((t) => t.slice(0, CUE_LIMITS.choiceLabelLength)));
+  }
+
+  choice(prompt: number, list: readonly number[]): number {
+    const text = (n: number): string | undefined => {
+      const key = this.names.strings[n];
+      return key === undefined ? undefined : this.doc.strings[key]?.text;
+    };
+    const asked = text(prompt);
+    const options: string[] = [];
+    for (const n of list) {
+      const t = text(n);
+      if (t === undefined) {
+        this.note(`choice: no string number ${n}`);
+        return 0;
+      }
+      options.push(t.slice(0, CUE_LIMITS.choiceLabelLength));
+    }
+    if (asked === undefined) {
+      this.note('choice: needs a prompt string and two to four option strings');
+      return 0;
+    }
+    return this.raiseChoice(asked, options);
+  }
+
+  private raiseChoice(asked: string, options: string[]): number {
+    if (options.length < 2 || options.length > CUE_LIMITS.choiceOptions) {
+      this.note('choice: needs a prompt string and two to four option strings');
+      return 0;
+    }
+    // A prompt is a question to the player: it is shown even while a scene is being skipped, but the cue cap still holds.
+    if (this.cuesMade++ >= CUE_LIMITS.perTick) return 0;
+    const cue: Extract<Cue, { kind: 'choice' }> = { kind: 'choice', id: ++this.cueSeq, ticks: 0, prompt: asked.slice(0, CUE_LIMITS.textLength), options };
+    this.pendingChoice = cue;
+    this.cues.push(cue);
+    this.note(`choice: ${cue.prompt} (${options.join(' / ')})`);
+    return 1;
+  }
+
+  // --- later world and unit calls ------------------------------------------------------------------
+
+  /** Takes one of the step's heavy-call allowances; false (and one note a step) when they are used up. */
+  private allowHeavy(name: string): boolean {
+    if (this.heavy < MISSION_LIMITS.heavyPerStep) {
+      this.heavy++;
+      return true;
+    }
+    if (!this.heavyNoted) {
+      this.heavyNoted = true;
+      this.note(`${name}: too many heavy calls in one step (${MISSION_LIMITS.heavyPerStep}); the rest were skipped`);
+    }
+    return false;
+  }
+
+  /** The AI of a computer faction, made known by the server (a faction without one answers 0 to the `ai` calls). */
+  registerAi(slot: number, ai: AiControl): void {
+    this.ai.set(slot, ai);
+  }
 
   drop(faction: number, marker: number): number {
     const owner = this.ownerOf(faction);
     const m = this.marker(marker);
-    if (owner < 0 || !m || dropOf(this.sim, owner)) return 0;
+    if (owner < 0 || !m || this.sim.drops.some((p) => p.owner === owner) || !this.allowHeavy('drop')) return 0;
     try {
       const { classes, plan } = scheduleDropAt(this.sim, owner, m.x, m.y);
       this.created.push(...classes);
@@ -1238,69 +1540,371 @@ export class MissionDirector implements MissionCalls {
     }
   }
 
+  terrain(marker: number, radius: number, elevation: number): number {
+    const m = this.marker(marker);
+    if (!m || radius < 0 || elevation < -9 || elevation > 8 || !this.allowHeavy('terrain')) return 0;
+    const cells = devPaintTerrain(this.sim, m.x, m.y, Math.min(MISSION_LIMITS.terrainRadius, radius), elevation);
+    if (cells.length) this.terrainPatches.push(cells);
+    return cells.length / 2;
+  }
+
   private blastVisit(e: number): void {
-    if (this.blast.length < MISSION_LIMITS.blast && this.sim.unit.has(e)) this.blast.push(e);
+    if (this.blastLen < this.blast.length && this.sim.unit.has(e) && !this.sim.isSite(e)) this.blast[this.blastLen++] = e;
   }
 
   explode(marker: number, radius: number, damage: number): number {
     const m = this.marker(marker);
-    if (!m) return 0;
-    const r = Math.max(1, Math.min(MISSION_LIMITS.blastRadius, radius));
-    const amount = Math.max(1, Math.min(10_000, damage));
-    this.blast.length = 0;
-    this.sim.spatial.forEachInRadius(m.x * TILE + TILE / 2, m.y * TILE + TILE / 2, r * TILE, this.blastFn);
-    for (const e of this.blast) this.sim.damage(e, amount, 0);
-    return this.blast.length;
+    if (!m || radius < 1 || damage < 1 || !this.allowHeavy('explode')) return 0;
+    const r = Math.min(MISSION_LIMITS.explodeRadius, radius);
+    this.blastLen = 0;
+    this.sim.spatial.forEachInRadius((m.x + 0.5) * TILE, (m.y + 0.5) * TILE, r * TILE, this.blastFn);
+    const hp = Math.min(1000, damage);
+    let n = 0;
+    // Collected first: a death during the hits must not change what is being visited.
+    for (let i = 0; i < this.blastLen; i++) {
+      const e = this.blast[i];
+      if (!this.sim.unit.has(e) || !this.sim.health.has(e)) continue;
+      if (this.sim.immune[this.sim.unit.f.owner[e]] === 1) continue;
+      this.sim.damage(e, hp, 0);
+      n++;
+    }
+    return n;
+  }
+
+  startFires(marker: number, count: number): number {
+    const m = this.marker(marker);
+    if (!m || !this.allowHeavy('fire')) return 0;
+    return devFire(this.sim, m.x, m.y, 'ground', Math.max(1, Math.min(MISSION_LIMITS.fires, count)));
   }
 
   stun(obj: number, ticks: number): number {
-    const t = Math.max(1, Math.min(6000, ticks));
-    let n = 0;
-    for (const e of this.targetsOf(obj)) {
-      if (!this.sim.unit.has(e) || this.sim.isSite(e)) continue;
-      this.sim.stun(e, t);
-      n++;
-    }
-    return n;
+    const e = this.entityOf(obj);
+    if (e < 0 || !this.sim.unit.has(e) || ticks < 1) return 0;
+    this.sim.stun(e, Math.min(MISSION_LIMITS.stunTicks, ticks));
+    return 1;
   }
 
   breakModule(obj: number, index: number): number {
-    let n = 0;
-    for (const e of this.targetsOf(obj)) {
-      if (!this.sim.unit.has(e) || this.sim.isSite(e)) continue;
-      const before = this.sim.modules.f.broken[e];
-      this.sim.breakPart(e, index);
-      if (this.sim.modules.f.broken[e] !== before) n++;
-    }
-    return n;
+    const e = this.entityOf(obj);
+    if (e < 0 || !this.sim.unit.has(e) || this.sim.isSite(e)) return 0;
+    const before = this.sim.modules.f.broken[e];
+    this.sim.breakPart(e, index);
+    return this.sim.modules.f.broken[e] !== before ? 1 : 0;
   }
 
   repair(obj: number): number {
-    let n = 0;
-    for (const e of this.targetsOf(obj)) {
-      if (!this.sim.health.has(e) || this.sim.isSite(e)) continue;
+    const e = this.entityOf(obj);
+    if (e < 0 || !this.sim.unit.has(e) || this.sim.isSite(e)) return 0;
+    this.sim.repairModules(e, Number.MAX_SAFE_INTEGER);
+    if (this.sim.health.has(e)) {
       this.sim.health.f.hp[e] = this.sim.stats(e).hp;
       this.sim.health.markChanged(e);
-      this.sim.repairModules(e, Number.MAX_SAFE_INTEGER);
-      n++;
+    }
+    return 1;
+  }
+
+  setModule(obj: number, index: number, on: number): number {
+    const e = this.entityOf(obj);
+    if (e < 0 || !this.sim.unit.has(e) || this.sim.isSite(e)) return 0;
+    return this.sim.setModule(e, index, on !== 0, false) ? 1 : 0;
+  }
+
+  patrol(obj: number, a: number, b: number): number {
+    const h = this.objectHandles[obj];
+    if (h === undefined || h < 0) return 0;
+    const i = this.patrols.findIndex((p) => p.handle === h);
+    if (a < 0 && b < 0) {
+      if (i < 0) return 0;
+      this.patrols.splice(i, 1);
+      return 1;
+    }
+    if (!this.marker(a) || !this.marker(b) || this.entityOf(obj) < 0) return 0;
+    if (i >= 0) this.patrols.splice(i, 1);
+    if (this.patrols.length >= MISSION_LIMITS.patrols) {
+      this.note(`patrol: too many patrols (${MISSION_LIMITS.patrols})`);
+      return 0;
+    }
+    this.patrols.push({ handle: h, a, b, toB: true });
+    return 1;
+  }
+
+  /** Every `patrolInterval` ticks: each patrolling unit that has stopped is sent to its other end. A unit that is gone ends its patrol. */
+  private stepPatrols(): void {
+    const sim = this.sim;
+    for (let i = this.patrols.length - 1; i >= 0; i--) {
+      const p = this.patrols[i];
+      const e = sim.world.resolve(p.handle);
+      if (e < 0 || !sim.unit.has(e)) {
+        this.patrols.splice(i, 1);
+        continue;
+      }
+      if ((sim.tasks[e]?.count ?? 0) > 0) continue;
+      const m = this.marker(p.toB ? p.b : p.a);
+      if (!m) continue;
+      try {
+        if (sim.issueCommand(sim.unit.f.owner[e], e, TaskType.Attack, m.x, m.y, -1, false)) p.toB = !p.toB;
+      } catch {
+        // An order the unit cannot take (no motor): the patrol simply does nothing.
+      }
+    }
+  }
+
+  aiAttack(faction: number, marker: number): number {
+    const ai = this.ai.get(faction);
+    const m = this.marker(marker);
+    if (!ai || !m) return 0;
+    ai.attackAt(m.x, m.y);
+    return 1;
+  }
+
+  /** The dev tool: the AI of a faction slot attacks a tile. */
+  aiAttackAt(slot: number, x: number, y: number): boolean {
+    const ai = this.ai.get(slot);
+    if (!ai) return false;
+    ai.attackAt(x, y);
+    return true;
+  }
+
+  aiPace(faction: number, percent: number): number {
+    const ai = this.ai.get(faction);
+    if (!ai || percent < 25 || percent > 400) return 0;
+    ai.setPace(percent / 100);
+    return 1;
+  }
+
+  aiNoAttack(faction: number, ticks: number): number {
+    const ai = this.ai.get(faction);
+    if (!ai) return 0;
+    ai.holdAttacks(this.sim.tick + Math.max(0, Math.min(MISSION_LIMITS.aiHold, ticks)));
+    return 1;
+  }
+
+  aiOn(faction: number): number {
+    const ai = this.ai.get(faction);
+    if (!ai) return 0;
+    ai.active = true;
+    return 1;
+  }
+
+  aiOff(faction: number): number {
+    const ai = this.ai.get(faction);
+    if (!ai) return 0;
+    ai.active = false;
+    return 1;
+  }
+
+  // --- points of interest -------------------------------------------------------------------------
+
+  private poiSeq = 0;
+
+  /** A point of interest at a spot in tile coordinates (the dev tool). Returns its id, or 0 when full. */
+  addPoiAt(x: number, y: number): number {
+    return this.addPoi(x, y);
+  }
+
+  private addPoi(x: number, y: number): number {
+    if (this.pois.length >= MISSION_LIMITS.pois) {
+      this.note('poi: too many points of interest (16)');
+      return 0;
+    }
+    const id = ++this.poiSeq;
+    this.pois.push({ id, x, y });
+    this.revision++;
+    this.note(`point of interest ${id} shown`);
+    return id;
+  }
+
+  poi(marker: number): number {
+    const m = this.marker(marker);
+    if (!m) {
+      this.note(`poi: no marker number ${marker}`);
+      return 0;
+    }
+    return this.addPoi(m.x + 0.5, m.y + 0.5);
+  }
+
+  poiRegion(region: number): number {
+    const r = this.doc.regions[region];
+    if (!r) {
+      this.note(`poi: no region number ${region}`);
+      return 0;
+    }
+    return this.addPoi(r.x + r.w / 2, r.y + r.h / 2);
+  }
+
+  movePoi(id: number, marker: number): number {
+    const p = this.pois.find((q) => q.id === id);
+    const m = this.marker(marker);
+    if (!p || !m) return 0;
+    p.x = m.x + 0.5;
+    p.y = m.y + 0.5;
+    this.revision++;
+    return 1;
+  }
+
+  clearPoi(id: number): number {
+    const before = this.pois.length;
+    if (id === -1) this.pois.length = 0;
+    else {
+      const i = this.pois.findIndex((q) => q.id === id);
+      if (i >= 0) this.pois.splice(i, 1);
+    }
+    const n = before - this.pois.length;
+    if (n) {
+      this.revision++;
+      this.note(id === -1 ? `${n} point${n === 1 ? '' : 's'} of interest cleared` : `point of interest ${id} cleared`);
     }
     return n;
   }
 
-  aiOn(faction: number): number {
-    return this.setAi(faction, true) ? 1 : 0;
+  poiShown(id: number): number {
+    return this.pois.some((q) => q.id === id) ? 1 : 0;
   }
 
-  aiOff(faction: number): number {
-    return this.setAi(faction, false) ? 1 : 0;
+  // --- overlays and effect cues ---------------------------------------------------------------------
+
+  private overlaySeq = 0;
+
+  private addOverlay(o: { kind: 'region' | 'arrow'; x: number; y: number; w: number; h: number; unit: number; handle: number }): number {
+    if (this.overlays.length >= MISSION_LIMITS.overlays) {
+      this.note(`overlay: too many overlays (${MISSION_LIMITS.overlays})`);
+      return 0;
+    }
+    const id = ++this.overlaySeq;
+    this.overlays.push({ id, ...o });
+    this.revision++;
+    this.note(`overlay ${id} shown`);
+    return id;
   }
 
-  /** Lets the computer player of a faction slot play (`on`) or holds it (the server skips held controllers). False if there is no such faction. */
-  setAi(slot: number, on: boolean): boolean {
-    const owner = this.owners.get(slot);
-    if (owner === undefined) return false;
-    if (on) this.aiOffOwners.delete(owner);
-    else this.aiOffOwners.add(owner);
-    return true;
+  highlight(region: number): number {
+    const r = this.doc.regions[region];
+    if (!r) {
+      this.note(`highlight: no region number ${region}`);
+      return 0;
+    }
+    return this.addOverlay({ kind: 'region', x: r.x, y: r.y, w: r.w, h: r.h, unit: -1, handle: -1 });
+  }
+
+  arrow(obj: number): number {
+    const e = this.entityOf(obj);
+    if (e < 0) {
+      this.note(`arrow: no live object number ${obj}`);
+      return 0;
+    }
+    return this.addOverlay({ kind: 'arrow', x: 0, y: 0, w: 0, h: 0, unit: e, handle: this.sim.world.handle(e) });
+  }
+
+  /** A region highlight (dev tool) or fixed arrow at a spot, in tile coordinates. */
+  addOverlayAt(kind: 'region' | 'arrow', x: number, y: number): number {
+    return kind === 'region' ? this.addOverlay({ kind, x: Math.floor(x) - 3, y: Math.floor(y) - 3, w: 6, h: 6, unit: -1, handle: -1 }) : this.addOverlay({ kind, x, y, w: 0, h: 0, unit: -1, handle: -1 });
+  }
+
+  clearOverlay(id: number): number {
+    const before = this.overlays.length;
+    if (id === -1) this.overlays.length = 0;
+    else {
+      const i = this.overlays.findIndex((q) => q.id === id);
+      if (i >= 0) this.overlays.splice(i, 1);
+    }
+    const n = before - this.overlays.length;
+    if (n) {
+      this.revision++;
+      this.note(id === -1 ? `${n} overlay${n === 1 ? '' : 's'} cleared` : `overlay ${id} cleared`);
+    }
+    return n;
+  }
+
+  /** An arrow on a unit that is gone goes with it. */
+  private checkOverlays(): void {
+    let changed = false;
+    for (let i = this.overlays.length - 1; i >= 0; i--) {
+      const o = this.overlays[i];
+      if (o.kind === 'arrow' && o.handle >= 0 && this.sim.world.resolve(o.handle) < 0) {
+        this.overlays.splice(i, 1);
+        changed = true;
+      }
+    }
+    if (changed) this.revision++;
+  }
+
+  effect(kind: number, marker: number, size: number): number {
+    const m = this.marker(marker);
+    const effect = CUE_EFFECTS[kind];
+    if (!m || !effect) {
+      this.note(`effect: ${!effect ? `no effect number ${kind}` : `no marker number ${marker}`}`);
+      return 0;
+    }
+    this.cue({ kind: 'effect', id: ++this.cueSeq, ticks: 0, effect, x: m.x + 0.5, y: m.y + 0.5, size: size > 0 ? Math.min(CUE_LIMITS.effectSizeMax, size) : 3 });
+    return 1;
+  }
+
+  sound(which: number): number {
+    const tag = CUE_SOUNDS[which];
+    if (!tag) {
+      this.note(`sound: no sound number ${which}`);
+      return 0;
+    }
+    this.cue({ kind: 'sound', id: ++this.cueSeq, ticks: 0, tag });
+    return 1;
+  }
+
+  /** `str` of -1 gives the usual music back. */
+  music(str: number): number {
+    const key = str < 0 ? '' : this.names.strings[str];
+    const track = key === undefined ? undefined : str < 0 ? '' : (this.doc.strings[key]?.text ?? '').slice(0, CUE_LIMITS.trackLength);
+    if (track === undefined) {
+      this.note(`music: no string number ${str}`);
+      return 0;
+    }
+    this.cue({ kind: 'music', id: ++this.cueSeq, ticks: 0, track });
+    return 1;
+  }
+
+  /** A cue from the dev tools (not counted against the script's per-tick cap); its id is replaced. */
+  devCue(c: Cue): void {
+    this.cues.push({ ...c, id: ++this.cueSeq });
+  }
+
+  /** The tile of every point of interest in view of the player's side (its team too) now? Those are removed for good. */
+  private checkPois(): void {
+    if (!this.fog) return;
+    const sim = this.sim;
+    const mine = new Set<number>();
+    for (const f of this.doc.factions) {
+      if (f.kind !== 'player') continue;
+      const owner = this.owners.get(f.slot);
+      if (owner === undefined) continue;
+      mine.add(owner);
+      const team = sim.teams.get(owner);
+      if (team !== undefined) for (const [o, t] of sim.teams) if (t === team) mine.add(o);
+    }
+    if (!mine.size) return;
+    const viewers = viewersOf(sim.world, mine, (e) => sim.stats(e), undefined, sim.sunNow(), sim.hazeNow());
+    if (!viewers.length) return;
+    let changed = false;
+    for (let i = this.pois.length - 1; i >= 0; i--) {
+      const p = this.pois[i];
+      if (inSight(sim.terrain, viewers, p.x * TILE, p.y * TILE)) {
+        this.note(`point of interest ${p.id} seen`);
+        this.pois.splice(i, 1);
+        changed = true;
+        this.f0 = p.id;
+        this.raiseEvent(MissionEvent.Seen, p.id, 0, 0, 0);
+      }
+    }
+    if (changed) this.revision++;
+  }
+
+  /** What a client joining mid-scene needs to see what a client that watched from the start sees now (the line on show with its remaining ticks, the camera as already moved, the black screen). */
+  activeCues(): Cue[] {
+    const out: Cue[] = [];
+    if (this.pendingChoice) out.push(this.pendingChoice);
+    if (this.commsShown && this.commsShown.end > this.clock) out.push({ ...this.commsShown.cue, ticks: this.commsShown.end - this.clock });
+    if (!this.scene || this.skipping) return out;
+    if (this.lastCamera) out.push({ ...this.lastCamera, ticks: 0 });
+    if (this.fadeBlack) out.push({ kind: 'fade', id: this.cueSeq, ticks: 0, to: 1 });
+    if (this.lastSay && this.lastSay.end > this.clock) out.push({ ...this.lastSay.cue, ticks: this.lastSay.end - this.clock });
+    return out;
   }
 }

@@ -20,8 +20,8 @@ describe('changelog', () => {
     const dates = CHANGELOG.map((e) => e.date);
     expect(dates.every((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))).toBe(true);
     expect([...dates].sort().reverse()).toEqual(dates);
+    expect(CHANGELOG[0].changes.length).toBeGreaterThan(5);
     for (const e of CHANGELOG) {
-      expect(e.changes.length).toBeGreaterThan(0);
       expect(e.title).not.toBe('');
       expect(e.summary).not.toBe('');
     }

@@ -1,37 +1,43 @@
 import './editor.css';
-import { isImageName, parseBriefingScript, serialiseLevel, type LevelDoc, type TerrainLayout } from '@wst/engine';
-import { ownerColourOverrides, Renderer, type ViewState } from '../renderer';
+import { parseBriefingScript, serialiseLevel, type TerrainLayout } from '@wst/engine';
+import { Renderer, type ViewState } from '../renderer';
+import { reduceMotion } from '../settings';
 import { ClientState } from '../state';
 import { installUiSounds } from '../uiSounds';
 import { sound } from '../sound';
-import { newLevel } from './doc';
+import { clampSize, newLevel } from './doc';
 import { DevServerStore, isLevelId, levelIdFromName, SaveConflict, splitRef, validateNewLevelId } from './devStore';
 import { clearDraft, draftChoice, loadDraft, loadDraftBase, saveDraft } from './draft';
 import { feedLevel } from './feed';
-import { MapTool, SELECT_MODE, type ToolMode } from './mapTool';
-import { itemAt, itemBox, sameItem, type Item } from './objects';
-import { menuFor, menuTargets, openContextMenu, startAt, type Hit, type OpenMenu } from './contextMenu';
-import { runMenuAct, type MenuCtx } from './menuActions';
-import { openFactionDialog } from './propertyDialogs';
-import { drawGhost, drawMarkup, drawSelection, drawTriggerLinks } from './overlayDraw';
-import { objectSections, OWNER_STRIP_NOTE, PALETTE, samePlace, type PaletteItem, type PlaceWhat } from './palette';
-import { renderFactionsPanel, renderOwnerStrip, renderSelectionPanel, type PanelCtx } from './panels';
-import { scatterLevel } from './scatter';
-import { PlaytestError, playtestDialogHtml, startPlaytest } from './playtest';
-import { levelProblems, problemHint, resolveProblem, type Problem, type RulesSection } from './problems';
-import { LevelDesigner } from './levelDesigner';
-import { ruleProblems, syncClasses } from './rules';
-import { renderRulesPage, type RulesCtx } from './rulesPanel';
-import { renderStringsPage, revealString, type StringsCtx } from './stringsPanel';
-import { stringProblems } from './strings';
-import { itemConstant, missionProblems, triggerLinks, type TriggerLink } from './triggers';
-import { TriggersPanel, type TriggersCtx } from './triggersPanel';
+import { onPaletteChange, PALETTE, sectionsHtml, wirePalette, type PaletteItem } from './palette';
+import { afterEscape, afterMapPress, afterPick, clampRail, parseRail, RAIL_STORAGE_KEY, serialiseRail, togglePin, toggleSection, type RailState } from './rail';
+import { setClassIconSource } from './paletteIcons';
+import { drawFactions, drawOwnerStrip, drawSelection, type Host } from './inspector';
+import { ObjectTools } from './objectTools';
+import { scatterObjects } from './scatter';
+import { editFaction, factionOf, hexOfColour, itemAt, itemBox, type Item } from './objects';
+import { levelProblems, type Problem } from './problems';
+import { constantOfItem } from './pick';
+import { followRenames } from './rename';
+import { MIN_HANDLE_SIZE } from './handles';
+import { applyPreview, NO_PREVIEW, type SkyPreview } from './weatherPreview';
+import { mountStrings } from './stringsPage';
+import { mountTriggers, type TriggersHandle } from './triggersPage';
+import type { PageHandle } from './pageKit';
+import { ClassDesigner } from './classDesigner';
+import { openCampaignPane } from './campaignPane';
+import { mountEditorDev } from './devPanel';
+import { parseCampaignText } from './campaignEdit';
+import { setCampaignContext } from './missionCheck';
+import { drawRulesTab, syncClassPalette, type RulesHost } from './rulesTab';
 import { playBriefing, type BriefingPlayback } from '../briefingPlayer';
-import { richStoryEditor } from './storyEditor';
+import { portraitUrl } from '../portraitBox';
+import { NPC_SAMPLE, richStoryEditor } from './storyEditor';
+import { speakerNames } from './strings';
 import { EditorSession, linesOf, paragraphsOf, textOfLines, textOfParagraphs, withBriefing } from './session';
 import { browserFileHost, FileStore } from './store';
 import { TerrainStroke, type TerrainBrush, type TerrainToolId } from './strokes';
-import { generateLevel, inDisc, LAYOUTS, LIQUID_PRESETS, MAX_BRUSH, brushRadius, featherCore, inFeatherCore, mirrorPoints, type MirrorMode } from './terrainTools';
+import { ANCHORS, generateLevel, inDisc, LAYOUTS, LIQUID_PRESETS, MAX_BRUSH, brushRadius, featherCore, inFeatherCore, mirrorPoints, resizeLevel, type Anchor, type MirrorMode } from './terrainTools';
 
 /**
  * The level editor's page (dev builds only; reached by `?editor`, see `main.ts`). Thin DOM over the tested modules: `session.ts`
@@ -39,22 +45,19 @@ import { generateLevel, inDisc, LAYOUTS, LIQUID_PRESETS, MAX_BRUSH, brushRadius,
  * `feed.ts` (the document to a `ClientState` the game's renderer draws), `problems.ts`, `draft.ts` and `store.ts` (files).
  */
 
-/** The first three are views of the map (one kind of thing each); the rest are pages. */
 const TABS = [
-  ['terrain', 'Terrain'],
-  ['objects', 'Objects'],
-  ['markup', 'Regions & paths'],
+  ['map', 'Map'],
   ['triggers', 'Triggers'],
   ['strings', 'Strings'],
   ['briefing', 'Briefing'],
   ['rules', 'Level rules'],
+  ['test', 'Test'],
 ] as const;
 type TabId = (typeof TABS)[number][0];
-const isMapTab = (t: TabId): boolean => t === 'terrain' || t === 'objects' || t === 'markup';
-/** What can be picked on the map in each tab: terrain picks nothing, Objects the placed things, Regions & paths the markup; Triggers both, to click names from. */
-const layersOf = (t: TabId): { objects: boolean; markup: boolean } => ({ objects: t === 'objects' || t === 'triggers', markup: t === 'markup' || t === 'triggers' });
-/** Which right-hand sections each map tab shows. */
-const INSPECTOR_FOR: Record<string, readonly TabId[]> = { selection: ['objects', 'markup'], factions: ['objects'], problems: ['terrain', 'objects', 'markup'] };
+const NOT_BUILT: Partial<Record<TabId, string>> = {
+  test: 'Play-testing from the editor is not built yet.',
+};
+const ANCHOR_ARROWS: Record<Anchor, string> = { nw: '↖', n: '↑', ne: '↗', w: '←', c: '•', e: '→', sw: '↙', s: '↓', se: '↘' };
 const TOOLS: readonly { id: TerrainToolId; label: string; key: string; title: string }[] = [
   { id: 'brush', label: 'Brush', key: 'B', title: 'Paint the chosen terrain (B). Drag to paint.' },
   { id: 'eraser', label: 'Eraser', key: 'E', title: 'Paint open ground (E)' },
@@ -91,25 +94,33 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
       <span id="le-dirty" class="le-dirty" hidden>unsaved</span>
       <span id="le-where" class="le-where" hidden></span>
       <nav class="le-tabs" role="tablist" aria-label="Editor sections">
-        ${TABS.map(([id, label]) => `<button type="button" role="tab" id="le-tab-${id}" data-tab="${id}" aria-selected="${id === 'terrain'}">${label}</button>`).join('')}
+        ${TABS.map(([id, label]) => `<button type="button" role="tab" id="le-tab-${id}" data-tab="${id}" aria-selected="${id === 'map'}"${NOT_BUILT[id] ? ' class="le-soon" title="Not built yet"' : ''}>${label}</button>`).join('')}
       </nav>
       <span class="le-spacer"></span>
       <button id="le-undo" title="Undo (Ctrl+Z)">↶ Undo</button>
       <button id="le-redo" title="Redo (Ctrl+Y or Ctrl+Shift+Z)">↷ Redo</button>
-      <button id="le-generate" title="Replace the ground with a generated map, and optionally its fields and features (units and buildings stay; you can undo this)">Generate…</button>
       <button id="le-new" title="Start a new level">New…</button>
       <button id="le-server-open" title="Open a level from the campaigns folder">Open…</button>
+      <button id="le-test" title="Play this level as it is now, in a new tab (nothing is saved)">▶ Test</button>
+      <details id="le-testopts" class="le-testopts"><summary title="Options for the next Test">Test options</summary><div class="le-testopts-body">
+        <label><input type="checkbox" id="le-test-fog" /> Fog off</label>
+        <label>Start at <select id="le-test-marker"><option value="">the level's start</option></select></label>
+        <label>Fast-forward <input type="number" id="le-test-ff" min="0" max="1800" step="10" value="0" title="Seconds of game time to run before the test shows" /> s</label>
+      </div></details>
       <button id="le-save" class="primary" title="Save into the campaigns folder (Ctrl+S)">Save</button>
       <button id="le-saveas" title="Save under a new campaign and level id (Ctrl+Shift+S)">Save as…</button>
       <button id="le-newcampaign" title="Make a new campaign folder">New campaign…</button>
-      <button id="le-campaigns" title="Edit campaign.json: name, story and the order of levels">Campaigns…</button>
+      <button id="le-campaigns" title="Edit campaigns: details, level order, briefings">Campaigns…</button>
       <button id="le-open" title="Open a level file from disk">Open file</button>
       <button id="le-download" title="Download the level as a file">Download</button>
-      <button id="le-test" class="primary" title="Play this level as it is now, unsaved, in a new tab">Test</button>
       <input id="le-file" type="file" accept=".json,application/json" hidden />
     </header>
     <div class="le-body" id="le-body">
-      <aside class="le-side left" id="le-palette" aria-label="Palette"></aside>
+      <nav class="le-rail" id="le-rail" aria-label="Palette sections"></nav>
+      <div class="le-fly" id="le-fly" role="region" aria-label="Palette" hidden>
+        <div class="le-fly-head"><h3 id="le-fly-title"></h3><button id="le-fly-pin" aria-pressed="false" title="Keep the panel open while you paint or place">Pin</button><button id="le-fly-close" aria-label="Close the panel" title="Close the panel (Esc)">Close</button></div>
+        <div class="le-fly-body" id="le-palette"></div>
+      </div>
       <div class="le-map" id="le-map"><div class="le-status" id="le-status"></div></div>
       <aside class="le-side right" id="le-inspector" aria-label="Inspector"></aside>
       <div class="le-page" id="le-page" hidden></div>
@@ -127,21 +138,17 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
   let fileId: string | undefined;
   let fileWarnings: string[] = [];
   let buildProblems: string[] = [];
-  let tab: TabId = 'terrain';
+  let tab: TabId = 'map';
   let tool: TerrainToolId = 'brush';
   let kind: PaletteItem = PALETTE[0].items[3]; // rock 3
   let size = 3;
-  /** Rings of fall-off at the edge of the brush (0 = hard edge). */
-  let feather = 0;
-  /** True while a terrain tool (brush, eraser, fill, rectangle) is the active tool; false while Select, a placing tool or a map pick is (those are the `MapTool`'s). */
-  let terrainMode = true;
-  /** The faction slot new units and buildings belong to (the owner strip). */
-  let owner = 1;
-  let fieldAmount = 3000;
-  let lastLookSig = '';
-  let paletteLook = '';
   let mirror: MirrorMode = 'off';
+  let feather = 0;
   let stroke: TerrainStroke | null = null;
+  const tools = new ObjectTools();
+  tools.mode = 'terrain';
+  /** A faction whose start (slot) or bot home (-1 - slot) the next map click sets. */
+  let picking: number | undefined;
   let hover: { x: number; y: number } | null = null;
   let panning: { x: number; y: number } | null = null;
   let spaceHeld = false;
@@ -204,26 +211,16 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
   const canDiscard = async (): Promise<boolean> => !session.dirty || (await ask('<p>This level has changes that are not saved to a file. Discard them?</p>', [{ id: 'no', label: 'Keep editing', primary: true }, { id: 'yes', label: 'Discard changes' }]).then((c) => c === 'yes'));
 
   // --- view ------------------------------------------------------------------------------
-  const problems = (): Problem[] => [...levelProblems(session.doc, buildProblems, fileWarnings), ...ruleProblems(session.doc), ...stringProblems(session.doc), ...missionProblems(session.doc)];
+  const problems = (): Problem[] => levelProblems(session.doc, buildProblems, fileWarnings);
 
   /** Builds the world from the document and shows it; the camera resets only when asked (a new map or size). */
+  /** The weather preview on the editor's map (client side only; set from the Level settings). */
+  let skyPreview: SkyPreview = NO_PREVIEW;
   const rebuild = (resetCamera: boolean): void => {
     try {
       const fed = feedLevel(session.doc, state);
+      applyPreview(state, session.doc, skyPreview, reduceMotion());
       buildProblems = fed.problems;
-      // The level's faction colours replace the game's by owner id, and the cached unit pictures go when a colour or a blueprint id's class changed.
-      ownerColourOverrides.clear();
-      let sig = '';
-      for (const f of session.doc.factions) {
-        const id = fed.build.owners.get(f.slot) ?? f.slot;
-        ownerColourOverrides.set(id, f.colour);
-        sig += `${id}=${f.colour};`;
-      }
-      for (const bp of fed.build.sim.blueprints.all()) sig += `${bp.id}:${bp.owner}:${bp.parts.join(',')};`;
-      if (sig !== lastLookSig) {
-        lastLookSig = sig;
-        renderer.forgetUnitTextures();
-      }
       if (resetCamera) renderer.configure(10);
       renderer.terrainChanged();
       renderer.sync(fed.info);
@@ -256,335 +253,277 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
 
   /** After the document changed (a commit, undo, redo, new, open). */
   const changed = (resetCamera: boolean): void => {
-    mapTool.setSelection(keepSelection ?? []); // indices mean something else after undo, open and the like
     rebuild(resetCamera);
     scheduleDraft();
   };
 
   const commit = (next: Parameters<EditorSession['commit']>[0], resetCamera = false): void => {
-    if (session.commit(next)) changed(resetCamera);
+    if (session.commit(followRenames(session.doc, next))) changed(resetCamera);
   };
-
-  /** Commits one gesture of the placing tools, panels and inspector, and keeps (or sets) the selection across it. */
-  let keepSelection: Item[] | null = null;
-  const commitWith = (next: LevelDoc, selection: Item[]): void => {
-    keepSelection = selection;
-    commit(next);
-    keepSelection = null;
-    mapTool.setSelection(selection);
-    refresh();
-  };
-
-  const mapTool = new MapTool({
-    doc: () => session.doc,
-    commit: commitWith,
-    notice: (text) => notice(text),
-    owner: () => owner,
-    layers: () => layersOf(tab),
-    amount: () => fieldAmount,
-  });
 
   const sizeOf = () => `${session.doc.terrain.width}x${session.doc.terrain.height}`;
   const undoRedo = (redo: boolean): void => {
-    if (tab === 'triggers') triggersPanel.flush();
     const before = sizeOf();
     if (redo ? session.redo() : session.undo()) changed(before !== sizeOf());
   };
 
   // --- palette (left) --------------------------------------------------------------------
   const palette = q('le-palette');
+  const fly = q('le-fly');
+  const rail = q('le-rail');
+  // The rail of section buttons and the panel that opens beside it; the rules are in `rail.ts`.
+  const railIds = (): string[] => PALETTE.map((s) => s.id);
+  const remembered = parseRail(((): string | null => { try { return localStorage.getItem(RAIL_STORAGE_KEY); } catch { return null; } })(), railIds());
+  let railState: RailState = { open: remembered.last, pinned: remembered.pinned };
+  let lastSection: string | undefined = remembered.last;
+  const setRail = (next: RailState): void => {
+    railState = clampRail(next, railIds());
+    if (railState.open) lastSection = railState.open;
+    try { localStorage.setItem(RAIL_STORAGE_KEY, serialiseRail(railState, lastSection)); } catch { /* not kept; fine */ }
+    drawRail();
+  };
+  const drawRail = (): void => {
+    const open = railState.open;
+    rail.innerHTML = PALETTE.map((s) => `<button data-rail="${esc(s.id)}" aria-expanded="${open === s.id}" aria-controls="le-fly" title="${esc(s.label)}"><b aria-hidden="true">${esc(s.label.slice(0, 1))}</b><small>${esc(s.label)}</small></button>`).join('') + `<div class="le-rail-cur" id="le-cur" aria-live="polite"></div>`;
+    rail.querySelectorAll<HTMLButtonElement>('[data-rail]').forEach((b) => (b.onclick = () => setRail(toggleSection(railState, b.dataset.rail!))));
+    fly.hidden = !open;
+    fly.dataset.open = open ?? '';
+    q('le-fly-title').textContent = PALETTE.find((s) => s.id === open)?.label ?? '';
+    const pin = q('le-fly-pin');
+    pin.setAttribute('aria-pressed', String(railState.pinned));
+    pin.title = railState.pinned ? 'Pinned: stays open while you paint or place (click to unpin)' : 'Keep the panel open while you paint or place';
+    palette.querySelectorAll<HTMLElement>('.le-sect').forEach((d) => d.classList.toggle('cur', d.dataset.section === open));
+    syncCurrent();
+  };
+  /** The rail shows what is picked now, so the map stays clear with the panel closed. */
+  const syncCurrent = (): void => {
+    const cur = rail.querySelector<HTMLElement>('#le-cur');
+    if (!cur) return;
+    const item = tools.mode === 'terrain' ? kind : PALETTE.flatMap((s) => s.items).find((i) => itemOn(i));
+    cur.textContent = item ? item.label : '';
+    cur.title = tools.mode === 'terrain' ? `${TOOLS.find((t) => t.id === tool)?.label ?? ''}: ${kind.label}` : (item?.title ?? '');
+  };
+  q('le-fly-pin').onclick = () => setRail(togglePin(railState));
+  q('le-fly-close').onclick = () => setRail(afterEscape(railState));
+  // Clicking the map closes an unpinned panel; the panel is not inside the map element, so nothing under it is ever painted or selected through it.
+  mapHost.addEventListener('pointerdown', () => railState.open && !railState.pinned && setRail(afterMapPress(railState)));
+  // Escape closes the panel first (before the map's own Escape handling), unless a dialog is up or the search box has text to clear.
+  window.addEventListener(
+    'keydown',
+    (ev) => {
+      if (ev.key !== 'Escape' || !railState.open || root.querySelector('.le-modal')) return;
+      if ((ev.target as HTMLElement | null)?.id === 'le-find' && (ev.target as HTMLInputElement).value) return;
+      ev.stopPropagation();
+      setRail(afterEscape(railState));
+    },
+    true,
+  );
+  /** Is a palette item the chosen one? */
+  const itemOn = (i: PaletteItem): boolean => (i.place ? tools.mode === 'place' && tools.placing?.name === i.place.name && tools.placing.type === i.place.type : i.mode ? tools.mode === i.mode : tools.mode === 'terrain' && i.id === kind.id);
+  const setOwner = (slot: number): void => {
+    tools.setOwner(slot);
+    drawOwnerStrip(palette.querySelector<HTMLElement>('#le-owners')!, session.doc, slot, setOwner);
+    drawInspector();
+    overlayDirty = true;
+  };
   const buildPalette = (): void => {
-    if (!isMapTab(tab)) return; // the pages cover the palette
-    const inTerrain = tab === 'terrain';
-    const selectTitle = 'Select, move and copy things (V). Click selects, drag a box selects several, drag moves, Alt+drag copies, Delete removes.';
-    // One tab, one kind of thing: Terrain paints the ground, Objects places what stands on it, Regions & paths marks it up for scripts.
-    const sectionIds = tab === 'objects' ? ['resources', 'features', 'units', 'buildings'] : tab === 'markup' ? ['markup'] : [];
     palette.innerHTML = `
-      ${
-        inTerrain
-          ? `<section class="le-section"><h3>Tools</h3>
-        <div class="le-row le-tools">${TOOLS.map((t) => `<button data-tool="${t.id}" title="${esc(t.title)}" aria-pressed="${terrainMode && t.id === tool}">${t.label}</button>`).join('')}</div>
+      <section class="le-section le-brush"><h3>Tools</h3>
+        <div class="le-row le-tools">${TOOLS.map((t) => `<button data-tool="${t.id}" title="${esc(t.title)}" aria-pressed="${tools.mode === 'terrain' && t.id === tool}">${t.label}</button>`).join('')}</div>
         <div class="le-row"><label>Size <input id="le-size" type="range" min="1" max="${MAX_BRUSH + 1}" value="${size}" /></label><span id="le-size-n" class="muted">${size}</span></div>
         <div class="le-row"><label title="Rings of fall-off at the edge of the brush: the chosen height in the middle, stepping down to 1 at the rim. Never lowers rock that is already higher.">Feather <input id="le-feather" type="range" min="0" max="${MAX_BRUSH}" value="${feather}" /></label><span id="le-feather-n" class="muted">${feather}</span></div>
         <div class="le-row"><label>Mirror <select id="le-mirror"><option value="off">Off</option><option value="2way">2-way (left/right)</option><option value="4way">4-way</option></select></label></div>
-      </section>`
-          : `<section class="le-section"><h3>Tools</h3><div class="le-row le-tools"><button data-select title="${esc(selectTitle)}" aria-pressed="${!terrainMode && mapTool.mode.kind === 'select'}">Select</button></div></section>`
-      }
-      ${tab === 'objects' ? `<section class="le-section"><h3>Owner</h3><div class="le-hint">${esc(OWNER_STRIP_NOTE)}</div><div id="le-ownerstrip"></div></section>` : ''}
-      ${(inTerrain ? PALETTE : []).map(
-        (s) => `<section class="le-section" data-section="${s.id}"><h3>${esc(s.label)}</h3>${
-          s.items.length
-            ? `<div class="le-swatches">${s.items.map((i) => `<button class="le-swatch" data-item="${i.id}" title="${esc(i.title)}" aria-pressed="${terrainMode && i.id === kind.id}"><i style="background:${i.swatch}"></i>${esc(i.label)}</button>`).join('')}</div>`
-            : `<div class="le-empty">${esc(s.emptyNote)}</div>`
-        }</section>`,
-      ).join('')}
-      ${objectSections(session.doc, owner)
-        .filter((s) => sectionIds.includes(s.id))
-        .map(
-          (s) => `<section class="le-section" data-section="${s.id}"><h3>${esc(s.label)}</h3>${
-            s.id === 'resources' ? `<div class="le-row"><label>Amount <input id="le-amount" type="number" min="1" max="65535" value="${fieldAmount}" /></label></div>` : ''
-          }${
-            s.items.length
-              ? `<div class="le-swatches">${s.items.map((i) => `<button class="le-swatch" data-place="${esc(i.id)}" title="${esc(i.title)}" aria-pressed="${false}"><i style="background:${i.swatch}"></i>${esc(i.label)}</button>`).join('')}</div>`
-              : `<div class="le-empty">${esc(s.emptyNote)}</div>`
-          }</section>`,
-        )
-        .join('')}`;
-    placeItems.clear();
-    for (const s of objectSections(session.doc, owner)) for (const i of s.items) placeItems.set(i.id, i.place);
-    const strip = palette.querySelector<HTMLElement>('#le-ownerstrip');
-    if (strip) renderOwnerStrip(strip, panelCtx);
-    const selectBtn = palette.querySelector<HTMLButtonElement>('[data-select]');
-    if (selectBtn) selectBtn.onclick = () => enterMap(SELECT_MODE);
-    palette.querySelectorAll<HTMLButtonElement>('[data-place]').forEach((b) => (b.onclick = () => enterMap({ kind: 'place', what: placeItems.get(b.dataset.place!)! })));
-    const amount = palette.querySelector<HTMLInputElement>('#le-amount');
-    if (amount) amount.onchange = () => (fieldAmount = Math.max(1, Math.min(65535, Math.round(Number(amount.value)) || 3000)));
-    syncPalette();
-    const mirrorBox = palette.querySelector<HTMLSelectElement>('#le-mirror');
-    if (mirrorBox) mirrorBox.value = mirror;
+      </section>
+      <section class="le-section le-owner"><h3>Owner</h3><div class="le-owners" id="le-owners"></div></section>
+      ${sectionsHtml(itemOn, { markup: `<div class="le-row le-layers">${(['objects', 'regions', 'markers', 'paths'] as const).map((l) => `<label><input type="checkbox" data-layer="${l}"${tools.layers[l] ? ' checked' : ''} /> ${l}</label>`).join('')}</div>` })}`;
+    wirePalette(palette);
+    drawRail();
+    drawOwnerStrip(palette.querySelector<HTMLElement>('#le-owners')!, session.doc, tools.owner, setOwner);
+    palette.querySelectorAll<HTMLInputElement>('[data-layer]').forEach((c) => (c.onchange = () => {
+      tools.layers[c.dataset.layer as keyof typeof tools.layers] = c.checked;
+      overlayDirty = true;
+    }));
+    palette.querySelector<HTMLSelectElement>('#le-mirror')!.value = mirror;
     palette.querySelectorAll<HTMLButtonElement>('[data-tool]').forEach((b) => (b.onclick = () => selectTool(b.dataset.tool as TerrainToolId)));
     palette.querySelectorAll<HTMLButtonElement>('[data-item]').forEach(
       (b) =>
         (b.onclick = () => {
-          kind = PALETTE.flatMap((s) => s.items).find((i) => i.id === b.dataset.item) ?? kind;
-          if (tool === 'eraser') tool = 'brush';
-          enterTerrain();
+          const item = PALETTE.flatMap((s) => s.items).find((i) => i.id === b.dataset.item);
+          if (!item) return;
+          if (item.place) tools.setMode('place', item.place);
+          else if (item.mode) tools.setMode(item.mode);
+          else {
+            kind = item;
+            tools.setMode('terrain');
+            if (tool === 'eraser') tool = 'brush';
+          }
+          picking = undefined;
+          syncPalette();
+          drawInspector();
+          setRail(afterPick(railState));
         }),
     );
-    const sizeInput = palette.querySelector<HTMLInputElement>('#le-size');
-    if (sizeInput)
-      sizeInput.oninput = () => {
-        size = Number(sizeInput.value);
-        palette.querySelector('#le-size-n')!.textContent = String(size);
-        overlayDirty = true;
-      };
-    const featherInput = palette.querySelector<HTMLInputElement>('#le-feather');
-    if (featherInput)
-      featherInput.oninput = () => {
-        feather = Number(featherInput.value);
-        palette.querySelector('#le-feather-n')!.textContent = String(feather);
-        overlayDirty = true;
-      };
-    if (mirrorBox)
-      mirrorBox.onchange = () => {
-        mirror = mirrorBox.value as MirrorMode;
-        overlayDirty = true;
-      };
+    const sizeInput = palette.querySelector<HTMLInputElement>('#le-size')!;
+    sizeInput.oninput = () => {
+      size = Number(sizeInput.value);
+      palette.querySelector('#le-size-n')!.textContent = String(size);
+      overlayDirty = true;
+    };
+    const featherInput = palette.querySelector<HTMLInputElement>('#le-feather')!;
+    featherInput.oninput = () => {
+      feather = Number(featherInput.value);
+      palette.querySelector('#le-feather-n')!.textContent = String(feather);
+      overlayDirty = true;
+    };
+    const mirrorSel = palette.querySelector<HTMLSelectElement>('#le-mirror')!;
+    mirrorSel.onchange = () => {
+      mirror = mirrorSel.value as MirrorMode;
+      overlayDirty = true;
+    };
   };
   const syncPalette = (): void => {
-    const mode = mapTool.mode;
-    palette.querySelectorAll<HTMLButtonElement>('[data-tool]').forEach((b) => b.setAttribute('aria-pressed', String(terrainMode && b.dataset.tool === tool)));
-    palette.querySelectorAll<HTMLButtonElement>('[data-item]').forEach((b) => b.setAttribute('aria-pressed', String(terrainMode && b.dataset.item === kind.id)));
-    palette.querySelector('[data-select]')?.setAttribute('aria-pressed', String(!terrainMode && mode.kind === 'select'));
-    palette.querySelectorAll<HTMLButtonElement>('[data-place]').forEach((b) => b.setAttribute('aria-pressed', String(!terrainMode && mode.kind === 'place' && samePlace(mode.what, placeItems.get(b.dataset.place!) ?? null))));
-    mapHost.dataset.tool = terrainMode ? 'terrain' : mode.kind;
+    palette.querySelectorAll<HTMLButtonElement>('[data-tool]').forEach((b) => b.setAttribute('aria-pressed', String(tools.mode === 'terrain' && b.dataset.tool === tool)));
+    palette.querySelectorAll<HTMLButtonElement>('[data-item]').forEach((b) => b.setAttribute('aria-pressed', String(itemOn(PALETTE.flatMap((s) => s.items).find((i) => i.id === b.dataset.item)!))));
+    syncCurrent();
     overlayDirty = true;
-  };
-  /** Makes a terrain tool the active tool. */
-  const enterTerrain = (): void => {
-    terrainMode = true;
-    mapTool.setMode(SELECT_MODE);
-    syncPalette();
-  };
-  /** Makes Select, a placing tool or a map pick the active tool. */
-  const enterMap = (mode: ToolMode): void => {
-    if (stroke) cancelStroke();
-    terrainMode = false;
-    mapTool.setMode(mode);
-    syncPalette();
-    if (mode.kind === 'pick') notice(mode.label, true);
   };
   const selectTool = (t: TerrainToolId): void => {
     tool = t;
-    enterTerrain();
+    tools.setMode('terrain');
+    syncPalette();
   };
-  const placeItems = new Map<string, PlaceWhat>();
-  const panelCtx: PanelCtx = {
-    doc: () => session.doc,
-    selection: () => mapTool.selection,
-    commitWith,
-    notice: (text) => notice(text),
-    confirm: (html, yes) => ask(html, [{ id: 'yes', label: yes }, { id: 'no', label: 'Cancel', primary: true }]).then((c) => c === 'yes'),
-    owner: () => owner,
-    setOwner: (slot) => {
-      owner = slot;
-      buildPalette();
-    },
-    pick: (label, apply) => enterMap({ kind: 'pick', label, apply }),
-    centre: (x, y) => renderer.centreOn(x, y),
-    editFaction: (slot) => void openFactionDialog(menuCtx, slot),
-  };
+  setClassIconSource((parts) => renderer.previewImage(parts, 0, undefined, 40));
+  onPaletteChange(() => buildPalette()); // items added from outside (level classes)
   buildPalette();
 
   // --- inspector (right) -----------------------------------------------------------------
   const inspector = q('le-inspector');
+  let anchor: Anchor = 'c';
   inspector.innerHTML = `
-    <section class="le-section" data-for="selection"><h3>Selection</h3><div id="le-selection"></div></section>
-    <section class="le-section" data-for="factions"><h3>Factions</h3><div id="le-factions"></div></section>
-    <section class="le-section" data-for="problems"><h3>Problems</h3><ul id="le-problems" class="le-problems"></ul></section>`;
-  /** Shows the right-hand sections that belong to the current tab. */
-  const syncInspector = (): void => {
-    inspector.querySelectorAll<HTMLElement>('[data-for]').forEach((s) => (s.hidden = !INSPECTOR_FOR[s.dataset.for!]?.includes(tab)));
-  };
-  syncInspector();
-  // Generate: a pop-up from the top bar (it is used rarely, mostly once on an empty map). The last choices are kept for next time.
-  const gen = { layout: LAYOUTS[0].id as string, liquid: LIQUID_PRESETS[0].id as string, seed: 1, scatter: true };
-  q('le-generate').onclick = async () => {
-    const choice = await ask(
-      `<h3>Generate a map</h3>
-       <p class="le-hint">Replaces the ground (units and buildings stay). You can undo it.</p>
-       <div class="le-row"><label>Layout <select id="le-layout">${LAYOUTS.map((l) => `<option value="${l.id}"${l.id === gen.layout ? ' selected' : ''}>${l.label}</option>`).join('')}</select></label></div>
-       <div class="le-row"><label>Liquids <select id="le-liquid">${LIQUID_PRESETS.map((l) => `<option value="${l.id}"${l.id === gen.liquid ? ' selected' : ''}>${l.label}</option>`).join('')}</select></label></div>
-       <div class="le-row"><label>Seed <input id="le-seed" type="number" value="${gen.seed}" /></label><button type="button" id="le-dice" title="A random seed">Random</button></div>
-       <div class="le-row"><label><input id="le-scatter" type="checkbox"${gen.scatter ? ' checked' : ''} /> Also scatter resource fields and scenery (replaces the fields and features already placed)</label></div>`,
-      [{ id: 'ok', label: 'Generate', primary: true }, { id: 'cancel', label: 'Cancel' }],
-      (box) => {
-        const seedBox = box.querySelector<HTMLInputElement>('#le-seed')!;
-        const read = (): void => {
-          gen.layout = box.querySelector<HTMLSelectElement>('#le-layout')!.value;
-          gen.liquid = box.querySelector<HTMLSelectElement>('#le-liquid')!.value;
-          gen.seed = Number(seedBox.value) || 1;
-          gen.scatter = box.querySelector<HTMLInputElement>('#le-scatter')!.checked;
-        };
-        box.addEventListener('input', read);
-        box.addEventListener('change', read);
-        box.querySelector<HTMLElement>('#le-dice')!.onclick = () => {
-          seedBox.value = String(1 + Math.floor(Math.random() * 99999));
-          read();
-        };
-      },
-    );
-    if (choice !== 'ok') return;
-    const generated = generateLevel(session.doc, gen.layout as TerrainLayout, gen.seed, gen.liquid);
-    commit(gen.scatter ? scatterLevel(generated, gen.seed) : generated);
+    <section class="le-section"><h3>Selection</h3><div id="le-selection" class="le-fields"></div></section>
+    <section class="le-section"><h3>Factions</h3><div id="le-factions"></div></section>
+    <section class="le-section"><h3>Canvas</h3>
+      <div class="le-row"><label>Width <input id="le-w" type="number" min="24" max="192" /></label><label>Height <input id="le-h" type="number" min="24" max="192" /></label></div>
+      <div class="le-row"><div class="le-anchors" role="group" aria-label="Keep the map at">${ANCHORS.map((a) => `<button data-anchor="${a}" title="Hold the map at ${a}" aria-pressed="${a === anchor}">${ANCHOR_ARROWS[a]}</button>`).join('')}</div>
+        <button id="le-resize" title="Resize the canvas (24 to 192 tiles each way)">Resize</button></div>
+    </section>
+    <section class="le-section"><h3>Generate</h3>
+      <div class="le-row"><label>Layout <select id="le-layout">${LAYOUTS.map((l) => `<option value="${l.id}">${l.label}</option>`).join('')}</select></label></div>
+      <div class="le-row"><label>Liquids <select id="le-liquid">${LIQUID_PRESETS.map((l) => `<option value="${l.id}">${l.label}</option>`).join('')}</select></label></div>
+      <div class="le-row"><label>Seed <input id="le-seed" type="number" value="1" /></label><button id="le-dice" title="A random seed">Random</button></div>
+      <label class="le-check"><input id="le-scatter" type="checkbox" checked /> Also scatter resource fields and scenery (replaces the ones placed)</label>
+      <button id="le-generate" title="Replace the ground with a generated map; units and buildings stay. One undo step.">Generate terrain</button>
+    </section>
+    <section class="le-section"><h3>Problems</h3><ul id="le-problems" class="le-problems"></ul></section>`;
+  const wInput = q<HTMLInputElement>('le-w');
+  const hInput = q<HTMLInputElement>('le-h');
+  inspector.querySelectorAll<HTMLButtonElement>('[data-anchor]').forEach(
+    (b) =>
+      (b.onclick = () => {
+        anchor = b.dataset.anchor as Anchor;
+        inspector.querySelectorAll<HTMLButtonElement>('[data-anchor]').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+      }),
+  );
+  q('le-resize').onclick = () => commit(resizeLevel(session.doc, clampSize(Number(wInput.value)), clampSize(Number(hInput.value)), anchor), true);
+  const seedInput = q<HTMLInputElement>('le-seed');
+  q('le-dice').onclick = () => (seedInput.value = String(1 + Math.floor(Math.random() * 99999)));
+  q('le-generate').onclick = () => {
+    const seed = Number(seedInput.value) || 1;
+    const ground = generateLevel(session.doc, q<HTMLSelectElement>('le-layout').value as TerrainLayout, seed, q<HTMLSelectElement>('le-liquid').value);
+    commit(q<HTMLInputElement>('le-scatter').checked ? scatterObjects(ground, seed) : ground);
   };
 
-  const problemList = q('le-problems');
-  const RULE_HEADINGS: Record<RulesSection, string> = { victory: 'Victory', defeat: 'Defeat', classes: 'Level classes', limits: 'Part limits for the player' };
-  /** Picking a problem: the right tab (first, since changing view clears the map selection), then the thing it is about selected and centred. */
-  const goToProblem = (p: Problem): void => {
-    const v = resolveProblem(session.doc, p);
-    if (!v) return;
-    if (v.tab && v.tab !== tab) setTab(v.tab);
-    if (v.faction !== undefined && session.doc.factions.some((f) => f.slot === v.faction)) owner = v.faction;
-    if (isMapTab(tab)) mapTool.setSelection(v.items);
-    refresh();
-    if (v.centre) renderer.centreOn(v.centre.x, v.centre.y);
-    if (tab === 'triggers' && (v.trigger !== undefined || v.line !== undefined || v.objective !== undefined)) triggersPanel.reveal(v.trigger, v.line, v.objective);
-    else if (tab === 'strings' && v.string !== undefined) revealString(page, stringsCtx, v.string);
-    else if (tab === 'rules' && v.rules) [...page.querySelectorAll<HTMLElement>('h3, h4')].find((h) => h.textContent === RULE_HEADINGS[v.rules!])?.scrollIntoView({ block: 'start' });
-    overlayDirty = true;
+  // Object panels (selection and factions).
+  const host: Host = {
+    doc: () => session.doc,
+    commit: (next) => commit(next),
+    selection: () => tools.selection,
+    owner: () => tools.owner,
+    setOwner,
+    pickStart: (slot) => {
+      picking = picking === slot ? undefined : slot;
+      drawInspector();
+    },
+    pickingStart: () => picking,
+    say: (text) => notice(text),
+    confirm: async (html, yes) => (await ask(html, [{ id: 'no', label: 'Cancel', primary: true }, { id: 'yes', label: yes }])) === 'yes',
   };
+  function drawInspector(): void {
+    drawSelection(q('le-selection'), host);
+    drawFactions(q('le-factions'), host);
+  }
+
+  const problemList = q('le-problems');
   const drawProblems = (): void => {
     const list = problems();
     problemList.innerHTML = list.length
-      ? list
-          .map((p, i) => {
-            const hint = problemHint(p);
-            return `<li class="${p.level}"${hint ? ` data-go="${i}" role="button" tabindex="0" title="${hint}"` : ''}>${esc(p.text)}</li>`;
-          })
-          .join('')
+      ? list.map((p, i) => `<li class="${p.level}"${p.x !== undefined ? ` data-x="${p.x}" data-y="${p.y}" title="Show on the map"` : p.tab ? ` data-p="${i}" title="Show in the ${p.tab === 'strings' ? 'Strings' : 'Triggers'} tab"` : ''}>${esc(p.text)}</li>`).join('')
       : '<li class="ok">No problems found.</li>';
-    problemList.querySelectorAll<HTMLElement>('li[data-go]').forEach((li) => {
-      const p = list[Number(li.dataset.go)];
-      li.onclick = () => goToProblem(p);
-      li.onkeydown = (e) => {
-        if (e.key !== 'Enter' && e.key !== ' ') return;
-        e.preventDefault();
-        goToProblem(p);
+    problemList.querySelectorAll<HTMLElement>('li[data-x]').forEach((li) => (li.onclick = () => renderer.centreOn(Number(li.dataset.x) + 0.5, Number(li.dataset.y) + 0.5)));
+    problemList.querySelectorAll<HTMLElement>('li[data-p]').forEach((li) => {
+      const p = list[Number(li.dataset.p)];
+      li.onclick = () => {
+        setTab(p.tab!);
+        if (p.tab === 'triggers' && p.trigger !== undefined) triggers.select(p.trigger, p.at);
       };
     });
   };
 
-  // --- level rules -----------------------------------------------------------------------
-  /** The designer on the level's own classes: what it holds is written back into the document as one undo step per action. */
-  const levelDesigner = new LevelDesigner({
-    classes: () => session.doc.classes,
-    commit: (entries) => {
-      const r = syncClasses(session.doc, entries, owner);
-      if (r.doc === session.doc) return;
-      if (r.removed) notice(`${r.removed} placed unit${r.removed === 1 ? '' : 's'} or building${r.removed === 1 ? '' : 's'} of a removed class ${r.removed === 1 ? 'was' : 'were'} taken off the map. Undo brings them back.`);
-      commit(r.doc);
-    },
-    notice: (text) => notice(text),
-    closed: () => {
-      if (tab === 'rules') renderRulesPage(page, rulesCtx);
-    },
-  });
-  const rulesCtx: RulesCtx = {
-    doc: () => session.doc,
-    commit: (next) => commit(next),
-    notice: (text) => notice(text),
-    confirm: (html, yes) => ask(html, [{ id: 'yes', label: yes }, { id: 'no', label: 'Cancel', primary: true }]).then((c) => c === 'yes'),
-    editClass: (name) => void levelDesigner.open(name).catch((err) => notice(`The designer could not be opened: ${err instanceof Error ? err.message : String(err)}`)),
-  };
-  /** While a geometry dialog is open, the document as the draft would make it, drawn in place of the real one on the overlay. */
-  let previewDoc: LevelDoc | null = null;
-  const menuCtx: MenuCtx = {
-    root,
-    doc: () => session.doc,
-    commitWith,
-    notice: (text, good) => notice(text, good),
-    selection: () => mapTool.selection,
-    editClass: rulesCtx.editClass,
-    preview: (d) => {
-      previewDoc = d;
-      overlayDirty = true;
-    },
-    owner: () => owner,
-    amount: () => fieldAmount,
-    copy: (items) => void mapTool.copyOf(items),
-    paste: (x, y) => void mapTool.paste({ x, y }),
-    select: (items) => {
-      mapTool.setSelection(items);
-      refresh();
-      overlayDirty = true;
-    },
-    confirm: rulesCtx.confirm,
-    centre: (x, y) => renderer.centreOn(x, y),
-  };
-  let openedMenu: OpenMenu | null = null;
-  /** Opens the right-click menu for what is at a tile (`hit`; null for empty ground) at a client position; a thing outside the selection becomes the selection first. */
-  const openMenuAt = (hit: Hit | null, tile: { x: number; y: number }, cx: number, cy: number): void => {
-    openedMenu?.close();
-    if (hit && hit.kind !== 'start' && !mapTool.selection.some((s) => sameItem(s, hit))) {
-      mapTool.setSelection([hit]);
-      refresh();
-      overlayDirty = true;
-    }
-    const targets = menuTargets(hit, mapTool.selection);
-    const items = menuFor(session.doc, hit, mapTool.selection, { hasClip: mapTool.hasClip, owner });
-    openedMenu = openContextMenu(root, items, cx, cy, (act) => void runMenuAct(menuCtx, act, targets, tile), () => (openedMenu = null));
-  };
-  const stringsCtx: StringsCtx = { doc: () => session.doc, commit: (next) => commit(next), notice: (text) => notice(text), confirm: rulesCtx.confirm };
-  const triggersCtx: TriggersCtx = { doc: () => session.doc, commit: (next) => commit(next), notice: (text, ok) => notice(text, ok), confirm: rulesCtx.confirm, overlayChanged: () => (overlayDirty = true) };
-  const triggersPanel = new TriggersPanel(triggersCtx);
-
   // --- briefing and other tabs -----------------------------------------------------------
   let preview: BriefingPlayback | undefined;
   const page = q('le-page');
+  const classDesigner = new ClassDesigner();
+  const rulesHost: RulesHost = {
+    skyPreview: {
+      get: () => skyPreview,
+      set: (p) => {
+        skyPreview = p;
+        applyPreview(state, session.doc, p, reduceMotion());
+      },
+    },
+    doc: () => session.doc,
+    commit: (next) => commit(next),
+    say: (text) => notice(text),
+    previewImage: (parts, pxPerTile, owner, fit) => renderer.previewImage(parts, pxPerTile, owner, fit),
+  };
+  /** The Triggers and Strings pages: what is on show, and what the map shows for it. */
+  let pageHandle: PageHandle | undefined;
+  let highlighted: readonly Item[] = [];
+  const flushPages = (): void => pageHandle?.flush();
+  const pageHost = {
+    root: page,
+    doc: () => session.doc,
+    commit: (next: Parameters<EditorSession['commit']>[0]) => commit(next),
+    notice,
+    portraitUrl: (ref: string | undefined) => portraitUrl(ref, apiBase, serverId ? splitRef(serverId)?.campaign : undefined),
+  };
+  const triggers: TriggersHandle = mountTriggers({
+    ...pageHost,
+    highlight: (items) => {
+      highlighted = items;
+      overlayDirty = true;
+    },
+  });
   const drawPage = (): void => {
     preview?.stop();
-    page.oninput = page.onchange = page.onclick = null; // the Level rules tab wires these by delegation
-    page.classList.toggle('split', tab === 'triggers'); // the Triggers tab leaves the map in view, to click names from
-    if (tab !== 'triggers') triggersPanel.hide();
-    if (tab === 'triggers') {
-      page.hidden = false;
-      page.replaceChildren(triggersPanel.root);
-      triggersPanel.render();
-      return;
-    }
-    if (isMapTab(tab)) {
+    if (tab === 'map') {
       page.hidden = true;
       return;
     }
     page.hidden = false;
-    if (tab === 'rules') {
-      renderRulesPage(page, rulesCtx);
+    page.classList.toggle('docked', tab === 'triggers');
+    if (tab === 'triggers' || tab === 'strings') {
+      pageHandle?.dispose();
+      pageHandle = tab === 'triggers' ? triggers : mountStrings(pageHost);
+      pageHandle.render();
       return;
     }
-    if (tab === 'strings') {
-      renderStringsPage(page, stringsCtx);
+    if (tab === 'rules') {
+      drawRulesTab(page, rulesHost, classDesigner);
+      return;
+    }
+    if (tab !== 'briefing') {
+      page.innerHTML = `<div class="le-panel"><h3>${TABS.find((t) => t[0] === tab)![1]}</h3><p class="muted">${esc(NOT_BUILT[tab] ?? '')}</p></div>`;
       return;
     }
     const { briefing } = session.doc.meta;
@@ -592,19 +531,17 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
       <h3>Briefing</h3>
       <label class="block">Level name<input id="le-b-name" maxlength="60" value="${esc(session.doc.meta.name)}" /></label>
       <label class="block">Briefing title<input id="le-b-title" maxlength="80" value="${esc(briefing.title)}" /></label>
-      <label class="block">Briefing image <small class="muted">a file name in the campaign's images folder (.png, .jpg or .webp); optional</small><input id="le-b-image" maxlength="64" placeholder="gate.jpg" value="${esc(briefing.image ?? '')}" /></label>
       <label class="block">Description (static text on the campaign menu)<input id="le-b-desc" maxlength="300" value="${esc(session.doc.meta.description ?? "")}" /></label>
       <label class="block">Story <small class="muted">typed out before the mission: <code>[wait 2s]</code> <code>[play ui.confirm]</code> <code>[[</code> = literal bracket; blank line = new paragraph; <code>[wait]</code> also starts a new paragraph. Type <code>[</code> for suggestions.</small><textarea id="le-b-story" rows="8">${esc(textOfParagraphs(briefing.story))}</textarea></label>
       <p class="muted" id="le-b-problems"></p>
-      <div class="le-row"><button id="le-b-preview" data-sound="menu.click">Preview briefing</button></div>
+      <div class="le-row"><button id="le-b-preview" data-sound="menu.click">Preview briefing</button><button id="le-b-npc" data-sound="menu.click" title="Dev: adds a sample conversation with and without portraits to the story, to try the NPC briefing">Insert NPC sample</button></div>
       <label class="block">Objectives (one per line)<textarea id="le-b-objectives" rows="4">${esc(textOfLines(briefing.objectives))}</textarea></label>
       <label class="block">Tips (one per line)<textarea id="le-b-tips" rows="4">${esc(textOfLines(briefing.tips))}</textarea></label>
     </div>`;
     const v = (id: string) => page.querySelector<HTMLInputElement | HTMLTextAreaElement>(`#${id}`)!.value;
     const apply = () => {
       preview?.stop();
-      const image = v('le-b-image').trim();
-      commit(withBriefing(session.doc, v('le-b-name').trim() || 'Untitled level', { title: v('le-b-title').trim(), story: paragraphsOf(v('le-b-story')), objectives: linesOf(v('le-b-objectives')), tips: linesOf(v('le-b-tips')), ...(isImageName(image) && { image }) }, v('le-b-desc').trim()));
+      commit(withBriefing(session.doc, v('le-b-name').trim() || 'Untitled level', { title: v('le-b-title').trim(), story: paragraphsOf(v('le-b-story')), objectives: linesOf(v('le-b-objectives')), tips: linesOf(v('le-b-tips')) }, v('le-b-desc').trim()));
     };
     page.querySelectorAll('input, textarea').forEach((e) => e.addEventListener('change', apply));
 
@@ -612,15 +549,16 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
     // animated (Reduce motion does not apply: the point is to test timings). It sits in a fixed-size modal that
     // scrolls as the text types in; Continue (the in-game "Begin mission" button) just closes it.
     const problems = q('le-b-problems');
-    richStoryEditor(q<HTMLTextAreaElement>('le-b-story'), { soundTags: () => sound.tags() });
-    const check = () => {
-      const image = v('le-b-image').trim();
-      const bad = image && !isImageName(image) ? 'The image must be a file name ending in .png, .jpg or .webp, with no folders; it is not saved until it is.' : '';
-      problems.textContent = [parseBriefingScript(paragraphsOf(v('le-b-story'))).problems.join(' '), bad].filter(Boolean).join(' ');
+    richStoryEditor(q<HTMLTextAreaElement>('le-b-story'), { soundTags: () => sound.tags(), speakers: () => speakerNames(session.doc) });
+    q('le-b-npc').onclick = () => {
+      const area = q<HTMLTextAreaElement>('le-b-story');
+      area.value = `${area.value.trimEnd()}${area.value.trim() ? '\n\n' : ''}${NPC_SAMPLE}`;
+      area.dispatchEvent(new Event('input', { bubbles: true }));
+      area.dispatchEvent(new Event('change', { bubbles: true }));
     };
+    const check = () => (problems.textContent = parseBriefingScript(paragraphsOf(v('le-b-story'))).problems.join(' '));
     check();
     page.querySelector('#le-b-story')!.addEventListener('input', check);
-    page.querySelector('#le-b-image')!.addEventListener('input', check);
     q('le-b-preview').onclick = () => {
       const modal = document.createElement('div');
       modal.className = 'le-modal';
@@ -652,6 +590,8 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
       preview?.stop();
       preview = playBriefing(text, paragraphsOf(v('le-b-story')), {
         instant: false,
+        speakers: session.doc.speakers,
+        portraitUrl: (ref) => portraitUrl(ref, apiBase, serverId ? splitRef(serverId)?.campaign : undefined),
         onProgress: () => {
           if (atBottom()) scroll.scrollTop = scroll.scrollHeight;
         },
@@ -670,19 +610,12 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
   const setTab = (t: TabId): void => {
     if (t === tab) return;
     if (stroke) cancelStroke();
-    mapTool.cancel();
-    if (tab === 'triggers') triggersPanel.flush();
-    const from = tab;
+    tools.escape();
+    pageHandle?.dispose();
+    pageHandle = undefined;
+    page.classList.remove('docked');
     tab = t;
     root.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === t)));
-    if (isMapTab(t)) {
-      // Each view has its own tools; what was selected in another view is not shown here, so it is let go.
-      if (from !== t) mapTool.setSelection([]);
-      if (t === 'terrain') enterTerrain();
-      else enterMap(SELECT_MODE);
-      buildPalette();
-      syncInspector();
-    }
     drawPage();
     overlayDirty = true;
   };
@@ -704,20 +637,18 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
     q('le-where').hidden = !serverId;
     q('le-where').textContent = serverId ?? '';
     if (document.activeElement !== nameInput) nameInput.value = session.doc.meta.name;
-    drawProblems();
-    const doc = session.doc;
-    if (!doc.factions.some((f) => f.slot === owner)) owner = doc.factions.find((f) => f.kind === 'player')?.slot ?? doc.factions[0]?.slot ?? 1;
-    const look = `${owner}|${doc.factions.map((f) => `${f.slot}:${f.name}:${f.colour}`).join('|')}|${doc.classes.map((c) => `${c.name}:${c.owners.join()}`).join('|')}`;
-    if (look !== paletteLook) {
-      paletteLook = look;
-      buildPalette();
+    if (document.activeElement !== wInput && document.activeElement !== hInput) {
+      wInput.value = String(session.doc.terrain.width);
+      hInput.value = String(session.doc.terrain.height);
     }
-    renderSelectionPanel(q('le-selection'), panelCtx);
-    renderFactionsPanel(q('le-factions'), panelCtx);
-    if (tab === 'briefing' && !page.contains(document.activeElement)) drawPage();
-    if (tab === 'rules') renderRulesPage(page, rulesCtx);
-    if (tab === 'strings') renderStringsPage(page, stringsCtx);
-    if (tab === 'triggers') triggersPanel.render();
+    tools.setDoc(session.doc);
+    if (!factionOf(session.doc, tools.owner)) tools.setOwner(1);
+    drawOwnerStrip(palette.querySelector<HTMLElement>('#le-owners')!, session.doc, tools.owner, setOwner);
+    drawInspector();
+    drawProblems();
+    syncClassPalette(session.doc);
+    if ((tab === 'briefing' || tab === 'rules') && !page.contains(document.activeElement)) drawPage();
+    pageHandle?.sync();
     overlayDirty = true;
   };
 
@@ -725,11 +656,32 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
   const load = (doc: Parameters<EditorSession['replace']>[0], warnings: string[], id?: string, from?: string): void => {
     clearDraft(undefined, slotNow()); // the document being left was discarded or saved
     session = new EditorSession(doc);
+    tools.reset();
+    picking = undefined;
     fileId = id;
     serverId = from;
     fileWarnings = warnings;
     changed(true);
     if (!from) clearDraft();
+    void syncCampaign();
+  };
+
+  /** Tells the script checker which campaign the level belongs to (its levels become the L_ constants of `next(...)`); read from campaign.json. */
+  const syncCampaign = async (): Promise<void> => {
+    const asked = serverId;
+    const at = asked ? splitRef(asked) : undefined;
+    let context: { level: string; levels: string[] } | undefined;
+    if (at) {
+      try {
+        const json = parseCampaignText((await server.readCampaign(at.campaign)).text);
+        if (json) context = { level: at.level, levels: json.maps };
+      } catch {
+        // No campaign information: next(L_...) then reports an unknown name, which is true as far as the editor can tell.
+      }
+    }
+    if (asked !== serverId) return;
+    setCampaignContext(context);
+    refresh();
   };
 
   /**
@@ -761,6 +713,7 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
 
   const afterSave = (ref: string, what: string): void => {
     serverId = ref;
+    void syncCampaign();
     fileId = undefined;
     session.markSaved();
     clearDraft();
@@ -796,6 +749,7 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
 
   /** Save (Ctrl+S): over the server level this document came from, else Save as. */
   const saveToServer = async (): Promise<void> => {
+    flushPages();
     if (!serverId) return saveAsServer();
     try {
       await server.save(serverId, session.doc);
@@ -808,6 +762,7 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
 
   /** Save as: choose a campaign and a new level id (checked against the id rule and the campaign's existing levels). */
   const saveAsServer = async (): Promise<void> => {
+    flushPages();
     let campaigns;
     try {
       campaigns = await server.campaigns();
@@ -909,14 +864,60 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
     }
   };
 
+  /** Test: the document as it is in memory goes to the server and plays in a new tab; this tab keeps the document. The tab is opened first, inside the click, so the browser does not take it for a pop-up. */
+  // The marker list follows the document each time the options open.
+  q('le-testopts').addEventListener('toggle', () => {
+    const pick = q('le-test-marker') as HTMLSelectElement;
+    const keep = pick.value;
+    pick.replaceChildren(new Option("the level's start", ''), ...session.doc.markers.map((m) => new Option(m.name, m.name)));
+    if (session.doc.markers.some((m) => m.name === keep)) pick.value = keep;
+  });
+  q('le-test').onclick = () => {
+    flushPages();
+    const tab = window.open('', '_blank');
+    server
+      .playTest(session.doc, serverId)
+      .then((id) => {
+        const params = new URLSearchParams({ mode: 'campaign', test: id });
+        if ((q('le-test-fog') as HTMLInputElement).checked) params.set('fog', 'off');
+        const at = (q('le-test-marker') as HTMLSelectElement).value;
+        if (at) params.set('marker', at);
+        const ff = Math.trunc((q('le-test-ff') as HTMLInputElement).valueAsNumber);
+        if (ff > 0) params.set('ff', String(Math.min(1800, ff)));
+        const url = `${location.pathname}?${params}`;
+        if (tab) tab.location.href = url;
+        else notice('The browser blocked the new tab. Allow pop-ups for this page and press Test again.');
+      })
+      .catch((err: unknown) => {
+        tab?.close();
+        notice(messageOf(err));
+      });
+  };
   q('le-save').onclick = () => void saveToServer();
   q('le-saveas').onclick = () => void saveAsServer();
   q('le-server-open').onclick = () => void openServerList();
   q('le-newcampaign').onclick = () => void newCampaign();
-  /** Campaigns…: the Campaign pane (campaignPane.ts); its Edit buttons open a level here, after the same unsaved-changes guard as Open…. */
   q('le-campaigns').onclick = () =>
-    void import('./campaignPane').then(({ openCampaignPane }) =>
-      openCampaignPane(root, server, { editLevel: async (ref) => (await canDiscard()) && (await openFromServer(ref), true) }, serverId ? (splitRef(serverId)?.campaign ?? '') : ''),
+    void openCampaignPane(
+      {
+        root,
+        server,
+        ask,
+        notice,
+        newCampaign,
+        soundTags: () => sound.tags(),
+        openLevel: async (ref) => {
+          if (!(await canDiscard())) return false;
+          try {
+            await openFromServer(ref);
+            return true;
+          } catch (err) {
+            notice(messageOf(err));
+            return false;
+          }
+        },
+      },
+      serverId ? splitRef(serverId)?.campaign : undefined,
     );
 
   q('le-new').onclick = async () => {
@@ -957,28 +958,8 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
     }
   };
 
-  // Play-test (M4): the unsaved document goes to the dev server and plays in a new tab; this tab keeps it.
-  let testFogOff = false;
-  q('le-test').onclick = async () => {
-    const errors = problems().filter((p) => p.level === 'error');
-    const choice = await ask(
-      playtestDialogHtml(!testFogOff) + (errors.length ? `<p class="muted">The level has ${errors.length} problem${errors.length === 1 ? '' : 's'} (see the list); it may not play as intended.</p>` : ''),
-      [{ id: 'go', label: 'Play', primary: true }, { id: 'cancel', label: 'Cancel' }],
-      (box) => box.querySelector<HTMLInputElement>('#le-test-fog')?.addEventListener('change', (e) => (testFogOff = (e.target as HTMLInputElement).checked)),
-    );
-    if (choice !== 'go') return;
-    const tab = window.open('about:blank', '_blank'); // opened now, from the click, so the browser allows it
-    try {
-      const started = await startPlaytest(apiBase, serialiseLevel(session.doc), { fog: !testFogOff });
-      if (tab) tab.location.href = started.url;
-      else notice(`Your browser blocked the new tab. Open ${started.url} yourself.`);
-    } catch (err) {
-      tab?.close();
-      notice(err instanceof PlaytestError && err.errors.length ? `${err.message} ${err.errors.slice(0, 3).join(' ')}` : err instanceof Error ? err.message : String(err));
-    }
-  };
-
   q('le-download').onclick = async () => {
+    flushPages();
     const list = problems().filter((p) => p.level === 'error');
     try {
       await (fileId ? store.save(fileId, session.doc) : store.create(session.doc).then((ref) => void (fileId = ref.id)));
@@ -1026,20 +1007,59 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
     rebuild(false); // puts back what the stroke patched
   };
 
+  const modsOf = (ev: MouseEvent) => ({ alt: ev.altKey, shift: ev.shiftKey, ctrl: ev.ctrlKey || ev.metaKey });
+  const selectionChanged = (): void => {
+    drawSelection(q('le-selection'), host);
+    overlayDirty = true;
+  };
+  /** The next map click sets a faction's start (or a bot's home): applies it. */
+  const applyPick = (t: { x: number; y: number }): void => {
+    const target = picking!;
+    picking = undefined;
+    if (!inMap(t.x, t.y)) return drawInspector();
+    const doc = session.doc;
+    const f = factionOf(doc, target >= 0 ? target : -1 - target);
+    const r = target >= 0 ? editFaction(doc, target, { start: { type: f && f.start.type !== 'none' ? f.start.type : 'drop', x: t.x, y: t.y } }) : editFaction(doc, -1 - target, { bot: { home: { x: t.x, y: t.y } } });
+    if (r.error) notice(r.error);
+    else commit(r.doc);
+    drawInspector();
+  };
+  const objectDown = (ev: PointerEvent): void => {
+    const t = tileAt(ev);
+    if (picking !== undefined) return applyPick(t);
+    if (!inMap(t.x, t.y)) return;
+    mapHost.setPointerCapture(ev.pointerId);
+    const next = tools.down(session.doc, t.x, t.y, modsOf(ev));
+    if (next !== session.doc) commit(next);
+    selectionChanged();
+  };
+  const objectEscape = (): boolean => {
+    if (picking !== undefined) {
+      picking = undefined;
+      drawInspector();
+      return true;
+    }
+    if (!tools.escape()) return false;
+    syncPalette();
+    drawInspector();
+    return true;
+  };
+  /** On the Triggers tab a click on the map puts the name of what is under it into the script. */
+  const pickConstant = (ev: PointerEvent): void => {
+    const t = tileAt(ev);
+    const item = itemAt(session.doc, t.x, t.y);
+    const name = item ? constantOfItem(session.doc, item) : undefined;
+    if (!name) return notice(item ? 'Only regions, markers, paths and units or buildings with a name can be used in a script. Give it a name on the Map tab.' : 'Click a region, marker, path or named unit to put its name in the script.');
+    if (!triggers.insert(name)) notice('Switch to the Text view to insert names.');
+  };
+  mapHost.addEventListener('dblclick', () => {
+    if (tab === 'map' && tools.mode === 'path') commit(tools.finishPath(session.doc));
+    selectionChanged();
+  });
   mapHost.addEventListener('contextmenu', (ev) => ev.preventDefault());
   mapHost.addEventListener('pointerdown', (ev) => {
+    if (tab !== 'map' && tab !== 'triggers') return;
     const pan = ev.button === 1 || (ev.button === 0 && spaceHeld);
-    if (tab === 'triggers' && !pan) {
-      // The Triggers tab: a click on a named thing puts its constant in the trigger being written.
-      if (ev.button !== 0) return;
-      const t = tileAt(ev);
-      const it = itemAt(session.doc, t.x, t.y, layersOf(tab));
-      const c = it && itemConstant(session.doc, it);
-      if (c) triggersPanel.insertConstant(c);
-      else notice(it ? 'That has no name to use in a script. Name it on the Map tab first.' : 'Click a region, marker, path or named unit to put its name in the script.', false);
-      return;
-    }
-    if (!isMapTab(tab) && tab !== 'triggers') return;
     if (pan) {
       ev.preventDefault();
       panning = { x: ev.clientX, y: ev.clientY };
@@ -1047,37 +1067,10 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
       mapHost.setPointerCapture(ev.pointerId);
       return;
     }
-    if (ev.button === 2) {
-      if (stroke) {
-        cancelStroke();
-        return syncPalette();
-      }
-      if (mapTool.busy) {
-        mapTool.rightClick(); // finishes a path being drawn, or abandons a drag
-        return syncPalette();
-      }
-      // On a thing (or a faction's start ring) the right button opens its menu and keeps the tool; on empty ground it opens the ground menu
-      // in Select, and in any other tool still drops the tool (Escape does too).
-      const at = tileAt(ev);
-      const doc = session.doc;
-      const onMap = inMap(at.x, at.y);
-      const found = onMap ? itemAt(doc, at.x, at.y, layersOf(tab)) : undefined;
-      const start = onMap && !found && tab === 'objects' ? startAt(doc, at.x, at.y) : undefined;
-      const hit: Hit | null = found ?? (start !== undefined ? { kind: 'start', slot: start } : null);
-      if (hit || (onMap && !terrainMode && mapTool.mode.kind === 'select')) return openMenuAt(hit, at, ev.clientX, ev.clientY);
-      if (terrainMode) return; // the Terrain tab always paints; right-click only cancels a stroke
-      mapTool.rightClick();
-      syncPalette();
-      return;
-    }
     if (ev.button !== 0) return;
+    if (tab === 'triggers') return pickConstant(ev);
+    if (tools.mode !== 'terrain') return objectDown(ev);
     const t = tileAt(ev);
-    if (!terrainMode) {
-      mapHost.setPointerCapture(ev.pointerId);
-      mapTool.down(t.x, t.y, { alt: ev.altKey, shift: ev.shiftKey });
-      syncPalette();
-      return;
-    }
     if (!inMap(t.x, t.y)) return;
     mapHost.setPointerCapture(ev.pointerId);
     stroke = new TerrainStroke(session.doc, brushNow());
@@ -1095,9 +1088,9 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
     if (!hover || hover.x !== t.x || hover.y !== t.y) {
       hover = t;
       overlayDirty = true;
+      if (tools.mode !== 'terrain') tools.move(t.x, t.y);
       const e = inMap(t.x, t.y) ? state.terrain.elevationAt(t.x, t.y) : undefined;
       status.textContent = e === undefined ? '' : `${t.x}, ${t.y}  ·  ${e > 0 ? `rock ${e}` : e < 0 ? `liquid depth ${-e}` : 'ground'}  ·  ${sizeOf().replace('x', ' × ')}`;
-      if (!terrainMode && isMapTab(tab)) mapTool.move(t.x, t.y);
       if (stroke) {
         cells.length = 0;
         stroke.move(t.x, t.y, cells);
@@ -1112,11 +1105,11 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
       mapHost.classList.remove('panning');
       return;
     }
-    if (!isMapTab(tab)) return;
-    if (!terrainMode) {
+    if (tools.drag) {
       const at = tileAt(ev);
-      mapTool.up(at.x, at.y);
-      syncPalette();
+      const next = tools.up(session.doc, at.x, at.y, modsOf(ev));
+      if (next !== session.doc) commit(next);
+      selectionChanged();
       return;
     }
     if (!stroke) return;
@@ -1133,17 +1126,12 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
     if (mapHost.hasPointerCapture(ev.pointerId)) mapHost.releasePointerCapture(ev.pointerId);
     panning = null;
     mapHost.classList.remove('panning');
+    if (tools.drag) tools.escape();
     if (stroke) cancelStroke();
-    mapTool.cancel();
-    overlayDirty = true;
   });
   mapHost.addEventListener('pointerleave', () => {
     hover = null;
-    mapTool.leave();
     overlayDirty = true;
-  });
-  mapHost.addEventListener('dblclick', () => {
-    if (!terrainMode) mapTool.doubleClick();
   });
   mapHost.addEventListener(
     'wheel',
@@ -1157,6 +1145,7 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
   );
 
   // --- keyboard --------------------------------------------------------------------------
+  let lastNudge = -1e9;
   const onKeyDown = (ev: KeyboardEvent): void => {
     if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 's') {
       ev.preventDefault(); // never the browser's own save-page, even in a text field
@@ -1164,23 +1153,15 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
       return;
     }
     if (typing(ev.target)) return;
-    if (!terrainMode && isMapTab(tab) && (ev.key === 'ContextMenu' || (ev.shiftKey && ev.key === 'F10'))) {
-      // The menu from the keyboard: for the selection (placed at its centre), else for the tile under the pointer.
-      ev.preventDefault();
-      const r = mapHost.getBoundingClientRect();
-      const first = mapTool.selection[0];
-      const box = first && session.doc ? itemBox(session.doc, first) : undefined;
-      const tile = box ? { x: Math.floor(box.x + box.w / 2), y: Math.floor(box.y + box.h / 2) } : hover && inMap(hover.x, hover.y) ? hover : { x: Math.floor(state.terrain.width / 2), y: Math.floor(state.terrain.height / 2) };
-      const p = renderer.tileToScreen(tile.x + 0.5, tile.y + 0.5);
-      openMenuAt(first && box ? first : null, tile, r.left + Math.max(8, Math.min(r.width - 8, p.x)), r.top + Math.max(8, Math.min(r.height - 8, p.y)));
-      return;
-    }
     const key = ev.key.toLowerCase();
     if (ev.ctrlKey || ev.metaKey) {
       if (key === 'z') undoRedo(ev.shiftKey);
       else if (key === 'y') undoRedo(true);
-      else if (key === 'c' && !terrainMode && isMapTab(tab)) mapTool.copySelection();
-      else if (key === 'v' && !terrainMode && isMapTab(tab)) mapTool.paste();
+      else if (key === 'c' && tab === 'map') tools.copy(session.doc);
+      else if (key === 'v' && tab === 'map') {
+        commit(tools.paste(session.doc));
+        selectionChanged();
+      }
       else return;
       ev.preventDefault();
       return;
@@ -1191,20 +1172,30 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
       spaceHeld = true;
       mapHost.classList.add('space');
     } else if (ev.key === 'Escape' && stroke) cancelStroke();
-    else if (!isMapTab(tab)) return;
-    else if (ev.key === 'Home') renderer.resetView();
-    else if (!terrainMode && tab !== 'terrain') {
-      // Objects and Regions & paths: selecting and placing.
-      if (ev.key === 'Escape') {
-        mapTool.escape();
-        syncPalette();
-      } else if (key === 'v') enterMap(SELECT_MODE);
-      else if (ev.key === 'Delete') mapTool.deleteSelection();
-      else if (ev.key === 'Backspace') {
-        if (!mapTool.backspace()) mapTool.deleteSelection();
-        overlayDirty = true;
-      } else if (ev.key === 'Enter' && mapTool.pathPoints.length > 0) mapTool.finishPath();
-    } else if (tab !== 'terrain') return;
+    else if (tab !== 'map') return;
+    else if (ev.key === 'Escape') objectEscape();
+    else if ((ev.key === 'Delete' || ev.key === 'Backspace') && tools.mode !== 'terrain') {
+      commit(tools.deleteSelection(session.doc));
+      selectionChanged();
+    } else if (ev.key === 'Enter' && tools.mode === 'path') {
+      commit(tools.finishPath(session.doc));
+      selectionChanged();
+    } else if (ev.key.startsWith('Arrow') && tools.mode === 'select' && tools.selection.length) {
+      // Nudge the selection (Shift: 5 tiles). Presses within a short burst share one undo step.
+      ev.preventDefault();
+      const n = ev.shiftKey ? 5 : 1;
+      const dx = ev.key === 'ArrowLeft' ? -n : ev.key === 'ArrowRight' ? n : 0;
+      const dy = ev.key === 'ArrowUp' ? -n : ev.key === 'ArrowDown' ? n : 0;
+      const next = tools.nudge(session.doc, dx, dy);
+      const now = performance.now();
+      if (session.commitBurst(followRenames(session.doc, next), now - lastNudge < 800)) changed(false);
+      lastNudge = now;
+      selectionChanged();
+    } else if (key === 'v') {
+      tools.setMode('select');
+      syncPalette();
+      drawInspector();
+    }
     else if (key === 'b') selectTool('brush');
     else if (key === 'e') selectTool('eraser');
     else if (key === 'f') selectTool('fill');
@@ -1214,7 +1205,7 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
       q<HTMLInputElement>('le-size').value = String(size);
       q('le-size-n').textContent = String(size);
       overlayDirty = true;
-    }
+    } else if (ev.key === 'Home') renderer.resetView();
   };
   const onKeyUp = (ev: KeyboardEvent): void => {
     if (ev.key !== ' ') return;
@@ -1231,9 +1222,132 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
   window.addEventListener('blur', onBlur);
 
   // --- overlay: brush footprint, rectangle, start markers --------------------------------
+  const boxPath = (b: { x: number; y: number; w: number; h: number }, o: { x: number; y: number }, s: number, dx = 0, dy = 0): void => octx!.rect(o.x + (b.x + dx) * s, o.y + (b.y + dy) * s, b.w * s, b.h * s);
+  /** Placed things' faction colour dots, regions, markers, paths, selection, and the drag in progress. */
+  const drawObjects = (o: { x: number; y: number }, s: number): void => {
+    const c = octx!;
+    const doc = session.doc;
+    c.font = '11px sans-serif';
+    c.lineWidth = 1;
+    for (const ob of doc.objects) {
+      if (ob.type !== 'unit' || !tools.layers.objects) continue;
+      const f = factionOf(doc, ob.owner);
+      if (!f) continue;
+      c.fillStyle = hexOfColour(f.colour);
+      c.fillRect(o.x + ob.x * s, o.y + ob.y * s, Math.max(3, s * 0.3), Math.max(3, s * 0.3));
+    }
+    if (tools.layers.regions)
+      for (const r of doc.regions) {
+        c.fillStyle = 'rgba(63,185,122,0.12)';
+        c.strokeStyle = 'rgba(63,185,122,0.9)';
+        c.fillRect(o.x + r.x * s, o.y + r.y * s, r.w * s, r.h * s);
+        c.strokeRect(o.x + r.x * s + 0.5, o.y + r.y * s + 0.5, r.w * s - 1, r.h * s - 1);
+        c.fillStyle = '#7ee0a8';
+        c.fillText(r.name, o.x + r.x * s + 3, o.y + r.y * s + 12);
+      }
+    if (tools.layers.markers)
+      for (const m of doc.markers) {
+        const cx = o.x + (m.x + 0.5) * s;
+        const cy = o.y + (m.y + 0.5) * s;
+        const r = Math.max(5, s * 0.45);
+        c.fillStyle = 'rgba(224,179,65,0.35)';
+        c.strokeStyle = '#e0b341';
+        c.beginPath();
+        c.moveTo(cx, cy - r);
+        c.lineTo(cx + r, cy);
+        c.lineTo(cx, cy + r);
+        c.lineTo(cx - r, cy);
+        c.closePath();
+        c.fill();
+        c.stroke();
+        c.fillStyle = '#f2d27a';
+        c.fillText(m.name, cx + r + 3, cy + 4);
+      }
+    const line = (pts: readonly { x: number; y: number }[], tail?: { x: number; y: number } | null): void => {
+      c.beginPath();
+      pts.forEach((p, i) => (i ? c.lineTo(o.x + (p.x + 0.5) * s, o.y + (p.y + 0.5) * s) : c.moveTo(o.x + (p.x + 0.5) * s, o.y + (p.y + 0.5) * s)));
+      if (tail) c.lineTo(o.x + (tail.x + 0.5) * s, o.y + (tail.y + 0.5) * s);
+      c.stroke();
+      for (const p of pts) c.fillRect(o.x + (p.x + 0.5) * s - 3, o.y + (p.y + 0.5) * s - 3, 6, 6);
+    };
+    c.fillStyle = c.strokeStyle = '#c77dff';
+    if (tools.layers.paths)
+      for (const p of doc.paths) {
+        line(p.points);
+        c.fillText(p.name, o.x + (p.points[0].x + 0.5) * s + 6, o.y + (p.points[0].y + 0.5) * s - 6);
+      }
+    if (tools.pathPoints.length) line(tools.pathPoints, hover);
+    // Selection.
+    c.strokeStyle = '#ffffff';
+    c.setLineDash([4, 3]);
+    c.beginPath();
+    for (const it of tools.selection) {
+      const b = itemBox(doc, it);
+      if (b) boxPath(b, o, s);
+    }
+    c.stroke();
+    c.setLineDash([]);
+    // Handles of a lone selected region (edges and corners), drawn at the corners and edge middles.
+    const only = tools.selection.length === 1 ? tools.selection[0] : undefined;
+    const rg = only?.kind === 'region' ? doc.regions[only.i] : undefined;
+    if (rg && rg.w >= MIN_HANDLE_SIZE && rg.h >= MIN_HANDLE_SIZE) {
+      c.fillStyle = '#ffffff';
+      for (const hx of [0, 0.5, 1]) for (const hy of [0, 0.5, 1]) if (hx !== 0.5 || hy !== 0.5) c.fillRect(o.x + (rg.x + hx * rg.w) * s - 3, o.y + (rg.y + hy * rg.h) * s - 3, 6, 6);
+    }
+    const d = tools.drag;
+    if (d?.t === 'resize' || d?.t === 'point') {
+      // Handle drags: the result is previewed as the selection outline in the colour of its kind.
+      const after = tools.handlePreview(doc);
+      c.strokeStyle = after === doc ? 'rgba(255,80,70,0.95)' : '#ffd24a';
+      c.fillStyle = 'rgba(255,210,74,0.18)';
+      c.setLineDash([]);
+      c.beginPath();
+      const b = itemBox(after, d.t === 'resize' ? { kind: 'region', i: d.i } : { kind: 'path', i: d.i });
+      if (b) boxPath(b, o, s);
+      c.fill();
+      c.stroke();
+    } else if (d?.t === 'move' && (tools.dx || tools.dy)) {
+      const ok = tools.ghostOk;
+      c.fillStyle = ok ? 'rgba(78,161,255,0.28)' : 'rgba(255,80,70,0.38)';
+      c.strokeStyle = ok ? 'rgba(78,161,255,0.95)' : 'rgba(255,80,70,0.95)';
+      c.beginPath();
+      for (const it of d.items) {
+        const b = itemBox(doc, it);
+        if (b) boxPath(b, o, s, tools.dx, tools.dy);
+      }
+      c.fill();
+      c.stroke();
+    } else if ((d?.t === 'box' || d?.t === 'region') && hover) {
+      const b = { x: Math.min(d.ax, hover.x), y: Math.min(d.ay, hover.y), w: Math.abs(d.ax - hover.x) + 1, h: Math.abs(d.ay - hover.y) + 1 };
+      c.fillStyle = d.t === 'region' ? 'rgba(63,185,122,0.2)' : 'rgba(78,161,255,0.12)';
+      c.strokeStyle = d.t === 'region' ? '#3fb97a' : '#4ea1ff';
+      c.beginPath();
+      boxPath(b, o, s);
+      c.fill();
+      c.stroke();
+    }
+  };
+  /** The place tool's ghost under the pointer: blue where it fits, red where it does not. */
+  const drawGhost = (o: { x: number; y: number }, s: number): void => {
+    if (tools.mode !== 'place' || !hover || tab !== 'map') return;
+    const g = tools.ghostSize;
+    const ok = tools.ghostOk;
+    octx!.fillStyle = ok ? 'rgba(78,161,255,0.28)' : 'rgba(255,80,70,0.38)';
+    octx!.strokeStyle = ok ? 'rgba(78,161,255,0.95)' : 'rgba(255,80,70,0.95)';
+    octx!.fillRect(o.x + hover.x * s, o.y + hover.y * s, g * s, g * s);
+    octx!.strokeRect(o.x + hover.x * s + 0.5, o.y + hover.y * s + 0.5, g * s - 1, g * s - 1);
+  };
+  /** What the selected trigger refers to: a bright outline round each thing. */
+  const drawHighlight = (o: { x: number; y: number }, s: number): void => {
+    octx!.strokeStyle = '#ffd92c';
+    octx!.lineWidth = 3;
+    for (const it of highlighted) {
+      const b = itemBox(session.doc, it);
+      if (b) octx!.strokeRect(o.x + b.x * s - 2, o.y + b.y * s - 2, b.w * s + 4, b.h * s + 4);
+    }
+    octx!.lineWidth = 2;
+  };
   const last = { ox: NaN, oy: NaN, s: NaN, w: 0, h: 0 };
-  let linksFor: LevelDoc | undefined;
-  let links: TriggerLink[] = [];
   const rects: number[] = [];
   const rimRects: number[] = []; // the feathered rim of the brush outline (x, y, 1, 1 ...)
   const draw = (): void => {
@@ -1270,25 +1384,11 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
       octx.font = '11px sans-serif';
       octx.fillText(`${f.name} (${f.start.type})`, cx + Math.max(8, s * 1.5), cy + 4);
     }
-    const view = { ox: o.x, oy: o.y, s };
-    // What each tab shows: Terrain only the ground, Objects the markup faintly behind the things, Regions & paths and Triggers the markup in full.
-    if (tab === 'objects') {
-      octx.globalAlpha = 0.3;
-      drawMarkup(octx, previewDoc ?? doc, view);
-      octx.globalAlpha = 1;
-    } else if (tab === 'markup' || tab === 'triggers') drawMarkup(octx, previewDoc ?? doc, view);
-    if (tab === 'triggers') {
-      if (linksFor !== doc) {
-        linksFor = doc;
-        links = triggerLinks(doc);
-      }
-      drawTriggerLinks(octx, doc, view, links, triggersPanel.selectedIndex);
-    }
-    drawSelection(octx, doc, view, mapTool.selection);
-    if (tab === 'triggers') drawSelection(octx, doc, view, triggersPanel.highlighted(), '#ffd92c');
-    if (isMapTab(tab) && !terrainMode) return drawGhost(octx, mapTool, view);
+    if (tab === 'map' || tab === 'triggers') drawObjects(o, s);
+    if (tab === 'triggers') drawHighlight(o, s);
     // The tool's footprint under the pointer.
-    if (tab !== 'terrain' || !hover || (!stroke && !inMap(hover.x, hover.y))) return;
+    if (tab !== 'map' || !hover || (!stroke && !inMap(hover.x, hover.y))) return;
+    if (tools.mode !== 'terrain') return drawGhost(o, s);
     rects.length = 0;
     rimRects.length = 0;
     const pts: number[] = [];
@@ -1304,10 +1404,13 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
     } else {
       const r = tool === 'fill' || tool === 'rect' ? 0 : brushRadius(size);
       const n = mirrorPoints(hover.x, hover.y, mw, mh, mirror, pts);
-      const core = tool === 'brush' && feather > 0 && (kind.elevation ?? 0) !== 0 ? featherCore(r, feather) : Infinity;
+      const core = tool === 'brush' && feather > 0 ? featherCore(r, feather) : Infinity;
       for (let p = 0; p < n; p++)
         for (let dy = -r; dy <= r; dy++)
-          for (let dx = -r; dx <= r; dx++) if (inDisc(dx, dy, r)) (inFeatherCore(dx, dy, core) ? rects : rimRects).push(pts[2 * p] + dx, pts[2 * p + 1] + dy, 1, 1);
+          for (let dx = -r; dx <= r; dx++) {
+            if (!inDisc(dx, dy, r)) continue;
+            (inFeatherCore(dx, dy, core) ? rects : rimRects).push(pts[2 * p] + dx, pts[2 * p + 1] + dy, 1, 1);
+          }
     }
     octx.fillStyle = 'rgba(78,161,255,0.12)'; // the feathered rim is fainter than the full-height middle
     for (let i = 0; i < rimRects.length; i += 4) octx.fillRect(o.x + rimRects[i] * s, o.y + rimRects[i + 1] * s, s, s);
@@ -1326,8 +1429,8 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
       if (disposed) return;
       disposed = true;
       preview?.stop();
-      openedMenu?.close();
-      levelDesigner.dispose();
+      pageHandle?.dispose();
+      classDesigner.close();
       cancelAnimationFrame(raf);
       clearTimeout(draftTimer);
       clearTimeout(noticeTimer);
@@ -1335,10 +1438,12 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
       window.removeEventListener('beforeunload', beforeUnload);
-      ownerColourOverrides.clear();
       root.remove();
     },
   };
+
+  // Dev panel: sample level and script, the Test tab, the raw JSON (the whole editor is dev-only).
+  mountEditorDev(root, { doc: () => session.doc, warnings: () => fileWarnings, dirty: () => session.dirty, load: (doc) => load(doc, []), commit: (doc) => commit(doc), setTab });
 
   // --- start -----------------------------------------------------------------------------
   rebuild(true);

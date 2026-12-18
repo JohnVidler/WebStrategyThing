@@ -203,32 +203,36 @@ export interface BlueprintInfo {
   readonly parts: readonly string[];
   /** Retired classes can't be produced or placed; existing units carry on. */
   readonly retired?: boolean;
-  /** `level`: the class belongs to a level (a mission's own design), not to the player's saved designs. Absent otherwise. */
+  /** `level` for a design that belongs to the level (not the player's own). Absent otherwise. */
   readonly origin?: 'level';
-  /** Level classes only: what the player may not change (`design`: its parts, `script`: its program). */
-  readonly lock?: BlueprintLock;
-  /** Level classes only: always available to the player in this level (cannot be retired or replaced). */
+  /** What the player may not change of a level class they own: its parts, its program or both. Absent: nothing. */
+  readonly lock?: 'design' | 'script' | 'both';
+  /** A level class the player owns but may not produce or place. */
+  readonly noProduce?: boolean;
+  /** A level class that is always available to the player: it cannot be retired. */
   readonly required?: boolean;
-  /** Level classes only: false means the player may not produce or place it. */
-  readonly playerMay?: boolean;
+  /** Forbidden by the level's limits: cannot be produced, placed or brought back from retirement. */
+  readonly barred?: boolean;
 }
 
-/** What the player may not change about a level class (the level format's `lock`). */
-export type BlueprintLock = 'none' | 'design' | 'script' | 'both';
-export const locksDesign = (bp: { readonly lock?: BlueprintLock }): boolean => bp.lock === 'design' || bp.lock === 'both';
-export const locksScript = (bp: { readonly lock?: BlueprintLock }): boolean => bp.lock === 'script' || bp.lock === 'both';
-
-/** The level rules a level class carries (set when it is defined). */
-export interface LevelClassRules {
-  readonly lock: BlueprintLock;
-  readonly required: boolean;
-  readonly playerMay: boolean;
+/** Options of `BlueprintRegistry.define` beyond the parts. */
+export interface DefineOptions {
+  readonly origin?: 'level';
+  readonly lock?: 'design' | 'script' | 'both';
+  readonly noProduce?: boolean;
+  readonly required?: boolean;
+  /** Skips the owner's part limits (starter classes and the level's own designs). */
+  readonly exempt?: boolean;
 }
 
-/** The parts a player may use in a level: a list left out means no limit on that kind. */
+/** An owner's allowed parts: a list left out means no limit on that kind. */
 export interface PartLimits {
-  readonly chassis?: readonly string[];
-  readonly modules?: readonly string[];
+  readonly chassis?: ReadonlySet<string>;
+  readonly modules?: ReadonlySet<string>;
+  /** Most of a part id one design may carry. */
+  readonly counts?: ReadonlyMap<string, number>;
+  /** Most distinct (live, non-level, non-starter) designs the owner may have at once. */
+  readonly designs?: number;
 }
 
 /**
@@ -271,6 +275,8 @@ export interface Blueprint extends BlueprintInfo {
   /** Server-only. Swapping it hot-reloads every unit of the class. */
   program: FlowProgram | null;
   retired: boolean;
+  /** Set by the level's limits (see `BlueprintInfo.barred`). */
+  barred: boolean;
 }
 
 /** The airframe of drone designs: a drone design has no CPU (validation never requires one; a CPU-less unit of another chassis simply never runs a program). */
@@ -572,13 +578,25 @@ export function statsFor(bp: Blueprint, off: number): BlueprintStats {
 }
 
 export function toInfo(bp: Blueprint): BlueprintInfo {
-  const info: BlueprintInfo = { id: bp.id, owner: bp.owner, name: bp.name, parts: bp.parts, retired: bp.retired };
-  return bp.origin === 'level' ? { ...info, origin: 'level', lock: bp.lock ?? 'none', required: bp.required === true, playerMay: bp.playerMay !== false } : info;
+  return {
+    id: bp.id,
+    owner: bp.owner,
+    name: bp.name,
+    parts: bp.parts,
+    retired: bp.retired,
+    ...(bp.origin && { origin: bp.origin }),
+    ...(bp.lock && { lock: bp.lock }),
+    ...(bp.noProduce && { noProduce: true }),
+    ...(bp.required && { required: true }),
+    ...(bp.barred && { barred: true }),
+  };
 }
 
 export class BlueprintRegistry {
   /** Index = blueprint id (u16 on the wire). */
   private readonly list: (Blueprint | undefined)[] = [];
+  private readonly limits = new Map<number, PartLimits>();
+  private readonly exemptIds = new Set<number>();
 
   get(id: number): Blueprint | undefined {
     return this.list[id];
@@ -596,63 +614,79 @@ export class BlueprintRegistry {
     return this.list.find((b) => b?.owner === owner && b.name === name);
   }
 
-  /** Per-owner part limits (a level's `limits`): the sets of chassis and module ids the owner may use; a missing set means no limit on that. */
-  private readonly limits = new Map<number, { chassis?: ReadonlySet<string>; modules?: ReadonlySet<string> }>();
-  /** Per-owner starter class names a level holds back: they cannot be un-retired. */
-  private readonly withheld = new Map<number, ReadonlySet<string>>();
-
-  /** Sets (or clears, with undefined) what `owner` may define from now on. Classes that already exist are not touched. */
-  restrict(owner: number, limits: PartLimits | undefined, withheld?: readonly string[]): void {
-    if (limits && (limits.chassis || limits.modules)) {
-      this.limits.set(owner, { ...(limits.chassis && { chassis: new Set(limits.chassis) }), ...(limits.modules && { modules: new Set(limits.modules) }) });
-    } else this.limits.delete(owner);
-    if (withheld?.length) this.withheld.set(owner, new Set(withheld));
-    else this.withheld.delete(owner);
+  /** Sets (or with undefined clears) the parts an owner may use in designs defined from now on. */
+  setLimits(owner: number, limits: { chassis?: readonly string[]; modules?: readonly string[]; counts?: Readonly<Record<string, number>>; designs?: number } | undefined): void {
+    const counts = limits?.counts && Object.keys(limits.counts).length ? new Map(Object.entries(limits.counts)) : undefined;
+    if (!limits || (!limits.chassis && !limits.modules && !counts && limits.designs === undefined)) this.limits.delete(owner);
+    else {
+      this.limits.set(owner, {
+        ...(limits.chassis && { chassis: new Set(limits.chassis) }),
+        ...(limits.modules && { modules: new Set(limits.modules) }),
+        ...(counts && { counts }),
+        ...(limits.designs !== undefined && { designs: limits.designs }),
+      });
+    }
   }
 
-  /** Whether `owner` has part limits (so a client knows to offer only the allowed parts). */
-  isRestricted(owner: number): boolean {
-    return this.limits.has(owner);
-  }
-
-  /** The first part of `parts` that `owner` may not use in a level with limits, or undefined when all are allowed. */
-  forbiddenPart(owner: number, parts: readonly string[]): string | undefined {
+  /** Why the owner's limits refuse a design with these parts, or undefined: forbidden parts, too many of a part, too many designs. */
+  limitProblem(owner: number, name: string, parts: readonly string[]): string | undefined {
     const l = this.limits.get(owner);
     if (!l) return undefined;
-    for (const id of parts) {
-      const set = PARTS[id]?.slot === 'chassis' ? l.chassis : l.modules;
-      if (set && !set.has(id)) return id;
+    const bad = this.forbiddenParts(owner, parts);
+    if (bad.length) return `Not available in this mission: ${bad.map((id) => PARTS[id]?.name ?? id).join(', ')}`;
+    if (l.counts) {
+      const over: string[] = [];
+      for (const [id, max] of l.counts) {
+        let n = 0;
+        for (const p of parts) if (p === id) n++;
+        if (n > max) over.push(`at most ${max} ${PARTS[id]?.name ?? id} per design`);
+      }
+      if (over.length) return `Not available in this mission: ${over.join(', ')}`;
+    }
+    if (l.designs !== undefined) {
+      let live = 0;
+      for (const b of this.list) if (b && b.owner === owner && !b.retired && !b.barred && b.origin !== 'level' && !this.exemptIds.has(b.id) && b.name !== name) live++;
+      if (live >= l.designs) return `Not available in this mission: at most ${l.designs} designs of your own at a time`;
     }
     return undefined;
   }
 
-  /** Why `owner` may not bring back (un-retire) a class, or undefined when they may: forbidden parts, or a starter the level holds back. */
-  refuseRestore(bp: Blueprint): string | undefined {
-    if (bp.origin === 'level') return undefined;
-    const bad = this.forbiddenPart(bp.owner, bp.parts);
-    if (bad) return `${PARTS[bad]?.name ?? bad} is not available in this mission`;
-    if (this.withheld.get(bp.owner)?.has(bp.name)) return `${bp.name} is not available in this mission`;
-    return undefined;
+  limitsOf(owner: number): PartLimits | undefined {
+    return this.limits.get(owner);
   }
 
-  /**
-   * Authority side: allocate an id. A player's definition (no `how`) obeys the owner's part limits and may not reuse the name of one of
-   * their level classes that is design-locked or required. `how` is for trusted callers: `template` (built-in content, exempt from the
-   * limits) and `level` (a level's own class: exempt, flagged `origin: level` and given its rules).
-   */
-  define(owner: number, name: string, parts: readonly string[], how?: 'template' | { level: LevelClassRules }): Blueprint {
+  /** The part ids the owner's limits forbid (empty when there is no limit). */
+  forbiddenParts(owner: number, parts: readonly string[]): string[] {
+    const l = this.limits.get(owner);
+    if (!l) return [];
+    return parts.filter((id) => {
+      const allowed = PARTS[id]?.slot === 'chassis' ? l.chassis : l.modules;
+      return allowed !== undefined && !allowed.has(id);
+    });
+  }
+
+  /** Authority side: allocate an id. The one place part limits are enforced. */
+  define(owner: number, name: string, parts: readonly string[], opts: DefineOptions = {}): Blueprint {
+    if (!opts.exempt && opts.origin !== 'level') {
+      const problem = this.limitProblem(owner, name, parts);
+      if (problem) throw new BlueprintError(problem);
+    }
     const id = this.list.length;
     if (id > 0xffff) throw new BlueprintError('Blueprint limit reached');
     if (this.ownedBy(owner).length >= MAX_CLASSES_EVER_PER_PLAYER) {
       throw new BlueprintError(`At most ${MAX_CLASSES_EVER_PER_PLAYER} classes can be made in one match, counting retired ones`);
     }
-    if (how === undefined) {
-      const bad = this.forbiddenPart(owner, parts);
-      if (bad) throw new BlueprintError(`${PARTS[bad]?.name ?? bad} is not available in this mission`);
-      const held = this.list.find((b) => b?.origin === 'level' && b.owner === owner && b.name === name && !b.retired && (locksDesign(b) || b.required));
-      if (held) throw new BlueprintError(`${name} is part of this mission and cannot be replaced`);
-    }
-    return this.register(typeof how === 'object' ? { id, owner, name, parts, origin: 'level', ...how.level } : { id, owner, name, parts });
+    if (opts.exempt) this.exemptIds.add(id);
+    return this.register({
+      id,
+      owner,
+      name,
+      parts,
+      ...(opts.origin && { origin: opts.origin }),
+      ...(opts.lock && { lock: opts.lock }),
+      ...(opts.noProduce && { noProduce: true }),
+      ...(opts.required && { required: true }),
+    });
   }
 
   /** Mirror side: adopt a server-assigned id. */
@@ -667,7 +701,11 @@ export class BlueprintRegistry {
       variants: new Map(),
       program: null,
       retired: info.retired === true,
-      ...(info.origin === 'level' && { origin: 'level' as const, lock: info.lock ?? 'none', required: info.required === true, playerMay: info.playerMay !== false }),
+      barred: info.barred === true,
+      ...(info.origin && { origin: info.origin }),
+      ...(info.lock && { lock: info.lock }),
+      ...(info.noProduce && { noProduce: true }),
+      ...(info.required && { required: true }),
     };
     this.list[info.id] = bp;
     return bp;

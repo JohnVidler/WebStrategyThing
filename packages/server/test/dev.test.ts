@@ -69,6 +69,40 @@ describe('developer commands', () => {
     expect(socket.messages.filter((m) => m.t === 'weather')).toHaveLength(4);
   });
 
+  it('set the level settings (time of day, clock, light range, unit cap), tell clients, and tell late joiners', () => {
+    const { match, socket, run, last } = startMatch(true);
+    run({ kind: 'levelSettings', time: 100, cycle: false, lightMin: 10, lightMax: 80, unitCap: 5 });
+    expect(match.sim.unitCap).toBe(5);
+    expect(match.sim.sunNow()).toBe(10); // night, held up to the light minimum
+    ticks(match, 50);
+    expect(match.sim.sunNow()).toBe(10); // the clock stands still
+    expect(last('settings')).toMatchObject({ unitCap: 5, climate: { startTick: 1000, fixedDay: true, lightMin: 10, lightMax: 80 } });
+    run({ kind: 'levelSettings', time: 42, cycle: true, lightMin: 0, lightMax: 100, unitCap: 256 });
+    expect(match.sim.sunNow()).toBeGreaterThan(50); // the afternoon; the range is off
+    expect(last('settings')).toMatchObject({ unitCap: 256 });
+    expect(socket.messages.filter((m) => m.t === 'settings')).toHaveLength(2);
+    run({ kind: 'levelSettings', time: -1, cycle: true, lightMin: 0, lightMax: 100, unitCap: 256 });
+    expect(match.sim.weather.climate).toEqual({});
+  });
+
+  it('tell a player who joins later about the level settings', () => {
+    const match = new Match({ mode: 'coop', mapId: 'small-basin', devTools: true });
+    const host = new FakeSocket();
+    match.join(asSocket(host));
+    match.receive(asSocket(host), { t: 'startGame' });
+    match.receive(asSocket(host), { t: 'dev', cmd: { kind: 'levelSettings', time: 100, cycle: false, lightMin: 0, lightMax: 100, unitCap: 9 } });
+    ticks(match, 2);
+    const late = new FakeSocket();
+    match.join(asSocket(late));
+    expect(late.messages.find((m) => m.t === 'welcome')).toMatchObject({ unitCap: 9, climate: { startTick: 1000, fixedDay: true } });
+  });
+
+  it('refuse malformed level settings', () => {
+    expect(parseClientMessage(JSON.stringify({ t: 'dev', cmd: { kind: 'levelSettings', time: 500, cycle: true, lightMin: 0, lightMax: 100, unitCap: 5 } }))).toBeNull();
+    expect(parseClientMessage(JSON.stringify({ t: 'dev', cmd: { kind: 'levelSettings', time: 5, cycle: 'yes', lightMin: 0, lightMax: 100, unitCap: 5 } }))).toBeNull();
+    expect(parseClientMessage(JSON.stringify({ t: 'dev', cmd: { kind: 'levelSettings', time: 5, cycle: true, lightMin: 0, lightMax: 100, unitCap: 0 } }))).toBeNull();
+  });
+
   it('tell a player who joins later about fixed sunlight and wind', () => {
     const match = new Match({ mode: 'coop', mapId: 'small-basin', devTools: true });
     const host = new FakeSocket();
@@ -433,23 +467,208 @@ describe('mission developer commands (campaign levels)', () => {
     expect(first(false)).toEqual({ t: 'missionState', objectives: [{ key: 'first', text: 'Do the first thing', state: 'hidden' }] });
   });
 
-  it('hold and release the computer player of a faction, and say so when there is no such faction', () => {
-    const { match, run, last } = mission('script');
-    const held = () => (match as unknown as { levelRoom: { director: { aiOffOwners: Set<number> } } }).levelRoom.director.aiOffOwners;
-    run({ kind: 'missionAi', slot: 2, on: false });
-    expect(last('devNote')).toMatchObject({ ok: true });
-    expect(held().size).toBe(1);
-    run({ kind: 'missionAi', slot: 2, on: true });
-    expect(held().size).toBe(0);
-    run({ kind: 'missionAi', slot: 7, on: false });
+  it('send the mission log to dev servers only, as deltas', () => {
+    const { match, socket, run } = mission('script');
+    const logs = () => socket.messages.filter((m) => m.t === 'missionLog') as { t: 'missionLog'; from: number; entries: { tick: number; text: string }[] }[];
+    expect(logs().length).toBeGreaterThan(0);
+    expect(logs()[0].from).toBe(0);
+    expect(logs().flatMap((m) => m.entries).some((e) => e.text.includes('trigger begin started'))).toBe(true);
+    const sent = logs().reduce((n, m) => n + m.entries.length, 0);
+    run({ kind: 'missionFire', trigger: 'finish' });
+    ticks(match, 3);
+    const after = logs();
+    expect(after.reduce((n, m) => n + m.entries.length, 0)).toBeGreaterThan(sent);
+    expect(after.at(-1)!.from).toBe(sent);
+    expect(mission('script', false).socket.messages.some((m) => m.t === 'missionLog')).toBe(false);
+  });
+
+  it('say plainly when a choice has nothing to answer it, and validate the choice message and command', () => {
+    const { match, socket, run, last } = mission('script');
+    run({ kind: 'missionChoice', choice: 1 });
     expect(last('devNote')).toMatchObject({ ok: false });
-    expect(held().size).toBe(0);
+    match.receive(asSocket(socket), { t: 'choice', choice: 2 });
+    ticks(match, 2);
+    expect(match.sim.tick).toBeGreaterThan(0);
+    expect(parseClientMessage({ t: 'choice', choice: 3 })).toEqual({ t: 'choice', choice: 3 });
+    for (const bad of [0, 100, 1.5, '1', null]) expect(parseClientMessage({ t: 'choice', choice: bad })).toBeNull();
+    expect(parseClientMessage({ t: 'dev', cmd: { kind: 'missionChoice', choice: 0 } })).toBeNull();
+    expect(parseClientMessage({ t: 'dev', cmd: { kind: 'missionChoice', choice: 7 } })).not.toBeNull();
+  });
+
+  it('raise a hint banner and a choice prompt from free text, validated and capped', () => {
+    const { run, last, socket } = mission('script');
+    const cues = () => socket.messages.filter((m) => m.t === 'missionState' || m.t === 'cues' || m.t === 'cue');
+    run({ kind: 'missionHint', text: 'Try this first', ticks: 30 });
+    expect(last('devNote')).toMatchObject({ ok: true });
+    run({ kind: 'missionAsk', prompt: 'Which way?', options: ['Left', 'Right', 'Up'] });
+    expect(last('devNote')).toMatchObject({ ok: true });
+    expect(JSON.stringify(socket.messages)).toContain('Try this first');
+    expect(JSON.stringify(socket.messages)).toContain('Which way?');
+    expect(cues().length).toBeGreaterThan(0);
+    run({ kind: 'missionAsk', prompt: 'One?', options: ['Only'] } as DevCommand);
+    expect(last('devNote')).toMatchObject({ ok: false });
+    const ok = { t: 'dev', cmd: { kind: 'missionAsk', prompt: 'P', options: ['a', 'b', 'c', 'd'] } };
+    expect(parseClientMessage(ok)).not.toBeNull();
+    for (const cmd of [
+      { kind: 'missionHint', text: '', ticks: 10 },
+      { kind: 'missionHint', text: 'x'.repeat(401), ticks: 10 },
+      { kind: 'missionHint', text: 'a', ticks: 6001 },
+      { kind: 'missionHint', text: 'a', ticks: -1 },
+      { kind: 'missionHint', text: 'a', ticks: 1.5 },
+      { kind: 'missionHint', text: 5, ticks: 10 },
+      { kind: 'missionAsk', prompt: 'P', options: ['a'] },
+      { kind: 'missionAsk', prompt: 'P', options: ['a', 'b', 'c', 'd', 'e'] },
+      { kind: 'missionAsk', prompt: 'P', options: ['a', ''] },
+      { kind: 'missionAsk', prompt: 'P', options: ['a', 'x'.repeat(61)] },
+      { kind: 'missionAsk', prompt: 'P', options: ['a', 3] },
+      { kind: 'missionAsk', prompt: '', options: ['a', 'b'] },
+      { kind: 'missionAsk', prompt: 'P', options: 'ab' },
+    ]) expect(parseClientMessage({ t: 'dev', cmd }), JSON.stringify(cmd)).toBeNull();
+  });
+
+  it('raise bottom and modal comms messages with and without a portrait, validated, and refused without dev tools or a mission', () => {
+    const { run, last, socket, match } = mission('script');
+    const comms = () => socket.messages.filter((m) => m.t === 'cue' && (m as { cue: { kind: string } }).cue.kind === 'comms') as unknown as { cue: { mode: string; speaker: string; portrait?: string; text: string } }[];
+    run({ kind: 'missionComms', mode: 'bottom', speaker: 'Mara', text: 'Hello [wait 1s]there', portrait: 'mara.png', ticks: 10 });
+    expect(last('devNote')).toMatchObject({ ok: true });
+    expect(comms().at(-1)!.cue).toMatchObject({ mode: 'bottom', speaker: 'Mara', portrait: 'mara.png', text: 'Hello [wait 1s]there' });
+    ticks(match, 12);
+    run({ kind: 'missionComms', mode: 'modal', speaker: 'Command', text: 'No picture', portrait: '', ticks: 0 });
+    expect(last('devNote')).toMatchObject({ ok: true });
+    expect(comms().at(-1)!.cue.mode).toBe('modal');
+    expect(comms().at(-1)!.cue.portrait).toBeUndefined();
+    const base = { kind: 'missionComms', mode: 'bottom', speaker: 'A', text: 'x', portrait: '', ticks: 10 };
+    expect(parseClientMessage({ t: 'dev', cmd: base })).not.toBeNull();
+    for (const bad of [{ mode: 'side' }, { text: '' }, { text: 'x'.repeat(401) }, { speaker: 'x'.repeat(49) }, { portrait: 'https://evil.example/a.png' }, { portrait: '../a.png' }, { portrait: 'plain' }, { ticks: -1 }, { ticks: 6001 }, { ticks: 1.5 }, { speaker: 5 }])
+      expect(parseClientMessage({ t: 'dev', cmd: { ...base, ...bad } }), JSON.stringify(bad)).toBeNull();
     const off = mission('script', false);
-    off.run({ kind: 'missionAi', slot: 2, on: false });
-    expect(off.last('devNote')).toMatchObject({ ok: false });
-    expect(parseClientMessage({ t: 'dev', cmd: { kind: 'missionAi', slot: 9, on: true } })).toBeNull();
-    expect(parseClientMessage({ t: 'dev', cmd: { kind: 'missionAi', slot: 1, on: 'yes' } })).toBeNull();
-    expect(parseClientMessage({ t: 'dev', cmd: { kind: 'missionAi', slot: 1, on: false } })).not.toBeNull();
+    off.run({ kind: 'missionComms', mode: 'bottom', speaker: 'Nope', text: 'Nope', portrait: '', ticks: 10 });
+    expect(JSON.stringify(off.socket.messages)).not.toContain('Nope');
+    const bare = startMatch(true);
+    bare.run({ kind: 'missionComms', mode: 'bottom', speaker: 'A', text: 'Hi', portrait: '', ticks: 10 });
+    expect(bare.last('devNote')).toMatchObject({ ok: false });
+  });
+
+  it('refuse the hint and prompt commands without dev tools and without a mission', () => {
+    const off = mission('script', false);
+    off.run({ kind: 'missionHint', text: 'Nope', ticks: 10 });
+    off.run({ kind: 'missionAsk', prompt: 'Nope?', options: ['a', 'b'] });
+    expect(JSON.stringify(off.socket.messages)).not.toContain('Nope');
+    const { run, last } = startMatch(true);
+    run({ kind: 'missionHint', text: 'Hi', ticks: 10 });
+    expect(last('devNote')).toMatchObject({ ok: false });
+    run({ kind: 'missionAsk', prompt: 'Hi?', options: ['a', 'b'] });
+    expect(last('devNote')).toMatchObject({ ok: false });
+  });
+
+  it('control a computer faction\'s AI from the Mission tab, and refuse a faction with none', () => {
+    const { run, last } = mission('script');
+    run({ kind: 'missionAi', slot: 2, action: 'off' });
+    expect(last('devNote')).toMatchObject({ ok: false });
+    run({ kind: 'missionAi', slot: 2, action: 'attack', x: 5, y: 5 });
+    expect(last('devNote')).toMatchObject({ ok: false });
+    expect(parseClientMessage({ t: 'dev', cmd: { kind: 'missionAi', slot: 2, action: 'on' } })).not.toBeNull();
+    for (const cmd of [{ kind: 'missionAi', slot: 0, action: 'on' }, { kind: 'missionAi', slot: 2, action: 'wake' }, { kind: 'missionAi', slot: 2, action: 'attack', x: -1, y: 4 }, { kind: 'missionAi', slot: 2, action: 'attack' }]) {
+      expect(parseClientMessage({ t: 'dev', cmd }), JSON.stringify(cmd)).toBeNull();
+    }
+  });
+
+  it('spawn groups: make, order, hold, release and remove them from the Mission tab, and validate the command', () => {
+    const { match, run, last } = mission('script');
+    const scouts = () => match.sim.unit.dense.filter((e) => match.sim.unit.f.owner[e] === 2 && match.sim.blueprintOf(e)?.name === 'Scout');
+    run({ kind: 'missionGroup', action: 'spawn', group: 1, slot: 2, x: 20, y: 20 });
+    expect(last('devNote')).toMatchObject({ ok: true });
+    expect(scouts()).toHaveLength(4);
+    run({ kind: 'missionGroup', action: 'order', group: 1, slot: 2, x: 30, y: 30 });
+    expect(last('devNote')).toMatchObject({ ok: true });
+    run({ kind: 'missionGroup', action: 'hold', group: 1, slot: 2, x: 0, y: 0 });
+    expect(match.sim.stunUntil[scouts()[0]]).toBeGreaterThan(match.sim.tick);
+    run({ kind: 'missionGroup', action: 'release', group: 1, slot: 2, x: 0, y: 0 });
+    expect(match.sim.stunUntil[scouts()[0]]).toBe(0);
+    run({ kind: 'missionGroup', action: 'remove', group: 1, slot: 2, x: 0, y: 0 });
+    expect(scouts()).toHaveLength(0);
+    run({ kind: 'missionGroup', action: 'remove', group: 1, slot: 2, x: 0, y: 0 });
+    expect(last('devNote')).toMatchObject({ ok: false });
+    expect(parseClientMessage({ t: 'dev', cmd: { kind: 'missionGroup', action: 'spawn', group: 8, slot: 2, x: 1, y: 1 } })).not.toBeNull();
+    for (const cmd of [{ kind: 'missionGroup', action: 'spawn', group: 0, slot: 2, x: 1, y: 1 }, { kind: 'missionGroup', action: 'spawn', group: 9, slot: 2, x: 1, y: 1 }, { kind: 'missionGroup', action: 'nuke', group: 1, slot: 2, x: 1, y: 1 }, { kind: 'missionGroup', action: 'spawn', group: 1, slot: 2, x: -1, y: 1 }, { kind: 'missionGroup', action: 'spawn', group: 1, slot: 0, x: 1, y: 1 }]) {
+      expect(parseClientMessage({ t: 'dev', cmd }), JSON.stringify(cmd)).toBeNull();
+    }
+  });
+
+  it('hold a computer faction\'s attacks back from the Mission tab, and validate the length', () => {
+    const { run, last } = mission('script');
+    run({ kind: 'missionAi', slot: 2, action: 'quiet', ticks: 600 });
+    expect(last('devNote')).toMatchObject({ ok: false }); // a scripted faction has no AI
+    expect(parseClientMessage({ t: 'dev', cmd: { kind: 'missionAi', slot: 2, action: 'quiet', ticks: 600 } })).not.toBeNull();
+    for (const cmd of [{ kind: 'missionAi', slot: 2, action: 'quiet', ticks: -1 }, { kind: 'missionAi', slot: 2, action: 'quiet', ticks: 36001 }, { kind: 'missionAi', slot: 2, action: 'quiet' }]) {
+      expect(parseClientMessage({ t: 'dev', cmd }), JSON.stringify(cmd)).toBeNull();
+    }
+  });
+
+  it('set the level the campaign goes to (Next level row), refuse others, and report it with the win', () => {
+    const inCampaign = () => {
+      const parsed = readLevel('c', 'one', levelDoc('script'))!;
+      parsed.level.campaign = { level: 'one', levels: ['one', 'two', 'three'] };
+      const match = new Match({ mode: 'campaign', level: parsed.level, devTools: true });
+      const socket = new FakeSocket();
+      match.join(asSocket(socket));
+      ticks(match, 65);
+      const run = (cmd: DevCommand) => {
+        match.receive(asSocket(socket), { t: 'dev', cmd });
+        ticks(match, 1);
+      };
+      const last = (t: string) => socket.messages.filter((m) => m.t === t).at(-1);
+      return { match, run, last };
+    };
+    const a = inCampaign();
+    a.run({ kind: 'missionNext', mode: 'level', level: 'three' });
+    expect(a.last('devNote')).toMatchObject({ ok: true });
+    a.run({ kind: 'missionNext', mode: 'level', level: 'one' });
+    expect(a.last('devNote')).toMatchObject({ ok: false });
+    a.run({ kind: 'missionNext', mode: 'level', level: 'nowhere' });
+    expect(a.last('devNote')).toMatchObject({ ok: false });
+    a.run({ kind: 'missionFire', trigger: 'finish' });
+    ticks(a.match, 6);
+    expect(a.last('matchOver')).toMatchObject({ winner: 1, next: 'three' });
+    const b = inCampaign();
+    b.run({ kind: 'missionNext', mode: 'end' });
+    b.run({ kind: 'missionFire', trigger: 'finish' });
+    ticks(b.match, 6);
+    expect(b.last('matchOver')).toMatchObject({ next: '' });
+    const c = inCampaign();
+    c.run({ kind: 'missionNext', mode: 'end' });
+    c.run({ kind: 'missionNext', mode: 'default' });
+    c.run({ kind: 'missionFire', trigger: 'finish' });
+    ticks(c.match, 6);
+    expect(c.last('matchOver')).toMatchObject({ next: 'two' });
+    // Outside a campaign (an ordinary level run) there is nothing to set and nothing is reported.
+    const d = mission('script');
+    d.run({ kind: 'missionNext', mode: 'end' });
+    expect(d.last('devNote')).toMatchObject({ ok: false });
+    d.run({ kind: 'missionFire', trigger: 'finish' });
+    ticks(d.match, 6);
+    expect(d.last('matchOver')).not.toHaveProperty('next');
+    const off = (() => {
+      const parsed = readLevel('c', 'one', levelDoc('script'))!;
+      parsed.level.campaign = { level: 'one', levels: ['one', 'two'] };
+      const match = new Match({ mode: 'campaign', level: parsed.level, devTools: false });
+      const socket = new FakeSocket();
+      match.join(asSocket(socket));
+      ticks(match, 65);
+      match.receive(asSocket(socket), { t: 'dev', cmd: { kind: 'missionNext', mode: 'end' } });
+      ticks(match, 1);
+      return socket.messages.filter((m) => m.t === 'devNote').at(-1);
+    })();
+    expect(off).toMatchObject({ ok: false });
+    for (const cmd of [
+      { kind: 'missionNext', mode: 'level', level: '' },
+      { kind: 'missionNext', mode: 'level', level: 'a/b' },
+      { kind: 'missionNext', mode: 'level', level: 'x'.repeat(41) },
+      { kind: 'missionNext', mode: 'level' },
+      { kind: 'missionNext', mode: 'sideways' },
+      { kind: 'missionNext', mode: 'level', level: 5 },
+    ]) expect(parseClientMessage({ t: 'dev', cmd }), JSON.stringify(cmd)).toBeNull();
+    expect(parseClientMessage({ t: 'dev', cmd: { kind: 'missionNext', mode: 'level', level: '02-the_bridge' } })).not.toBeNull();
   });
 
   it('are validated before they reach the match', () => {
@@ -466,11 +685,9 @@ describe('mission developer commands (campaign levels)', () => {
   });
 });
 
-const dir = (m: Match) => (m as unknown as { levelRoom: { director: { clock: number; sceneRunning: boolean } } }).levelRoom.director;
-
-describe('mission scenes (campaign levels)', () => {
+describe('cutscenes in a campaign match', () => {
   const rows = Array.from({ length: 48 }, () => '0'.repeat(48));
-  const levelDoc = () => ({
+  const doc = {
     format: 'wst-level',
     version: 2,
     seed: 3,
@@ -480,263 +697,204 @@ describe('mission scenes (campaign levels)', () => {
       { slot: 1, name: 'You', kind: 'player', start: { type: 'drop', x: 6, y: 6 } },
       { slot: 2, name: 'Raiders', kind: 'scripted', start: { type: 'none' } },
     ],
-    objects: [{ type: 'unit', owner: 2, class: 'Laser Turret', x: 34, y: 33, hp: 100, energy: 100, name: 'Gate' }],
-    markers: [{ name: 'Spot', x: 20, y: 20 }],
-    strings: { hello: { speaker: 'Command', text: 'Welcome to the range.' } },
+    markers: [{ name: 'Spot', x: 30, y: 30 }],
+    strings: { hello: { speaker: 'Command', text: 'Hello.' }, bye: { speaker: 'Command', text: 'Bye.' } },
     victory: { type: 'script' },
     triggers: {
-      script: 'let beats = 0;\non(Start, () => {\n  cutscene();\n  camera(MK_SPOT, 5, 30);\n  say(S_HELLO);\n  field(MK_SPOT, 100);\n  endCutscene();\n  objective(O_FIRST, DONE);\n});\non(Every, { ticks: 10 }, () => {\n  beats = beats + 1;\n});',
-      triggers: [{ name: 'begin' }, { name: 'beat' }],
-      objectives: [{ key: 'first', text: 'Do the first thing', state: 'shown' }],
+      script: 'let done = 0;\non(Start, () => {\n  cutscene();\n  say(S_HELLO, 100);\n  camera(MK_SPOT, 150, 20);\n  say(S_BYE, 100);\n  endCutscene();\n  done = 1;\n});',
+      triggers: [{ name: 'intro' }],
+      objectives: [],
     },
-  });
+  };
   function scene(dev = true) {
-    const parsed = readLevel('c', 'one', levelDoc())!;
+    const parsed = readLevel('c', 'scene', doc)!;
     const match = new Match({ mode: 'campaign', level: parsed.level, devTools: dev });
     const socket = new FakeSocket();
     match.join(asSocket(socket), 'token-scene-1234');
-    const last = (t: string) => socket.messages.filter((m) => m.t === t).at(-1);
-    return { match, socket, last };
-  }
-
-  it('holds the world while the scene plays, with no pause notice, and sends the cues in order', () => {
-    const { match, socket, last } = scene();
-    ticks(match, 3);
-    const tick = match.sim.tick;
-    ticks(match, 20);
-    expect(match.sim.tick).toBe(tick);
-    expect(socket.messages.filter((m) => m.t === 'cue').map((m) => (m.body as { kind: string }).kind)).toEqual(['camera', 'say']);
-    expect(last('cue')).toMatchObject({ body: { kind: 'say', speaker: 'Command', text: 'Welcome to the range.' } });
-    expect(last('missionState')).toMatchObject({ scene: { on: true, pausing: true } });
-    expect(last('pause')).toMatchObject({ reasons: [] });
-    expect((last('pause') as { designing?: boolean }).designing).toBeUndefined();
-  });
-
-  it('carries on by itself once the lines have been shown', () => {
-    const { match, last } = scene();
-    ticks(match, 3);
-    const tick = match.sim.tick;
-    ticks(match, 120);
-    expect(match.sim.tick).toBeGreaterThan(tick);
-    expect(last('missionState')).toMatchObject({ objectives: [{ key: 'first', state: 'done' }] });
-    expect((last('missionState') as { scene?: unknown }).scene).toBeUndefined();
-  });
-
-  it('skipScene from the player ends it with the same objective result, and is validated', () => {
-    const { match, socket, last } = scene();
-    ticks(match, 3);
-    expect(parseClientMessage({ t: 'skipScene' })).toEqual({ t: 'skipScene' });
-    match.receive(asSocket(socket), { t: 'skipScene' });
-    ticks(match, 4);
-    expect(last('missionState')).toMatchObject({ objectives: [{ state: 'done' }] });
-    expect(match.sim.tick).toBeGreaterThan(2);
-    expect(socket.messages.filter((m) => m.t === 'cue')).toHaveLength(1);
-    match.receive(asSocket(socket), { t: 'skipScene' }); // none running: nothing happens
-    ticks(match, 2);
-  });
-
-  it('a player joining in the middle of a scene gets the whole of it again', () => {
-    const { match, socket } = scene();
-    ticks(match, 6);
-    socket.readyState = 3;
-    match.leave(asSocket(socket));
-    const again = new FakeSocket();
-    match.join(asSocket(again), 'token-scene-1234');
-    const state = again.messages.find((m) => m.t === 'missionState') as { scene: { on: boolean; pausing: boolean; cues: { id: number; left: number; body: { kind: string } }[] } };
-    expect(state.scene.on).toBe(true);
-    expect(state.scene.pausing).toBe(true);
-    expect(state.scene.cues.map((c) => c.body.kind).sort()).toEqual(['camera', 'say']);
-    expect(state.scene.cues.find((c) => c.body.kind === 'say')!.left).toBeGreaterThan(0);
-  });
-
-  it('keeps the Designer from holding the game during a scene', () => {
-    const { match, socket } = scene();
-    ticks(match, 3);
-    match.receive(asSocket(socket), { t: 'designing', on: true });
-    ticks(match, 2);
-    expect(match.designPaused).toBe(false);
-  });
-
-  it('a real pause stops the scene clock too', () => {
-    const { match, socket } = scene();
-    ticks(match, 3);
-    const clock = dir(match).clock;
-    match.receive(asSocket(socket), { t: 'dev', cmd: { kind: 'pause', mode: 'dev' } });
-    ticks(match, 10);
-    expect(dir(match).clock).toBeLessThanOrEqual(clock + 1);
-  });
-
-  it('the dev command skips or ends a scene, says so when none is running, and is validated', () => {
-    const { match, socket, last } = scene();
-    const run = (action: string) => {
-      match.receive(asSocket(socket), { t: 'dev', cmd: { kind: 'missionScene', action } as DevCommand });
-      ticks(match, 3);
+    ticks(match, 30);
+    const run = (cmd: DevCommand) => {
+      match.receive(asSocket(socket), { t: 'dev', cmd });
+      ticks(match, 1);
     };
-    ticks(match, 3);
-    run('skip');
-    expect(last('devNote')).toMatchObject({ ok: true });
-    expect(last('missionState')).toMatchObject({ objectives: [{ state: 'done' }] });
-    run('end');
-    expect(last('devNote')).toMatchObject({ ok: false });
-    const other = scene();
-    ticks(other.match, 3);
-    other.match.receive(asSocket(other.socket), { t: 'dev', cmd: { kind: 'missionScene', action: 'end' } });
-    ticks(other.match, 2);
-    expect(dir(other.match).sceneRunning).toBe(false);
-    for (const cmd of [{ kind: 'missionScene', action: 'stop' }, { kind: 'missionScene' }, { kind: 'missionScene', action: 5 }]) expect(parseClientMessage({ t: 'dev', cmd })).toBeNull();
-    const off = scene(false);
-    ticks(off.match, 3);
-    off.match.receive(asSocket(off.socket), { t: 'dev', cmd: { kind: 'missionScene', action: 'skip' } });
-    ticks(off.match, 2);
-    expect(dir(off.match).sceneRunning).toBe(true);
-  });
-});
+    const last = (t: string) => socket.messages.filter((m) => m.t === t).at(-1);
+    return { match, socket, run, last };
+  }
+  const director = (match: Match) => (match as unknown as { levelRoom: { director: { scene?: string; mem?: unknown } } }).levelRoom.director;
 
-describe('developer commands for the level settings', () => {
-  it('change the time of day and its light range for everyone, and tell clients', () => {
-    const { match, socket, run, last } = startMatch(true);
-    run({ kind: 'daylight', start: 100, fixed: true, min: 10, max: 60 });
-    expect(match.sim.weather.climate).toMatchObject({ dayStart: 1000, dayFixed: true, lightMin: 10, lightMax: 60 });
-    expect(match.sim.sunNow()).toBe(10);
-    expect(last('levelRules')).toMatchObject({ climate: { dayStart: 1000, dayFixed: true, lightMin: 10, lightMax: 60 }, unitCap: 256 });
-    run({ kind: 'daylight', start: -1, fixed: false, min: 0, max: 100 });
-    expect(match.sim.weather.climate).toEqual({});
-    expect(socket.messages.filter((m) => m.t === 'levelRules')).toHaveLength(2);
+  it('a pausing scene holds the world still but not the scene, and sends the scene and its cues', () => {
+    const { match, socket, last } = scene();
+    expect(director(match).scene).toBe('paused');
+    expect(last('missionState')).toMatchObject({ scene: 'paused' });
+    expect(socket.messages.filter((m) => m.t === 'cue').map((m) => (m.cue as { kind: string }).kind)).toEqual(['say']);
+    expect(socket.messages.some((m) => m.t === 'pause' && (m.reasons as string[]).length > 0)).toBe(false);
+    const tick = match.sim.tick;
+    ticks(match, 105);
+    expect(match.sim.tick).toBe(tick);
+    expect(socket.messages.filter((m) => m.t === 'cue').map((m) => (m.cue as { kind: string }).kind).slice(0, 2)).toEqual(['say', 'camera']);
+    ticks(match, 120);
+    expect(director(match).scene).toBeUndefined();
+    expect(last('missionState')).not.toHaveProperty('scene');
+    expect(match.sim.tick).toBeGreaterThan(tick);
   });
 
-  it('set and clear a unit cap, and refuse malformed values', () => {
-    const { match, run, last } = startMatch(true);
-    run({ kind: 'unitCap', cap: 12 });
-    expect(match.unitCap()).toBe(12);
-    expect(last('levelRules')).toMatchObject({ unitCap: 12 });
-    run({ kind: 'unitCap', cap: -1 });
-    expect(match.unitCap()).toBe(256);
-    expect(parseClientMessage({ t: 'dev', cmd: { kind: 'unitCap', cap: 0 } })).toBeNull();
-    expect(parseClientMessage({ t: 'dev', cmd: { kind: 'daylight', start: 500, fixed: true, min: 0, max: 100 } })).toBeNull();
-    expect(parseClientMessage({ t: 'dev', cmd: { kind: 'daylight', start: 5, fixed: 'x', min: 0, max: 100 } })).toBeNull();
-  });
-
-  it('tell a player who joins later about the changed settings', () => {
-    const match = new Match({ mode: 'coop', mapId: 'small-basin', devTools: true });
-    const host = new FakeSocket();
-    match.join(asSocket(host));
-    match.receive(asSocket(host), { t: 'startGame' });
-    match.receive(asSocket(host), { t: 'dev', cmd: { kind: 'daylight', start: 100, fixed: true, min: 0, max: 100 } });
-    match.receive(asSocket(host), { t: 'dev', cmd: { kind: 'unitCap', cap: 40 } });
+  it('refuses orders while a scene is on, and Skip from the player ends it with no more cues', () => {
+    const { match, socket } = scene();
+    socket.sent.length = 0;
+    // An order while the scene is on is dropped.
+    const stopped = match.sim.unit.dense.filter((e) => match.sim.unit.f.owner[e] === 1).length;
+    match.receive(asSocket(socket), { t: 'place', blueprint: 1, x: 10, y: 10, builders: [], queue: false });
+    ticks(match, 1);
+    expect(match.sim.unit.dense.filter((e) => match.sim.unit.f.owner[e] === 1).length).toBe(stopped);
+    match.receive(asSocket(socket), { t: 'skipScene' });
+    ticks(match, 1);
+    // A skipped scene runs to its end within a tick or two; the player is told it is over.
+    ticks(match, 10);
+    expect(director(match).scene).toBeUndefined();
+    expect(socket.messages.filter((m) => m.t === 'missionState').at(-1)).not.toHaveProperty('scene');
+    expect(socket.messages.some((m) => m.t === 'cue')).toBe(false);
+    // With no scene on, Skip does nothing.
+    match.receive(asSocket(socket), { t: 'skipScene' });
     ticks(match, 2);
-    const late = new FakeSocket();
-    match.join(asSocket(late));
-    expect(late.messages.find((m) => m.t === 'welcome')).toMatchObject({ climate: { dayStart: 1000, dayFixed: true }, unitCap: 40 });
+    expect(director(match).scene).toBeUndefined();
+  });
+
+  it('a player who joins again in the middle of a scene is told the scene, the line on show and the camera', () => {
+    const { match, socket } = scene();
+    ticks(match, 110); // the first line is over and the camera has moved
+    match.leave(asSocket(socket));
+    const back = new FakeSocket();
+    match.join(asSocket(back), 'token-scene-1234');
+    const kinds = back.messages.map((m) => m.t);
+    expect(kinds.indexOf('missionState')).toBeGreaterThanOrEqual(0);
+    expect(back.messages.find((m) => m.t === 'missionState')).toMatchObject({ scene: 'paused' });
+    expect(back.messages.filter((m) => m.t === 'cue').map((m) => (m.cue as { kind: string }).kind)).toEqual(['camera', 'say']);
+  });
+
+  it('the Dev Options commands skip or end a scene, and say so when there is none', () => {
+    const skip = scene();
+    skip.run({ kind: 'missionScene', action: 'skip' });
+    expect(skip.last('devNote')).toMatchObject({ ok: true });
+    ticks(skip.match, 10);
+    expect(director(skip.match).scene).toBeUndefined();
+    skip.run({ kind: 'missionScene', action: 'end' });
+    expect(skip.last('devNote')).toMatchObject({ ok: false });
+    const end = scene();
+    end.run({ kind: 'missionScene', action: 'end' });
+    expect(end.last('devNote')).toMatchObject({ ok: true });
+    expect(director(end.match).scene).toBeUndefined();
+    const off = scene(false);
+    off.run({ kind: 'missionScene', action: 'end' });
+    expect(off.last('devNote')).toMatchObject({ ok: false });
+    expect(director(off.match).scene).toBe('paused');
+  });
+
+  it('the Follow unit dev command sends a follow cue for the unit near the target, in a running scene, and End lets go', () => {
+    const { match, socket, run, last } = scene();
+    run({ kind: 'missionScene', action: 'end' });
+    expect(director(match).scene).toBeUndefined();
+    ticks(match, 80); // the pod's units come out
+    const e = match.sim.unit.dense.find((u) => !match.sim.isSite(u))!;
+    expect(e).toBeDefined();
+    const tx = match.sim.pos.f.x[e] / 1024;
+    const ty = match.sim.pos.f.y[e] / 1024;
+    socket.messages.length = 0;
+    run({ kind: 'missionFollow', x: Math.floor(tx), y: Math.floor(ty), zoom: 200, ticks: 20 });
+    expect(last('devNote')).toMatchObject({ ok: true });
+    expect(director(match).scene).toBe('running');
+    const cue = socket.messages.filter((m) => m.t === 'cue').map((m) => m.cue as { kind: string; unit: number; zoom: number }).find((c) => c.kind === 'follow');
+    expect(cue).toMatchObject({ kind: 'follow', zoom: 200 });
+    expect(typeof cue!.unit).toBe('number');
+    run({ kind: 'missionScene', action: 'end' });
+    expect(director(match).scene).toBeUndefined();
+    // Nothing near the target: refused.
+    run({ kind: 'missionFollow', x: 90, y: 90, zoom: 100, ticks: 0 });
+    expect(last('devNote')).toMatchObject({ ok: false });
+    const off = scene(false);
+    off.run({ kind: 'missionFollow', x: 6, y: 6, zoom: 100, ticks: 0 });
+    expect(off.last('devNote')).toMatchObject({ ok: false });
+    expect(parseClientMessage({ t: 'dev', cmd: { kind: 'missionFollow', x: 5, y: 5, zoom: 100, ticks: 10 } })).not.toBeNull();
+    expect(parseClientMessage({ t: 'dev', cmd: { kind: 'missionFollow', x: -1, y: 5, zoom: 100, ticks: 10 } })).toBeNull();
+    expect(parseClientMessage({ t: 'dev', cmd: { kind: 'missionFollow', x: 5, y: 5, zoom: 100, ticks: 1.5 } })).toBeNull();
+  });
+
+  it('are validated before they reach the match', () => {
+    expect(parseClientMessage({ t: 'skipScene' })).toEqual({ t: 'skipScene' });
+    expect(parseClientMessage({ t: 'dev', cmd: { kind: 'missionScene', action: 'skip' } })).not.toBeNull();
+    expect(parseClientMessage({ t: 'dev', cmd: { kind: 'missionScene', action: 'later' } })).toBeNull();
+    expect(parseClientMessage({ t: 'dev', cmd: { kind: 'missionScene' } })).toBeNull();
   });
 });
 
-describe('the mission log reaches dev servers only', () => {
+describe('points of interest in a campaign match', () => {
   const rows = Array.from({ length: 48 }, () => '0'.repeat(48));
   const doc = {
     format: 'wst-level',
     version: 2,
     seed: 3,
-    meta: { name: 'Mission', briefing: { title: 'Mission', story: ['Go.'] } },
+    meta: { name: 'Poi', briefing: { title: 'Poi', story: ['Go.'] } },
     terrain: { rows },
     factions: [
       { slot: 1, name: 'You', kind: 'player', start: { type: 'drop', x: 6, y: 6 } },
       { slot: 2, name: 'Raiders', kind: 'scripted', start: { type: 'none' } },
     ],
-    objects: [],
+    markers: [{ name: 'Far', x: 44, y: 44 }],
+    fog: true,
     victory: { type: 'script' },
-    triggers: {
-      script: 'on(Start, () => {\n  objective(O_FIRST, SHOWN);\n});\non(Timer, () => {\n  objective(O_FIRST, DONE);\n});',
-      triggers: [{ name: 'begin' }, { name: 'finish', enabled: false }],
-      objectives: [{ key: 'first', text: 'Do the first thing', state: 'hidden' }],
-    },
+    triggers: { script: 'on(Start, () => {\n  poi(MK_FAR);\n});', triggers: [{ name: 'mark' }], objectives: [] },
   };
-  const logs = (socket: FakeSocket) => socket.messages.filter((m) => m.t === 'missionLog') as unknown as { entries: { tick: number; text: string }[] }[];
-
-  function room(dev: boolean) {
-    const match = new Match({ mode: 'campaign', level: readLevel('c', 'one', doc)!.level, devTools: dev });
+  function level() {
+    const match = new Match({ mode: 'campaign', level: readLevel('c', 'poi', doc)!.level, devTools: true });
     const socket = new FakeSocket();
-    match.join(asSocket(socket), 'token-log-12345');
+    match.join(asSocket(socket), 'token-poi-12345');
     ticks(match, 5);
-    return { match, socket };
+    const poisOf = (s: FakeSocket) => (s.messages.filter((m) => m.t === 'missionState').at(-1) as { pois?: { id: number; x: number; y: number }[] } | undefined)?.pois;
+    return { match, socket, poisOf };
   }
 
-  it('sends only the new lines each time, and nothing is sent twice', () => {
-    const { match, socket } = room(true);
-    const all = () => logs(socket).flatMap((m) => m.entries.map((e) => e.text));
-    expect(all()).toContain('trigger begin started (Start)');
-    const before = all().length;
-    ticks(match, 5);
-    expect(all()).toHaveLength(before);
-    match.receive(asSocket(socket), { t: 'dev', cmd: { kind: 'missionObjective', key: 'first', state: 'done' } });
-    ticks(match, 2);
-    const fresh = logs(socket).at(-1)!.entries.map((e) => e.text);
-    expect(fresh).toContain('objective first: done');
-    expect(fresh).not.toContain('trigger begin started (Start)');
-  });
-
-  it('gives a joining dev client what was already sent', () => {
-    const { match, socket } = room(true);
-    socket.readyState = 3;
+  it('sends the marked spot, and a player who joins later is told it', () => {
+    const { match, socket, poisOf } = level();
+    expect(poisOf(socket)).toEqual([{ id: 1, x: 44.5, y: 44.5 }]);
     match.leave(asSocket(socket));
-    const late = new FakeSocket();
-    match.join(asSocket(late), 'token-log-12345');
-    expect(logs(late).flatMap((m) => m.entries.map((e) => e.text))).toContain('trigger begin started (Start)');
+    const back = new FakeSocket();
+    match.join(asSocket(back), 'token-poi-12345');
+    expect(poisOf(back)).toEqual([{ id: 1, x: 44.5, y: 44.5 }]);
   });
 
-  it('sends nothing without dev tools', () => {
-    const { match, socket } = room(false);
-    ticks(match, 5);
-    expect(logs(socket)).toHaveLength(0);
-  });
-});
-
-describe('neutral factions in a campaign level', () => {
-  const rows = Array.from({ length: 48 }, () => '0'.repeat(48));
-  const levelDoc = () => ({
-    format: 'wst-level',
-    version: 2,
-    seed: 3,
-    meta: { name: 'Neutrals', briefing: { title: 'Neutrals', story: ['Go.'] } },
-    terrain: { rows },
-    factions: [
-      { slot: 1, name: 'You', kind: 'player', start: { type: 'drop', x: 6, y: 6 } },
-      { slot: 2, name: 'Raiders', kind: 'scripted', start: { type: 'none' } },
-      { slot: 3, name: 'Wildlife', kind: 'neutral', start: { type: 'none' } },
-    ],
-    objects: [
-      { type: 'unit', owner: 2, class: 'Scout', x: 40, y: 40, hp: 100, energy: 100 },
-      { type: 'unit', owner: 3, class: 'Wanderer', x: 30, y: 10, hp: 100, energy: 100 },
-    ],
-    victory: { type: 'eliminate' },
-  });
-  function room() {
-    const match = new Match({ mode: 'campaign', level: readLevel('c', 'one', levelDoc())!.level, devTools: true });
-    const socket = new FakeSocket();
-    match.join(asSocket(socket));
-    ticks(match, 65);
-    const run = (cmd: DevCommand) => {
-      match.receive(asSocket(socket), { t: 'dev', cmd });
-      ticks(match, 1);
-    };
-    return { match, socket, run, last: (t: string) => socket.messages.filter((m) => m.t === t).at(-1) };
-  }
-
-  it('does not count towards victory: wiping out the raiders wins while the neutrals still stand', () => {
-    const { match, run, last } = room();
-    expect(match.sim.isNeutralOwner(3)).toBe(true);
-    expect(entityCount(match, 3)).toBe(1);
-    run({ kind: 'clear', owner: 2 });
-    ticks(match, 20);
-    expect(entityCount(match, 3)).toBe(1);
-    expect(last('matchOver')).toMatchObject({ winner: 1 });
+  it('the Dev Options commands place a point of interest and clear them all', () => {
+    const { match, socket, poisOf } = level();
+    match.receive(asSocket(socket), { t: 'dev', cmd: { kind: 'missionPoi', action: 'add', x: 40, y: 10 } });
+    ticks(match, 2);
+    expect(poisOf(socket)?.map((p) => p.x)).toEqual([44.5, 40]);
+    match.receive(asSocket(socket), { t: 'dev', cmd: { kind: 'missionPoi', action: 'clear' } });
+    ticks(match, 2);
+    expect(poisOf(socket)).toBeUndefined();
   });
 
-  it('can be spawned for through the dev tools like the built-in neutral owner', () => {
-    const { match, run, last } = room();
-    run({ kind: 'spawn', owner: 3, template: 'Wanderer', x: 20, y: 20, count: 2 });
-    expect(last('devNote')).toMatchObject({ ok: true });
-    expect(entityCount(match, 3)).toBe(3);
-    run({ kind: 'spawn', owner: 9, template: 'Wanderer', x: 20, y: 20, count: 1 });
-    expect(last('devNote')).toMatchObject({ ok: false });
+  it('the Dev Options commands place and clear overlays and send effect, sound and music cues', () => {
+    const { match, socket } = level();
+    const overlays = () => socket.messages.filter((m) => m.t === 'missionState').at(-1)?.overlays as { id: number; w: number }[] | undefined;
+    match.receive(asSocket(socket), { t: 'dev', cmd: { kind: 'missionOverlay', action: 'region', x: 20, y: 20 } });
+    match.receive(asSocket(socket), { t: 'dev', cmd: { kind: 'missionOverlay', action: 'arrow', x: 30, y: 10 } });
+    ticks(match, 2);
+    expect(overlays()?.map((o) => o.w)).toEqual([6, 0]);
+    match.receive(asSocket(socket), { t: 'dev', cmd: { kind: 'missionCue', cue: 'effect', effect: 1, x: 5, y: 5 } });
+    match.receive(asSocket(socket), { t: 'dev', cmd: { kind: 'missionCue', cue: 'sound', sound: 2 } });
+    match.receive(asSocket(socket), { t: 'dev', cmd: { kind: 'missionCue', cue: 'music', track: 'x' } });
+    ticks(match, 2);
+    expect(socket.messages.filter((m) => m.t === 'cue').map((m) => (m.cue as { kind: string }).kind)).toEqual(['effect', 'sound', 'music']);
+    match.receive(asSocket(socket), { t: 'dev', cmd: { kind: 'missionOverlay', action: 'clear' } });
+    ticks(match, 2);
+    expect(overlays()).toBeUndefined();
+  });
+
+  it('refuse malformed overlay and cue commands', () => {
+    expect(parseClientMessage({ t: 'dev', cmd: { kind: 'missionOverlay', action: 'clear' } })).not.toBeNull();
+    for (const cmd of [{ kind: 'missionOverlay', action: 'zap', x: 1, y: 1 }, { kind: 'missionOverlay', action: 'arrow', x: -1, y: 1 }, { kind: 'missionCue', cue: 'effect', effect: 3, x: 1, y: 1 }, { kind: 'missionCue', cue: 'sound', sound: 4 }, { kind: 'missionCue', cue: 'music', track: 'x'.repeat(81) }, { kind: 'missionCue', cue: 'bang' }]) expect(parseClientMessage({ t: 'dev', cmd })).toBeNull();
+  });
+
+  it('are validated before they reach the match', () => {
+    expect(parseClientMessage({ t: 'dev', cmd: { kind: 'missionPoi', action: 'clear' } })).not.toBeNull();
+    expect(parseClientMessage({ t: 'dev', cmd: { kind: 'missionPoi', action: 'add', x: 3, y: 4 } })).not.toBeNull();
+    for (const cmd of [{ kind: 'missionPoi', action: 'add', x: -1, y: 4 }, { kind: 'missionPoi', action: 'add', x: 3 }, { kind: 'missionPoi', action: 'zap' }, { kind: 'missionPoi' }]) expect(parseClientMessage({ t: 'dev', cmd })).toBeNull();
   });
 });

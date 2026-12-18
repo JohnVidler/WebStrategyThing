@@ -7,15 +7,17 @@
     "briefing": {
       "title": "Chapter 2: The Long Ridge",
       "story": [
-        "Scouts report a rival fragment dug in beyond a pair of long ridges. The only way through is along the lanes between them, and they know it.",
-        "Bring more than you think you need."
+        "Scouts report a rival fragment dug in beyond a pair of long ridges. The only ways through are the lanes between them, and they know it.",
+        "[say Echo]The relay upload gave me their signal. They are more careful than the local fragment: armour, and a leader who still speaks.",
+        "[say]Bring more than you think you need."
       ],
       "objectives": [
         "Break through the ridge lanes",
-        "Destroy the rival fragment"
+        "Settle the rival fragment: destroy it, or hear its terms"
       ],
       "tips": [
-        "Narrow lanes favour defenders. Strike from more than one direction."
+        "Narrow lanes favour defenders. Strike from more than one direction.",
+        "Armour plates are cheap, and the cannon hits harder than the light gun. A design may carry two plates here."
       ]
     }
   },
@@ -127,7 +129,7 @@
     {
       "slot": 1,
       "name": "You",
-      "colour": 5153279,
+      "colour": 5154815,
       "kind": "player",
       "team": 0,
       "matter": 0,
@@ -139,8 +141,8 @@
     },
     {
       "slot": 2,
-      "name": "Opposition",
-      "colour": 16739163,
+      "name": "Rival Fragment",
+      "colour": 16757575,
       "kind": "bot",
       "team": 0,
       "matter": 300,
@@ -525,7 +527,8 @@
       "x": 71,
       "y": 47,
       "hp": 100,
-      "energy": 100
+      "energy": 100,
+      "name": "Rival_HQ"
     },
     {
       "type": "unit",
@@ -627,10 +630,127 @@
       "energy": 100
     }
   ],
-  "regions": [],
-  "markers": [],
+  "regions": [
+    {
+      "name": "North_Lane",
+      "x": 30,
+      "y": 3,
+      "w": 20,
+      "h": 7
+    },
+    {
+      "name": "Centre_Gap",
+      "x": 34,
+      "y": 26,
+      "w": 12,
+      "h": 4
+    },
+    {
+      "name": "South_Lane",
+      "x": 30,
+      "y": 46,
+      "w": 20,
+      "h": 7
+    },
+    {
+      "name": "East_Side",
+      "x": 47,
+      "y": 0,
+      "w": 33,
+      "h": 56
+    },
+    {
+      "name": "Rival_Camp",
+      "x": 62,
+      "y": 38,
+      "w": 16,
+      "h": 16
+    }
+  ],
+  "markers": [
+    {
+      "name": "Drop",
+      "x": 6,
+      "y": 6
+    },
+    {
+      "name": "Centre_Gap",
+      "x": 40,
+      "y": 28
+    },
+    {
+      "name": "North_Lane",
+      "x": 40,
+      "y": 6
+    },
+    {
+      "name": "Rival_Gate",
+      "x": 58,
+      "y": 40
+    }
+  ],
   "paths": [],
-  "classes": [],
+  "classes": [
+    {
+      "name": "Ridge Raider",
+      "parts": [
+        "chassis.medium",
+        "cpu.basic",
+        "motor.small",
+        "sensor.short",
+        "gun.light",
+        "armor.plate"
+      ],
+      "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"TakeOrders\",\"note\":\"Follows MOVE / ATTACK / STOP / CHARGE orders. Its sensor sweeps every 5 ticks and it shoots the nearest\\nenemy in range without chasing it. ATTACK without a target (the Attack button on open ground) is an\\nattack-move. The \\\"Hold fire\\\" button toggles shooting at things that wander into range.\",\"settings\":{\"types\":[1,5,6],\"urgent\":1}},{\"id\":\"n2\",\"block\":\"RechargeWhenLow\",\"settings\":{\"below\":25}},{\"id\":\"n3\",\"block\":\"ReviveFlatUnits\",\"settings\":{}},{\"id\":\"n4\",\"block\":\"EngageEnemies\",\"settings\":{\"holdFireKey\":\"F\",\"interval\":5,\"watch\":[1]}}],\"handlers\":[],\"vars\":[]}",
+      "owners": [
+        2
+      ],
+      "playerMay": false,
+      "required": false,
+      "lock": "both"
+    },
+    {
+      "name": "Ridge Guard",
+      "parts": [
+        "chassis.medium",
+        "cpu.basic",
+        "motor.small",
+        "sensor.short",
+        "gun.light",
+        "armor.plate",
+        "armor.plate"
+      ],
+      "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"TakeOrders\",\"note\":\"Follows MOVE / ATTACK / STOP / CHARGE orders. Its sensor sweeps every 5 ticks and it shoots the nearest\\nenemy in range without chasing it. ATTACK without a target (the Attack button on open ground) is an\\nattack-move. The \\\"Hold fire\\\" button toggles shooting at things that wander into range.\",\"settings\":{\"types\":[1,5,6],\"urgent\":1}},{\"id\":\"n2\",\"block\":\"RechargeWhenLow\",\"settings\":{\"below\":25}},{\"id\":\"n3\",\"block\":\"ReviveFlatUnits\",\"settings\":{}},{\"id\":\"n4\",\"block\":\"EngageEnemies\",\"settings\":{\"holdFireKey\":\"F\",\"interval\":5,\"watch\":[1]}}],\"handlers\":[],\"vars\":[]}",
+      "owners": [
+        1
+      ],
+      "playerMay": true,
+      "required": false,
+      "lock": "none"
+    }
+  ],
+  "limits": {
+    "chassis": [
+      "chassis.light",
+      "chassis.medium"
+    ],
+    "modules": [
+      "cpu.basic",
+      "motor.small",
+      "sensor.short",
+      "gun.light",
+      "cargo.bay",
+      "battery.cell",
+      "build.arm",
+      "motor.large",
+      "gun.cannon",
+      "armor.plate",
+      "repair.beam"
+    ],
+    "counts": {
+      "armor.plate": 2
+    }
+  },
   "climate": {
     "skies": [
       "dry",
@@ -645,11 +765,117 @@
   },
   "fog": true,
   "victory": {
-    "type": "eliminate"
+    "type": "script"
   },
   "defeat": {
     "type": "eliminate"
   },
-  "triggers": [],
-  "strings": {}
+  "triggers": {
+    "script": "// The Long Ridge: lanes through the ridges, armoured raiders, and a parley the player answers with ask. Accepting ends the\n// level at once and takes the campaign to the quiet gate; fighting on goes to the Citadel.\nlet asked = 0;\nlet spared = 0;\nlet finished = 0;\n\non(Start, () => {\n  next(L_03_THE_CITADEL);\n  aiOff(F_RIVAL_FRAGMENT);\n});\n\non(Landed, { faction: F_YOU }, () => {\n  comms(S_BRIEFING, BOTTOM);\n  objective(O_LANES, SHOWN);\n  objective(O_RIVAL, SHOWN);\n  poi(MK_CENTRE_GAP);\n  poi(MK_NORTH_LANE);\n  after(1800, 1);\n  after(2700, 2);\n});\n\non(Timer, { ids: [1] }, () => {\n  hint(S_WARNING);\n  highlight(R_NORTH_LANE);\n  highlight(R_CENTRE_GAP);\n  highlight(R_SOUTH_LANE);\n});\n\non(Timer, { ids: [2] }, () => {\n  clearOverlay(ANY);\n  aiOn(F_RIVAL_FRAGMENT);\n  spawn(C_RIDGE_RAIDER, F_RIVAL_FRAGMENT, MK_RIVAL_GATE, 3);\n  aiAttack(F_RIVAL_FRAGMENT, MK_DROP);\n  comms(S_RAID, BOTTOM);\n});\n\non(Entered, { region: R_EAST_SIDE, faction: F_YOU }, () => {\n  if (asked === 0) {\n    asked = 1;\n    objective(O_LANES, DONE);\n    comms(S_THROUGH, BOTTOM);\n    ask(S_PROMPT, S_OPT_HEAR, S_OPT_FIGHT);\n  }\n});\n\non(PlayerChoice, { choice: 1 }, () => {\n  if (spared === 0) {\n    spared = 1;\n    aiOff(F_RIVAL_FRAGMENT);\n    next(L_03A_THE_QUIET_GATE);\n    objective(O_RIVAL, DONE);\n    cutscene(RUNNING);\n    say(S_TERMS);\n    endCutscene();\n    win();\n  }\n});\n\non(PlayerChoice, { choice: 2 }, () => {\n  comms(S_DEFIANT, BOTTOM);\n  aiPace(F_RIVAL_FRAGMENT, 60);\n  aiAttack(F_RIVAL_FRAGMENT, MK_DROP);\n});\n\non(Destroyed, { faction: F_YOU, class: C_HQ }, () => {\n  lose();\n});\n\non(Destroyed, { faction: F_RIVAL_FRAGMENT }, () => {\n  if (finished === 0 && spared === 0 && count(F_RIVAL_FRAGMENT, ANY, ANY) === 0) {\n    finished = 1;\n    objective(O_LANES, DONE);\n    objective(O_RIVAL, DONE);\n    comms(S_DONE, BOTTOM);\n    win();\n  }\n});\n",
+    "triggers": [
+      {
+        "name": "start",
+        "enabled": true,
+        "once": true
+      },
+      {
+        "name": "landed",
+        "enabled": true,
+        "once": true
+      },
+      {
+        "name": "warning",
+        "enabled": true,
+        "once": true
+      },
+      {
+        "name": "raid",
+        "enabled": true,
+        "once": true
+      },
+      {
+        "name": "through",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "hear_terms",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "fight_on",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "hq_lost",
+        "enabled": true,
+        "once": true
+      },
+      {
+        "name": "rival_down",
+        "enabled": true,
+        "once": false
+      }
+    ],
+    "objectives": [
+      {
+        "key": "lanes",
+        "text": "Break through the ridge lanes",
+        "state": "hidden"
+      },
+      {
+        "key": "rival",
+        "text": "Settle the rival fragment: destroy it, or hear its terms",
+        "state": "hidden"
+      }
+    ]
+  },
+  "strings": {
+    "briefing": {
+      "speaker": "Echo",
+      "text": "Two ridges, three lanes, one rival. They have armoured raiders; plates and cannons are open to you here."
+    },
+    "warning": {
+      "speaker": "Echo",
+      "text": "Armoured raiders are gathering at the rival gate. Plates are cheap: use them."
+    },
+    "raid": {
+      "speaker": "Echo",
+      "text": "The first raiders are through the gap and coming for your drop site."
+    },
+    "through": {
+      "speaker": "Echo",
+      "text": "You are through the ridges. Be careful: the rival is listening."
+    },
+    "parley": {
+      "speaker": "Warden",
+      "text": "This is the Warden of the Rival Fragment. You have broken my ridge. Stand down, and I will open a back way to the Citadel for you. Press on, and you will have to take every gate."
+    },
+    "prompt": {
+      "speaker": "Echo",
+      "text": "The Warden is offering terms. Hear them out, or fight on?"
+    },
+    "opt_hear": {
+      "speaker": "",
+      "text": "Hear the terms"
+    },
+    "opt_fight": {
+      "speaker": "",
+      "text": "Fight on"
+    },
+    "terms": {
+      "speaker": "Warden",
+      "text": "Wise. My raiders are standing down. Follow the quiet gate and you will not meet a single sentry."
+    },
+    "defiant": {
+      "speaker": "Warden",
+      "text": "Then come and take it. Every raider I have will meet you at my gate."
+    },
+    "done": {
+      "speaker": "Echo",
+      "text": "The rival fragment is silent. The Citadel is next, and its four gates are all that is left."
+    }
+  }
 }

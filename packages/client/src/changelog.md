@@ -5,39 +5,26 @@
 # one "- " line per change. Write for players: no file names or internals.
 # Other lines starting with # and blank lines are ignored.
 
-## 2026-11-26
-### Your design library, a deck for your matches, harvesters need cargo, and truck-style harvesters
-Harvesters now look the part: any unit that hauls cargo and does nothing else is drawn as a truck, with a cab and an open flatbed that heaps up with matter as it fills, so you can tell at a glance which ones are loaded. You can also choose which of your designs you take into multiplayer and skirmish matches. Open the Designer from the main menu and your designs sit in two groups, In my deck and Library only, so a favourite experiment can stay safe in your library without turning up in every match. The Designer also now tells you straight away when a program harvests but its class has no cargo module.
-
-Nothing changes until you move something: every design you already have starts in your deck. One thing to know if you keep design files: files downloaded from the Designer now use a newer file format, and older versions of the game will not open them. Files from older versions still open as before.
-
-Please note one rule change: a program that harvests now needs a cargo bay or cargo hold on its class. This only affects a design of your own whose program gathers matter (or unloads it) without having a cargo module; all the starter classes and campaign missions already follow the rule. If you have such a design, it still loads and keeps its parts, but its program is not installed and the Designer says why. To fix it, add a cargo bay or hold to the class (or make a new class with one), or take the harvesting out of the program.
-
-- Move a design with the Take out of deck and Add to deck button on its card, tick several cards (or Ctrl-click, Shift-click for a range) and move them together, or drag cards between the two groups.
-- A design left out of your deck is kept exactly as it is, with its program. It is simply not taken into matches.
-- The starter units and buildings can be left out of your deck as well. The Designer warns you if your deck would start a match with no units or no buildings, so you can fix it before you play.
-- Designs you make or change during a match join your deck automatically, and designs you left out of it are never lost.
-- Downloaded design files remember which designs are in your deck, and uploading one restores that.
-- A class whose program harvests (it gathers from a field or unloads at a depot, including the Harvest Loop block) now needs a cargo bay or cargo hold. The Code tab marks the problem as you write, and uploading or loading such a design keeps the class and says what to add.
-- Units that carry cargo only to feed an ammunition weapon, and buildings that merely send harvesters to work, are not affected.
-- Harvesters (units with a cargo bay or hold and no weapon, build arm or factory) are now trucks: a cab with a windscreen and headlights in your colour, and a flatbed behind it. Flying harvesters carry the flatbed slung underneath.
-- The flatbed shows how full a harvester is, in steps from empty to a mounded full load, for your own trucks and for enemy trucks you can see.
-- Block-only programs in the Code tab are now checked like any other program, so memory and hardware warnings appear for them too.
-
-## 2026-11-24
-### Cutscenes in the campaign, and time to think in the Designer
-First Steps now opens with a short scene: the camera shows your base and the crystal fields while your instructor briefs you, and a closing line wraps up the range once the drone is down. Campaign missions can now tell their story this way, and in Single Player and campaign missions the game holds still while the Designer is open, so you can build a class, write its program and test your ideas without the match running on behind you.
-
-- Missions can play scenes: letterbox bars, a dialogue box with the speaker and typed-out text, camera moves, fades and markers on the map. Click the text to read faster, and press Esc or Skip to jump to the end of a scene; the mission carries on exactly as if you had watched it.
-- Scenes respect Reduce motion: text appears whole and the camera cuts instead of gliding.
-- The Designer cannot be opened while a scene is playing.
-- Opening the Designer pauses a Single Player or campaign game, and closing it picks up exactly where you left off. A small note in the Designer's top bar tells you the game is paused while you design.
-- Saving a design or uploading a program still takes effect straight away, and your units reboot into the new program when the game resumes.
-- Matches with other players are not paused: the game keeps running for everyone else, as before.
-
 ## 2026-11-17
-### A crusted-over look for lava
-Deep lava now wears a cooled, cracked crust: ragged dark plates with glowing seams, thickest in the deepest pools and absent in the shallows, in place of the old round dark patches.
+### Campaigns are open, a deck for your designs, mechs on the march, and designing in peace
+Campaigns have arrived on the main menu: play the Tutorial, then the Digital Chaos story, with briefings from the radio, scenes, objectives that tick off as you go, and routes that change with how you play. Your designs now live in a library, and you choose which of them go into your deck: the part of the library taken into multiplayer and Single Player skirmish matches. Open the Designer from the main menu, then Files and Library and deck, to see both side by side and move designs across with the buttons, by dragging, or several at once. Every design you already have starts in your deck, so matches play exactly as they did until you decide otherwise. The Tutorial campaign has grown too: Making a Stand and The Gauntlet now have an instructor on the radio, warnings before each wave and their own objectives, and a new bonus course, Relay Run, opens for commanders who build a strong economy. Walkers also stride on a few heavy mechanical legs and leave footprints and the occasional thump behind them, and in Single Player and campaign levels the game waits while the Designer is open, so you can build and reprogram units without the clock running. Deep lava wears a cooled, cracked crust too, with glowing seams in the deepest pools. Campaign levels that run against the clock now show a countdown beside your objectives.
+
+Walking is now properly slower than driving: climbing rock is what legs are for, so keep wheels for open ground. This applies to every walker, so check any designs built around legs: they move at roughly half the speed they did relative to wheeled units. Downloaded design files now remember your deck; older files still load, with everything in the deck.
+
+Two Tutorial levels play a little differently, so a warning for anyone partway through the campaign: in The Gauntlet the level is now lost if the ridge beacon falls, and in Making a Stand your own designs may only use light and medium hulls, armour plates, cannons and the basic parts. Both levels start with a few quiet minutes before the drones attack. Your progress is kept; replay them if you want to see the changes.
+- New Campaigns button on the main menu: the Tutorial and the Digital Chaos story, with a briefing before each level, objectives, scenes with radio messages, and a story that branches with your choices and results. Your campaign progress and the designs you make in a campaign are kept separately from your library.
+- Tutorial, Making a Stand: the range drones now hold off for the first few minutes, warn you before each wave and send armoured raiders, and a ready-made armoured Bulwark is there to build and to learn from in the Designer. Part choices for your own designs here are limited to the light kit plus medium hulls, armour plates and cannons. Keep your headquarters standing to win; field five harvesters for an optional objective.
+- Tutorial, new bonus course Relay Run: finish Making a Stand with five harvesters to unlock it. Get any one unit into the relay zone behind two rock walls and their gate turrets before the eight minutes are up. Without the optional objective, Making a Stand leads straight on to The Gauntlet as before.
+- Tutorial, The Gauntlet: the instructor points out the three gaps in the wall, a Laser Turret beside a gap is a new objective, and the ridge beacon now has to stay standing: if it is destroyed the level is lost, so guard it as well as the base. The drones still attack through the gaps.
+- Levels with a time limit (Relay Run, for one) show the time left in the objectives panel, turning red in the last minute; a level you must hold out in shows how long to go.
+- New library and deck: the main-menu Designer shows every design you own beside the deck that goes into matches, with buttons, drag and drop, and several-at-once moving. A design left out of the deck is kept in your library, and even a default unit can be left out of your matches.
+- Designs you make or change during a match are saved to your library and join your deck, and designs the match did not load are never lost.
+- Download designs now includes your whole library and deck choices; older design files still upload as before.
+- The game pauses while the Designer is open in Single Player and campaigns, and carries on when you close it. Multiplayer matches keep running as before.
+- Walkers have two to six big, armoured mechanical legs with knee joints, pistons and broad feet, instead of a crowd of thin ones; bigger hulls get more of them.
+- Every step leaves a footprint in the ground that fades away, staying darker and longer in the rain.
+- Heavy steps now sometimes land with a ring across the ground and a puff of dust, more often on bigger walkers.
+- Walkers are slower on open ground than before, so wheels remain the way to cross it quickly.
 - Deeper lava is covered in rocky crust plates with glowing cracks between them.
 - Where lava meets water, fresh dark rock now forms along the line, with jagged chunks and a few glowing cracks.
 

@@ -35,6 +35,7 @@ export * from './game/features';
 export * from './game/drop';
 export * from './game/map';
 export * from './game/campaign';
+export * from './game/campaignMedia';
 export * from './game/scenario';
 export * from './game/bot';
 export * from './game/ai';
@@ -60,14 +61,13 @@ export * from './level/types';
 export * from './level/parse';
 export * from './level/serialise';
 export * from './level/build';
-export * from './level/settings';
 export * from './level/migrate';
 export * from './level/briefingScript';
 
 export * from './mission/script';
 export * from './mission/host';
 export * from './mission/director';
-export * from './mission/scene';
+export * from './mission/cues';
 
 export * from './net/codec';
 export * from './net/protocol';

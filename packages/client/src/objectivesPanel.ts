@@ -4,7 +4,7 @@
  * The decisions about what to list and what changed live in `objectives.ts`; this file is the DOM. See STYLE.md,
  * "Mission objectives".
  */
-import { objectivesSummary, updateObjectives, type MissionObjective, type ObjectiveRow } from './objectives';
+import { clockText, objectivesSummary, updateObjectives, type MissionObjective, type ObjectiveRow } from './objectives';
 import { reduceMotion } from './settings';
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -67,10 +67,11 @@ export class ObjectivesPanel {
   }
 
   /** A `missionState` message arrived: rebuild the list, and highlight and sound what changed since the last one. */
-  update(objectives: readonly MissionObjective[]): void {
+  update(objectives: readonly MissionObjective[], clock?: { seconds: number; limit: boolean }): void {
     const result = updateObjectives(this.last, objectives);
     this.last = objectives;
-    this.root.hidden = result.rows.length === 0;
+    const clockLine = clockText(clock);
+    this.root.hidden = result.rows.length === 0 && !clockLine;
     this.list.replaceChildren();
     const fresh = new Set([...result.done, ...result.failed, ...result.revealed]);
     for (const row of result.rows) {
@@ -80,6 +81,12 @@ export class ObjectivesPanel {
       text.className = 'obj-text';
       text.textContent = row.text;
       item.append(mark(row.state, result.done.includes(row.key) || result.failed.includes(row.key)), text);
+      this.list.append(item);
+    }
+    if (clockLine) {
+      const item = document.createElement('li');
+      item.className = `obj-clock${clock!.limit && clock!.seconds <= 60 ? ' urgent' : ''}`;
+      item.textContent = clockLine;
       this.list.append(item);
     }
     this.summary.textContent = objectivesSummary(result.rows);

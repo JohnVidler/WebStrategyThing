@@ -22,7 +22,7 @@ describe('story editor', () => {
 
   it('suggests commands, sounds and durations at the caret', () => {
     const at = (t: string) => completionAt(t, t.length, sounds);
-    expect(at('a [')?.items).toEqual(['wait', 'play']);
+    expect(at('a [')?.items).toEqual(['wait', 'play', 'say']);
     expect(at('a [pl')?.items).toEqual(['play']);
     expect(at('[play ')?.items).toEqual(sounds);
     expect(at('[play ui.')).toMatchObject({ from: 6, items: ['ui.confirm', 'ui.back'], close: true });

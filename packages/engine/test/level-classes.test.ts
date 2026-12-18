@@ -1,102 +1,166 @@
 import { describe, expect, it } from 'vitest';
-import { applyLevelLimits, BlueprintError, BlueprintRegistry, createLevelMatch, parseLevel, serialiseLevel, Simulation, toInfo } from '../src';
-import { prog } from './helpers';
+import { applyStarterLimits, BlueprintError, CommandError, createLevelMatch, loadDesignsInto, parseLevel, programFromText, setUpPlayer, STARTER_CLASSES, toInfo, type LevelDoc } from '../src';
 
-/** M3b: the origin flag, the lock fields on a class, and the per-owner part limits, at the engine level. */
+const rows = Array.from({ length: 32 }, () => '0'.repeat(32));
+const LIGHT = ['chassis.light', 'cpu.basic', 'motor.small', 'sensor.short', 'gun.light'];
 
-const PARTS = ['chassis.light', 'cpu.basic', 'motor.small', 'battery.cell'];
-const GUN = [...PARTS, 'gun.light'];
-const rows = Array.from({ length: 24 }, () => '0'.repeat(24));
-const doc = (classes: unknown[], extra: Record<string, unknown> = {}) =>
-  parseLevel({
+function doc(extra: Record<string, unknown> = {}): LevelDoc {
+  const parsed = parseLevel({
     format: 'wst-level',
     version: 2,
+    meta: { name: 'Classes' },
     terrain: { rows },
     factions: [
       { slot: 1, name: 'You', kind: 'player', start: { type: 'none' } },
       { slot: 2, name: 'Them', kind: 'scripted', start: { type: 'none' } },
     ],
-    classes,
-    objects: [{ type: 'unit', owner: 2, class: 'Grunt', x: 12, y: 12 }],
+    classes: [
+      { name: 'Hero', parts: ['chassis.medium', 'cpu.basic', 'motor.small', 'sensor.short', 'gun.light'], owners: [1], playerMay: true, required: true, lock: 'both' },
+      { name: 'Pet', parts: LIGHT, owners: [1], playerMay: false, lock: 'design' },
+      { name: 'Free', parts: LIGHT, owners: [1], playerMay: true, lock: 'script' },
+      { name: 'Guard', parts: LIGHT, owners: [2], lock: 'both' },
+    ],
+    limits: { chassis: ['chassis.light'], starters: ['Harvester'] },
     ...extra,
   });
+  expect(parsed.errors).toEqual([]);
+  return parsed.doc!;
+}
 
-describe('level classes in a built level', () => {
-  const classes = [
-    { name: 'Grunt', parts: PARTS, program: prog('on(Order, { types: [MOVE] }, (type, tx, ty) => {\n  goTo(tx, ty);\n});'), owners: [2], playerMay: false, required: false, lock: 'none' },
-    { name: 'Gift', parts: PARTS, program: '', owners: [1], playerMay: true, required: true, lock: 'both' },
-  ];
-
-  it('are flagged origin level with their rules, and survive a round trip', () => {
-    const parsed = doc(classes);
-    expect(parsed.errors).toEqual([]);
-    expect(parsed.warnings).toEqual([]);
-    const again = parseLevel(JSON.parse(serialiseLevel(parsed.doc!)));
-    expect(again.doc!.classes).toEqual(parsed.doc!.classes);
-    const build = createLevelMatch(parsed.doc!);
-    expect(build.problems).toEqual([]);
-    const gift = build.sim.blueprints.find(1, 'Gift')!;
-    expect(gift).toMatchObject({ origin: 'level', lock: 'both', required: true, playerMay: true });
-    expect(toInfo(gift)).toMatchObject({ origin: 'level', lock: 'both', required: true, playerMay: true });
-    const grunt = build.sim.blueprints.find(2, 'Grunt')!;
-    expect(grunt.origin).toBe('level');
-    expect(build.sim.unit.dense.some((e) => build.sim.unit.f.blueprint[e] === grunt.id)).toBe(true);
-    // The wire form round-trips through a mirror registry.
-    const mirror = new BlueprintRegistry();
-    expect(mirror.register(toInfo(gift))).toMatchObject({ origin: 'level', lock: 'both', required: true });
+describe('level classes', () => {
+  it('are defined with an origin, and lock, required and noProduce only for the player', () => {
+    const { sim, problems } = createLevelMatch(doc());
+    expect(problems).toEqual([]);
+    const info = (owner: number, name: string) => toInfo(sim.blueprints.find(owner, name)!);
+    expect(info(1, 'Hero')).toMatchObject({ origin: 'level', lock: 'both', required: true });
+    expect(info(1, 'Hero').noProduce).toBeUndefined();
+    expect(info(1, 'Pet')).toMatchObject({ origin: 'level', lock: 'design', noProduce: true });
+    expect(info(1, 'Free')).toMatchObject({ origin: 'level', lock: 'script' });
+    expect(info(2, 'Guard').origin).toBe('level');
+    expect(info(2, 'Guard').lock).toBeUndefined();
+    expect(sim.blueprints.find(1, 'Hero')!.stats).toBeDefined();
   });
 
-  it('are not retired or matched by a saved set, and the saved class of the same name is reported unavailable', () => {
-    const { sim } = createLevelMatch(doc(classes).doc!);
-    const gift = sim.blueprints.find(1, 'Gift')!;
-    const report = sim.loadDesigns(1, [{ name: 'Gift', parts: GUN, program: '', retired: false }], 24);
-    expect(report.unavailable).toEqual(['Gift']);
-    expect(report.errors).toEqual([]);
-    expect(gift.retired).toBe(false);
-    expect(sim.blueprints.ownedBy(1)).toHaveLength(1);
-    // An empty set retires every own class of the player, but not the level's.
-    sim.loadDesigns(1, [], 24);
-    expect(gift.retired).toBe(false);
+  it('are exempt from the part limits (a medium chassis under a light-only limit)', () => {
+    const { sim } = createLevelMatch(doc());
+    expect(sim.blueprints.find(1, 'Hero')).toBeDefined();
   });
+});
 
-  it('refuse retiring a design-locked or required class and bringing back a forbidden one', () => {
-    const { sim } = createLevelMatch(doc(classes).doc!);
-    const gift = sim.blueprints.find(1, 'Gift')!;
-    expect(() => sim.retireClass(1, gift.id, true)).toThrow(/part of this mission/);
-    const own = sim.blueprints.define(1, 'Mine', PARTS);
-    sim.retireClass(1, own.id, true);
-    expect(own.retired).toBe(true);
-    sim.blueprints.restrict(1, { chassis: ['frame.large'] });
-    expect(() => sim.retireClass(1, own.id, false)).toThrow(/not available in this mission/);
+describe('level class programs', () => {
+  it('may be written as text (stored as JSON) or already stored, and a bad one is reported and skipped', () => {
+    const text = 'let n = 0;\non(Free, () => {\n  n = n + 1;\n});';
+    const classes = [
+      { name: 'Texty', parts: LIGHT, owners: [1], playerMay: true, lock: 'none', program: text },
+      { name: 'Stored', parts: LIGHT, owners: [1], playerMay: true, lock: 'none', program: programFromText('s', text) },
+      { name: 'Broken', parts: LIGHT, owners: [1], playerMay: true, lock: 'none', program: 'on(Nonsense, () => {' },
+    ];
+    const { sim, problems } = createLevelMatch(doc({ classes }));
+    expect(sim.blueprints.find(1, 'Texty')!.program).not.toBeNull();
+    expect(sim.blueprints.find(1, 'Stored')!.program).not.toBeNull();
+    expect(sim.blueprints.find(1, 'Broken')!.program).toBeNull();
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatch(/Broken/);
   });
 });
 
 describe('part limits', () => {
-  it('apply to a player definition only, per owner, and leave trusted and level definitions alone', () => {
-    const sim = new Simulation({ width: 24, height: 24, seed: 1 });
-    sim.blueprints.restrict(1, { chassis: ['chassis.light'], modules: ['cpu.basic', 'motor.small', 'battery.cell'] });
-    expect(sim.blueprints.isRestricted(1)).toBe(true);
-    expect(sim.blueprints.define(1, 'Ok', PARTS)).toBeDefined();
-    expect(() => sim.blueprints.define(1, 'Gun', GUN)).toThrow(BlueprintError);
-    expect(() => sim.blueprints.define(1, 'Big', ['frame.large', 'cpu.basic'])).toThrow(/not available in this mission/);
-    // Another owner is unrestricted; trusted definitions are exempt; a level class is flagged and exempt.
-    expect(sim.blueprints.define(2, 'Gun', GUN)).toBeDefined();
-    expect(sim.blueprints.define(1, 'Template', GUN, 'template')).toBeDefined();
-    expect(sim.blueprints.define(1, 'Lvl', GUN, { level: { lock: 'none', required: false, playerMay: true } }).origin).toBe('level');
-    // Clearing the limits lifts them.
-    sim.blueprints.restrict(1, undefined);
-    expect(sim.blueprints.define(1, 'Gun', GUN)).toBeDefined();
+  it('are enforced in define for the player only, for chassis and modules', () => {
+    const { sim } = createLevelMatch(doc({ limits: { chassis: ['chassis.light'], modules: ['cpu.basic', 'motor.small', 'sensor.short', 'gun.light'] } }));
+    expect(() => sim.blueprints.define(1, 'Big', ['chassis.heavy', 'cpu.basic', 'motor.small'])).toThrow(BlueprintError);
+    expect(() => sim.blueprints.define(1, 'Big', ['chassis.heavy', 'cpu.basic', 'motor.small'])).toThrow(/Not available in this mission/);
+    expect(() => sim.blueprints.define(1, 'Odd', ['chassis.light', 'cpu.basic', 'motor.small', 'gun.heavy'])).toThrow(/Not available/);
+    expect(sim.blueprints.define(1, 'Small', LIGHT).owner).toBe(1);
+    expect(sim.blueprints.define(2, 'Theirs', ['chassis.heavy', 'cpu.basic', 'motor.small']).owner).toBe(2);
   });
 
-  it('applyLevelLimits holds back starters the level does not list, and only those', () => {
-    const sim = new Simulation({ width: 24, height: 24, seed: 1 });
-    const hq = sim.blueprints.define(1, 'HQ', PARTS, 'template');
-    const wind = sim.blueprints.define(1, 'Wind Turbine', PARTS, 'template');
-    const other = sim.blueprints.define(1, 'Custom', PARTS);
-    applyLevelLimits(sim, 1, { starters: ['HQ'], chassis: ['chassis.light'] });
-    expect(hq.retired).toBe(false);
-    expect(wind.retired).toBe(true);
-    expect(other.retired).toBe(false);
-    expect(sim.blueprints.refuseRestore(wind)).toMatch(/not available/);
+  it('leave a level with no limits as before', () => {
+    const { sim } = createLevelMatch(doc({ limits: undefined }));
+    expect(sim.blueprints.define(1, 'Big', ['chassis.heavy', 'cpu.basic', 'motor.small']).owner).toBe(1);
+  });
+
+  it('refuse a saved class that uses a forbidden part, reporting it by name', () => {
+    const { sim } = createLevelMatch(doc());
+    const report = loadDesignsInto(sim, 1, [{ name: 'Big', parts: ['chassis.heavy', 'cpu.basic', 'motor.small'], program: '' }, { name: 'Small', parts: LIGHT, program: '' }], 16);
+    expect(report.errors).toEqual([expect.stringMatching(/^Big: Not available in this mission/)]);
+    expect(report.defined).toBe(1);
+  });
+
+  it('bar the starter classes a level does not list: retired, and cannot be produced, placed or restored', () => {
+    const d = doc();
+    const { sim } = createLevelMatch(d);
+    setUpPlayer(sim, 1, { flipX: false, flipY: false, offsetX: 0, offsetY: 0 }, 500);
+    const changed = applyStarterLimits(sim, d, 1);
+    expect(changed.length).toBeGreaterThan(0);
+    const harvester = sim.blueprints.find(1, 'Harvester')!;
+    expect(harvester.retired).toBe(false);
+    const solar = sim.blueprints.find(1, 'Solar Array')!;
+    expect(solar).toMatchObject({ retired: true, barred: true });
+    expect(toInfo(solar)).toMatchObject({ retired: true, barred: true });
+    expect(() => sim.retireClass(1, solar.id, false)).toThrow(CommandError);
+    expect(() => sim.placeBlueprint(1, solar.id, 10, 10, [], false)).toThrow(/retired/);
+    const report = loadDesignsInto(sim, 1, [{ name: 'Solar Array', parts: solar.parts, program: '', retired: false }], 16, true);
+    expect(report.errors).toEqual(['Solar Array: not available in this mission']);
+    expect(solar.retired).toBe(true);
+    solar.retired = false; // even if something un-retired it, the bar holds
+    expect(() => sim.placeBlueprint(1, solar.id, 10, 10, [], false)).toThrow(/not available/);
+    expect(STARTER_CLASSES.some((c) => c.name === 'Solar Array')).toBe(true);
+  });
+
+  it('refuse to place or produce a level class the player may not make', () => {
+    const { sim } = createLevelMatch(doc({ classes: [{ name: 'Wall', parts: ['frame.small', 'solar.panel'], owners: [1], playerMay: false }] }));
+    const wall = sim.blueprints.find(1, 'Wall')!;
+    expect(() => sim.placeBlueprint(1, wall.id, 5, 5, [], false)).toThrow(/not available/);
+  });
+});
+
+describe('locks and saved designs', () => {
+  it('a saved set never matches, replaces or retires a level class', () => {
+    const { sim } = createLevelMatch(doc());
+    setUpPlayer(sim, 1, { flipX: false, flipY: false, offsetX: 0, offsetY: 0 }, 500);
+    const hero = sim.blueprints.find(1, 'Hero')!;
+    const before = sim.blueprints.ownedBy(1).length;
+    // A saved class named like a level class, with other parts and a program, and a set that mentions none of them.
+    const report = loadDesignsInto(sim, 1, [{ name: 'Hero', parts: LIGHT, program: 'x', retired: true }, { name: 'Harvester', parts: sim.blueprints.find(1, 'Harvester')!.parts, program: sim.blueprints.find(1, 'Harvester')!.program?.source ?? '' }], 16);
+    expect(report.errors).toEqual([]);
+    expect(hero.retired).toBe(false);
+    expect(hero.program).toBeNull();
+    expect(sim.blueprints.ownedBy(1).length).toBe(before);
+    for (const n of ['Hero', 'Pet', 'Free']) expect(sim.blueprints.find(1, n)!.retired).toBe(false);
+  });
+
+  it('a design lock refuses retiring, and a required class cannot be retired', () => {
+    const { sim } = createLevelMatch(doc());
+    const id = (n: string) => sim.blueprints.find(1, n)!.id;
+    expect(() => sim.retireClass(1, id('Hero'), true)).toThrow(CommandError);
+    expect(() => sim.retireClass(1, id('Pet'), true)).toThrow(/locked/);
+    expect(sim.retireClass(1, id('Free'), true).retired).toBe(true);
+  });
+});
+
+describe('part count caps and the design cap', () => {
+  it('parse, validate and round trip through the serialiser', async () => {
+    const { serialiseLevel } = await import('../src');
+    const parsed = parseLevel({
+      format: 'wst-level', version: 2, meta: { name: 'Caps' }, terrain: { rows },
+      factions: [{ slot: 1, name: 'You', kind: 'player', start: { type: 'none' } }],
+      limits: { counts: { 'gun.light': 2, 'nope.x': 1, 'cpu.basic': -1 }, designs: 3.7 },
+    });
+    expect(parsed.doc!.limits).toEqual({ counts: { 'gun.light': 2 }, designs: 3 });
+    expect(parsed.warnings.length).toBeGreaterThan(0);
+    expect(parseLevel(JSON.parse(serialiseLevel(parsed.doc!))).doc!.limits).toEqual({ counts: { 'gun.light': 2 }, designs: 3 });
+  });
+
+  it('are enforced in define: too many of a part, too many designs; level and starter classes are exempt', () => {
+    const { sim } = createLevelMatch(doc({ limits: { counts: { 'gun.light': 1 }, designs: 2 } }));
+    expect(() => sim.blueprints.define(1, 'Twin', [...LIGHT, 'gun.light'])).toThrow(/at most 1 .* per design/);
+    const a = sim.blueprints.define(1, 'A', LIGHT);
+    const b = sim.blueprints.define(1, 'B', LIGHT);
+    expect(() => sim.blueprints.define(1, 'C', LIGHT)).toThrow(/at most 2 designs/);
+    expect(sim.blueprints.define(1, 'B', LIGHT).name).toBe('B'); // replacing a name does not count twice
+    a.retired = true;
+    b.retired = true;
+    expect(sim.blueprints.define(1, 'C', LIGHT).name).toBe('C');
+    expect(sim.blueprints.define(2, 'Theirs', ['chassis.medium', 'cpu.basic', 'motor.small', 'gun.light', 'gun.light']).owner).toBe(2);
   });
 });

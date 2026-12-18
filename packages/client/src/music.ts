@@ -1,9 +1,9 @@
-import { musicCandidates, type MusicContext } from './musicChoice';
 import { playSound, sound } from './sound';
 
-export type { MusicContext } from './musicChoice';
+/** What the background music should suit. */
+export type MusicContext = 'menu' | 'idle' | 'combat';
 
-export interface Track {
+interface Track {
   file: string;
   name: string;
   composer: string;
@@ -61,8 +61,8 @@ export class MusicPlayer {
   private tracks: Track[] = [];
   private context: MusicContext = 'menu';
   private current: Track | undefined;
-  /** A campaign's track (file name), when one is on screen. */
-  private campaignFile: string | undefined;
+  /** A campaign's chosen track id; it plays instead of the context's tracks while it is one the server lists. */
+  private preferred: string | undefined;
   /** Every sounding voice; the last is the newest, the others are fading out. */
   private voices: Voice[] = [];
   private readonly saved = loadSaved();
@@ -163,13 +163,27 @@ export class MusicPlayer {
     this.playNext();
   }
 
+  /** Ids of the tracks the server lists (empty until loaded). */
+  get trackIds(): string[] {
+    return this.tracks.map((t) => t.file);
+  }
+
+  /** Plays the track with this id (a campaign's or level's music) in every context until cleared; an id the server does not list is ignored. */
+  prefer(id: string | undefined): void {
+    if (id === this.preferred) return;
+    this.preferred = id;
+    if (!this.tracks.length || this.current?.file === id || (!id && this.current?.tags.includes(this.context))) return;
+    if (id && !this.tracks.some((t) => t.file === id)) return;
+    this.playNext(true);
+  }
+
   setContext(context: MusicContext): void {
     this.nudge();
     if (context === this.context) return;
     this.context = context;
     if (!this.tracks.length) return;
-    const own = this.campaignTrack();
-    if (own ? this.current === own : this.current?.tags.includes(context)) return; // it still fits: keep it
+    if (this.preferredTrack()) return; // a campaign track plays whatever the context
+    if (this.current?.tags.includes(context)) return; // it still fits: keep it
     this.playNext();
   }
 
@@ -186,30 +200,16 @@ export class MusicPlayer {
     this.start(voice);
   }
 
+  private preferredTrack(): Track | undefined {
+    return this.preferred ? this.tracks.find((t) => t.file === this.preferred) : undefined;
+  }
+
   private candidates(): Track[] {
-    return musicCandidates(this.tracks, this.context, this.campaignFile);
-  }
-
-  /** The campaign's own track while one is set and the manifest has it. */
-  private campaignTrack(): Track | undefined {
-    return this.campaignFile === undefined ? undefined : this.tracks.find((t) => t.file === this.campaignFile);
-  }
-
-  /**
-   * Plays a campaign's own track (a manifest file name) in place of the usual choice by context, until called with undefined, which
-   * restores the usual choice. An id the manifest does not have changes nothing. Volume, mute and the autoplay rules are unchanged.
-   */
-  setCampaignTrack(file: string | undefined): void {
-    if (file === this.campaignFile) return;
-    const was = this.campaignTrack();
-    this.campaignFile = file;
-    if (!this.tracks.length) return;
-    const now = this.campaignTrack();
-    if (now) {
-      if (this.current !== now) this.playNext(true);
-    } else if (was && this.current === was) {
-      this.playNext();
-    }
+    const chosen = this.preferredTrack();
+    if (chosen) return [chosen];
+    // Fall back to idle music if nothing carries the tag (e.g. no combat tracks).
+    const fit = this.tracks.filter((t) => t.tags.includes(this.context));
+    return fit.length ? fit : this.tracks.filter((t) => t.tags.includes('idle'));
   }
 
   /**

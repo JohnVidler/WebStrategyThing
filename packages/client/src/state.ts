@@ -1,6 +1,7 @@
 import { CombatLog } from './combatFocus';
 import type { DropState } from './dropPod';
-import type { LiveMark } from './sceneModel';
+import type { OverlayInfo } from '@wst/engine';
+import type { Poi } from './poi';
 import {
   BlueprintRegistry,
   Caps,
@@ -12,9 +13,9 @@ import {
   FeatureKind,
   featureTile,
   GAME_COMPONENTS,
+  MAX_UNITS_PER_PLAYER,
   gap,
   Health,
-  MAX_UNITS_PER_PLAYER,
   Modules,
   NEUTRAL,
   Position,
@@ -90,14 +91,18 @@ export class ClientState {
   readonly programs = new Map<number, string>();
   /** The HQ pod coming down at the start (or a dev drop); orders are held until the server tick passes its `unlock`. Null otherwise. */
   drop: DropState | null = null;
-  /** A mission cutscene is on: the camera is the scene's, the panels are hidden and the player cannot select, order or place (`scene.ts`). */
-  sceneOn = false;
-  /** The map overlays of the mission's cues (the scene model's own list, read by the renderer each frame). */
-  sceneMarks: readonly LiveMark[] = [];
-  /** The pod is still landing and unloading, or a cutscene is on: the player cannot select, order or place yet. */
+  /** The pod is still landing and unloading: the player cannot select, order or place yet. */
   get inputLocked(): boolean {
     return this.sceneOn || (this.drop !== null && this.tick < this.drop.unlock);
   }
+  /** A mission cutscene is on (`sceneView.ts` sets it from `missionState`): orders and the interface are locked. */
+  sceneOn = false;
+  /** The level's part limits for the player (a campaign mission); undefined means every part. Set from `welcome`. */
+  partLimits: { readonly chassis?: ReadonlySet<string>; readonly modules?: ReadonlySet<string>; readonly counts?: Readonly<Record<string, number>>; readonly designs?: number } | undefined;
+  /** Points of interest the mission marked (`missionState`): drawn above the fog until the server says they are gone. */
+  pois: readonly Poi[] = [];
+  /** Highlights and arrows the mission put on the map (`missionState`). */
+  overlays: readonly OverlayInfo[] = [];
   /** Own units' task queues: entity -> [type, x, y, targetEntity, ...]. */
   readonly tasks = new Map<number, number[]>();
   /** The last two CPU profile answers per own unit (cumulative counters at a server tick), so the panel can show rates. */
@@ -256,6 +261,14 @@ export class ClientState {
   /** The weather (as the server's): the natural mix for the tick, unless the dev tools forced or scaled it (`setSky`). */
   private readonly skies = new Weather();
 
+  /** Most units this player may own: the game's limit, or lower when the level says so (`welcome`, `settings`). */
+  unitCap: number = MAX_UNITS_PER_PLAYER;
+
+  /** The tick to read the time of day from (the level's start time, or held when its day cycle is stopped). */
+  get dayTick(): number {
+    return this.skies.dayTick(this.tick);
+  }
+
   /** The level's limits on weather, wind and sunlight (campaign missions); none for ordinary matches. */
   setClimate(climate?: Climate): void {
     this.skies.setClimate(climate);
@@ -278,19 +291,7 @@ export class ClientState {
   }
 
   get daylight(): number {
-    return this.devSun >= 0 ? this.devSun : this.skies.light(this.tick);
-  }
-
-  /** Client-side copy of the level's unit cap (the welcome's `unitCap`); the game's own limit when the level sets none. */
-  unitCap = MAX_UNITS_PER_PLAYER;
-
-  /** A campaign level (the welcome's `campaign`): the player's saved designs are not autosaved from this match (EDITOR_PLAN.md M3b, until M3c). */
-  campaign = false;
-
-  /** The opening time of day in force (`Climate.dayStart` / `dayFixed`), for the readout of the time of day. */
-  get dayPhase(): number {
-    const { dayStart = 0, dayFixed = false } = this.skies.climate;
-    return dayFixed ? dayStart : this.tick + dayStart;
+    return this.devSun >= 0 ? this.devSun : this.skies.sunAt(this.tick);
   }
 
   /** Wind 0..100, lifted to the weather's floor and held to its ceiling (as `Simulation.windNow`). */
@@ -300,7 +301,7 @@ export class ClientState {
 
   /** Sunlight that solar panels get: daylight scaled and capped by the weather (as `Simulation.solarNow`; above 100 in a heatwave). */
   get solar(): number {
-    return this.devSun >= 0 ? this.devSun : this.weather.solar(this.skies.sunRaw(this.tick));
+    return this.devSun >= 0 ? this.devSun : this.weather.solar(this.skies.sunAt(this.tick));
   }
 
   /** The `Sky` with the most weight now (Dry if none), and how strongly the weather is felt 0..100. */

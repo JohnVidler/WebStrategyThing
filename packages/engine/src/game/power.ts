@@ -76,23 +76,15 @@ export interface Climate {
   readonly windMax?: number;
   readonly solarMin?: number;
   readonly solarMax?: number;
-  /**
-   * Day and night: `dayStart` is the tick of the day cycle (0..DAY_LENGTH-1) the match opens at; `dayFixed` stops the
-   * cycle there. `lightMin` / `lightMax` (0..100) are what the light is at full dark and at full sun (the light the
-   * units see by, not what solar panels get). `startSky` is the weather of the first spell. Everything here is a
-   * function of the tick only, so client and server agree (see `Weather.light`).
-   */
-  readonly dayStart?: number;
-  readonly dayFixed?: boolean;
+  /** Time of day the level opens at, in ticks into the day (0: sunrise; see `DAY_LENGTH`). Default 0. */
+  readonly startTick?: number;
+  /** The day and night cycle stands still at `startTick` instead of running. Default false (it runs). */
+  readonly fixedDay?: boolean;
+  /** The weather the level opens with (until its first spell ends, the normal spells follow). Absent: as the seed says. */
+  readonly startSky?: Sky;
+  /** Held range of the daylight itself (the light and night sight, 0..100), separate from `solarMin` / `solarMax`. */
   readonly lightMin?: number;
   readonly lightMax?: number;
-  readonly startSky?: Sky;
-}
-
-/** The sky of a slot under a level's climate: its `startSky` holds the first spell, whatever the seed says. */
-function slotSky(seed: number, slot: number, c: Climate): Sky {
-  if (c.startSky !== undefined && slot === 0) return c.startSky;
-  return skyOfSlot(seed, slot, c.skies);
 }
 
 /** What a slot of SKY_SLOT_TICKS ticks holds: dry for most, else one kind of weather (or one of `skies`, when a level lists them). */
@@ -180,6 +172,25 @@ export class Weather {
     this.tick = -1; // recompute
   }
 
+  /** The weather a slot holds: the level's opening sky for the first spell (and, so that it opens already in it, the one before), else the seed's choice. */
+  private slotSky(seed: number, slot: number, skies?: readonly Sky[]): Sky {
+    const open = this.climate.startSky;
+    return open !== undefined && slot <= 0 ? open : skyOfSlot(seed, slot, skies);
+  }
+
+  /** The tick to read the day from: the match tick moved to the level's start time, or held there when the cycle is stopped. */
+  dayTick(tick: number): number {
+    const start = this.climate.startTick ?? 0;
+    return this.climate.fixedDay ? start : tick + start;
+  }
+
+  /** Sunlight 0..100 at a match tick: the day cycle as the level runs it, held to its light range. Pure in the tick and the climate. */
+  sunAt(tick: number): number {
+    const c = this.climate;
+    const sun = daylight(this.dayTick(tick));
+    return c.lightMin === undefined && c.lightMax === undefined ? sun : Math.min(Math.max(sun, c.lightMin ?? 0), c.lightMax ?? 100);
+  }
+
   /** How wet the air is, percent: the share of rain and storm in the mix. Fires burn out faster the wetter it is. */
   get wetness(): number {
     return this.mix[Sky.Rain] + this.mix[Sky.Storm];
@@ -197,11 +208,11 @@ export class Weather {
       const len = this.climate.spellTicks ?? SKY_SLOT_TICKS;
       const slot = Math.floor(tick / len);
       const f = tick - slot * len;
-      const cur = slotSky(seed, slot, this.climate);
+      const skies = this.climate.skies;
+      const cur = this.slotSky(seed, slot, skies);
       const ramp = this.changeTicks >= 0 ? this.changeTicks : skyRampTicks(seed, slot, len);
-      // The opening spell of a level with a start sky is there from the first tick (it does not slide in from dry).
-      const a = f + 1 >= ramp || (slot === 0 && this.climate.startSky !== undefined) ? 100 : Math.floor(((f + 1) * 100) / ramp);
-      t[slotSky(seed, slot - 1, this.climate)] += 100 - a;
+      const a = f + 1 >= ramp ? 100 : Math.floor(((f + 1) * 100) / ramp);
+      t[this.slotSky(seed, slot - 1, skies)] += 100 - a;
       t[cur] += a;
     }
     const since = tick - this.changedAt;
@@ -240,19 +251,6 @@ export class Weather {
     this.windCeil = ceil;
     this.haze = haze;
     this.strength = wet;
-  }
-
-  /** Sunlight 0..100 at `tick` by the day cycle alone, as the level sets it (opening time, and stopped or running). What solar panels start from. */
-  sunRaw(tick: number): number {
-    const { dayStart = 0, dayFixed = false } = this.climate;
-    return daylight(dayFixed ? dayStart : tick + dayStart);
-  }
-
-  /** The light 0..100 the units see by at `tick`: `sunRaw` mapped into the level's `lightMin`..`lightMax`. */
-  light(tick: number): number {
-    const { lightMin = 0, lightMax = 100 } = this.climate;
-    const raw = this.sunRaw(tick);
-    return lightMin === 0 && lightMax === 100 ? raw : lightMin + Math.floor((raw * (lightMax - lightMin)) / 100);
   }
 
   /** The sunlight panels get from `sun` 0..100: scaled by the gain, held to the cap. */
