@@ -699,7 +699,8 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
         <div class="options">
           ${music ? row('opt-music', 'Music volume', music.volume) : ''}
           ${row('opt-effects', 'Effects volume', sound.volume)}
-          ${row('opt-voice', 'Voice volume (what your units say and the operator announces, on top of the effects volume)', sound.voiceVolume)}
+          ${row('opt-voice', 'Unit voices volume (what your units say, on top of the effects volume)', sound.voiceVolume)}
+          ${row('opt-operator', 'Operator voice volume (alerts and announcements, on top of the effects volume)', sound.operatorVolume)}
           ${music ? `<label class="option-row">Mute all sound<input id="opt-mute" type="checkbox"${music.muted ? ' checked' : ''} /></label>` : ''}
         </div>
       </div>
@@ -740,6 +741,9 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
     const voice = view.querySelector<HTMLInputElement>('#opt-voice')!;
     voice.oninput = () => sound.setVoiceVolume(Number(voice.value));
     voice.onchange = () => playSound('voice.marine.select');
+    const operator = view.querySelector<HTMLInputElement>('#opt-operator')!;
+    operator.oninput = () => sound.setOperatorVolume(Number(operator.value));
+    operator.onchange = () => playSound('alert.power_restored');
     view.querySelector<HTMLInputElement>('#opt-motion')!.onchange = (ev) => setReduceMotion((ev.target as HTMLInputElement).checked);
     view.querySelector<HTMLInputElement>('#opt-flashes')!.onchange = (ev) => setFullScreenFlashes((ev.target as HTMLInputElement).checked);
     view.querySelector<HTMLInputElement>('#opt-flicker')!.onchange = (ev) => setLightFlicker((ev.target as HTMLInputElement).checked);

@@ -4,7 +4,7 @@ Changes to the codebase, grouped by day (newest first). Recent days are in detai
 
 ## 2026-12-24 (Voice volume slider)
 
-- **Options > Sound has a "Voice volume" slider** (`client/src/sound.ts`, `lobby.ts`): it scales every spoken line (the generated `voice-*` clips) on top of the effects volume, saved with it in the `wst-sfx` setting (default full; old saved settings load fine); at 0 those sounds are skipped. A sample plays on release. Mute all and the effects slider still apply. It is keyed on the clip, not the tag: any sound whose file is a generated `voice-*` clip (unit voices and the operator's announcements on `alert.*`, `building.*`, `match.*`) follows it. Client tests pass; not heard in a browser. No dev control needed (it is on the options screen).
+- **Options > Sound has a "Voice volume" slider** (`client/src/sound.ts`, `lobby.ts`): it scales every spoken line (the generated `voice-*` clips) on top of the effects volume, saved with it in the `wst-sfx` setting (default full; old saved settings load fine); at 0 those sounds are skipped. A sample plays on release. Mute all and the effects slider still apply. Two sliders, keyed on the clip: a generated `voice-*` clip played on a `voice.*` tag follows "Unit voices volume", the same clips on the `alert.*`, `building.*` and `match.*` tags follow "Operator voice volume" (both saved in `wst-sfx`, default full). Client tests pass; not heard in a browser. No dev control needed (it is on the options screen).
 
 ## 2026-12-24 (New buildings said "under attack")
 

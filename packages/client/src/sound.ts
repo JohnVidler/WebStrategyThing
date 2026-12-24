@@ -6,16 +6,18 @@ const LEVEL_EASE_S = 1;
 
 interface Saved {
   volume: number;
-  /** Spoken lines (unit voices and operator announcements) on top of the effects volume, 0..1. */
+  /** Unit voices (the `voice.*` tags) on top of the effects volume, 0..1. */
   voice: number;
+  /** The operator's announcements (alerts, building and match calls) on top of the effects volume, 0..1. */
+  operator: number;
 }
 
 function loadSaved(): Saved {
   try {
     const v = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as Partial<Saved>;
-    return { volume: typeof v.volume === 'number' ? Math.min(1, Math.max(0, v.volume)) : 0.7, voice: typeof v.voice === 'number' ? Math.min(1, Math.max(0, v.voice)) : 1 };
+    return { volume: typeof v.volume === 'number' ? Math.min(1, Math.max(0, v.volume)) : 0.7, voice: typeof v.voice === 'number' ? Math.min(1, Math.max(0, v.voice)) : 1, operator: typeof v.operator === 'number' ? Math.min(1, Math.max(0, v.operator)) : 1 };
   } catch {
-    return { volume: 0.7, voice: 1 };
+    return { volume: 0.7, voice: 1, operator: 1 };
   }
 }
 
@@ -105,13 +107,27 @@ export class SoundPlayer {
     return this.saved.volume;
   }
 
-  /** The spoken lines' own volume (unit voices and operator announcements), a share of the effects volume. */
+  /** The unit voices' own volume (their `voice.*` tags), a share of the effects volume. */
   get voiceVolume(): number {
     return this.saved.voice;
   }
 
   setVoiceVolume(volume: number): void {
     this.saved.voice = Math.min(1, Math.max(0, volume));
+    this.persist();
+  }
+
+  /** The operator's announcements' own volume, a share of the effects volume. */
+  get operatorVolume(): number {
+    return this.saved.operator;
+  }
+
+  setOperatorVolume(volume: number): void {
+    this.saved.operator = Math.min(1, Math.max(0, volume));
+    this.persist();
+  }
+
+  private persist(): void {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(this.saved));
     } catch {
@@ -170,10 +186,12 @@ export class SoundPlayer {
 
     const sound = pick(pool);
     if (!sound) return undefined;
-    // Spoken lines (the generated `voice-*` clips: unit voices and the operator's announcements, whatever tag they sit on) have their own volume.
+    // Spoken lines (the generated `voice-*` clips) have their own volumes: the unit voices (played on `voice.*` tags)
+    // and the operator's announcements (the same clips on the alert, building and match tags).
     if ((sound.file.split('/').pop() ?? '').startsWith('voice-')) {
-      if (this.saved.voice <= 0) return undefined;
-      gain *= this.saved.voice;
+      const level = tag.startsWith('voice.') ? this.saved.voice : this.saved.operator;
+      if (level <= 0) return undefined;
+      gain *= level;
     }
     const buffer = this.buffer(sound);
     if (!buffer) return undefined; // still loading: skipped this once
