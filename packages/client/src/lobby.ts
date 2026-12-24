@@ -10,6 +10,7 @@ import { fadeIn, growRow, isShown, setShown, shrinkRow, swapContent } from './tr
 import { glitchMenuBackground, setMenuCentre, setMenuVeil, startMenuBackground } from './menuBackground';
 import { glitchBuildUp } from './glitch';
 import { crtOff } from './crtOff';
+import { AUTHOR_URL, REPO_URL } from './links';
 import { mountControlsEditor } from './controlsMenu';
 import { flashesAllowed, fullScreenFlashes, lightFlicker, reduceMotion, setFullScreenFlashes, setLightFlicker, setReduceMotion, setShowAlphaMaps, setWeatherDetail, showAlphaMaps, weatherDetail } from './settings';
 import { devMode, fetchCampaigns, showCampaigns, startCampaignLevel } from './campaignMenu';
@@ -76,11 +77,11 @@ const CREDIT_PEOPLE = [
   { name: 'Claude Sonnet 5.5', role: 'Sound Engineer and Keeper of the Credits' },
 ];
 
-const REPO_URL = 'https://github.com/JohnVidler/WebStrategyThing';
-const AUTHOR_URL = 'https://johnvidler.co.uk/';
+/** On the credits screen the mouse pointer hides after this long without moving. */
+const CURSOR_IDLE_MS = 2500;
 
 /** Credits roll speed, in pixels a second. */
-const CREDITS_SPEED = 55;
+const CREDITS_SPEED = 41;
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
@@ -497,6 +498,34 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
     }
   });
 
+  let stopCursorHiding = (): void => undefined;
+  /** Hides the pointer once it has been still for CURSOR_IDLE_MS, and shows it again when it moves; undone by `stopCursorHiding`. */
+  const hideCursorWhenIdle = () => {
+    stopCursorHiding();
+    const html = document.documentElement;
+    let timer: number | undefined;
+    let x = -1;
+    let y = -1;
+    const arm = () => {
+      html.classList.remove('cursor-idle');
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => html.classList.add('cursor-idle'), CURSOR_IDLE_MS);
+    };
+    const moved = (ev: MouseEvent) => {
+      if (ev.clientX === x && ev.clientY === y) return; // content moving under a still pointer is not the player moving it
+      x = ev.clientX;
+      y = ev.clientY;
+      arm();
+    };
+    window.addEventListener('mousemove', moved);
+    arm();
+    stopCursorHiding = () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('mousemove', moved);
+      html.classList.remove('cursor-idle');
+      stopCursorHiding = () => undefined;
+    };
+  };
   /** Newest navigation; an older one still playing its intro gives up when it sees this has moved on. */
   let navTicket = 0;
   /** The backdrop is blacked out for the credits and must fade back when they are left. */
@@ -505,6 +534,7 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
     log.debug(1, () => `menu: ${current} -> ${to}`);
     const from = current;
     const ticket = ++navTicket;
+    stopCursorHiding(); // only the credits hide the pointer
     /** Resolves when the credits intro is over and the roll may start. */
     let ready: Promise<void> = Promise.resolve();
     if (to !== 'credits' && creditsBlack) {
@@ -743,10 +773,6 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
       return true;
     });
     const link = (href: string, text: string) => (/^https?:\/\//i.test(href) ? `<a href="${esc(href)}" target="_blank" rel="noopener">${esc(text)}</a>` : esc(text));
-    const entry = (name: string, by: string, url: string, license: string, licenseUrl?: string) => `<div class="credit">
-        <b>${esc(name)}</b>${by ? ` — ${esc(by)}` : ''}
-        <small>${url ? link(url, url) : ''}${url && license ? '<br>' : ''}${license ? (licenseUrl ? link(licenseUrl, license) : esc(license)) : ''}</small>
-      </div>`;
     // Sound credits are grouped by author and licence: one "By X under Y" line, then the sounds. Sounds that share
     // a source page (e.g. generated voice lines from one model) beyond a few are counted under that single link.
     const SOUND_LIST_MAX = 3;
@@ -775,12 +801,39 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
         })
         .join('');
     };
+    // Music credits are grouped by composer and licence: one "By X under Y" heading, then each title (linked to its page).
+    // A page shared by every title in the group (e.g. a composer's home page) is shown once under the heading.
+    const trackGroups = () => {
+      const groups = new Map<string, CreditTrack[]>();
+      for (const t of tracks) {
+        const key = `${t.composer}|${t.license}|${t.licenseUrl}`;
+        const list = groups.get(key);
+        if (list) list.push(t);
+        else groups.set(key, [t]);
+      }
+      return [...groups.values()]
+        .map((list) => {
+          const { composer, license, licenseUrl } = list[0];
+          const lead = composer ? `By <b>${esc(composer)}</b>` : '';
+          const lic = license ? (licenseUrl ? link(licenseUrl, license) : esc(license)) : '';
+          const head = lead && lic ? `${lead} under ${lic}` : lead || lic;
+          const shared = list.length > 1 && list.every((t) => t.url === list[0].url) ? list[0].url : '';
+          const titles = list.map((t) => `<div>${t.url ? link(t.url, t.name) : esc(t.name)}</div>`).join('');
+          return `<div class="credit-group"><div class="credit-head">${head}</div><div class="credit-titles">${titles}</div>${shared ? `<div class="credit-names">${link(shared, shared)}</div>` : ''}</div>`;
+        })
+        .join('');
+    };
     const person = (name: string, role: string) => `<div class="credit-person"><b>${esc(name)}</b><span>${esc(role)}</span></div>`;
     const html =
-      `<div class="credits-about"><p>Digital Chaos is a fully experimental game, made to see how far a design like this can be taken with this technology stack using modern AI methods. It is released for free and is open source: ${link(REPO_URL, REPO_URL)}</p><p>Anyone can contribute. Please open a pull request, or reach out through GitHub.</p><p>For contact details and my other work, visit ${link(AUTHOR_URL, AUTHOR_URL)}</p></div>` +
+      '<div class="credits-about">' +
+      '<p>Digital Chaos is a fully experimental game, made to see how far a design like this can be taken with this technology stack, using modern AI methods.</p>' +
+      `<p>It is released for free and is open source:<br>${link(REPO_URL, REPO_URL)}</p>` +
+      '<p>Anyone can contribute. Please open a pull request, or reach out through GitHub.</p>' +
+      `<p>Author contact details and more of my work:<br>${link(AUTHOR_URL, AUTHOR_URL)}</p>` +
+      '</div>' +
       '<h3>Made by</h3>' +
       CREDIT_PEOPLE.map((p) => person(p.name, p.role)).join('') +
-      (tracks.length ? '<h3>Music</h3>' + tracks.map((t) => entry(t.name, t.composer, t.url, t.license, t.licenseUrl)).join('') : '') +
+      (tracks.length ? '<h3>Music</h3>' + trackGroups() : '') +
       (sounds.length ? '<h3>Sound effects</h3>' + soundGroups() : '');
     // A plea to support the musicians: each composer once, linked to their site.
     const artists = new Map<string, string>();
@@ -806,6 +859,7 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
     pause.onclick = () => {
       pause.textContent = box.classList.toggle('paused') ? 'Resume' : 'Pause';
     };
+    hideCursorWhenIdle();
     const head = view.querySelector<HTMLElement>('.section-head')!;
     head.append(pause);
     // The roll and the buttons wait for the intro (if there is one), then the buttons fade in slowly.
