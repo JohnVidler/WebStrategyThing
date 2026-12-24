@@ -55,7 +55,8 @@ import { drawFactoryFx, type FactoryParts } from './factoryFx';
 import { drawScenery, drawVent, drawVentSteam, SCENERY_VARIANTS } from './features';
 import { BEAM_H, BEAM_LAMP_Y, GLOW_SIZE, lampDaylight, lampLevel, makeBeamTexture, makeGlowTexture, makeMistTexture, mixColour } from './lights';
 import { unit as hash01 } from './precipitation';
-import { fogImage } from './fogmap';
+import { fogFieldImage, fogImage, fogScale } from './fogmap';
+import { FogMesh } from './fogShader';
 import { poiBob } from './poi';
 import { edgeSpot, type EdgeSpot } from './edgeArrow';
 import { arrowBob, highlightPulse } from './overlays';
@@ -140,7 +141,12 @@ export const TASK_COLOURS: Record<number, number> = {
 };
 /** Charging zones: drawn opaque, then the whole layer is faded so overlaps don't stack. */
 const CHARGE_ZONE_COLOUR = 0x5bd68a;
-const CHARGE_ZONE_ALPHA = 0.13;
+const CHARGE_ZONE_ALPHA = 0.06; // dim: the expanding ring is the bright element
+/** One pulse crosses a charge zone in this long (ms), then the next starts at the pad. */
+const CHARGE_RIPPLE_MS = 4200;
+/** Trailing ripples behind the wavefront: how far behind (share of the zone radius) and how bright. */
+const CHARGE_RIPPLES = 3;
+const CHARGE_RIPPLE_GAP = 0.1;
 /** Dashes for the placement link preview, in screen pixels. */
 const DASH = 6;
 const DASH_GAP = 4;
@@ -186,10 +192,33 @@ const REPAIR_MS = 350;
 /** Build beams: cyan lasers that raster across the site. Lingers a little after the last build event. */
 const BUILD_BEAM_COLOUR = 0x4fd8ff;
 const BUILD_BEAM_MS = 350;
-/** Triangle wave 0..1..0 with the given period. */
-const pingPong = (t: number, period: number): number => {
-  const f = (t / period) % 1;
-  return f < 0.5 ? f * 2 : 2 - f * 2;
+/** Scratch result for the beam strike-point helpers (read it before the next call). */
+const strikeOut = { x: 0, y: 0 };
+/** Cheap deterministic hash of two integers to 0..1 (looks only; no per-frame state needed). */
+const dwellHash = (a: number, b: number): number => {
+  let h = (Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+};
+const DWELL_SLOT_MS = 650;
+const dwellOut = { x: 0.5, y: 0.5 };
+/**
+ * A beam target (0..1 in both axes) that dwells on a random spot, then flicks quickly to the
+ * next. Each slot's dwell fraction differs, so some spots get a long look and others a glance.
+ * Returns a shared object: read it before the next call.
+ */
+const dwellSpot = (now: number, seed: number): { x: number; y: number } => {
+  const t = now / DWELL_SLOT_MS + dwellHash(seed, 7);
+  const k = Math.floor(t);
+  const f = t - k;
+  const dwell = 0.7 + 0.25 * dwellHash(k, seed + 3); // share of the slot spent still
+  let m = f <= dwell ? 0 : (f - dwell) / (1 - dwell);
+  m = m * m * (3 - 2 * m);
+  const x0 = dwellHash(k, seed), y0 = dwellHash(k, seed + 1);
+  const x1 = dwellHash(k + 1, seed), y1 = dwellHash(k + 1, seed + 1);
+  dwellOut.x = x0 + (x1 - x0) * m;
+  dwellOut.y = y0 + (y1 - y0) * m;
+  return dwellOut;
 };
 /** The Power meter's colours (`--good` / `--bad` in style.css). */
 const POWER_GOOD = 0x5bd68a;
@@ -332,6 +361,8 @@ interface BuildBeam {
   b: number;
   /** Time of the latest build event for this pair. */
   last: number;
+  /** When the beam last threw sparks from its strike point. */
+  sparkAt?: number;
 }
 
 interface Repair {
@@ -339,6 +370,8 @@ interface Repair {
   b: number;
   /** Time of the latest repair event for this pair. */
   last: number;
+  /** When the beam last threw sparks from its strike point. */
+  sparkAt?: number;
 }
 
 interface Shot {
@@ -423,6 +456,10 @@ export class Renderer {
   private contourFor = '';
   private readonly zoneLayer = new Graphics();
   private zonesDrawnFor = '';
+  /** The animated ring over each charge zone (bright, unlike the dim disc), on the ground and masked off rock. */
+  private readonly rippleLayer = new Graphics();
+  /** Charge zones as flat x, y, radius (screen pixels) and phase seed (ms, from the world position) groups of four; rebuilt with the disc. */
+  private zoneRings: number[] = [];
   private readonly linkLayer = new Graphics();
   /** Crystals that sit together are tinted into one field: a wide faint skirt under a tighter core, each flattened to one even alpha. Looks only. */
   private readonly fieldGlow = new Container();
@@ -516,6 +553,14 @@ export class Renderer {
   /** The fog of war: a picture one pixel per tile, stretched over the map with smoothing so its edge is soft (see `fogmap.ts`). */
   private readonly fogView = new Sprite();
   private fogCanvas: HTMLCanvasElement | undefined;
+  private fogImageData: ImageData | undefined;
+  /** The shader fog (WebGL): its mesh, and the one-pixel-per-tile field picture it reads. */
+  private fogMesh: FogMesh | undefined;
+  private fogFieldCanvas: HTMLCanvasElement | undefined;
+  private fogFieldData: ImageData | undefined;
+  private fogFieldTexture: Texture | undefined;
+  private fogFieldFor = '';
+  private fogShaderFailed = false;
   private fogTexture: Texture | undefined;
   /** Energy shields: drawn with added light so overlapping ones burn brighter, under the fog so unseen ones stay hidden. */
   private readonly shieldLayer = new Graphics();
@@ -660,6 +705,8 @@ export class Renderer {
   private chargePulses: Pulse[] = [];
   private explosions: Blast[] = [];
   private buildSparks: BuildSparks[] = [];
+  /** When the placement ghost next throws off a spark. */
+  private nextGhostSpark = 0;
   /** Lights with no entity behind them, added by the dev Effects panel (empty in a real match). */
   private devGlows: DevGlow[] = [];
   /** Blast radius in tiles per entity, remembered while alive because stats are gone once it dies. */
@@ -721,7 +768,8 @@ export class Renderer {
     this.mapGeo.addChild(this.backdrop, this.rockMask); // the mask rides along when the camera slides the map (a mask is not drawn)
     this.liquidFx.setMask({ mask: this.rockMask, inverse: true });
     this.zoneLayer.setMask({ mask: this.rockMask, inverse: true }); // the charge zone lies on the ground, never over rock
-    app.stage.addChild(this.mapGeo, this.liquidFx, this.zoneLayer, this.trackLayer, this.linkLayer, this.shadowLayer, this.fieldGlow, this.fieldShards, this.groundLayer, this.beamLayer, this.layer, this.steamLayer, this.smokeLayer, this.lavaSteam, this.hissSteam, this.nightLayer, this.lightLayer, this.spotBeamLayer, this.shieldLayer, this.fogView, this.precipitation.view, this.radarLayer, this.softLayer, this.glowLayer, this.overlay, this.poiGfx, this.haloLayer, this.damageLayer, this.bubbleLayer, this.powerLabelLayer, this.ghost);
+    this.rippleLayer.setMask({ mask: this.rockMask, inverse: true });
+    app.stage.addChild(this.mapGeo, this.liquidFx, this.zoneLayer, this.rippleLayer, this.trackLayer, this.linkLayer, this.shadowLayer, this.fieldGlow, this.fieldShards, this.groundLayer, this.beamLayer, this.layer, this.steamLayer, this.smokeLayer, this.lavaSteam, this.hissSteam, this.nightLayer, this.lightLayer, this.spotBeamLayer, this.shieldLayer, this.fogView, this.precipitation.view, this.radarLayer, this.softLayer, this.glowLayer, this.overlay, this.poiGfx, this.haloLayer, this.damageLayer, this.bubbleLayer, this.powerLabelLayer, this.ghost);
     app.ticker.add(() => this.frame());
   }
 
@@ -2630,6 +2678,7 @@ export class Renderer {
     this.precipitation.update(this.state, this.skyProbe, now, this.app.screen.width, this.app.screen.height, reduceMotion(), flashesAllowed(), weatherDetail() === 'fancy');
     this.drawSteam(now);
     this.drawChargeZones();
+    this.drawChargeRipples(now);
     this.drawLinks();
     this.drawSpotBeams(now);
     this.drawSmoke(now);
@@ -2866,8 +2915,13 @@ export class Renderer {
     if (key === this.zonesDrawnFor) return;
     this.zonesDrawnFor = key;
     const g = this.zoneLayer.clear();
-    const zone = (cx: number, cy: number, footprint: number) =>
-      g.circle(this.offX + cx * this.scale, this.offY + cy * this.scale, (chargeZoneRadius(footprint) / TILE) * this.scale);
+    const rings = this.zoneRings;
+    rings.length = 0;
+    const zone = (cx: number, cy: number, footprint: number) => {
+      const x = this.offX + cx * this.scale, y = this.offY + cy * this.scale, r = (chargeZoneRadius(footprint) / TILE) * this.scale;
+      rings.push(x, y, r, Math.round(cx * 7919 + cy * 104729) % CHARGE_RIPPLE_MS); // the phase seed comes from the world position, so panning never changes it
+      g.circle(x, y, r);
+    };
     for (const e of this.state.world.store(Unit).dense) {
       if (!this.state.isMine(e) || this.state.isSite(e)) continue;
       const s = this.state.stats(e);
@@ -2877,6 +2931,37 @@ export class Renderer {
     }
     if (p && ghost) zone(p.x + p.bp.stats.footprint / 2, p.y + p.bp.stats.footprint / 2, p.bp.stats.footprint);
     g.fill(CHARGE_ZONE_COLOUR);
+  }
+
+  /**
+   * The bright part of a charge zone: a ring that grows slowly from the pad to the edge of the zone and
+   * fades there, leaving a few thinner ripples behind it. Each pad runs on its own phase so a row of pads
+   * does not pulse in step. With Reduce motion the ring just sits still at the edge.
+   */
+  private drawChargeRipples(now: number): void {
+    const g = this.rippleLayer.clear();
+    const rings = this.zoneRings;
+    const still = reduceMotion();
+    for (let i = 0; i < rings.length; i += 4) {
+      const x = rings[i], y = rings[i + 1], full = rings[i + 2], seed = rings[i + 3];
+      if (still) {
+        g.circle(x, y, full).stroke({ width: 1.5, color: CHARGE_ZONE_COLOUR, alpha: 0.5 });
+        continue;
+      }
+      const phase = ((now + seed) % CHARGE_RIPPLE_MS) / CHARGE_RIPPLE_MS;
+      const head = 1 - (1 - phase) * (1 - phase); // eases out, so it slows as it nears the edge
+      const fade = Math.min(1, phase * 10) * (1 - phase * phase * phase); // in at the pad, out at the edge
+      for (let k = 0; k < CHARGE_RIPPLES; k++) {
+        const r = full * (head - k * CHARGE_RIPPLE_GAP);
+        if (r <= 1) break;
+        const a = fade * (k === 0 ? 0.8 : 0.4 / k);
+        g.circle(x, y, Math.min(r, full)).stroke({ width: k === 0 ? Math.max(2, this.scale * 0.09) : 1.25, color: CHARGE_ZONE_COLOUR, alpha: a });
+      }
+      // A soft band just behind the wavefront, so the ground looks stirred rather than just ringed.
+      const inner = Math.max(0, full * (head - CHARGE_RIPPLES * CHARGE_RIPPLE_GAP));
+      g.circle(x, y, Math.min(full * head, full)).fill({ color: CHARGE_ZONE_COLOUR, alpha: 0.05 * fade });
+      if (inner > 1) g.circle(x, y, inner).cut();
+    }
   }
 
   /**
@@ -3273,6 +3358,23 @@ export class Renderer {
         this.glow(p.x, p.y - lobHeight(this.flameProgress(e)) * sc, sc * 1.2 * f, FIRE_LIGHT, 0.85 * level);
       }
     }
+    // Build and repair beams light the spot they strike (and the air round it), flickering like a weld.
+    for (const r of this.buildBeams.values()) {
+      if (!this.sprites.has(r.a) || !this.sprites.has(r.b)) continue;
+      const fade = Math.max(0, 1 - (now - r.last) / BUILD_BEAM_MS);
+      const h = this.buildStrike(r, now);
+      const fl = reduceMotion() ? 1 : 0.7 + 0.3 * Math.sin(now / 23 + r.a) * Math.sin(now / 41 + r.b);
+      this.glow(h.x, h.y, sc * 1.5 * fl, BUILD_BEAM_COLOUR, 0.7 * level * fade);
+      this.glow(h.x, h.y, sc * 0.5, 0xe8fbff, 0.8 * level * fade * fl);
+    }
+    for (const r of this.repairs.values()) {
+      if (!this.sprites.has(r.a) || !this.sprites.has(r.b)) continue;
+      const fade = Math.max(0, 1 - (now - r.last) / REPAIR_MS);
+      const h = this.repairStrike(r, now);
+      const fl = reduceMotion() ? 1 : 0.75 + 0.25 * Math.sin(now / 90);
+      this.glow(h.x, h.y, sc * 1.3 * fl, REPAIR_COLOUR, 0.6 * level * fade);
+      this.glow(h.x, h.y, sc * 0.4, 0xffffff, 0.6 * level * fade);
+    }
     for (let i = this.glowsUsed; i < this.glows.length; i++) this.glows[i].visible = false;
     for (let i = this.halosUsed; i < this.halos.length; i++) this.halos[i].visible = false;
   }
@@ -3289,25 +3391,71 @@ export class Renderer {
     const spectating = this.state.spectating;
     if (!(this.state.fog || spectating) || v.length !== width * height) {
       view.visible = false;
+      if (this.fogMesh) this.fogMesh.mesh.visible = false;
       return;
     }
     // In mist the fog turns pale and its edge widens; the amount is rounded so the picture is redrawn in steps while mist comes and goes.
     const mist = Math.round(this.state.weather.mix[Sky.Mist] / 5) / 20;
+    // On WebGL the fog is a small field picture cut into a sharp contour by a shader at screen resolution (`fogShader.ts`).
+    if (this.app.renderer.name === 'webgl' && !this.fogShaderFailed) {
+      const key = `${this.state.visionVersion}|${width}x${height}`;
+      if (key !== this.fogFieldFor) {
+        this.fogFieldFor = key;
+        if (!this.fogFieldCanvas || this.fogFieldCanvas.width !== width || this.fogFieldCanvas.height !== height) {
+          this.fogFieldCanvas = document.createElement('canvas');
+          this.fogFieldCanvas.width = width;
+          this.fogFieldCanvas.height = height;
+          this.fogFieldData = undefined;
+          this.fogFieldTexture?.destroy(true);
+          this.fogFieldTexture = Texture.from(this.fogFieldCanvas);
+          this.fogFieldTexture.source.scaleMode = 'linear';
+          if (this.fogMesh) this.fogMesh.setTexture(this.fogFieldTexture);
+        }
+        const ctx = this.fogFieldCanvas.getContext('2d')!;
+        const img = (this.fogFieldData ??= ctx.createImageData(width, height));
+        fogFieldImage(v, width, height, img.data);
+        ctx.putImageData(img, 0, 0);
+        this.fogFieldTexture!.source.update();
+      }
+      if (!this.fogMesh) {
+        try {
+          this.fogMesh = new FogMesh(this.fogFieldTexture!);
+          const parent = view.parent;
+          if (parent) parent.addChildAt(this.fogMesh.mesh, parent.getChildIndex(view) + 1);
+        } catch (e) {
+          console.warn('Fog shader unavailable, using the plain fog picture', e);
+          this.fogShaderFailed = true;
+          this.fogFieldFor = '';
+          return;
+        }
+      }
+      view.visible = false;
+      const fm = this.fogMesh;
+      fm.setSize(width, height);
+      fm.update({ mist, spectating, lines: true });
+      fm.mesh.visible = true;
+      fm.mesh.position.set(this.offX, this.offY);
+      fm.mesh.scale.set(this.scale);
+      return;
+    }
+    if (this.fogMesh) this.fogMesh.mesh.visible = false;
     const key = `${this.state.visionVersion}|${width}x${height}|${mist}|${spectating}`;
     if (key !== this.fogDrawnFor) {
       this.fogDrawnFor = key;
-      if (!this.fogCanvas || this.fogCanvas.width !== width || this.fogCanvas.height !== height) {
+      const scale = fogScale(width, height);
+      if (!this.fogCanvas || this.fogCanvas.width !== width * scale || this.fogCanvas.height !== height * scale) {
         this.fogCanvas = document.createElement('canvas');
-        this.fogCanvas.width = width;
-        this.fogCanvas.height = height;
+        this.fogCanvas.width = width * scale;
+        this.fogCanvas.height = height * scale;
+        this.fogImageData = undefined;
         this.fogTexture?.destroy(true);
         this.fogTexture = Texture.from(this.fogCanvas);
         this.fogTexture.source.scaleMode = 'linear';
         view.texture = this.fogTexture;
       }
       const ctx = this.fogCanvas.getContext('2d')!;
-      const img = ctx.createImageData(width, height);
-      fogImage(v, width, height, img.data, mist);
+      const img = (this.fogImageData ??= ctx.createImageData(width * scale, height * scale));
+      fogImage(v, width, height, img.data, mist, scale);
       // A spectator is not blind to what nobody sees: the fog only tints it.
       if (spectating) for (let i = 3; i < img.data.length; i += 4) img.data[i] = img.data[i] * SPECTATOR_FOG;
       ctx.putImageData(img, 0, 0);
@@ -3315,7 +3463,7 @@ export class Renderer {
     }
     view.visible = true;
     view.position.set(this.offX, this.offY);
-    view.scale.set(this.scale);
+    view.scale.set(this.scale * width / this.fogCanvas!.width);
   }
 
   /** The straight runs (x0, y0, x1, y1 in tiles) along the border of explored ground; rebuilt when vision changes. */
@@ -3629,6 +3777,15 @@ export class Renderer {
       g.circle(c.x, c.y, r).stroke({ width: Math.max(2, this.scale * 0.1), color: p.colour, alpha: 0.7 * fade });
     }
 
+    // While placing a building, the ghost throws off the odd spark along the grid (not with Reduce motion).
+    const place = this.view.placement;
+    if (place && !reduceMotion() && now >= this.nextGhostSpark && this.buildSparks.length < 100) {
+      const spots = place.line.length ? place.line : [place];
+      const spot = spots[Math.floor(Math.random() * spots.length)];
+      if (spot.valid) this.buildSparks.push(makeBuildSparks(spot.x, spot.y, place.bp.stats.footprint, now, 1));
+      this.nextGhostSpark = now + 350 + Math.random() * 450;
+    }
+
     this.buildSparks = this.buildSparks.filter((x) => !buildSparksDone(x, now));
     for (const x of this.buildSparks) drawBuildSparks(g, x, now, this.offX, this.offY, this.scale);
 
@@ -3752,10 +3909,12 @@ export class Renderer {
       const left = this.offX + f.x * unit;
       const top = this.offY + f.y * unit;
       const size = f.size * unit;
-      const rowY = top + size * (0.05 + 0.9 * pingPong(now + r.b * 137, 1800));
-      const hitX = left + size * (0.05 + 0.9 * pingPong(now * 1.0 + r.a * 71, 420));
-      // Scan line across the site at the current row.
-      g.moveTo(left, rowY).lineTo(left + size, rowY).stroke({ width: Math.max(1.5, unit * 0.05), color: BUILD_BEAM_COLOUR, alpha: 0.45 * fade });
+      // Dwell on one spot, then flick to the next: the arm seems to work different parts differently.
+      const spot = dwellSpot(now, r.a * 71 + r.b * 137);
+      const rowY = top + size * (0.05 + 0.9 * spot.y);
+      const hitX = left + size * (0.05 + 0.9 * spot.x);
+      // Faint scan line across the site at the current row.
+      g.moveTo(left, rowY).lineTo(left + size, rowY).stroke({ width: Math.max(1.5, unit * 0.05), color: BUILD_BEAM_COLOUR, alpha: 0.2 * fade });
       // Beam: wide soft glow, bright core.
       g.moveTo(a.x, a.y).lineTo(hitX, rowY).stroke({ width: Math.max(4, unit * 0.2), color: BUILD_BEAM_COLOUR, alpha: 0.14 * fade });
       g.moveTo(a.x, a.y).lineTo(hitX, rowY).stroke({ width: Math.max(1.5, unit * 0.06), color: 0xe8fbff, alpha: 0.9 * fade });
@@ -3763,7 +3922,37 @@ export class Renderer {
       g.circle(hitX, rowY, Math.max(3, unit * 0.14)).fill({ color: BUILD_BEAM_COLOUR, alpha: 0.35 * fade });
       g.circle(hitX, rowY, Math.max(1.5, unit * 0.06)).fill({ color: 0xffffff, alpha: fade });
       g.circle(a.x, a.y, Math.max(2, unit * 0.09)).fill({ color: BUILD_BEAM_COLOUR, alpha: 0.7 * fade });
+      this.strikeSparks(r, now, a.x, a.y, hitX, rowY, BUILD_BEAM_COLOUR, 0xe8fbff);
     }
+  }
+
+  /** Where a build beam strikes its site (screen pixels); the same spot `drawBuildBeams` aims at. Returns a shared object. */
+  private buildStrike(r: BuildBeam, now: number): { x: number; y: number } {
+    const f = this.state.footprint(r.b);
+    const spot = dwellSpot(now, r.a * 71 + r.b * 137);
+    strikeOut.x = this.offX + f.x * this.scale + f.size * this.scale * (0.05 + 0.9 * spot.x);
+    strikeOut.y = this.offY + f.y * this.scale + f.size * this.scale * (0.05 + 0.9 * spot.y);
+    return strikeOut;
+  }
+
+  /** Where a repair beam strikes its target (screen pixels); the same spot `drawRepairs` aims at. Returns a shared object. */
+  private repairStrike(r: Repair, now: number): { x: number; y: number } {
+    const c = this.screenOf(r.b);
+    const spot = dwellSpot(now, r.a * 53 + r.b * 97);
+    strikeOut.x = c.x + (spot.x - 0.5) * this.scale * 0.8;
+    strikeOut.y = c.y + (spot.y - 0.5) * this.scale * 0.8;
+    return strikeOut;
+  }
+
+  /** Throws a few sparks from where a build or repair beam strikes, flying back towards the emitter's side; a handful every ~40 ms. */
+  private strikeSparks(r: BuildBeam | Repair, now: number, ax: number, ay: number, hx: number, hy: number, colour: number, core: number): void {
+    if (reduceMotion() || now - (r.sparkAt ?? 0) < 40) return;
+    r.sparkAt = now;
+    const heading = Math.atan2(ay - hy, ax - hx);
+    const tx = (hx - this.offX) / this.scale;
+    const ty = (hy - this.offY) / this.scale;
+    burstSparks(this.sparks, tx, ty, 3 + Math.floor(Math.random() * 3), now, { colour, heading, spread: 1.5, reach: [0.2, 0.7], ms: [160, 380], width: 1.6 });
+    burstSparks(this.sparks, tx, ty, 1 + Math.floor(Math.random() * 2), now, { colour: core, reach: [0.1, 0.4], ms: [120, 260], width: 1.2 });
   }
 
   private drawRepairs(g: Graphics, now: number): void {
@@ -3773,9 +3962,12 @@ export class Renderer {
         continue;
       }
       const a = this.screenOf(r.a);
-      const b = this.screenOf(r.b);
+      const c = this.screenOf(r.b);
       const fade = 1 - (now - r.last) / REPAIR_MS;
       const unit = this.scale; // pixels per tile
+      // The repair beam dwells on one spot of the target, then flicks to another.
+      const spot = dwellSpot(now, r.a * 53 + r.b * 97);
+      const b = { x: c.x + (spot.x - 0.5) * unit * 0.8, y: c.y + (spot.y - 0.5) * unit * 0.8 };
       g.moveTo(a.x, a.y).lineTo(b.x, b.y).stroke({ width: Math.max(2, unit * 0.12), color: REPAIR_COLOUR, alpha: 0.18 * fade });
       const dots = 5;
       for (let k = 0; k < dots; k++) {
@@ -3793,6 +3985,7 @@ export class Renderer {
         g.moveTo(x - arm, y).lineTo(x + arm, y).stroke({ width: Math.max(1.5, unit * 0.06), color: REPAIR_COLOUR, alpha });
         g.moveTo(x, y - arm).lineTo(x, y + arm).stroke({ width: Math.max(1.5, unit * 0.06), color: REPAIR_COLOUR, alpha });
       }
+      this.strikeSparks(r, now, a.x, a.y, b.x, b.y, REPAIR_COLOUR, 0xffffff);
     }
   }
 

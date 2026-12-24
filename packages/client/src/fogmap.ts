@@ -1,13 +1,14 @@
 /**
- * The fog of war as a picture one pixel per tile, for the renderer to scale up with smoothing. Drawing every
- * fogged tile as a flat block gave a hard stair-stepped edge round whatever you can see; as a small image that is
- * stretched with linear filtering, and softened a little first, the edge fades over a couple of tiles instead.
+ * The fog of war as a picture, for the renderer to stretch over the map with smoothing. The picture has a few pixels per
+ * tile (`fogScale`), and its edge is cut from smooth fields of "in view" and "seen before" with a steep curve, so the
+ * boundary of what you can see is a clean, curved line a fraction of a tile wide (no stair steps, no wide fade), with a
+ * thin dark rim just outside it. Ground in view is fully clear; everything else is clearly dimmed.
  */
 
-export const FOG_COLOUR = [5, 7, 10] as const;
+export const FOG_COLOUR = [3, 5, 9] as const;
 /** How dark (0..1) tiles are: ones seen before, and ones never seen. In view is clear. */
-export const FOG_SEEN_ALPHA = 0.35;
-export const FOG_UNSEEN_ALPHA = 0.65;
+export const FOG_SEEN_ALPHA = 0.58;
+export const FOG_UNSEEN_ALPHA = 0.88;
 
 /** Darkness 0..1 of a tile from its vision level (2 in view now, 1 seen before, anything else never seen). */
 export function fogDarkness(level: number): number {
@@ -28,9 +29,24 @@ export const FOG_DEEP_CURVE = 1;
 /** The colour fogged ground turns in mist: a pale grey-white instead of near black. */
 export const MIST_FOG_COLOUR = [196, 205, 212] as const;
 
-let scratchA = new Float32Array(0);
-let scratchB = new Float32Array(0);
-let scratchD = new Float32Array(0);
+/** How much darker (0..1, added) the ground is right outside the edge of your view, fading out over about half a tile. */
+export const FOG_RIM_ALPHA = 0.14;
+/** Half the width of the edge in the blurred "in view" field (0.5 is the contour): small is crisp. Mist widens it towards `FOG_EDGE_MIST`. */
+export const FOG_EDGE = 0.07;
+export const FOG_EDGE_MIST = 0.5;
+
+/** Pixels per tile for a map of this size: as sharp as it can be while the picture stays under about a quarter of a million pixels. */
+export function fogScale(width: number, height: number): number {
+  return Math.max(2, Math.min(4, Math.floor(Math.sqrt(262144 / Math.max(1, width * height)))));
+}
+
+let fieldV = new Float32Array(0); // in view, blurred
+let fieldK = new Float32Array(0); // seen at some time (in view included), blurred
+let fieldD = new Float32Array(0); // darkness of never-seen ground (deepens with distance)
+let tmpA = new Float32Array(0);
+let tmpB = new Float32Array(0);
+let axisCell = new Int32Array(0);
+let axisFrac = new Float32Array(0);
 
 /** Distance in tiles (a chamfer approximation) from each tile to the nearest tile that has been seen; 0 on seen tiles. */
 function distanceFromKnown(vision: Uint8Array, width: number, height: number, dist: Float32Array): void {
@@ -78,43 +94,139 @@ function blur(src: Float32Array, dst: Float32Array, width: number, height: numbe
   }
 }
 
-/**
- * Fills `out` (RGBA, width x height x 4 bytes) with the fog: the darkness of each tile in the alpha, after a 3x3 weighted
- * blur so neighbouring tiles blend, and the same colour everywhere. Tiles past the map's edge count as their nearest
- * tile, so the map's border does not fade. `mist` (0..1) turns the fog from near black towards a pale grey-white and
- * blurs it twice as wide, so in mist the edge of what you can see closes in with a soft white haze.
- */
-export function fogImage(vision: Uint8Array, width: number, height: number, out: Uint8ClampedArray, mist = 0): void {
-  const n = width * height;
-  if (scratchA.length < n) {
-    scratchA = new Float32Array(n);
-    scratchB = new Float32Array(n);
-    scratchD = new Float32Array(n);
+function smooth(lo: number, hi: number, x: number): number {
+  const t = x <= lo ? 0 : x >= hi ? 1 : (x - lo) / (hi - lo);
+  return t * t * (3 - 2 * t);
+}
+
+/** For each output pixel along one axis: the tile cell whose centre is at or before it, and how far (0..1) it is towards the next centre. */
+function fillAxis(tiles: number, scale: number): void {
+  const n = tiles * scale;
+  if (axisCell.length < n) {
+    axisCell = new Int32Array(n);
+    axisFrac = new Float32Array(n);
   }
-  distanceFromKnown(vision, width, height, scratchD);
+  for (let p = 0; p < n; p++) {
+    const u = (p + 0.5) / scale - 0.5;
+    const c = Math.floor(u);
+    axisCell[p] = c;
+    axisFrac[p] = u - c;
+  }
+}
+
+/** Fills the blurred "in view" and "seen" masks and the never-seen darkness (the module's three fields), blurring the masks `blurs` times. */
+function buildFields(vision: Uint8Array, width: number, height: number, blurs: number): void {
+  const n = width * height;
+  if (fieldV.length < n) {
+    fieldV = new Float32Array(n);
+    fieldK = new Float32Array(n);
+    fieldD = new Float32Array(n);
+    tmpA = new Float32Array(n);
+    tmpB = new Float32Array(n);
+  }
+  distanceFromKnown(vision, width, height, tmpA);
   const deepen = Math.max(0, FOG_DEEP_ALPHA - FOG_UNSEEN_ALPHA);
   for (let i = 0; i < n; i++) {
-    let a = fogDarkness(vision[i]);
-    if (a === FOG_UNSEEN_ALPHA && deepen > 0) {
-      const t = Math.min(1, Math.max(0, (scratchD[i] - FOG_DEEP_START) / Math.max(0.01, FOG_DEEP_FALLOFF)));
+    const level = vision[i];
+    tmpB[i] = level === 2 ? 1 : 0;
+    fieldK[i] = level === 1 || level === 2 ? 1 : 0;
+    let a = FOG_UNSEEN_ALPHA;
+    if (deepen > 0) {
+      const t = Math.min(1, Math.max(0, (tmpA[i] - FOG_DEEP_START) / Math.max(0.01, FOG_DEEP_FALLOFF)));
       a += deepen * (FOG_DEEP_CURVE === 1 ? t : Math.pow(t, FOG_DEEP_CURVE));
     }
-    scratchA[i] = a;
+    fieldD[i] = a;
   }
-  blur(scratchA, scratchB, width, height);
-  let dark = scratchB;
-  if (mist > 0.02) {
-    blur(scratchB, scratchA, width, height);
-    dark = scratchA;
+  // Blur the two masks so the contour between 0 and 1 is smooth rather than stair-stepped.
+  blur(tmpB, fieldV, width, height);
+  blur(fieldK, tmpA, width, height);
+  for (let k = 1; k < blurs; k++) {
+    blur(fieldV, tmpB, width, height);
+    blur(tmpA, fieldK, width, height);
+    fieldV.set(tmpB.subarray(0, n));
+    tmpA.set(fieldK.subarray(0, n));
   }
+  fieldK.set(tmpA.subarray(0, n));
+}
+
+/**
+ * The three fields as a small picture for the fog shader (one pixel per tile, RGBA): red is how much of the tile is in
+ * view, green how much has been seen, blue the darkness of never-seen ground, all 0..255. The shader stretches it with
+ * linear filtering and cuts the edge at screen resolution, so the contour is as sharp at any zoom as the screen allows.
+ */
+export function fogFieldImage(vision: Uint8Array, width: number, height: number, out: Uint8ClampedArray): void {
+  buildFields(vision, width, height, 5);
+  for (let i = 0, n = width * height; i < n; i++) {
+    out[i * 4] = Math.round(fieldV[i] * 255);
+    out[i * 4 + 1] = Math.round(fieldK[i] * 255);
+    out[i * 4 + 2] = Math.round(fieldD[i] * 255);
+    out[i * 4 + 3] = 255;
+  }
+}
+
+/**
+ * Fills `out` (RGBA, `width * scale` x `height * scale` pixels) with the fog: the darkness in the alpha, the same colour
+ * everywhere. Tiles past the map's edge count as their nearest tile, so the map's border does not fade. `mist` (0..1)
+ * turns the fog from near black towards a pale grey-white and widens the edge into a soft haze.
+ */
+export function fogImage(vision: Uint8Array, width: number, height: number, out: Uint8ClampedArray, mist = 0, scale = 1): void {
+  const n = width * height;
   const m = Math.min(1, Math.max(0, mist));
+  buildFields(vision, width, height, m > 0.02 ? 2 : 1);
+  const edge = FOG_EDGE + (FOG_EDGE_MIST - FOG_EDGE) * m;
+  const lo = 0.5 - edge;
+  const hi = 0.5 + edge;
+  const rimLo = Math.max(0, lo - 0.35);
+  const rim = FOG_RIM_ALPHA * (1 - m * 0.7);
   const r = Math.round(FOG_COLOUR[0] + (MIST_FOG_COLOUR[0] - FOG_COLOUR[0]) * m);
   const g = Math.round(FOG_COLOUR[1] + (MIST_FOG_COLOUR[1] - FOG_COLOUR[1]) * m);
   const b = Math.round(FOG_COLOUR[2] + (MIST_FOG_COLOUR[2] - FOG_COLOUR[2]) * m);
-  for (let i = 0; i < n; i++) {
-    out[i * 4] = r;
-    out[i * 4 + 1] = g;
-    out[i * 4 + 2] = b;
-    out[i * 4 + 3] = Math.round(dark[i] * 255);
+
+  const W = width * scale;
+  const H = height * scale;
+  fillAxis(width, scale);
+  const cellX = axisCell.slice(0, W);
+  const fracX = axisFrac.slice(0, W);
+  fillAxis(height, scale);
+  const cellY = axisCell;
+  const fracY = axisFrac;
+  const maxX = width - 1;
+  const maxY = height - 1;
+  for (let py = 0; py < H; py++) {
+    const cy0 = cellY[py];
+    const fy = fracY[py];
+    const row0 = Math.min(maxY, Math.max(0, cy0)) * width;
+    const row1 = Math.min(maxY, Math.max(0, cy0 + 1)) * width;
+    for (let px = 0; px < W; px++) {
+      const cx0 = cellX[px];
+      const fx = fracX[px];
+      const x0 = Math.min(maxX, Math.max(0, cx0));
+      const x1 = Math.min(maxX, Math.max(0, cx0 + 1));
+      const a00 = row0 + x0;
+      const a10 = row0 + x1;
+      const a01 = row1 + x0;
+      const a11 = row1 + x1;
+      const w00 = (1 - fx) * (1 - fy);
+      const w10 = fx * (1 - fy);
+      const w01 = (1 - fx) * fy;
+      const w11 = fx * fy;
+      const V = fieldV[a00] * w00 + fieldV[a10] * w10 + fieldV[a01] * w01 + fieldV[a11] * w11;
+      const o = (py * W + px) * 4;
+      out[o] = r;
+      out[o + 1] = g;
+      out[o + 2] = b;
+      const inView = smooth(lo, hi, V);
+      if (inView >= 1) {
+        out[o + 3] = 0;
+        continue;
+      }
+      const K = fieldK[a00] * w00 + fieldK[a10] * w10 + fieldK[a01] * w01 + fieldK[a11] * w11;
+      const D = fieldD[a00] * w00 + fieldD[a10] * w10 + fieldD[a01] * w01 + fieldD[a11] * w11;
+      const known = smooth(lo, hi, K);
+      let dark = D + (FOG_SEEN_ALPHA - D) * known;
+      // A thin dark rim hugging the outside of the lit area gives the edge something to read against.
+      dark += rim * smooth(rimLo, lo, V) * (1 - inView) * (1 - dark);
+      out[o + 3] = Math.round(dark * (1 - inView) * 255);
+    }
   }
 }
