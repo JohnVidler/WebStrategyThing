@@ -33,6 +33,8 @@ import { playSound } from './sound';
 import { controls } from './controls';
 import { collapseByClass, generationPerTick, steamPerTick } from './energy';
 import { isShown, revealScreen, setShown } from './transition';
+import { glitch, glitchBands } from './glitch';
+import { flashesAllowed } from './settings';
 import type { ActionButton } from './actions';
 import { ownerColour } from './renderer';
 import { showToast, type ToastKind } from './toast';
@@ -348,6 +350,7 @@ export class Ui {
       <div class="end-actions">${retry}<button id="defeat-spectate"${this.campaign ? '' : ' class="primary"'} type="button" data-sound="match.spectate">Spectate</button><button id="defeat-leave" type="button" data-sound="match.leave">Leave to menu</button></div>`;
     this.defeatView.hidden = false;
     revealScreen(this.defeatView);
+    this.glitchOut();
     if (this.campaign) el<HTMLButtonElement>('defeat-retry').onclick = () => this.campaign!.retry();
     el<HTMLButtonElement>('defeat-spectate').onclick = () => this.actions.spectate();
     el<HTMLButtonElement>('defeat-leave').onclick = () => this.actions.leave();
@@ -355,6 +358,35 @@ export class Ui {
 
   hideDefeat(): void {
     this.defeatView.hidden = true;
+    this.dimScreen(false);
+  }
+
+  /**
+   * A loss: everything but the modal glitches (the same stutter as the menu backdrop) and then dims down. The dim itself is
+   * a CSS class (`defeat-dim`) so it fades in on its own; with Reduce motion it just applies, and flashes off means no glitch.
+   */
+  private glitchOut(): void {
+    this.dimScreen(true);
+    this.glitchScreen();
+  }
+
+  /** Glitches everything except the loss modals (when flashes are allowed), then, while the dim lasts, again every 2-5 seconds. */
+  private glitchScreen(): void {
+    window.clearTimeout(this.glitchTimer);
+    if (!document.body.classList.contains('defeat-dim')) return;
+    if (flashesAllowed() && !document.hidden) {
+      const targets = [document.getElementById('panel'), document.getElementById('topbar'), ...Array.from(el<HTMLElement>('map').children).filter((c) => c.id !== 'defeat' && c.id !== 'standings')];
+      for (const t of targets) if (t && !(t as HTMLElement).hidden) glitch(t);
+      glitchBands(el<HTMLElement>('map'), 9, true);
+    }
+    this.glitchTimer = window.setTimeout(() => this.glitchScreen(), 2000 + Math.random() * 3000);
+  }
+
+  private glitchTimer: number | undefined;
+
+  private dimScreen(on: boolean): void {
+    document.body.classList.toggle('defeat-dim', on);
+    if (!on) window.clearTimeout(this.glitchTimer);
   }
 
   /** The players a spectator can pick to see through; the pick is kept while the list is refilled. */
@@ -408,7 +440,11 @@ export class Ui {
     this.standings.hidden = false;
     revealScreen(this.standings);
     this.hideDefeat();
-    el<HTMLButtonElement>('standings-close').onclick = () => (this.standings.hidden = true);
+    if (!won) this.glitchOut();
+    el<HTMLButtonElement>('standings-close').onclick = () => {
+      this.standings.hidden = true;
+      this.dimScreen(false);
+    };
     if (won && this.campaign?.next) el<HTMLButtonElement>('standings-next').onclick = () => this.campaign!.next!.go();
     if (!won && this.campaign) el<HTMLButtonElement>('standings-retry').onclick = () => this.campaign!.retry();
     if (won) el<HTMLButtonElement>('standings-quit').onclick = () => this.actions.leave();

@@ -196,6 +196,13 @@ html[data-reduce-motion] .connecting-tile .env-bar i { transition: none; }
   pointer-events: auto;
 }
 #defeat { z-index: 10; border-color: var(--bad); }
+/* Glitch bands over the whole window on a loss, under the modals (z 9 < 10) and never dimmed; each re-colours what is beneath it. */
+.glitch-bar { position: fixed; left: 0; right: 0; z-index: 9; opacity: 0; pointer-events: none; }
+.glitch-bar.live { background: rgba(150, 210, 255, 0.08); backdrop-filter: hue-rotate(var(--h, 90deg)) saturate(2.4) contrast(1.25) brightness(1.1); }
+/* After a loss everything but the modal fades down (ui.ts glitchOut: the glitch plays first, so the dim waits for it). */
+#panel, #topbar, #map > :not(#defeat):not(#standings):not(.glitch-bar) { transition: filter 0.9s ease 0.35s; }
+body.defeat-dim #panel, body.defeat-dim #topbar, body.defeat-dim #map > :not(#defeat):not(#standings):not(.glitch-bar) { filter: brightness(0.3) saturate(0.5); }
+html[data-reduce-motion] #panel, html[data-reduce-motion] #topbar, html[data-reduce-motion] #map > :not(#defeat):not(#standings):not(.glitch-bar) { transition: none; }
 #waiting h2, #defeat h2 { margin: 0 0 6px; font-size: 18px; }
 #waiting p, #defeat p { margin: 0 0 10px; }
 #waiting ul { margin: 0 0 12px; padding: 0; list-style: none; text-align: left; }

@@ -15,6 +15,7 @@
  */
 import { HQ_CLASS, LASER_TURRET_CLASS, RADAR_TOWER_CLASS, SOLAR_CLASS, VEHICLE_FACTORY_CLASS, WIND_CLASS } from '@wst/engine';
 import { onReduceMotionChange, reduceMotion } from './settings';
+import { glitch as glitchLayer, glitchBands } from './glitch';
 
 /** Cell edge length in texture pixels, and cells per texture side (the texture repeats seamlessly). */
 const CELL = 32;
@@ -433,7 +434,6 @@ const SPEED: [number, number] = [22, 40];
 const JUMP_GAP_S: [number, number] = [10, 30];
 /** How far the scrolling layer reaches past the screen on every side, in px. */
 const PAD = SIZE * 2;
-const GLITCH_MS = 400;
 /** The cut happens this far into the glitch, while the picture is scrambled. */
 const CUT_AT_MS = 150;
 const GLITCH_BARS = 6;
@@ -478,38 +478,8 @@ function startDrift(host: HTMLElement, scroll: HTMLElement): Drift {
   };
   /** The glitch: the layer stutters and shifts colour, and a few bright bars flicker across the screen. */
   const glitch = (): void => {
-    const steps = (list: Keyframe[]): Keyframe[] => list.map((k) => ({ ...k, easing: 'steps(1, end)' }));
-    scroll.animate(
-      steps([
-        { translate: '0 0', filter: 'none' },
-        { translate: '-22px 0', filter: 'hue-rotate(40deg) saturate(1.8) brightness(1.2)' },
-        { translate: '26px 5px', filter: 'hue-rotate(-50deg) brightness(0.7)' },
-        { translate: '-10px -4px', filter: 'saturate(2) contrast(1.3)' },
-        { translate: '14px 0', filter: 'brightness(1.25)' },
-        { translate: '0 0', filter: 'none' },
-      ]),
-      { duration: GLITCH_MS },
-    );
-    for (let i = 0; i < GLITCH_BARS; i++) {
-      const bar = document.createElement('div');
-      bar.className = 'menu-bg-glitch-bar';
-      bar.style.top = `${between(0, 95)}%`;
-      bar.style.height = `${between(1, 9)}%`;
-      host.appendChild(bar);
-      const shift = between(-60, 60);
-      bar
-        .animate(
-          steps([
-            { opacity: 0, transform: 'translateX(0)' },
-            { opacity: between(0.1, 0.35), transform: `translateX(${shift}px)` },
-            { opacity: 0, transform: `translateX(${-shift}px)` },
-            { opacity: between(0.08, 0.25), transform: `translateX(${shift / 2}px)` },
-            { opacity: 0, transform: 'translateX(0)' },
-          ]),
-          { duration: GLITCH_MS },
-        )
-        .onfinish = () => bar.remove();
-    }
+    glitchLayer(scroll);
+    glitchBands(host, GLITCH_BARS);
   };
   const cut = (): void => {
     if (!running()) return;
