@@ -699,7 +699,7 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
         <div class="options">
           ${music ? row('opt-music', 'Music volume', music.volume) : ''}
           ${row('opt-effects', 'Effects volume', sound.volume)}
-          ${row('opt-voice', 'Voice volume (what your units say, on top of the effects volume)', sound.voiceVolume)}
+          ${row('opt-voice', 'Voice volume (what your units say and the operator announces, on top of the effects volume)', sound.voiceVolume)}
           ${music ? `<label class="option-row">Mute all sound<input id="opt-mute" type="checkbox"${music.muted ? ' checked' : ''} /></label>` : ''}
         </div>
       </div>

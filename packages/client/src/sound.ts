@@ -6,7 +6,7 @@ const LEVEL_EASE_S = 1;
 
 interface Saved {
   volume: number;
-  /** Unit voices (the `voice.*` tags) on top of the effects volume, 0..1. */
+  /** Spoken lines (unit voices and operator announcements) on top of the effects volume, 0..1. */
   voice: number;
 }
 
@@ -105,7 +105,7 @@ export class SoundPlayer {
     return this.saved.volume;
   }
 
-  /** The unit voices' own volume (their `voice.*` tags), a share of the effects volume. */
+  /** The spoken lines' own volume (unit voices and operator announcements), a share of the effects volume. */
   get voiceVolume(): number {
     return this.saved.voice;
   }
@@ -158,10 +158,6 @@ export class SoundPlayer {
     if (pool.maxVoices > 0 && pool.voices >= pool.maxVoices) return undefined;
 
     let gain = options?.volume ?? 1;
-    if (tag.startsWith('voice.')) {
-      if (this.saved.voice <= 0) return undefined;
-      gain *= this.saved.voice;
-    }
     let pan = 0;
     let cutoff = 0;
     if (pool.positional && options?.x !== undefined && options.y !== undefined) {
@@ -174,6 +170,11 @@ export class SoundPlayer {
 
     const sound = pick(pool);
     if (!sound) return undefined;
+    // Spoken lines (the generated `voice-*` clips: unit voices and the operator's announcements, whatever tag they sit on) have their own volume.
+    if ((sound.file.split('/').pop() ?? '').startsWith('voice-')) {
+      if (this.saved.voice <= 0) return undefined;
+      gain *= this.saved.voice;
+    }
     const buffer = this.buffer(sound);
     if (!buffer) return undefined; // still loading: skipped this once
     pool.lastPlayed = now;
