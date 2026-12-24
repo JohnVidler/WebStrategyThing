@@ -2,6 +2,10 @@
 
 Changes to the codebase, grouped by day (newest first). Recent days are in detail; older days are summarised in "Earlier work". The full pre-2026-10-27 log is in git (commit `b449816`, `git show b449816:PROGRESS.md`).
 
+## 2026-12-24 (Voice volume slider)
+
+- **Options > Sound has a "Voice volume" slider** (`client/src/sound.ts`, `lobby.ts`): it scales every `voice.*` tag (the unit voices) on top of the effects volume, saved with it in the `wst-sfx` setting (default full; old saved settings load fine); at 0 those sounds are skipped. A sample plays on release. Mute all and the effects slider still apply. The operator's announcements are on `alert.*` / `building.*` / `match.*` tags, so they follow the effects volume, not this slider. Client tests pass; not heard in a browser. No dev control needed (it is on the options screen).
+
 ## 2026-12-24 (New buildings said "under attack")
 
 - **Fixed** (`client/src/gameSounds.ts`): the sound watcher first recorded a thing's hit points as its maximum, but a construction site starts partly built (`SITE_START_HP`), so the first health update on every new building looked like a loss and sounded "base under attack" and the hit sound. It now records the hit points the thing actually has when first seen. Client tests pass; not heard in a browser (place a building: no alert, and still one when it is really shot).

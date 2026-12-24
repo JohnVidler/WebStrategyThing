@@ -14,6 +14,7 @@ Charging pads come alive too: a bright ring now spreads slowly from each pad out
 The main menu gets a little more life, too: its backdrop is now a large map in the game's own style, and every so often it glitches and cuts to a new camera position, drifting off in a fresh direction. The same glitch now greets a defeat, dimming the battlefield down to your message.
 
 Shield Towers and Aegis escorts are now better neighbours: when their shields would overlap an ally's, they narrow their arc just enough to stay clear, so you stop paying the extra energy for crossing shields, and they widen again once there is room. If you write your own shield programs, a new shieldRoom call tells you how wide your arc can be.
+- A new Voice volume slider in the Sound options lets you set how loud your units' voices are, separately from the other effects
 - Units answer your orders aloud, and say so when a job is finished (only for orders you gave, and only now and then, so big armies stay quiet)
 - Click a unit and it speaks up; keep clicking and it gets a little impatient
 - Units call out when they are hit, badly hurt or destroyed, with a faster, more panicked delivery, and robots break up into static
