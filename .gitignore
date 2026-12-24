@@ -4,6 +4,12 @@
 assets/licensed/*/*
 !assets/licensed/*/*_manifest.json
 node_modules/
+# tools/voice: venv is self-ignoring; the model is downloaded, and out/ is review output (finished clips are copied to assets/core by hand)
+tools/voice/models/
+tools/voice/out/
 dist/
 *.log
 .DS_Store
+
+# tools/voice: generated voice-cloning references (made by make_refs.py)
+tools/voice/refs/

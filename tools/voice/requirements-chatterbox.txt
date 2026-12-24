@@ -1,0 +1,11 @@
+# Environment for workers/chatterbox_worker.py (CPU only). Install in .venv-chatterbox, torch first:
+#   py -3.14 -m venv tools/voice/.venv-chatterbox
+#   tools/voice/.venv-chatterbox/Scripts/python -m pip install torch==2.9.1 torchaudio==2.9.1 --index-url https://download.pytorch.org/whl/cpu
+#   tools/voice/.venv-chatterbox/Scripts/python -m pip install -r tools/voice/requirements-chatterbox.txt
+# Tested on Python 3.14 with these resolved versions (chatterbox-tts pulls the rest).
+chatterbox-tts==0.1.7
+numpy==2.5.5
+librosa==0.11.0
+transformers==5.2.0
+soundfile==0.14.0
+resemble-perth==1.0.1

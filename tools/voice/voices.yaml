@@ -1,0 +1,377 @@
+# Voice lines for the game, pre-baked by one or more speech engines (see README.md). This file is the single source of
+# truth: lines, voices, emotions and which engines say them all live here.
+#
+#   npm run voice          (or: tools/voice/.venv/Scripts/python tools/voice/generate.py)
+#
+# Edit this file, rerun, and listen to tools/voice/out/ (open review.html). Only clips whose text, voice, speed,
+# engine or radio settings changed are regenerated (--force redoes all). Nothing here touches assets/, so it is safe
+# to experiment.
+#
+# YAML reminders: quote any text (a bare yes/no/on/off becomes a boolean, a bare ... or ! or {x} is not a string),
+# and indent with spaces.
+#
+# ==================================================================================================================
+# REFERENCE: Chatterbox Turbo tags
+# ==================================================================================================================
+# Read from the model's tokenizer (ResembleAI/chatterbox-turbo, checked 2026-12-24). These 19 are its ONLY special
+# tags: IDs 50257 to 50275, each a single token. Anything else in square brackets, e.g. [shout] or [scream], is not a
+# tag: the model reads it aloud as "bracket shout bracket". The tokenizer only proves a tag exists; how well the
+# model performs each is for the ear to judge (listen, keep what works). Tags go in the line as {name}; the
+# `chatterbox` engine's `tags` map below turns {name} into the bracket form. Put a tag before the words it applies to.
+#
+#   Sounds, made instead of words
+#     {groan}          [groan]            {sigh}           [sigh]
+#     {gasp}           [gasp]             {cough}          [cough]
+#     {laugh}          [laugh]            {chuckle}        [chuckle]
+#     {sniff}          [sniff]            {clear_throat}   [clear throat]
+#     {shush}          [shush]
+#
+#   Delivery, colouring the words that follow
+#     {angry}          [angry]            {fear}           [fear]
+#     {surprised}      [surprised]        {crying}         [crying]
+#     {happy}          [happy]            {sarcastic}      [sarcastic]
+#     {whispering}     [whispering]       {dramatic}       [dramatic]
+#
+#   Style, a register for the whole line
+#     {narration}      [narration]        {advertisement}  [advertisement]
+#
+#   Also special: <|endoftext|> (end of text; never needed in a line).
+# ==================================================================================================================
+
+meta:
+  # Written into each sound-manifest entry (the manifest needs author, licence and a source page for every file).
+  author: "Generated with Kokoro-82M"
+  license: "Apache 2.0 (Kokoro-82M model and voices); generated audio"
+  url: "https://huggingface.co/hexgrad/Kokoro-82M"
+  language: "en-gb"            # Kokoro's phonemizer language: en-us or en-gb
+  sample_rate: 24000           # the pipeline's rate; leave alone
+  format: "mp3"                # mp3, ogg or wav
+  volume: { min: 0.8, max: 1.0 }   # per-play random level in the manifest
+  pitchVariance: 0.05
+  peak_db: -3.0                # every clip is normalised to this peak
+
+  # Which engines say a line, unless the line or its emotion lists its own `engines`. Each engine makes its own set
+  # of clips (the engine is part of the file name), so one line can be rendered by several engines to compare them
+  # or to mix them in the game. Engines are defined under `engine:` below.
+  engines: ["kokoro"]
+
+  # End-of-line inflection: every clip is made once per entry, so the game's random pick over a tag also picks the
+  # inflection. "up" lifts the end of the line, "down" drops it, "flat" leaves it alone. A line can override the list
+  # with its own `inflections`, and the mode with `inflect_mode`. Two ways to do it (most engines have no prosody
+  # control):
+  #   "pitch"  bend the pitch of the last voiced syllable only, by `inflect_semitones` over the last `inflect_ms`
+  #            before the voice stops (found from the audio: the last sample above `voiced_db` of the peak). The rest
+  #            of the line is untouched. Lines ending on a stop or hiss ("target") have little voiced sound to bend.
+  #   "text"   no audio processing: "up" ends the line in "?" and "down" in ".", so the engine's own intonation does
+  #            it. Sounds natural, but "up" can come out as a real question. (Not available to the sample engine.)
+  inflections: ["up", "down"]
+  inflect_mode: "pitch"
+  inflect_semitones: 2.0       # size of the tick; an emotion scales it with inflect_scale
+  inflect_ms: 200
+  voiced_db: -30
+
+# ------------------------------------------------------------------------------------------------------------------
+# Engines. `kokoro` and `sample` are built in and need no entry here (add one to set options). Others are `type: exec`:
+# a worker script run in its own Python environment, see README.md "Adding an engine". For every engine:
+#   tags            how this engine writes the sounds in a line's {curly} markers; map each marker it can voice
+#   on_unsupported  "skip" (default): a clip using a marker the engine cannot voice is not made for it;
+#                   "strip": the marker is dropped and the rest is said
+# ------------------------------------------------------------------------------------------------------------------
+engine:
+  kokoro:
+    type: "kokoro"             # calm read speech. It reads "ugh" literally and cannot sigh, groan or shout, so it has
+    on_unsupported: "skip"     # no tags: lines with {groan} and the like are left to other engines.
+
+  sample:                      # recorded files; a line lists them under `samples` (see the example lines at the end)
+    type: "sample"
+
+  # Chatterbox Turbo (350M, MIT, runs on CPU: about 5 s a clip). Its own venv, see README "Chatterbox". All 19 of its
+  # tags are mapped here; the REFERENCE list at the top of this file says what each is.
+  chatterbox:
+    type: "exec"
+    command: [".venv-chatterbox/Scripts/python.exe", "workers/chatterbox_worker.py"]
+    timeout_s: 3600
+    tags:
+      groan: "[groan]"
+      sigh: "[sigh]"
+      gasp: "[gasp]"
+      cough: "[cough]"
+      laugh: "[laugh]"
+      chuckle: "[chuckle]"
+      sniff: "[sniff]"
+      clear_throat: "[clear throat]"
+      angry: "[angry]"
+      fear: "[fear]"
+      surprised: "[surprised]"
+      crying: "[crying]"
+      sarcastic: "[sarcastic]"
+      whispering: "[whispering]"
+      happy: "[happy]"
+      dramatic: "[dramatic]"
+      shush: "[shush]"
+      narration: "[narration]"
+      advertisement: "[advertisement]"
+
+# ------------------------------------------------------------------------------------------------------------------
+# Radio events. Audio the generator makes itself (no engine needed), written in a line's `text` as {name}, in the
+# order it is heard: "{beep} Moving out {squelch}". Each event splits the speech around it into pieces that are voiced
+# separately. Built in: beep, squelch, static. Anything here overrides them; a preset with a new name needs a `kind`
+# (beep, squelch or static) and can then be used as {name}. An event takes precedence over an engine tag of the same name.
+# Levels are in dB relative to the loudest speech in the clip; pad_ms is silence either side.
+#   beep      freqs_hz (one tone per entry, so two entries is a two-tone chirp), ms (each tone), gap_ms, level_db
+#   squelch   the burst of noise as a transmission ends: ms, click_ms (the sharp start), lo_hz, hi_hz, level_db
+#   static    a burst of static, with all the settings under "Static" below, ms and level_db (ms may be [min, max])
+# Static (`cut:` uses the same settings with a static_ prefix on ms and db): tail_db is the level the burst has
+# decayed to by its end (default -26; use -12 or so for a long burst that keeps a steady bed of noise underneath);
+# steps (true) moves the level in steps from steps_from_ms (600) onwards, each step_ms long ([150, 450]) and up to step_db
+# (9) down, as if other traffic were keying up on the channel; crackle (true) adds pops. Short bursts get no steps.
+# ------------------------------------------------------------------------------------------------------------------
+event:
+  beep:
+    freqs_hz: [1000]
+  squelch: {}
+  static: {}
+  roger:                       # a two-tone "over" chirp; use it as {roger}
+    kind: "beep"
+    freqs_hz: [1500, 1100]
+    ms: 80
+    gap_ms: 20
+  traffic:                     # a long burst of other chatter on the channel, with a steady bed; use as {traffic}
+    kind: "static"
+    ms: [1500, 3000]
+    level_db: -14
+    tail_db: -10
+
+# ------------------------------------------------------------------------------------------------------------------
+# Radio presets: how a clip is dirtied up after synthesis. A profile names one (or "none" for a clean voice).
+# ------------------------------------------------------------------------------------------------------------------
+radio:
+  field:                       # ordinary squad radio
+    highpass_hz: 350
+    lowpass_hz: 3200
+    drive: 2.2                 # soft clipping; 1 = gentle, 4 = crunchy
+    noise_db: -38              # hiss under the voice (dB relative to full scale)
+    squelch_ms: 70             # click and burst of static when the key is released
+    keyclick_ms: 18            # short click as the key is pressed
+
+  comms:                       # a short, clean-ish link to a command post: far lighter than the units' radios
+    highpass_hz: 400           # cuts the low end, which is what made the unfiltered voice boomy
+    lowpass_hz: 5200           # wider than field, so it stays clear
+    drive: 1.3
+    noise_db: -48
+    squelch_ms: 35
+    keyclick_ms: 10
+
+  battered:                    # worse set, more hiss and grit
+    highpass_hz: 450
+    lowpass_hz: 2800
+    drive: 3.5
+    noise_db: -30
+    squelch_ms: 110
+    keyclick_ms: 25
+    bits: 9                    # optional bit crush
+
+# ------------------------------------------------------------------------------------------------------------------
+# Profiles: one voice character.
+#   voice     the Kokoro voice id (run `generate.py --list-voices`); shorthand for `voices.kokoro`
+#   voices    the voice for each other engine, by engine name: { orpheus: "leo", chatterbox: "ref/marine.wav" }.
+#             An engine with no voice here is skipped for this profile (the sample engine needs none)
+#   options   settings handed to an engine, by engine name: { chatterbox: { cfg_weight: 0.4 } }
+#   radio     a preset above, or "none"
+#   speeds    each entry is one take (the engine is deterministic, so takes differ by speed). Several takes let the
+#             game pick at random so a line does not sound identical every time.
+# ------------------------------------------------------------------------------------------------------------------
+profile:
+  # Chatterbox clones each character from a Kokoro recording (`python tools/voice/make_refs.py` makes refs/*.wav).
+  marine:
+    voice: "am_michael"
+    voices: { chatterbox: "refs/am_michael.wav" }
+    radio: "field"
+    speeds: [1.0]
+
+  veteran:
+    voice: "bm_lewis"
+    voices: { chatterbox: "refs/bm_lewis.wav" }
+    radio: "battered"
+    speeds: [0.96]
+
+  operator:                    # calm command-post voice over a light comms link
+    voice: "af_nicole"
+    voices: { chatterbox: "refs/af_nicole.wav" }
+    radio: "comms"
+    speeds: [1.0]
+
+# ------------------------------------------------------------------------------------------------------------------
+# Emotions. An emotion is a recipe built from things engines respond to (whole-line pitch shifting was tried and
+# removed: it made the voice sound wrong). All keys are optional:
+#   speed            tempo multiplier (below 1 is slower, drawn out; above 1 is clipped, impatient)
+#   replace          [from, to] text swaps before synthesis ("!" -> "." takes the punch out, "..." -> "." clips it,
+#                    "." -> "..." trails off)
+#   prefixes         spoken before the line, each as its own clip, so the game's random pick mixes them. "" is the
+#                    plain line with nothing in front. Each is synthesised separately, so its own intonation does not
+#                    bleed into the line. Write non-words as {tags} ("{groan}", "{sigh}"): an engine that can voice
+#                    them does, one that cannot skips that clip rather than reading "ugh" aloud. Real words ("Hmm...")
+#                    are spoken by every engine.
+#   prefix_pause_ms  the silence between a prefix and the line
+#   inflect_scale    multiplies inflect_semitones: small ticks sound flat and weary, large ones animated
+#   engines          engines for this emotion (replaces meta.engines; a line's own list replaces this)
+#   options          settings handed to an engine, by engine name: { chatterbox: { exaggeration: 0.9 } }
+# A line picks one with `emotion: "bored"`, or several (`["bored", "annoyed"]`) to get a set of clips for each. A line
+# can also set its own `prefixes` and `prefix_pause_ms`, which replace the emotion's.
+# ------------------------------------------------------------------------------------------------------------------
+emotion:
+  neutral: {}
+
+  bored:
+    speed: 0.9
+    inflect_scale: 0.6
+    replace: [["!", "."]]
+    prefixes: ["", "Hmm..."]
+    prefix_pause_ms: 260
+
+  tired:
+    speed: 0.82
+    inflect_scale: 0.5
+    replace: [["!", "."]]
+    prefixes: ["", "{groan}"]   # the plain version for engines that cannot groan
+    prefix_pause_ms: 380
+
+  annoyed:
+    speed: 1.1
+    inflect_scale: 1.3
+    replace: [["...", "."]]
+    prefixes: ["", "{groan}"]
+    prefix_pause_ms: 150
+
+  # NOTE: re-created by Claude as a stand-in; an earlier [emotion.concerned] was overwritten by mistake, put yours back.
+  concerned:
+    speed: 0.95
+    inflect_scale: 1.3
+    prefixes: ["", "Uh..."]
+    prefix_pause_ms: 200
+
+  eager:
+    speed: 1.1
+    inflect_scale: 1.0
+    replace: [["...", "!"]]
+
+# ------------------------------------------------------------------------------------------------------------------
+# Lines. `tags` are sound-manifest tags (SOUND_EVENTS.md) that the clips will play on.
+#   text            what is said; "..." gives a pause, "?" lifts the pitch; {groan} style markers are an engine's sounds
+#                   and {beep} {squelch} {static} {roger} ... are radio events (see "Radio events")
+#   text_for        { engine: "text" } to give one engine different wording
+#   emotion         an [emotion] name, or a list (one set of clips per emotion). Default: neutral
+#   engines         engines that render this line (default: the emotion's, else meta.engines)
+#   profiles        limit the line to some profiles (default: all)
+#   samples         for the sample engine: the recordings to use, one take each (relative to tools/voice/);
+#                   `text` is then just the transcript
+#   cut             cut the transmission off mid-line, followed by a burst of radio static ("IT'S GONNA BL-"). Give
+#                   exactly one of: `at` (the text heard before the cut, a start of `text`, e.g. "It's gonna bl"; the
+#                   time is estimated from how much speech that is, give or take 100 ms), `ms` (milliseconds after the
+#                   line starts) or `fraction` (0 to 1 through the speech). Optional: static_ms (450; a number, or
+#                   [min, max] for a different length each take), static_db (-9, loudest point relative to the voice),
+#                   jitter_ms (0; each take cuts a random amount earlier or later), fade_ms (3), and the Static
+#                   settings: tail_db, steps, step_ms, step_db, steps_from_ms, crackle. A cut line is made once, with
+#                   flat inflection, and radio events after the cut are dropped. {tags} and events do not count
+#                   towards `at`, so after a leading sound like {groan} use `ms` instead
+#   prefixes, prefix_pause_ms, speeds, inflections, inflect_mode, options   per-line overrides
+# ------------------------------------------------------------------------------------------------------------------
+line:
+  - id: "moving"
+    text: "Moving!"
+    tags: ["order.move"]
+    emotion: ["neutral", "eager"]
+
+  - id: "on-the-way"
+    text: "On the way..."
+    tags: ["order.move"]
+    emotion: "tired"
+
+  - id: "are-we-sure"
+    text: "Are we sure about that?"
+    tags: ["order.move"]
+    emotion: ["tired", "neutral", "concerned"]
+
+  - id: "en-route"
+    text: "En route..."
+    tags: ["order.move"]
+    emotion: ["neutral", "bored"]
+
+  - id: "moving-to-target"
+    text: "Moving to target"
+    tags: ["order.move"]
+    emotion: ["neutral", "eager", "annoyed"]
+
+  # Units under fire: only Chatterbox can voice these sounds (Kokoro would skip them). Flat inflection (a tick on a
+  # cry sounds wrong), and two speeds so each profile gets two takes (for Chatterbox the speed only changes the seed).
+  - id: "hit-groan"
+    text: "{groan} I'm hit!"
+    tags: ["combat.damage_critical"]
+    engines: ["chatterbox"]
+    inflections: ["flat"]
+    speeds: [1.0, 1.01]
+
+  - id: "taking-fire"
+    text: "{angry} Taking fire!"
+    tags: ["alert.under_attack"]
+    engines: ["chatterbox"]
+    inflections: ["flat"]
+    speeds: [1.0, 1.01]
+
+  - id: "about-to-blow"
+    text: "{fear} It's gonna... it's gonna blow!"
+    tags: ["combat.damage_critical"]
+    engines: ["chatterbox"]
+    inflections: ["flat"]
+    speeds: [1.0, 1.01]
+
+  # The same line, cut off mid-word and followed by static. {fear} is delivery, not a sound, so it does not count
+  # towards `at`. jitter_ms makes the two takes cut at slightly different points.
+  - id: "blow-cut-off"
+    text: "{fear} It's gonna... it's gonna blow!"
+    tags: ["combat.damage_critical"]
+    engines: ["chatterbox"]
+    speeds: [1.0, 1.01]
+    cut:
+      at: "It's gonna... it's gonna bl"
+      static_ms: 500
+      jitter_ms: 60
+
+  # Radio events and long static. Kokoro voices these, so they need nothing but the generator.
+  - id: "radio-check"
+    text: "{beep} Moving out. {squelch}"
+    tags: ["order.move"]
+    emotion: "neutral"
+
+  - id: "roger-that"
+    text: "Understood. {roger}"
+    tags: ["order.move"]
+    emotion: "neutral"
+
+  # A long burst of static after the cut, a different length each take (1.5 to 3.5 s), keeping a bed of noise that
+  # steps up and down as if other traffic were on the channel.
+  - id: "blow-cut-long"
+    text: "It's gonna... it's gonna blow!"
+    tags: ["combat.damage_critical"]
+    speeds: [1.0, 1.01]
+    cut:
+      at: "It's gonna... it's gonna bl"
+      static_ms: [1500, 3500]
+      static_db: -8
+      tail_db: -14
+      jitter_ms: 60
+
+  - id: "ugh-fine"
+    text: "{sigh} Ugh. Fine."
+    tags: ["order.move"]
+    engines: ["chatterbox"]
+    inflections: ["flat"]
+    speeds: [1.0, 1.01]
+
+  # Recorded sounds work the same way; the files must exist (README "Engines"):
+  #
+  # - id: "death-cry"
+  #   text: "Argh!"                       # transcript only: the files below are what is played
+  #   tags: ["death.unit"]
+  #   engines: ["sample"]
+  #   samples: ["samples/argh-1.wav", "samples/argh-2.wav"]
