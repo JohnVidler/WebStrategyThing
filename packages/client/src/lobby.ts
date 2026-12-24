@@ -7,7 +7,7 @@ import { CHANGELOG } from './changelog';
 import { playSound, sound } from './sound';
 import { musicPlayer, placeMusic } from './music';
 import { fadeIn, growRow, isShown, setShown, shrinkRow, swapContent } from './transition';
-import { startMenuBackground } from './menuBackground';
+import { glitchMenuBackground, startMenuBackground } from './menuBackground';
 import { mountControlsEditor } from './controlsMenu';
 import { fullScreenFlashes, lightFlicker, reduceMotion, setFullScreenFlashes, setLightFlicker, setReduceMotion, setShowAlphaMaps, setWeatherDetail, showAlphaMaps, weatherDetail } from './settings';
 import { devMode, fetchCampaigns, showCampaigns, startCampaignLevel } from './campaignMenu';
@@ -548,6 +548,11 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
       const devHost = document.createElement('div');
       view.append(devHost);
       void import('./devStoresPanel').then((m) => devHost.isConnected && m.mountStoresPanel(devHost));
+      const glitchBtn = document.createElement('button');
+      glitchBtn.textContent = 'Dev: glitch the background now';
+      glitchBtn.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:5;font-size:11px;opacity:.7';
+      glitchBtn.onclick = () => glitchMenuBackground();
+      devHost.append(glitchBtn);
     }
     if (touchDevice()) {
       if (!touchWarningDismissed) showTouchWarning();

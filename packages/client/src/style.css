@@ -232,8 +232,10 @@ body.spectating #build-section, body.spectating #buildmenu, body.spectating #uni
 #menu-bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; background: #04060a; }
 #menu-bg[hidden] { display: none; }
 #menu-bg::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(4, 6, 10, 0) 30%, rgba(4, 6, 10, 0.75) 100%); }
-.menu-bg-scroll { position: absolute; top: calc(var(--menu-bg-tile) * -1); left: calc(var(--menu-bg-tile) * -1); right: 0; bottom: 0; background-repeat: repeat; background-size: var(--menu-bg-tile) var(--menu-bg-tile); animation: menu-bg-drift 40s linear infinite; }
-@keyframes menu-bg-drift { to { transform: translate(var(--menu-bg-tile), var(--menu-bg-tile)); } }
+/* The layer reaches --menu-bg-pad past the screen on every side; menuBackground.ts slides it (and cuts to new offsets and headings) with the Web Animations API. */
+.menu-bg-scroll { position: absolute; inset: calc(var(--menu-bg-pad) * -1); background-repeat: repeat; background-size: var(--menu-bg-tile) var(--menu-bg-tile); }
+/* A bright bar that flickers across the screen during a camera-cut glitch. */
+.menu-bg-glitch-bar { position: absolute; left: 0; right: 0; z-index: 1; opacity: 0; pointer-events: none; background: rgba(150, 210, 255, 0.5); mix-blend-mode: screen; }
 /* A spark: a short bright streak whose leading end is the head; positioned on a grid line and sized (--spark-tail) by menuBackground.ts. */
 .menu-bg-spark { position: absolute; pointer-events: none; opacity: 0; border-radius: 2px; box-shadow: 0 0 8px 2px rgba(120, 190, 255, 0.55); }
 .menu-bg-spark.h { width: var(--spark-tail, 48px); height: 2px; margin-top: -1px; }
@@ -1027,7 +1029,8 @@ button.primary { border-color: var(--accent); background: #1b2a40; }
   transition: opacity 0.2s;
 }
 .music:hover { opacity: 1; }
-.music-toggle { background: none; border: 0; padding: 0; cursor: pointer; font-size: 14px; }
+.music-toggle, .music-next { background: none; border: 0; padding: 0; cursor: pointer; font-size: 14px; color: inherit; }
+.music-next[hidden] { display: none; }
 .music input[type='range'] { width: 70px; }
 .music-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .music-label a { color: inherit; }
