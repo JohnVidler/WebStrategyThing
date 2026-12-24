@@ -1,4 +1,5 @@
 import type { ClientMessage, ServerMessage } from '@wst/engine';
+import { log } from './consoleLog';
 
 export interface ConnectionHandlers {
   open(): void;
@@ -29,20 +30,33 @@ export class Connection {
   }
 
   private connect(): void {
+    log.debug(1, () => `socket: connecting to ${this.url.replace(/token=[^&]*/, 'token=…')} (attempt ${this.attempts + 1})`);
     const ws = (this.ws = new WebSocket(this.url));
     ws.binaryType = 'arraybuffer';
     ws.onopen = () => {
+      log.debug(1, 'socket: open');
       this.attempts = 0;
       this.h.open();
     };
+    ws.onerror = () => log.debug(1, 'socket: error');
     ws.onclose = (ev) => {
       const retrying = ev.code !== REFUSED;
+      const wait = Math.min(MAX_RETRY_MS, 1000 * 2 ** this.attempts);
+      log.debug(1, () => `socket: closed (code ${ev.code}${ev.reason ? `, "${ev.reason}"` : ''}); ${retrying ? `retrying in ${wait} ms` : 'refused, not retrying'}`);
       this.h.close(retrying);
-      if (retrying) setTimeout(() => this.connect(), Math.min(MAX_RETRY_MS, 1000 * 2 ** this.attempts++));
+      if (retrying) {
+        this.attempts++;
+        setTimeout(() => this.connect(), wait);
+      }
     };
     ws.onmessage = (ev: MessageEvent<string | ArrayBuffer>) => {
-      if (typeof ev.data === 'string') this.h.json(JSON.parse(ev.data) as ServerMessage);
-      else this.h.binary(ev.data);
+      if (typeof ev.data === 'string') {
+        log.debug(3, () => `socket <- text, ${(ev.data as string).length} chars`);
+        this.h.json(JSON.parse(ev.data) as ServerMessage);
+      } else {
+        log.debug(3, () => `socket <- binary tick, ${(ev.data as ArrayBuffer).byteLength} bytes`);
+        this.h.binary(ev.data);
+      }
     };
   }
 
@@ -52,6 +66,9 @@ export class Connection {
   }
 
   send(msg: ClientMessage): void {
-    if (this.ws.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg));
+    if (this.ws.readyState === WebSocket.OPEN) {
+      log.debug(2, () => `socket -> ${msg.t}`);
+      this.ws.send(JSON.stringify(msg));
+    } else log.debug(2, () => `socket -> ${msg.t} dropped (not open)`);
   }
 }

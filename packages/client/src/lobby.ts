@@ -14,6 +14,7 @@ import { devMode, fetchCampaigns, showCampaigns, startCampaignLevel } from './ca
 import { createRoom, roomUrl, type RoomSpec } from './roomApi';
 import { BOT_SKILLS, createMapTerrain, MAP_SIZES, mapSizeOf, DEFAULT_BOT_LEVEL, DEFAULT_MAP_ID, GAME_MODES, MAPS, parseGameMode, pickBotName, parseScenario, SCENARIOS, type GameMode, type MapDefinition, type Scenario } from '@wst/engine';
 import type { LobbyDevTools } from './lobbyDevTools';
+import { log } from './consoleLog';
 
 export interface RoomInfo {
   /** The room's id (what ?room= takes). */
@@ -187,6 +188,7 @@ const watchOnline = (apiBase: string, box: HTMLElement) => {
 
 /** Goes to an existing room; the page address carries only its id. */
 const join = (room: string, name: string) => {
+  log.debug(1, () => `menu: joining room ${room}`);
   setPlayerName(name);
   location.href = roomUrl(room);
 };
@@ -468,12 +470,14 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
   // Closes the manual itself. Pages visited inside it add browser history entries of their own, so a
   // history.back() here would only step back a page: the open entry is rewritten instead.
   const closeDocs = () => {
+    log.debug(1, 'menu: manual closed');
     const st = lobbyState();
     if (st?.overlay === 'docs') history.replaceState({ ...st, overlay: undefined } satisfies LobbyState, '');
     showDocs(false);
   };
   root.querySelector<HTMLButtonElement>('#lobby-docs-back')!.onclick = () => root.querySelector<HTMLIFrameElement>('#lobby-docs-frame')!.contentWindow?.history.back();
   const openDocs = () => {
+    log.debug(1, 'menu: manual opened');
     push(current, 'docs');
     showDocs(true);
   };
@@ -486,6 +490,7 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
   });
 
   const go = (to: View, pushEntry = true) => {
+    log.debug(1, () => `menu: ${current} -> ${to}`);
     if (pushEntry && to !== current) push(to);
     else if (!lobbyState()) history.replaceState({ lobby: true, view: to, depth: 0 } satisfies LobbyState, '');
     current = to;

@@ -42,6 +42,7 @@ const CONTROL_TABS: readonly { id: ActionDef['section']; title: string; blurb: s
   { id: 'selection', title: 'Selection', blurb: '' },
   { id: 'orders', title: 'Orders', blurb: 'Order keys only act when your selection can use them, and then they win over a camera key on the same key.' },
   { id: 'building', title: 'Building and production', blurb: 'Building keys act while a builder is selected, and win over a camera key on the same key.' },
+  { id: 'general', title: 'General', blurb: 'Keys that work anywhere in a match.' },
 ];
 
 /**

@@ -26,7 +26,8 @@ export type ActionId =
   | 'panLeft' | 'panRight' | 'panUp' | 'panDown' | 'zoomIn' | 'zoomOut' | 'resetView' | 'cancel'
   | 'select' | 'groupAssign' | 'groupAdd' | 'groupSelect' | 'order' | 'panDrag' | 'zoom' | 'panScroll' | 'addSelect' | 'queue' | 'fillQueue'
   | 'orderMove' | 'orderAttack' | 'orderStop' | 'orderHarvest' | 'orderDock' | 'orderRepair' | 'orderCharge' | 'orderDemolish'
-  | 'buildMenu' | 'buildCategoryPrev' | 'buildCategoryNext' | 'buildItemPrev' | 'buildItemNext' | 'buildConfirm';
+  | 'buildMenu' | 'buildCategoryPrev' | 'buildCategoryNext' | 'buildItemPrev' | 'buildItemNext' | 'buildConfirm'
+  | 'console';
 
 type InputKind = 'key' | 'mouse' | 'wheel' | 'scroll' | 'pinch' | 'mod';
 
@@ -34,7 +35,7 @@ export interface ActionDef {
   readonly id: ActionId;
   readonly label: string;
   readonly hint: string;
-  readonly section: 'camera' | 'selection' | 'orders' | 'building';
+  readonly section: 'camera' | 'selection' | 'orders' | 'building' | 'general';
   /** `selection`: only active when the current selection can use it (an order it can take, a builder). Such keys give way to nothing else, and camera keys give way to them. */
   readonly context?: 'selection';
   /** What kinds of input may be assigned. */
@@ -90,6 +91,7 @@ export const ACTIONS: readonly ActionDef[] = [
   { id: 'queue', label: 'Queue orders', hint: 'Hold while ordering or placing: add to the queue instead of replacing it', section: 'orders', inputs: ['mod'], defaults: ['mod:ctrl', 'mod:shift'] },
   ...ORDER_DEFS,
   ...BUILD_DEFS,
+  { id: 'console', label: 'Toggle console', hint: 'The log of game events and debug lines, with a prompt for commands (the key left of 1 on a UK keyboard)', section: 'general', inputs: ['key'], defaults: ['key:Backquote'] },
   { id: 'fillQueue', label: 'Fill production queue', hint: 'Hold while clicking a unit in the Build units panel: fills the rest of the queue with it', section: 'building', inputs: ['mod'], defaults: ['mod:ctrl'] },
 ];
 

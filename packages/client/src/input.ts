@@ -6,6 +6,7 @@ import { footprintProblem, PLACEMENT_PROBLEMS, type PlacementProblem } from './p
 import { playSound } from './sound';
 import { showToast } from './toast';
 import type { ClientState } from './state';
+import { log } from './consoleLog';
 
 /** The order sound for each common action button. */
 const TASK_SOUNDS: Record<number, string> = {
@@ -308,6 +309,7 @@ export class Input implements ViewState {
 
   /** Start placing a building blueprint (from the build bar). */
   beginPlacement(bp: Blueprint): void {
+    log.debug(2, () => `input: placing ${bp.name}`);
     this.cancelAiming();
     this.placement = { bp, x: -100, y: -100, valid: false, line: [] };
     this.onPlacementChanged();

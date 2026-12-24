@@ -1,6 +1,9 @@
 import './style.css';
 import { applyTick, DEFAULT_MAP_ID, MAX_TERRAIN_PATCH_CELLS, MAX_UNITS_PER_PLAYER, messageAllowed, NOTICE_KINDS, parseGameMode, parseScenario, Terrain, type ClientMessage, type ServerMessage } from '@wst/engine';
 import { Connection } from './connection';
+import { log, logLine } from './consoleLog';
+import { installConsole } from './consoleHost';
+import { exposeGameToConsole } from './consoleGame';
 import { ConnectingScreen, STAGE } from './connecting';
 import { DesignStore } from './designs';
 import { campaignStore, LIBRARY_STORE } from './designStores';
@@ -38,6 +41,8 @@ const COMBAT_MUSIC_SECONDS = 15;
 
 async function main(): Promise<void> {
   initSettings();
+  installConsole(); // every page that main.ts serves: menus, lobby, match, campaign and the level editor
+  log.debug(1, () => `page: loaded ${location.pathname}${location.search}`);
   // Level editor (dev builds only): `?editor` replaces the game page with the editor; `?editor=<campaign>/<level>` is accepted too. The branch is a build-time constant, so other builds drop the editor module.
   if (__WST_DEV_TOOLS__ && new URLSearchParams(location.search).has('editor')) return import('./leveleditor/editor').then(({ openLevelEditor }) => openLevelEditor(`${location.origin}/api/v1`, new URLSearchParams(location.search).get('editor') ?? '')).then(() => undefined);
   // Level editor play-test (dev builds only): `?mode=campaign&test=<id>` opens a campaign room from the editor's temporary level and moves on to it.
@@ -87,6 +92,7 @@ async function main(): Promise<void> {
     lobbyNotice = found === 'missing' ? 'That room was not found. It may have closed, or the link may be wrong.' : 'The server could not be reached. Try again in a moment.';
     history.replaceState(null, '', location.pathname);
   }
+  log.debug(1, () => `page: room ${room ?? '(none)'}${info ? `, mode ${info.mode}, map ${info.mapId}` : roomParam ? ' (not found)' : ''}`);
   const roomTitle = info?.title ?? '';
   const mapId = info?.mapId ?? DEFAULT_MAP_ID;
   const mode = parseGameMode(info?.mode);
@@ -110,6 +116,7 @@ async function main(): Promise<void> {
   void musicLoaded.then(() => connecting.step(STAGE.music));
   void soundLoaded.then(() => connecting.step(STAGE.sound));
   if (!room || !getSavedPlayerName()) {
+    log.debug(1, 'page: showing the menu');
     // The menu has no server link to wait for: the cover finishes (at 100%) once the music and sounds are in, or have failed.
     void Promise.allSettled([musicLoaded, soundLoaded]).then(() => connecting.done('Menu ready'));
     sound.setAmbient('bed', 'ambient.menu');
@@ -119,7 +126,9 @@ async function main(): Promise<void> {
     return;
   }
   // Joining: nothing connects (or loads further) until the warning is answered; the Options choice stops here.
+  log.debug(1, 'page: joining the match, waiting for the flashing-lights answer');
   if ((await warned) === 'options') {
+    log.debug(1, 'page: going to Options instead');
     toOptions();
     return;
   }
@@ -198,6 +207,21 @@ async function main(): Promise<void> {
   );
   const renderer = await Renderer.create(document.getElementById('map')!, state, input);
   input.attach(renderer);
+  // What the console can reach in a match: `game`, `units`, `weather` and friends, built from the client's mirror (the server still checks everything sent).
+  exposeGameToConsole({
+    state,
+    send,
+    selection: () => [...input.selection],
+    select: (ids) => {
+      input.selection.clear();
+      for (const id of ids) input.selection.add(id);
+      renderPanel();
+    },
+    view: () => renderer.listener(),
+    tileToScreen: (x, y) => renderer.tileToScreen(x, y),
+    screenToTile: (x, y) => renderer.screenToTile(x, y),
+    internals: { state, input, ui, renderer, designs, music, sound, get conn() { return conn; } },
+  });
   connecting.step(STAGE.graphics);
 
   // Designing and coding live in their own overlay, separate from playing. It (and the
@@ -234,7 +258,10 @@ async function main(): Promise<void> {
         })),
     );
     const d = await loading;
-    d.onToggle ??= (open) => send({ t: 'designing', on: open });
+    d.onToggle ??= (open) => {
+      log.debug(1, () => `designer: ${open ? 'opened' : 'closed'}`);
+      send({ t: 'designing', on: open });
+    };
     if (state.inputLocked) return; // a cutscene or drop-in holds input: the two pauses never overlap
     d.toggle(true);
   };
@@ -268,6 +295,7 @@ async function main(): Promise<void> {
   let resignFallback: number | undefined;
   /** Goes back to the menu: the server frees the seat first, with a fallback if it never answers. */
   const leave = () => {
+    log.debug(1, 'match: leaving');
     resign.disabled = true;
     resign.textContent = 'Leaving…';
     conn.send({ t: 'leave' });
@@ -299,6 +327,7 @@ async function main(): Promise<void> {
   };
   /** Out of the game but not yet watching or gone: the choice is on screen. */
   const spectate = () => {
+    log.debug(1, 'match: spectating');
     send({ t: 'spectate' });
     ui.hideDefeat();
   };
@@ -326,6 +355,7 @@ async function main(): Promise<void> {
   }
 
   const handle = (msg: ServerMessage) => {
+    log.debug(2, () => `server: ${msg.t}`);
     gameSounds.onMessage(msg);
     switch (msg.t) {
       case 'welcome':
@@ -336,6 +366,7 @@ async function main(): Promise<void> {
         devTools?.setMission(undefined);
         hideDropIntro();
         state.seed = msg.seed;
+        log.debug(1, () => `match: welcome: player ${msg.playerId}, map ${msg.width}x${msg.height}, seed ${msg.seed}, ${msg.tickRate} ticks/s${msg.spectating ? ', spectating' : ''}${msg.lobby ? ', in lobby' : ''}`);
         state.setClimate(msg.climate);
         setOwnerColours(readColours(msg.colours));
         state.pois = [];
@@ -360,6 +391,7 @@ async function main(): Promise<void> {
         break;
       case 'blueprints':
         for (const info of msg.list) state.blueprints.register(info);
+        log.debug(2, () => `match: ${msg.list.length} unit class definition(s) received`);
         state.refreshStructures();
         ui.updateClasses();
         designer?.updateClasses();
@@ -373,6 +405,7 @@ async function main(): Promise<void> {
         designer?.setSource(msg.blueprint, msg.source);
         break;
       case 'programResult':
+        logLine(msg.ok ? 'event' : 'error', msg.ok ? 'Program accepted by the server.' : `Program rejected: ${msg.error ?? 'unknown error'}`);
         designer?.showResult(msg.ok ? 'Program uploaded — all units of this class rebooted.' : msg.error ?? 'Error', msg.ok);
         ui.showResult(msg.ok ? 'Program uploaded.' : 'Program rejected — see the designer.', msg.ok);
         break;
@@ -399,6 +432,7 @@ async function main(): Promise<void> {
       case 'pause':
         // A match waiting for another player offers the invite link again.
         designer?.setGamePaused(msg.designing === true);
+        logLine('event', msg.reasons.length ? `Game paused: ${msg.reasons.join('; ')}` : 'Game resumed.');
         ui.showPause(msg.reasons, msg.away, msg.reasons.some((reason) => reason.includes('Waiting for another player')) ? location.href : undefined);
         break;
       case 'lobby':
@@ -414,10 +448,12 @@ async function main(): Promise<void> {
         break;
       }
       case 'started':
+        logLine('event', 'The match has started.');
         state.inLobby = false;
         ui.hideWaitingRoom();
         break;
       case 'defeated':
+        logLine('event', 'You have been defeated.');
         state.defeated = true;
         ui.showDefeat();
         break;
@@ -426,6 +462,7 @@ async function main(): Promise<void> {
         location.href = location.pathname;
         break;
       case 'matchOver':
+        logLine('event', `Match over${msg.reason ? `: ${msg.reason}` : ''}.`);
         if (mode === 'campaign') void prepareCampaignEnd(msg.winners ?? [msg.winner], msg.next).then(() => ui.showStandings(msg.winner, msg.standings, msg.reason, msg.winners));
         else ui.showStandings(msg.winner, msg.standings, msg.reason, msg.winners);
         break;
@@ -476,6 +513,7 @@ async function main(): Promise<void> {
         if (!playCue(msg.cue, { sinks: () => renderer.devSinks(), now: () => performance.now(), playSound: (tag) => void playSound(tag), prefer: (track) => music.prefer(track || levelTrack) })) scene.cue(msg.cue);
         break;
       case 'devNote':
+        logLine(msg.ok ? 'debug' : 'warn', msg.text);
         devTools?.note(msg.text, msg.ok);
         break;
       case 'notice': {
@@ -502,11 +540,13 @@ async function main(): Promise<void> {
   const conn = new Connection(url, {
     open: () => {
       ui.setStatus('connected');
+      logLine('event', 'Connected to the server.');
       connecting.step(STAGE.link);
       // A reconnect clears the flag on the server: say again that the Designer is open.
       if (designer?.isOpen) send({ t: 'designing', on: true });
     },
     close: (retrying) => {
+      logLine('warn', retrying ? 'Connection to the server lost, retrying.' : 'The server refused the connection.');
       if (retrying) connecting.retrying('Server not answering, retrying');
       else connecting.fail('Server refused the connection (match full or invalid room). Refresh to retry.');
       ui.setStatus(retrying ? 'connection lost — reconnecting…' : 'refused (match full or invalid room) — refresh to retry');
@@ -516,6 +556,7 @@ async function main(): Promise<void> {
     binary: (data) => {
       const info = applyTick(state.world, data);
       state.tick = info.tick;
+      if (state.tick % 100 === 0) log.debug(3, () => `match: tick ${state.tick}, ${state.ownUnitCount()} own units, pool ${state.pool}/${state.poolCapacity}`);
       state.afterTick();
       if (state.drop) {
         if (state.inputLocked) setDropCaption(state.tick >= state.drop.land ? 1 : 0);

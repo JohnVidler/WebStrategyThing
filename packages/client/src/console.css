@@ -1,0 +1,34 @@
+/* In-game console (gameConsole.ts): a glass panel dropping from the top of the map. */
+#console {
+  position: fixed;
+  z-index: 5000; /* above every other overlay, the level editor and designer included */
+  top: 0;
+  left: 0;
+  right: 0;
+  height: min(45%, 420px);
+  display: flex;
+  flex-direction: column;
+  background: rgb(14 17 22 / 0.88);
+  backdrop-filter: blur(6px);
+  border-bottom: 1px solid var(--line, #2a313c);
+  box-shadow: 0 6px 18px #000a;
+  font: 12px/1.45 ui-monospace, Consolas, monospace;
+  animation: console-in 160ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+@keyframes console-in { from { transform: translateY(-100%); opacity: 0; } }
+html[data-reduce-motion] #console { animation: none; }
+#console .console-head { display: flex; align-items: center; gap: 10px; padding: 4px 10px; border-bottom: 1px solid var(--line, #2a313c); font-family: "Electrolize", system-ui, sans-serif; }
+#console .console-hint { flex: 1; color: var(--muted, #8b95a3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#console .console-head button { background: none; border: 1px solid var(--line, #2a313c); border-radius: 4px; color: var(--text, #d6dde6); padding: 1px 8px; cursor: pointer; }
+#console .console-out { flex: 1; overflow-y: auto; padding: 4px 10px; user-select: text; }
+#console .console-line { display: flex; gap: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+#console .console-time { color: var(--muted, #8b95a3); flex: none; }
+#console .console-line.debug .console-text { color: var(--muted, #8b95a3); }
+#console .console-line.event .console-text { color: var(--accent, #4ea1ff); }
+#console .console-line.warn .console-text { color: #f0b34a; }
+#console .console-line.error .console-text { color: var(--bad, #ff6b5b); }
+#console .console-line.result .console-text { color: #e8eef6; }
+#console .console-line.input .console-text { color: var(--good, #5bd68a); }
+#console .console-form { display: flex; align-items: center; gap: 6px; padding: 4px 10px; border-top: 1px solid var(--line, #2a313c); }
+#console .console-prompt { color: var(--good, #5bd68a); }
+#console input { flex: 1; background: transparent; border: 0; outline: 0; color: var(--text, #d6dde6); font: inherit; }
