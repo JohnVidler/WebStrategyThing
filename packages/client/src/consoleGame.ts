@@ -1,5 +1,5 @@
 import { Health, Position, Sky, TILE, Unit, type ClientMessage } from '@wst/engine';
-import { exposeToConsole } from './consoleEval';
+import { exposeToConsole, hideFromConsole } from './consoleEval';
 import type { ClientState } from './state';
 
 /** What the match page lends the console. */
@@ -14,6 +14,8 @@ export interface GameConsoleDeps {
   readonly screenToTile: (x: number, y: number) => { x: number; y: number };
   /** The page's own objects, for poking around: `game.internals`. */
   readonly internals: Readonly<Record<string, unknown>>;
+  /** A developer build (`__WST_DEV_TOOLS__`): everything below is offered. Otherwise only the read-only objects are (see `exposeGameToConsole`). */
+  readonly dev: boolean;
 }
 
 /** A plain snapshot of one entity (positions in tiles); it does not change after it is made. */
@@ -36,7 +38,10 @@ const round = (n: number, places = 2): number => Math.round(n * 10 ** places) / 
 
 /**
  * Puts the match's objects in the console's scope: `game` (the match as a whole), `units`, `weather`,
- * `players`-style `blueprints`, `map` and `camera`. They read the client's mirror of the match, so
+ * `blueprints`, `map` and `camera`. A normal (production) build offers only the read-only part: `game`
+ * without `send`, `move`, `stop` and `internals`, plus `weather`, `map` and `camera`; `units` and
+ * `blueprints` (which list what the player can see, for scripting) and the things that act on the
+ * match are for developer builds. (`net`, `log` and the like are offered everywhere, by `consoleHost.ts`.) They read the client's mirror of the match, so
  * they only know what this player is allowed to see; anything that changes the match goes through
  * `game.send`, and the server decides.
  */
@@ -81,6 +86,9 @@ export function exposeGameToConsole(d: GameConsoleDeps): void {
     get ownUnitCount() { return state.ownUnitCount(); },
     /** A one-line-per-fact summary of the match. */
     summary: () => ({ tick: state.tick, seconds: round(state.tick / state.tickRate, 1), player: state.myId, units: state.ownUnitCount(), unitCap: state.unitCap, pool: state.pool, poolCapacity: state.poolCapacity, fog: state.fog, spectating: state.spectating, sky: SKY_NAMES[state.sky] ?? state.sky }),
+  };
+  // What acts on the match, or hands over the page's own objects, is for developer builds only.
+  const gameDev = {
     /** Sends a client message to the server (the same ones the interface sends; the server checks it). */
     send: (msg: ClientMessage) => d.send(msg),
     /** Orders own units (ids) to a tile, optionally at a target entity; `queue` adds to their orders. */
@@ -89,6 +97,7 @@ export function exposeGameToConsole(d: GameConsoleDeps): void {
     /** The page's own objects (state, input, ui, renderer, designs, connection) for digging deeper. */
     internals: d.internals,
   };
+  if (d.dev) Object.defineProperties(game, Object.getOwnPropertyDescriptors(gameDev));
 
   const units = {
     /** Everything this player can see (snapshots). */
@@ -151,10 +160,15 @@ export function exposeGameToConsole(d: GameConsoleDeps): void {
     screenToTile: (x: number, y: number) => d.screenToTile(x, y),
   };
 
-  exposeToConsole('game', game, 'the match as a whole: tick, pool, summary(), send(msg), move(ids, x, y), internals');
-  exposeToConsole('units', units, 'what you can see: mine(), enemies(), structures(), ofClass(name), get(id), near(x, y, r), selected(), select(ids)');
+  exposeToConsole('game', game, d.dev ? 'the match as a whole: tick, pool, summary(), send(msg), move(ids, x, y), internals' : 'the match as a whole: tick, seconds, pool, unit cap, summary()');
+  if (!d.dev) {
+    hideFromConsole('units');
+    hideFromConsole('blueprints');
+  } else {
+    exposeToConsole('units', units, 'what you can see: mine(), enemies(), structures(), ofClass(name), get(id), near(x, y, r), selected(), select(ids)');
+    exposeToConsole('blueprints', blueprints, 'unit and building classes: mine(), get(name|id), program(id)');
+  }
   exposeToConsole('weather', weather, 'sky, strength, haze, wind, daylight, solar, summary()');
-  exposeToConsole('blueprints', blueprints, 'unit and building classes: mine(), get(name|id), program(id)');
   exposeToConsole('map', map, 'width, height, elevation(x, y), passable(x, y), visibility(x, y), pois');
   exposeToConsole('camera', camera, 'view(), tileToScreen(x, y), screenToTile(x, y)');
 }

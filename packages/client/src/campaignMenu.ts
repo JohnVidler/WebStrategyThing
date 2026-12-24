@@ -6,9 +6,10 @@ import { dialog } from './designs';
 import { portraitUrl } from './portraitBox';
 import { playBriefing, type BriefingPlayback } from './briefingPlayer';
 import { campaignImageUrl, endScreen } from './campaignEnd';
-import { musicPlayer } from './music';
+import { fadeOutMusic, musicPlayer } from './music';
 import { createRoom, roomUrl } from './roomApi';
 import { revealScreen, swapContent } from './transition';
+import { log } from './consoleLog';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const paragraphs = (lines: readonly string[]) => lines.map((l) => `<p>${esc(l)}</p>`).join('');
@@ -73,7 +74,10 @@ export const devMode = (): boolean => __WST_DEV_TOOLS__;
 
 /** Starts a campaign level in a fresh private room (the server opens it) and goes there; rejects with a message for the player. */
 export async function startCampaignLevel(apiBase: string, campaign: string, level: string, index: number): Promise<void> {
-  location.href = roomUrl(await createRoom(apiBase, { mode: 'campaign', campaign, level, index }));
+  log.debug(1, () => `campaign: starting ${campaign}/${level} (level ${index + 1})`);
+  const url = roomUrl(await createRoom(apiBase, { mode: 'campaign', campaign, level, index }));
+  await fadeOutMusic();
+  location.href = url;
 }
 
 /** The page address of a level's briefing in the menu. */

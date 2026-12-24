@@ -2,6 +2,9 @@ import { controls } from './controls';
 import { exposeToConsole, initConsoleScope } from './consoleEval';
 import { log, logLine } from './consoleLog';
 import { GameConsole } from './gameConsole';
+import { readSettings, writeSetting } from './consoleSettings';
+import { installNetGraph } from './netGraph';
+import { net } from './netStats';
 
 let installed = false;
 
@@ -14,7 +17,16 @@ export function installConsole(): void {
   if (installed) return;
   installed = true;
   initConsoleScope();
-  exposeToConsole('log', log, 'debug logging: log.level = 0..3 (0 off), log.levels() explains them');
+  // Always there, in every build: the player's own connection figures (and `net.graph = true` for the panel).
+  exposeToConsole('net', net, 'network figures (net.graph stays on until you set it false): bytesIn/Out, rateIn/Out, tickMs, drops, missedTicks, summary(), reset(); net.graph = true shows the graph');
+  installNetGraph(net);
+  // Switches the player set stay set until they unset them: restored now, saved when changed (off / 0 forgets them).
+  const saved = readSettings();
+  log.level = saved.logLevel ?? 0;
+  net.graph = saved.netGraph === true;
+  log.onLevel((n) => writeSetting('logLevel', n || undefined));
+  net.onGraph((on) => writeSetting('netGraph', on || undefined));
+  exposeToConsole('log', log, 'debug logging: log.level = 0..3 (0 off; stays set until you change it), log.levels() explains them');
   exposeToConsole('controls', controls, 'the key and mouse bindings');
   exposeToConsole('game', { page: location.pathname + location.search }, 'the match (once you are in one); here just the page');
   const isToggle = (ev: KeyboardEvent): boolean => controls.find(`key:${ev.code}`, ev, ['console']) === 'console';

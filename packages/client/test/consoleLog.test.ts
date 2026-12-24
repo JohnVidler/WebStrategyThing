@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { Health, Position, TILE, Unit } from '@wst/engine';
 import { complete, evaluate, exposeToConsole, helpText, hideFromConsole, initConsoleScope, inspect, resetConsoleScope } from '../src/consoleEval';
 import { exposeGameToConsole } from '../src/consoleGame';
+import { NetStats } from '../src/netStats';
+import { readSettings, writeSetting } from '../src/consoleSettings';
 import { ConsoleLog, gameLog, InputHistory, log, MAX_LINES } from '../src/consoleLog';
 import { ACTIONS } from '../src/controls';
 import { ClientState } from '../src/state';
@@ -136,7 +138,7 @@ describe('game objects in the console', () => {
     state.world.store(Health).add(e, { hp: 40 });
     const sent: unknown[] = [];
     let selected: readonly number[] = [];
-    exposeGameToConsole({ state, send: (m) => sent.push(m), selection: () => selected, select: (ids) => (selected = ids), view: () => ({ x: 0, y: 0, radius: 1 }), tileToScreen: (x, y) => ({ x, y }), screenToTile: (x, y) => ({ x, y }), internals: {} });
+    exposeGameToConsole({ state, send: (m) => sent.push(m), selection: () => selected, select: (ids) => (selected = ids), view: () => ({ x: 0, y: 0, radius: 1 }), tileToScreen: (x, y) => ({ x, y }), screenToTile: (x, y) => ({ x, y }), internals: {}, dev: true });
     expect(run('game.tick')).toEqual(['result:50']);
     expect(run('units.mine().length')).toEqual(['result:1']);
     expect(run('units.mine()[0].name + units.mine()[0].x')).toEqual(['result:Scout3']);
@@ -146,6 +148,108 @@ describe('game objects in the console', () => {
     run(`game.move([${e}], 4, 6)`);
     expect(sent).toEqual([{ t: 'order', units: [e], x: 4, y: 6, target: -1, queue: false }]);
     expect(complete('units.mi').text).toBe('units.mine');
+  });
+  it('offers only the read-only objects in a production build', () => {
+    const state = new ClientState();
+    const sent: unknown[] = [];
+    exposeGameToConsole({ state, send: (m) => sent.push(m), selection: () => [], select: () => undefined, view: () => ({ x: 0, y: 0, radius: 1 }), tileToScreen: (x, y) => ({ x, y }), screenToTile: (x, y) => ({ x, y }), internals: { secret: 1 }, dev: false });
+    expect(run('game.tick')).toEqual(['result:0']);
+    expect(run('weather.sky')).toEqual(['result:Dry']);
+    expect(run('map.width')).toEqual(['result:1']);
+    expect(run('typeof game.send')).toEqual(['result:undefined']);
+    expect(run('game.internals')).toEqual([]);
+    expect(run('units')[0]).toContain('ReferenceError');
+    expect(run('blueprints')[0]).toContain('ReferenceError');
+    expect(helpText()).not.toContain('units:');
+    expect(sent).toEqual([]);
+  });
+});
+
+describe('net stats', () => {
+  it('counts bytes and rates over the last second', () => {
+    const n = new NetStats();
+    n.recvText(100, 1000);
+    n.recvTick(300, 1050);
+    n.sent(40, 1060);
+    expect(n.bytesIn).toBe(400);
+    expect(n.bytesOut).toBe(40);
+    expect(n.messagesIn).toBe(1);
+    expect(n.ticksIn).toBe(1);
+    // Read the same window the samples were written in.
+    const r = (n as unknown as { inRate: { read(t: number): { bytes: number; messages: number } } }).inRate;
+    expect(r.read(1090)).toEqual({ bytes: 400, messages: 2 });
+    expect(r.read(2200)).toEqual({ bytes: 0, messages: 0 });
+  });
+  it('measures tick gaps, ignores stalls, counts missed ticks and drops', () => {
+    const n = new NetStats();
+    for (let i = 0; i <= 10; i++) n.recvTick(10, i * 100 + (i % 2 ? 10 : 0));
+    const t = n.tickMs;
+    expect(t.samples).toBe(10);
+    expect(t.mean).toBeCloseTo(100);
+    expect(t.variance).toBeGreaterThan(0);
+    expect(t.min).toBe(90);
+    expect(t.max).toBe(110);
+    n.recvTick(10, 5000);
+    expect(n.stalls).toBe(1);
+    expect(n.tickMs.samples).toBe(10);
+    n.tickNumber(1);
+    n.tickNumber(5);
+    expect(n.missedTicks).toBe(3);
+    n.opened(0);
+    n.closed(true);
+    n.opened(1);
+    n.sendDropped();
+    n.closed(false);
+    n.failed();
+    expect([n.drops, n.reconnects, n.refused, n.errors, n.droppedSends]).toEqual([1, 1, 1, 1, 1]);
+    n.reset();
+    expect(n.summary().bytesIn).toBe(0);
+  });
+  it('tells listeners when the graph is switched, once per change', () => {
+    const n = new NetStats();
+    const seen: boolean[] = [];
+    n.onGraph((on) => seen.push(on));
+    n.graph = true;
+    n.graph = true;
+    n.graph = false;
+    expect(seen).toEqual([true, false]);
+  });
+});
+
+describe('remembered console switches', () => {
+  const memory = (): Storage => {
+    const m = new Map<string, string>();
+    return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k), clear: () => m.clear(), key: () => null, length: 0 } as Storage;
+  };
+  it('keeps a switch until it is unset', () => {
+    const s = memory();
+    expect(readSettings(s)).toEqual({});
+    writeSetting('netGraph', true, s);
+    writeSetting('logLevel', 2, s);
+    expect(readSettings(s)).toEqual({ netGraph: true, logLevel: 2 });
+    writeSetting('netGraph', undefined, s);
+    expect(readSettings(s)).toEqual({ logLevel: 2 });
+    writeSetting('logLevel', undefined, s);
+    expect(s.getItem('wst-console')).toBeNull();
+  });
+  it('ignores damaged or out-of-range data and missing storage', () => {
+    const s = memory();
+    s.setItem('wst-console', '{"netGraph":"yes","logLevel":-3}');
+    expect(readSettings(s)).toEqual({});
+    s.setItem('wst-console', 'not json');
+    expect(readSettings(s)).toEqual({});
+    expect(() => writeSetting('netGraph', true, undefined)).not.toThrow();
+  });
+  it('log.level turns anything into an integer and tells listeners once per change', () => {
+    const seen: number[] = [];
+    const off = log.onLevel((n) => seen.push(n));
+    log.level = '2' as unknown as number;
+    log.level = 2;
+    log.level = 'x' as unknown as number;
+    log.level = 1.9;
+    off();
+    log.level = 0;
+    expect(seen).toEqual([2, 0, 1]);
   });
 });
 

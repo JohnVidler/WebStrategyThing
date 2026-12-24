@@ -72,14 +72,31 @@ export const LOG_LEVELS: readonly string[] = [
  * built or written unless `log.level` is at least `level`. Pass a function for text that costs
  * something to build, so a disabled line costs one comparison.
  */
+let levelValue = 0;
+const levelListeners = new Set<(level: number) => void>();
+
 export const log = {
-  level: 0,
+  /** An integer, 0 (off) upwards; anything else typed in the console is turned into one. It is remembered between visits (`consoleSettings.ts`). */
+  get level(): number {
+    return levelValue;
+  },
+  set level(value: number) {
+    const n = Math.max(0, Math.trunc(Number(value)) || 0);
+    if (n === levelValue) return;
+    levelValue = n;
+    for (const fn of levelListeners) fn(n);
+  },
+  /** Called when `level` changes. Returns the unsubscribe function. */
+  onLevel(fn: (level: number) => void): () => void {
+    levelListeners.add(fn);
+    return () => levelListeners.delete(fn);
+  },
   /** Writes a debug line if `log.level >= level`. */
   debug(level: number, text: string | (() => string)): void {
-    if (Math.trunc(Number(log.level)) >= level) gameLog.add('debug', typeof text === 'function' ? text() : text);
+    if (levelValue >= level) gameLog.add('debug', typeof text === 'function' ? text() : text);
   },
   /** True when debug lines of this level are being written (guard work that would otherwise be wasted). */
-  enabled: (level: number): boolean => Math.trunc(Number(log.level)) >= level,
+  enabled: (level: number): boolean => levelValue >= level,
   /** Lists what each level does. */
   levels: (): void => gameLog.add('info', LOG_LEVELS.join('\n')),
 };

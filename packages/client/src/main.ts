@@ -3,6 +3,7 @@ import { applyTick, DEFAULT_MAP_ID, MAX_TERRAIN_PATCH_CELLS, MAX_UNITS_PER_PLAYE
 import { Connection } from './connection';
 import { log, logLine } from './consoleLog';
 import { installConsole } from './consoleHost';
+import { net } from './netStats';
 import { exposeGameToConsole } from './consoleGame';
 import { ConnectingScreen, STAGE } from './connecting';
 import { DesignStore } from './designs';
@@ -221,6 +222,7 @@ async function main(): Promise<void> {
     tileToScreen: (x, y) => renderer.tileToScreen(x, y),
     screenToTile: (x, y) => renderer.screenToTile(x, y),
     internals: { state, input, ui, renderer, designs, music, sound, get conn() { return conn; } },
+    dev: __WST_DEV_TOOLS__,
   });
   connecting.step(STAGE.graphics);
 
@@ -521,14 +523,14 @@ async function main(): Promise<void> {
         if (kind) showToast(msg.text, kind);
         break;
       }
-      case 'error':
-        ui.showResult(msg.message, false);
       case 'voice': {
         // A line one of our units said: the tag is the line's; the manifest decides what (if anything) it sounds like.
         const tag = voiceTag(msg.speaker, msg.line);
         if (tag) playSound(tag, { x: msg.x, y: msg.y });
         break;
       }
+      case 'error':
+        ui.showResult(msg.message, false);
         if (designer?.isOpen) designer.showResult(msg.message, false);
         break;
     }
@@ -562,6 +564,7 @@ async function main(): Promise<void> {
     binary: (data) => {
       const info = applyTick(state.world, data);
       state.tick = info.tick;
+      net.tickNumber(info.tick);
       if (state.tick % 100 === 0) log.debug(3, () => `match: tick ${state.tick}, ${state.ownUnitCount()} own units, pool ${state.pool}/${state.poolCapacity}`);
       state.afterTick();
       if (state.drop) {
