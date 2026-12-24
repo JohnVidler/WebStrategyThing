@@ -6,6 +6,9 @@ import type { ClientState } from './state';
 const LOW_CREDITS = 50;
 /** A silo this full counts as filling up (`building.silo_fill`). */
 const SILO_FILLING = 0.75;
+/** The share of its storage a starving grid must be down to before "power low" sounds, and the share it must recover to before it can sound again. */
+const POWER_LOW = 0.1;
+const POWER_RECOVERED = 0.25;
 /** Own things below this share of their health sound `combat.damage_critical`. */
 const CRITICAL_HP = 0.25;
 /** Footprint (tiles per side) from which a building's death sounds large. */
@@ -156,16 +159,22 @@ export class GameSounds {
     let demand = 0;
     let delivered = 0;
     let stored = 0;
+    let capacity = 0;
     let members = 0;
     for (const n of list) {
       supply += n.supply;
       demand += n.demand;
       delivered += n.delivered;
       stored += n.stored;
+      capacity += n.capacity;
       members += n.members.length;
     }
-    // Starving: consumers wanted more than they got.
-    const low = demand > 0 && delivered < demand;
+    // Starving: consumers wanted more than they got. Only worth an alert once the batteries are nearly flat (a grid
+    // that is charging and discharging its storage dips in and out of starving all the time), and it stays low until
+    // they have recovered a good way, so the alert cannot flutter.
+    const starving = demand > 0 && delivered < demand;
+    const reserve = capacity > 0 ? stored / capacity : 0;
+    const low = starving && reserve < (this.lowPower ? POWER_RECOVERED : POWER_LOW);
     const out = members > 0 && supply === 0 && stored === 0;
     if (out && !this.powerOut) playSound('alert.power_out');
     else if (low && !this.lowPower && !out) playSound('alert.low_power');
