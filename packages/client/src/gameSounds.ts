@@ -227,7 +227,9 @@ export class GameSounds {
           owner,
           structure: stats?.structure ?? false,
           footprint: stats?.footprint ?? 0,
-          hp: stats?.hp ?? 0,
+          // Its hit points as they are now, not its maximum: a construction site starts partly built, and measuring it
+          // against the maximum made its first update look like damage ("base under attack" for every new building).
+          hp: health.has(e) ? health.f.hp[e] : (stats?.hp ?? 0),
           flying: stats?.flying ?? false,
           x: p.x,
           y: p.y,

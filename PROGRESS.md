@@ -2,6 +2,10 @@
 
 Changes to the codebase, grouped by day (newest first). Recent days are in detail; older days are summarised in "Earlier work". The full pre-2026-10-27 log is in git (commit `b449816`, `git show b449816:PROGRESS.md`).
 
+## 2026-12-24 (New buildings said "under attack")
+
+- **Fixed** (`client/src/gameSounds.ts`): the sound watcher first recorded a thing's hit points as its maximum, but a construction site starts partly built (`SITE_START_HP`), so the first health update on every new building looked like a loss and sounded "base under attack" and the hit sound. It now records the hit points the thing actually has when first seen. Client tests pass; not heard in a browser (place a building: no alert, and still one when it is really shot).
+
 ## 2026-12-24 (Power alerts)
 
 - **"Power low" and "power restored" no longer flutter** (`client/src/gameSounds.ts`, `onNetworks`): a grid that charges and discharges its storage dipped in and out of "consumers got less than they wanted" all the time. Now "low" needs the grid to be starving AND its storage under 10% (a grid with no storage is low as soon as it starves), and it clears only once the storage has recovered to 25% (or the grid stops starving), so "restored" plays once per real shortage. "Power out" (no supply and nothing stored) is unchanged and still ends in "restored". Client tests pass; not heard in a browser (try a grid with batteries: charge and drain them, only a real shortage should speak). Tune `POWER_LOW` and `POWER_RECOVERED` at the top of that file.
