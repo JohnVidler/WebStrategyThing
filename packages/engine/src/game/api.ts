@@ -10,12 +10,13 @@ import { StorageMode } from './power';
 import { DEEP_MAX } from './rules';
 import type { Simulation } from './simulation';
 import { rangeBonus } from './shell';
-import { bearingTo, incomingBearing, reachDistance, setShieldAngle, setShieldArc, setShieldRange } from './shield';
+import { bearingTo, incomingBearing, reachDistance, setShieldAngle, setShieldArc, setShieldRange, shieldRoom } from './shield';
 import { lightAngleOf, lightBlocked, outwardBearing, setLightAngle, setLightPower } from './light';
 import { throwSmoke } from './smoke';
 import { bayCounts, bayCount, engage, recallDrones, setDroneClass } from './hangar';
 import { TaskFlag, TaskType } from './tasks';
 import { memberOf } from './members';
+import { VOICE_CONSTANT_DOCS } from './voice';
 
 /**
  * Context handed to builtins. A single instance is reused for every unit
@@ -93,6 +94,7 @@ export const SCRIPT_CONSTANT_DOCS: readonly (readonly [string, number, string])[
   ['A_SUPPLY', ActivityKind.Supply, 'Activity kind: supply'],
   ['A_ENGAGE', ActivityKind.Engage, 'Activity kind: engage'],
   ...NOTICE_KINDS.map((name, kind) => [`NOTE_${name.toUpperCase()}`, kind, `Pop-up alert kind: ${name} (see notify)`] as const),
+  ...VOICE_CONSTANT_DOCS,
   ['PRODUCED', VisitReason.Produced, 'Visit reason: just built here'],
   ['DOCKED', VisitReason.Docked, 'Visit reason: just docked here'],
   ['CAN_MOVE', Caps.Move, 'Capability: has a working motor'],
@@ -271,7 +273,7 @@ function api(
 const ACTIONS: ReadonlySet<string> = new Set([
   'after', 'alert', 'notify', 'radioSend', 'laserSend', 'radarPulse', 'moveTo', 'move', 'stop', 'fire', 'weaponFire', 'giveEnergy', 'order', 'queueUnit',
   'goTo', 'approach', 'harvest', 'dock', 'take', 'build', 'repair', 'charge', 'supply', 'engage', 'suspendActivity', 'resumeActivity',
-  'nextOrder', 'swapOrder', 'clearOrders', 'smoke', 'recallDrones',
+  'nextOrder', 'swapOrder', 'clearOrders', 'smoke', 'recallDrones', 'voice', 'setVoice',
 ]);
 /** Runtime settings: persistent standing settings of a module or the CPU, written config.name(...). */
 const SETTINGS: ReadonlySet<string> = new Set(['rest', 'laserPower', 'aim', 'weaponLaserPower', 'weaponAim', 'setModule', 'storageMode', 'shieldAngle', 'shieldArc', 'shieldRange', 'lightAngle', 'lightPower', 'buildDrone']);
@@ -687,6 +689,18 @@ export const UNIT_API: HostApi<UnitContext> = [
     (c) => escapeCell(c)?.[0] ?? -1),
   api('Movement', 'escapeY()', 6, 'Tile y of the tile escapeX() finds, or -1.', (c) => escapeCell(c)?.[1] ?? -1),
   api('Movement', 'wade()', 0, 'Deepest liquid (see depthAt) this unit can enter: 2 (shallow water, slowly) on wheels, tracks and legs, 5 on an amphibious drive, 8 on a hover skirt (which skims at full speed, and is scorched by lava). Flying units: 0.', (c) => (c.stats.flying ? 0 : c.stats.wade)),
+  // New calls go at the end: the compiled programs number the calls by their place in this list.
+  api('Sensing', 'shieldRoom()', 8, 'The widest arc in degrees the energy shield can have, pointing where it is turning to, without crossing the arc of a lower-numbered allied shield (a crossing costs both extra energy), never more than the emitter\'s standard arc, or -1 without a working shield emitter: pass it to config.shieldArc.',
+    (c) => shieldRoom(c.sim, c.e)),
+  api('Actions', 'voice(line, chance?, scope?)', 2,
+    'Say a voice line aloud (only its owner hears it): line is a VOICE_* constant such as VOICE_ORDER_MOVE, VOICE_DONE_BUILD, VOICE_HIT or VOICE_DEATH. chance is how often it really plays: VOICE_ALWAYS, VOICE_FREQUENTLY, VOICE_OFTEN, VOICE_SOMETIMES, VOICE_OCCASIONALLY, VOICE_RARELY or VOICE_NEVER; leave it out (or VOICE_DEFAULT) for the line\'s usual chance. scope is VOICE_SELF (this unit rolls on its own) or VOICE_GROUP (one unit picked at random from those the player gave the same order answers for all of them); leave it out for the line\'s usual one. Lines of an order or of finishing one only play for an order the player gave (and finishing only after the last of them), so call them before nextOrder() and never for a job the unit chose itself. Units and players are also held to a cooldown, so a big fight stays quiet. Returns 1 if the line plays, else 0.',
+    (c, a) => c.sim.say(c.e, a[0], a[1], a[2])),
+  api('Actions', 'setVoice(speaker)', 2,
+    'Choose who speaks for this unit: a VOICE_* speaker constant (VOICE_MARINE, VOICE_VETERAN, VOICE_SCOUT, VOICE_OPERATOR, VOICE_MACHINE or VOICE_DRONE). It decides which voice its voice lines sound in; a unit that never calls this speaks as VOICE_MARINE. Do it once, when the unit starts.',
+    (c, a) => {
+      c.sim.setVoice(c.e, a[0]);
+      return 0;
+    }),
 ];
 
 /** Weapons on this unit (modules, working or not): a script indexes them 0 up. */

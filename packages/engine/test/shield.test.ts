@@ -185,6 +185,60 @@ describe('the ShieldGuard block', () => {
     expect(bare.sim.shield.f.heading[bare.g]).toBe(first);
   });
 
+  describe('beside another shield', () => {
+    /** Two allied guards `gap` tiles apart on one row (owner 2 each), and a dummy foe due south of both. */
+    function pair(gap: number, text = 'use(ShieldGuard);', owners: [number, number] = [2, 2]) {
+      const sim = new Simulation({ width: 40, height: 40, seed: 1 });
+      const bpA = sim.blueprints.define(owners[0], 'GuardA', GUARD);
+      const bpB = sim.blueprints.define(owners[1], 'GuardB', GUARD);
+      sim.setProgram(bpA.id, prog(text));
+      sim.setProgram(bpB.id, prog(text));
+      const a = sim.spawnUnit(bpA, at(20), at(10));
+      const b = sim.spawnUnit(bpB, at(20 + gap), at(10));
+      const foe = sim.spawnUnit(sim.blueprints.define(1, 'Foe', DUMMY), at(20 + gap / 2), at(18));
+      sim.health.f.hp[foe] = 1_000_000;
+      return { sim, a, b };
+    }
+    const GUARD = ['chassis.heavy', 'cpu.basic', 'sensor.long', 'shield.emitter', 'battery.cell', 'battery.cell', 'battery.cell'];
+    /** The version of the block from before it looked at its neighbours. */
+    const PLAIN = 'on(Every, { ticks: 3 }, () => {\n  const foe = scan();\n  if (foe >= 0) {\n    config.shieldAngle(bearing(foe));\n  }\n});';
+
+    it('without looking at neighbours, two towers facing the same foe cross arcs', () => {
+      const { sim, a, b } = pair(4, PLAIN);
+      run(sim, 80);
+      expect(sim.shield.f.strain[a] + sim.shield.f.strain[b]).toBeGreaterThan(0);
+    });
+
+    it('narrows the arc so neighbouring allied arcs do not cross, and the higher one gives way', () => {
+      const { sim, a, b } = pair(4);
+      run(sim, 120);
+      expect(sim.shield.f.strain[a]).toBe(0);
+      expect(sim.shield.f.strain[b]).toBe(0);
+      expect(sim.shields[a]!.wantArc).toBeGreaterThan(sim.shields[b]!.wantArc); // a (lower) keeps its arc, b narrows
+      expect(sim.shield.f.active[a]).toBe(1);
+      expect(sim.shield.f.active[b]).toBe(1);
+      expect(sim.shield.f.heading[b] / 256 * 360).toBeGreaterThan(80); // still facing the foe (south)
+    });
+
+    it('keeps the full arc when the neighbour is far away or on the other side, and does not make room for enemies', () => {
+      const far = pair(12);
+      run(far.sim, 80);
+      expect(far.sim.shields[far.b]!.wantArc).toBeCloseTo(far.sim.shields[far.a]!.wantArc, 5);
+      const enemies = pair(4, 'use(ShieldGuard);', [2, 1]);
+      run(enemies.sim, 80);
+      expect(enemies.sim.shields[enemies.b]!.wantArc).toBeCloseTo(enemies.sim.shields[enemies.a]!.wantArc, 5);
+    });
+
+    it('widens again when the neighbour goes away', () => {
+      const { sim, a, b } = pair(4);
+      run(sim, 120);
+      const narrow = sim.shields[b]!.wantArc;
+      sim.pos.f.x[a] = at(2);
+      run(sim, 60);
+      expect(sim.shields[b]!.wantArc).toBeGreaterThan(narrow);
+    });
+  });
+
   it('is what the starter Shield Tower and Aegis run', () => {
     expect(SHIELD_TOWER_CLASS.text).toContain('use(ShieldGuard');
     expect(AEGIS_CLASS.text).toContain('use(ShieldGuard');

@@ -5,7 +5,7 @@
  * main.ts imports this behind `__WST_DEV_TOOLS__`, so any other build neither contains nor loads it. The server
  * obeys it only when started with WST_DEV_TOOLS=1 (npm run dev does that); otherwise it answers that the tools are off.
  */
-import { DEV_TEMPLATES, MAX_UNITS_PER_PLAYER, NEUTRAL, Sky, type ClientMessage, type DevCommand, type DevOutcome, type ScoreEntry, type ServerMessage } from '@wst/engine';
+import { DEV_TEMPLATES, MAX_UNITS_PER_PLAYER, NEUTRAL, Sky, VOICE_LINE_TAGS, VOICE_SPEAKER_NAMES, VoiceLine, type ClientMessage, type DevCommand, type DevOutcome, type ScoreEntry, type ServerMessage } from '@wst/engine';
 import { gallerySections } from './devGallery';
 import { barrage, EFFECT_GROUPS, spawnAll, type EffectOptions, type EffectSinks } from './devEffects';
 import { ownerColour } from './renderer';
@@ -110,6 +110,7 @@ export class DevTools {
         { id: 'spawn', label: 'Spawn', title: 'Units, buildings, matter and fire', sections: [this.spawnSection(), this.dropSection(), this.matterSection(), this.fireSection()] },
         { id: 'terrain', label: 'Terrain', title: 'Paint water, lava, voids, rock and dry ground', sections: [this.terrainSection()] },
         { id: 'combat', label: 'Combat', title: 'Hurt or destroy the selected units and buildings', sections: [this.damageSection(), this.weaponsSection()] },
+        { id: 'voice', label: 'Voice', title: 'Make the selected unit say each of its voice lines, and see which tag it plays', sections: [this.voiceSection()] },
         { id: 'fix', label: 'Clean-up', title: 'Remove things, heal, finish construction', sections: [this.removeSection(), this.repairSection()] },
         { id: 'effects', label: 'Effects', title: 'Blasts, sparks, fragments and lights, for looking at', sections: this.effectsSections() },
         { id: 'ui', label: 'Interface', title: 'Previews of interface pieces', sections: [this.alertsSection()] },
@@ -460,6 +461,29 @@ export class DevTools {
         }, 'Destroy the selected units; any that fly are certain to tumble and crash'),
       ),
       this.row(make('label', { className: 'dev-check' }, crashBox, 'Shot-down fliers always crash')),
+    );
+  }
+
+  /** Unit voice lines on demand (DevCommand 'voice'): one button per line, sounded by the first selected unit whatever its chance and cooldowns. */
+  private voiceSection(): HTMLElement {
+    // Whose voice: the unit's own (its script's choice), or any speaker, to hear every voice without finding a unit that uses it.
+    const speaker = make('select', {}, make('option', { value: '0' }, "The unit's own"), ...VOICE_SPEAKER_NAMES.slice(1).map((name, i) => make('option', { value: String(i + 1) }, name)));
+    const say = (line: number): void => {
+      const ids = this.actions.selection();
+      const chosen = Number(speaker.value);
+      if (ids.length === 0) this.note('Nothing is selected.', false);
+      else this.run(chosen > 0 ? { kind: 'voice', ids: ids.slice(0, 500), line, speaker: chosen } : { kind: 'voice', ids: ids.slice(0, 500), line });
+    };
+    const lines = (prefix: string): HTMLButtonElement[] =>
+      VOICE_LINE_TAGS.flatMap((tag, line) => (line > 0 && tag.startsWith(prefix) ? [this.button(tag.slice(prefix.length), () => say(line), `Plays ${tag}`)] : []));
+    const combat = [VoiceLine.Hit, VoiceLine.BadlyHurt, VoiceLine.Death].map((line) => this.button(VOICE_LINE_TAGS[line].slice(6), () => say(line), `Plays ${VOICE_LINE_TAGS[line]}`));
+    return this.section(
+      'Voice lines (first selected unit)',
+      this.row(this.labelled('Speaker', speaker)),
+      this.row('Orders', ...lines('voice.order.')),
+      this.row('Finished', ...lines('voice.done.')),
+      this.row('In combat', ...combat),
+      this.row('Other', ...VOICE_LINE_TAGS.flatMap((tag, line) => (line >= VoiceLine.Select ? [this.button(tag.slice(6), () => say(line), `Plays ${tag}`)] : []))),
     );
   }
 

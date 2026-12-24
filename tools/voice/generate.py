@@ -40,8 +40,14 @@ EVENT_DEFAULTS = {
     "beep": {"kind": "beep", "freqs_hz": [1000], "ms": 110, "gap_ms": 60, "level_db": -4, "pad_ms": 50},
     "squelch": {"kind": "squelch", "ms": 140, "click_ms": 12, "lo_hz": 300, "hi_hz": 4500, "level_db": -8, "pad_ms": 40},
     "static": {"kind": "static", "ms": 400, "level_db": -9, "pad_ms": 30},
+    # machine-voice sounds, for the robot speakers' prefixes and suffixes
+    "chirp": {"kind": "sweep", "f0_hz": 900, "f1_hz": 2400, "ms": 70, "level_db": -6, "pad_ms": 40},
+    "servo": {"kind": "sweep", "f0_hz": 260, "f1_hz": 620, "ms": 240, "wobble_hz": 38, "wobble_depth": 0.6,
+              "level_db": -8, "pad_ms": 40},
+    "ping": {"kind": "beep", "freqs_hz": [2200], "ms": 130, "level_db": -7, "pad_ms": 40},
 }
-EVENT_KINDS = ("beep", "squelch", "static")
+EVENT_KINDS = ("beep", "squelch", "static", "sweep")
+RADIO_EFFECTS = ("vocoder", "ring", "comb", "decimate_hz")
 
 
 def db(x: float) -> float:
@@ -69,10 +75,12 @@ def load_config(path: Path) -> dict:
     meta.setdefault("language", "en-us")
     meta.setdefault("peak_db", -3.0)
     meta.setdefault("engines", ["kokoro"])
-    meta.setdefault("inflections", ["up", "down"])
+    meta.setdefault("inflections", ["flat"])
+    meta.setdefault("tempo_jitter", 0.06)
     meta.setdefault("inflect_mode", "pitch")
     meta.setdefault("inflect_semitones", 2.0)
-    meta.setdefault("inflect_ms", 200)
+    meta.setdefault("inflect_ms", 300)
+    meta.setdefault("inflect_hold_ms", 120)
     meta.setdefault("voiced_db", -30.0)
     if meta["format"] not in ("mp3", "ogg", "wav"):
         sys.exit(f"meta.format must be mp3, ogg or wav, not {meta['format']!r}")
@@ -103,15 +111,27 @@ def load_config(path: Path) -> dict:
     for name, e in events.items():
         if e.get("kind") not in EVENT_KINDS:
             sys.exit(f"event.{name}: needs `kind` ({', '.join(EVENT_KINDS)})")
-        for k in ("ms", "gap_ms", "pad_ms", "click_ms", "level_db", "lo_hz", "hi_hz", "tail_db", "step_db", "steps_from_ms"):
+        for k in ("ms", "gap_ms", "pad_ms", "click_ms", "level_db", "lo_hz", "hi_hz", "tail_db", "step_db", "steps_from_ms",
+                  "f0_hz", "f1_hz", "wobble_hz", "wobble_depth"):
             if k in e and k != "ms" and not isinstance(e[k], (int, float)):
                 sys.exit(f"event.{name}.{k} must be a number")
         check_ms(f"event.{name}.ms", e.get("ms", 0))
     cfg["event"] = events
+    cfg["dropout"] = cfg.get("dropout") or {}
+    for name, d in cfg["dropout"].items():
+        check_dropout(f"dropout.{name}", d)
     profiles, emotions, radios = cfg["profile"], cfg["emotion"], cfg["radio"]
     emotions.setdefault("neutral", {})
+    for name, r in radios.items():
+        check_radio(f"radio.{name}", r)
     for name, p in profiles.items():
         p.setdefault("speeds", [1.0])
+        if "emotions" in p:
+            if not isinstance(p["emotions"], list) or not p["emotions"]:
+                sys.exit(f"profile.{name}: `emotions` must be a list of emotion names")
+            for en in p["emotions"]:
+                if en not in emotions:
+                    sys.exit(f"profile.{name}: emotion {en!r} is not defined under `emotion:`")
         radio = p.get("radio", "none")
         if radio != "none" and radio not in radios:
             sys.exit(f"profile.{name} uses radio {radio!r}, which is not defined under `radio:`")
@@ -122,6 +142,12 @@ def load_config(path: Path) -> dict:
                          "`prefixes`, `replace`, `speed` and `inflect_scale`")
         if "engines" in e:
             need_engines(f"emotion.{name}", e["engines"])
+        check_tempo(f"emotion.{name}", e)
+        if "dropout" in e and e["dropout"] not in cfg["dropout"]:
+            sys.exit(f"emotion.{name}: dropout {e['dropout']!r} is not defined under `dropout:`")
+        for inf in e.get("inflections", []):
+            if inf not in INFLECTIONS:
+                sys.exit(f"emotion.{name}: unknown inflection {inf!r}: use {', '.join(INFLECTIONS)}")
         check_prefixes(f"emotion.{name}", e)
     ids = set()
     for line in cfg["line"]:
@@ -147,9 +173,48 @@ def load_config(path: Path) -> dict:
         if line.get("inflect_mode", "pitch") not in INFLECT_MODES:
             sys.exit(f"line {line['id']!r}: inflect_mode must be one of {', '.join(INFLECT_MODES)}")
         check_prefixes(f"line {line['id']!r}", line)
+        check_tempo(f"line {line['id']!r}", line)
+        if "dropout" in line and line["dropout"] not in cfg["dropout"]:
+            sys.exit(f"line {line['id']!r}: dropout {line['dropout']!r} is not defined under `dropout:`")
         if "cut" in line:
             check_cut(f"line {line['id']!r}", line["cut"])
     return cfg
+
+
+def check_radio(where: str, r: dict) -> None:
+    """The optional machine-voice effects of a radio preset (the plain filter settings are not checked)."""
+    for key in ("vocoder", "ring", "comb"):
+        if key in r and not isinstance(r[key], dict):
+            sys.exit(f"{where}.{key} must be a mapping")
+    voc = r.get("vocoder") or {}
+    if voc and not (isinstance(voc.get("bands", 16), int) and 4 <= voc.get("bands", 16) <= 64):
+        sys.exit(f"{where}.vocoder.bands must be a whole number from 4 to 64")
+    if voc and voc.get("carrier", "saw") not in ("saw", "square"):
+        sys.exit(f"{where}.vocoder.carrier must be saw or square")
+    comb = r.get("comb") or {}
+    if comb and not (0 < comb.get("ms", 4) <= 30 and 0 <= comb.get("feedback", 0.5) < 0.95):
+        sys.exit(f"{where}.comb: ms must be 0 to 30 and feedback below 0.95")
+    if "decimate_hz" in r and not (isinstance(r["decimate_hz"], (int, float)) and 1000 <= r["decimate_hz"] <= 24000):
+        sys.exit(f"{where}.decimate_hz must be a number from 1000 to 24000")
+
+
+def check_tempo(where: str, table: dict) -> None:
+    j = table.get("tempo_jitter")
+    if j is not None and not (isinstance(j, (int, float)) and not isinstance(j, bool) and 0 <= j < 0.5):
+        sys.exit(f"{where}: tempo_jitter must be a number from 0 to 0.5 (a fraction of the tempo)")
+
+
+def check_dropout(where: str, d) -> None:
+    if not isinstance(d, dict):
+        sys.exit(f"{where} must be a mapping")
+    known = {"rate_hz", "depth", "static_db", "bed_db", "tail_ms", "worsen"}
+    if set(d) - known:
+        sys.exit(f"{where}: unknown setting(s) {sorted(set(d) - known)}; known: {sorted(known)}")
+    for k in known - {"worsen"}:
+        if k in d and not isinstance(d[k], (int, float)):
+            sys.exit(f"{where}.{k} must be a number")
+    if not 0 < d.get("depth", 0.8) <= 1 or not 0.1 <= d.get("rate_hz", 3) <= 60:
+        sys.exit(f"{where}: depth must be above 0 and at most 1, rate_hz from 0.1 to 60")
 
 
 def check_ms(where: str, v) -> None:
@@ -209,6 +274,12 @@ def line_emotions(line: dict) -> list[str]:
     return [e] if isinstance(e, str) else list(e)
 
 
+def expand_tags(tags: list, profile: str) -> list:
+    """A line's `voice.<name>` tags written once become `voice.<profile>.<name>` for each profile that says it, so the
+    game can pick a speaker's own clips. Other tags (alert.*, combat.* ...) are used as written."""
+    return [("voice." + profile + "." + t[len("voice."):]) if t.startswith("voice.") else t for t in tags]
+
+
 def spoken_text(text: str, emotion: dict) -> str:
     """The line with the emotion's literal replacements applied (e.g. "!" -> ".")."""
     for old, new in emotion.get("replace", []):
@@ -257,24 +328,27 @@ def trim(audio: np.ndarray) -> np.ndarray:
     return audio[max(0, loud[0] - pad): loud[-1] + 1 + pad]
 
 
-def shape_tail(audio: np.ndarray, tail_st: float, tail_ms: float, voiced_db: float) -> np.ndarray:
-    """The up- or down-tick: bend the pitch of the last syllable only, by resampling it at a changing rate.
+def shape_tail(audio: np.ndarray, tail_st: float, tail_ms: float, voiced_db: float, hold_ms: float = 0.0) -> np.ndarray:
+    """The up- or down-tick: bend the pitch of the end of the line by resampling it at a changing rate.
 
-    The bend eases in over the `tail_ms` that end where the voice actually stops (the last sample above `voiced_db`
-    relative to the loudest, so breath and decay after it are not counted) and holds from there. Everything before the
-    ramp is left exactly as the engine made it, so the rest of the line keeps its natural sound. Playing faster raises
-    pitch and shortens the audio, so a rising tail ends a little sooner and a falling one a little later.
+    The bend eases in over `tail_ms` and reaches its full size `hold_ms` before the voice stops (the last sample above
+    `voiced_db` relative to the loudest, so breath and decay after it are not counted), then holds. The hold matters:
+    the end of a word is its quietest part, so a bend that only completes at the very end is gone before it can be
+    heard. Everything before the ramp is left exactly as the engine made it, so the rest of the line keeps its natural
+    sound. Playing faster raises pitch and shortens the audio, so a rising tail ends a little sooner and a falling
+    one a little later.
     """
     n = audio.size
     if n < 8 or tail_st == 0:
         return audio
     loud = np.flatnonzero(np.abs(audio) > db(voiced_db) * np.max(np.abs(audio)))
     voiced_end = int(loud[-1]) + 1 if loud.size else n
-    tail_n = min(voiced_end, max(1, int(SAMPLE_RATE * tail_ms / 1000)))
+    ramp_end = max(1, voiced_end - int(SAMPLE_RATE * hold_ms / 1000))
+    tail_n = min(ramp_end, max(1, int(SAMPLE_RATE * tail_ms / 1000)))
     semis = np.zeros(n)
     ease = np.linspace(0.0, 1.0, tail_n)
-    semis[voiced_end - tail_n: voiced_end] = tail_st * (ease * ease * (3.0 - 2.0 * ease))  # smoothstep: no kink
-    semis[voiced_end:] = tail_st
+    semis[ramp_end - tail_n: ramp_end] = tail_st * (ease * ease * (3.0 - 2.0 * ease))  # smoothstep: no kink
+    semis[ramp_end:] = tail_st
     step = 2.0 ** (-semis / 12.0)                  # output samples produced per source sample (1/rate)
     out_time = np.concatenate([[0.0], np.cumsum(step)])
     out_n = max(1, int(out_time[-1]))
@@ -301,7 +375,7 @@ def cut_weight(text: str) -> float:
     return sum(c.isalnum() for c in text) + 2.0 * (text.count("...") + text.count("\u2026"))
 
 
-def resolve_cut(line: dict, text: str, recorded: bool) -> dict:
+def resolve_cut(line: dict, text: str, recorded: bool, emotion: dict | None = None) -> dict:
     """The line's `cut:` with the position worked out: a fraction of the voiced span (from `at`/`fraction`) or `ms`."""
     c = line["cut"]
     out = {"static_ms": 450.0, "static_db": float(c.get("static_db", -9)),
@@ -319,10 +393,11 @@ def resolve_cut(line: dict, text: str, recorded: bool) -> dict:
     else:
         if recorded:
             sys.exit(f"line {line['id']!r}: cut.at needs text to measure, and the sample engine has none; use cut.ms or cut.fraction")
+        at = spoken_text(c["at"], emotion or {})  # the emotion's text swaps apply to the cut point as to the line
         norm = lambda s: "".join(ch for ch in eng_mod.TAG.sub("", s).lower() if ch.isalnum())  # noqa: E731
-        if not norm(text).startswith(norm(c["at"])) or not norm(c["at"]):
+        if not norm(text).startswith(norm(at)) or not norm(at):
             sys.exit(f"line {line['id']!r}: cut.at {c['at']!r} is not the start of the line's text {text!r}")
-        frac = cut_weight(c["at"]) / cut_weight(text)
+        frac = cut_weight(at) / cut_weight(text)
         if frac >= 1.0:
             sys.exit(f"line {line['id']!r}: cut.at is the whole line, so nothing would be cut off")
         out["fraction"] = round(frac, 4)
@@ -387,6 +462,14 @@ def make_event(p: dict, rng: np.random.Generator, peak: float) -> np.ndarray:
             if i < len(freqs) - 1:
                 pieces.append(gap)
         sound = np.concatenate(pieces) * peak * db(level)
+    elif kind == "sweep":  # a tone gliding from f0 to f1, optionally wobbling in level (a servo whine, a chirp)
+        n = max(2, int(SAMPLE_RATE * float(p.get("ms", 80)) / 1000))
+        t = np.arange(n) / SAMPLE_RATE
+        freq = np.linspace(float(p.get("f0_hz", 800)), float(p.get("f1_hz", 2000)), n)
+        edge = np.minimum(np.minimum(t / 0.004, (n / SAMPLE_RATE - t) / 0.01), 1.0).clip(0.0, 1.0)
+        depth = float(p.get("wobble_depth", 0.0))
+        wob = 1.0 - depth * 0.5 * (1.0 - np.cos(2 * np.pi * float(p.get("wobble_hz", 0)) * t))
+        sound = np.sin(2 * np.pi * np.cumsum(freq) / SAMPLE_RATE) * edge * wob * peak * db(level)
     elif kind == "squelch":
         lo, hi = float(p.get("lo_hz", 300)), float(p.get("hi_hz", 4500))
         sound = burst(float(p.get("ms", 140)), rng, lo, hi, 3.0)
@@ -453,9 +536,114 @@ def burst(ms: float, rng: np.random.Generator, lo: float, hi: float, decay: floa
     return noise * np.exp(-decay * np.linspace(0.0, 1.0, n))
 
 
+def vocode(audio: np.ndarray, bands: int, carrier_hz: float, mix: float, carrier: str = "saw") -> np.ndarray:
+    """A channel vocoder: the speech's loudness in each frequency band shapes the same band of a fixed-pitch buzz. The
+    words stay readable but the pitch is gone (Kokoro cannot flatten its own pitch), which is what makes a voice robotic.
+    Some of the dry voice stays in (1 - mix) so consonants and hiss are not lost."""
+    n = audio.size
+    if n < 64:
+        return audio
+    phase = (np.arange(n) / SAMPLE_RATE * carrier_hz) % 1.0
+    buzz = (2.0 * phase - 1.0) if carrier == "saw" else np.where(phase < 0.5, 1.0, -1.0)
+    edges = np.geomspace(120.0, 8000.0, bands + 1)
+    follow = signal.butter(2, 60.0, btype="lowpass", fs=SAMPLE_RATE, output="sos")
+    out = np.zeros(n)
+    for lo, hi in zip(edges[:-1], edges[1:]):
+        sos = signal.butter(2, [lo, hi], btype="bandpass", fs=SAMPLE_RATE, output="sos")
+        env = np.clip(signal.sosfilt(follow, np.abs(signal.sosfilt(sos, audio))), 0.0, None)
+        out += signal.sosfilt(sos, buzz) * env
+    out *= float(np.std(audio)) / max(1e-9, float(np.std(out)))
+    return out * mix + audio * (1.0 - mix)
+
+
+def ring_mod(audio: np.ndarray, hz: float, mix: float) -> np.ndarray:
+    """Ring modulation at `hz`, blended with the dry voice by `mix`: a metallic, inhuman edge."""
+    carrier = np.sin(2 * np.pi * hz * np.arange(audio.size) / SAMPLE_RATE)
+    return audio * (1.0 - mix) + audio * carrier * mix
+
+
+def comb_filter(audio: np.ndarray, ms: float, feedback: float) -> np.ndarray:
+    """A short feedback delay (2 to 6 ms): a hollow, tube-like resonance."""
+    d = max(1, int(SAMPLE_RATE * ms / 1000))
+    a = np.zeros(d + 1)
+    a[0], a[d] = 1.0, -feedback
+    return signal.lfilter([1.0], a, audio)
+
+
+def decimate(audio: np.ndarray, hz: float) -> np.ndarray:
+    """Hold each sample until the next one at a lower rate `hz`: a grainy, low-fi digital sound (aliasing is the point)."""
+    idx = (np.floor(np.arange(audio.size) * hz / SAMPLE_RATE) * SAMPLE_RATE / hz).astype(int)
+    return audio[np.minimum(idx, audio.size - 1)]
+
+
+def stretch(audio: np.ndarray, rate: float) -> np.ndarray:
+    """Change the tempo without changing the pitch (waveform-similarity overlap-add): `rate` 1.2 is 20 per cent faster.
+    Used for engines that have no speed control of their own (Chatterbox)."""
+    if abs(rate - 1.0) < 0.01 or audio.size < SAMPLE_RATE // 10:
+        return audio
+    n = int(SAMPLE_RATE * 0.032)
+    hop = n // 2
+    seek = int(SAMPLE_RATE * 0.008)
+    pad = np.concatenate([np.zeros(seek), audio, np.zeros(n + 2 * seek)])
+    out_n = int(audio.size / rate)
+    out, norm = np.zeros(out_n + 2 * n), np.zeros(out_n + 2 * n)
+    win = np.hanning(n)
+    prev = seek  # where the previous frame was taken from (in `pad`)
+    for i in range(int(out_n / hop) + 1):
+        target = seek + int(i * hop * rate)
+        if target + seek + n >= pad.size:
+            break
+        if i == 0:
+            start = target
+        else:
+            ref = pad[prev + hop: prev + hop + n]  # what the previous frame would naturally have continued with
+            seg = pad[target - seek: target + seek + n]
+            if ref.size < n or seg.size < n + 2 * seek:
+                break
+            start = target - seek + int(np.argmax(np.correlate(seg, ref, "valid")))
+        out[i * hop: i * hop + n] += pad[start: start + n] * win
+        norm[i * hop: i * hop + n] += win
+        prev = start
+    return out[:out_n] / np.maximum(norm[:out_n], 1e-3)
+
+
+def dropout_fx(audio: np.ndarray, p: dict, rng: np.random.Generator) -> np.ndarray:
+    """Losing the signal: the voice is cross-faded with static by a random, wandering amount, over a steady bed of
+    noise, and the clip ends in static. `rate_hz` is how fast the fading wanders (slow is a fading link, fast is a
+    glitching one), `depth` how much of the voice is lost at the worst moments, `static_db` the static's level relative
+    to the voice, `bed_db` the steady bed under it, `worsen` (default on) makes the loss grow towards the end."""
+    tail = int(SAMPLE_RATE * float(p.get("tail_ms", 250)) / 1000)
+    total = audio.size + tail
+    peak = float(np.max(np.abs(audio))) if audio.size else 1.0
+    x = np.concatenate([audio, np.zeros(tail)])
+    lowpass = signal.butter(2, float(p.get("rate_hz", 3.0)), btype="lowpass", fs=SAMPLE_RATE, output="sos")
+    wander = signal.sosfilt(lowpass, rng.standard_normal(total))
+    wander /= max(1e-9, float(np.std(wander)))
+    bias = np.linspace(-0.5, 1.5, total) if p.get("worsen", True) else np.zeros(total)
+    lost = 1.0 / (1.0 + np.exp(-(2.2 * wander + bias)))  # 0 = clear, 1 = gone
+    lost[audio.size:] = 1.0
+    depth = float(p.get("depth", 0.8))
+    static_db = float(p.get("static_db", -10.0))
+    hiss = make_static(total, rng, peak, static_db, True, 0.0, False)
+    bed = db(float(p.get("bed_db", -24.0)) - static_db)
+    return x * (1.0 - depth * lost) + hiss * (depth * lost + bed)
+
+
 def radio_filter(audio: np.ndarray, p: dict, rng: np.random.Generator) -> np.ndarray:
     lo, hi = float(p.get("highpass_hz", 300)), float(p.get("lowpass_hz", 3400))
     voice = bandpass(audio, lo, hi)
+    voice /= max(1e-9, np.max(np.abs(voice)))
+    # machine-voice effects, before the distortion so it glues them together
+    if p.get("decimate_hz"):
+        voice = decimate(voice, float(p["decimate_hz"]))
+    if p.get("vocoder"):
+        v = p["vocoder"]
+        voice = vocode(voice, int(v.get("bands", 16)), float(v.get("carrier_hz", 120)), float(v.get("mix", 0.9)),
+                       v.get("carrier", "saw"))
+    if p.get("ring"):
+        voice = ring_mod(voice, float(p["ring"].get("hz", 100)), float(p["ring"].get("mix", 0.3)))
+    if p.get("comb"):
+        voice = comb_filter(voice, float(p["comb"].get("ms", 4)), float(p["comb"].get("feedback", 0.5)))
     voice /= max(1e-9, np.max(np.abs(voice)))
     drive = float(p.get("drive", 1.5))
     voice = np.tanh(voice * drive) / np.tanh(drive)          # soft clip, peak stays at 1
@@ -501,21 +689,26 @@ def assemble(spec: dict, segments: dict, cfg: dict) -> np.ndarray:
     meta = cfg["meta"]
     voiced_db, key = float(meta["voiced_db"]), int(spec["key"], 16)
     parts = spec["parts"]
-    speech_audio = [segments[p[1].key()] for p in parts if p[0] == "speech"]
+    rate = spec.get("rate", 1.0)
+
+    def seg(job) -> np.ndarray:  # an engine with no speed control of its own is time-stretched here
+        return stretch(segments[job.key()], rate) if rate != 1.0 else segments[job.key()]
+
+    speech_audio = [seg(p[1]) for p in parts if p[0] == "speech"]
     ref_peak = max([float(np.max(np.abs(a))) for a in speech_audio if a.size] or [1.0])  # events are set against this
     ev_rng = np.random.default_rng(key ^ 0xE7E47)
 
     pieces: list[np.ndarray] = []
     if spec["prefix_job"] is not None:  # its own synthesis, so its intonation does not bleed into the line
         gap = np.zeros(int(SAMPLE_RATE * spec["pause_ms"] / 1000))
-        pieces.append(np.concatenate([segments[spec["prefix_job"].key()], gap]))
+        pieces.append(np.concatenate([seg(spec["prefix_job"]), gap]))
     main_start = sum(p.size for p in pieces)
     starts, spans, pos = [], [], main_start  # where each part begins; the speech parts' timing, for placing a cut
     for part in parts:
         if part[0] == "event":
             a = make_event(cfg["event"][part[1]], ev_rng, ref_peak)
         else:
-            a = segments[part[1].key()]
+            a = seg(part[1])
             vs, ve = voiced_span(a, voiced_db)
             spans.append((pos, vs, ve, part[2]))
         starts.append(pos)
@@ -528,15 +721,18 @@ def assemble(spec: dict, segments: dict, cfg: dict) -> np.ndarray:
     elif spec["mode"] == "pitch" and spec["inflection"] != "flat":
         tail = spec["semis"] if spec["inflection"] == "up" else -spec["semis"]
         if parts[-1][0] == "speech":
-            audio = shape_tail(audio, tail, float(meta["inflect_ms"]), voiced_db)
+            audio = shape_tail(audio, tail, float(meta["inflect_ms"]), voiced_db, float(meta["inflect_hold_ms"]))
         else:  # the line ends in a beep or squelch: bend the last speech, not the event
             last = max(i for i, p in enumerate(parts) if p[0] == "speech")
-            lo, hi = starts[last], starts[last] + segments[parts[last][1].key()].size
-            audio = np.concatenate([audio[:lo], shape_tail(audio[lo:hi], tail, float(meta["inflect_ms"]), voiced_db), audio[hi:]])
+            lo, hi = starts[last], starts[last] + seg(parts[last][1]).size
+            audio = np.concatenate([audio[:lo], shape_tail(audio[lo:hi], tail, float(meta["inflect_ms"]), voiced_db,
+                                                              float(meta["inflect_hold_ms"])), audio[hi:]])
     radio = spec["radio"]
     if radio != "none":
         rng = np.random.default_rng(key)  # same clip, same static, every run
         audio = radio_filter(audio, cfg["radio"][radio], rng)
+    if spec.get("dropout"):
+        audio = dropout_fx(audio, spec["dropout"], np.random.default_rng(key ^ 0xD0D0))
     return finish(audio, float(meta["peak_db"]))
 
 
@@ -612,11 +808,13 @@ def plan_clips(cfg: dict, get_engine, args, out: Path, index: dict, notes: set) 
                 pause_ms = float(line.get("prefix_pause_ms", emo.get("prefix_pause_ms", 220)))
                 text = spoken_text((line.get("text_for") or {}).get(engname, line["text"]), emo)
                 base_parts = split_events(text, cfg["event"])  # speech and radio events ({beep}, {squelch}, ...)
-                cut = resolve_cut(line, text, recorded) if line.get("cut") else None
+                cut = resolve_cut(line, text, recorded, emo) if line.get("cut") else None
                 # a line cut off mid-word has no end to bend, so it is made once, flat
-                inflections = ["flat"] if cut else line.get("inflections", meta["inflections"])
+                inflections = ["flat"] if cut else line.get("inflections", emo.get("inflections", meta["inflections"]))
                 for pname in line.get("profiles", list(profiles)):
                     prof = profiles[pname]
+                    if "emotions" in prof and ename not in prof["emotions"]:
+                        continue  # not in this speaker's character (a robot never sounds bored)
                     voice = profile_voice(prof, engname, engine.kind)
                     if voice is None and not recorded:
                         notes.add(f"skip {engname}: profile {pname} has no voice for it (add `voices: {{{engname}: ...}}`)")
@@ -632,7 +830,6 @@ def plan_clips(cfg: dict, get_engine, args, out: Path, index: dict, notes: set) 
                     wanted = ((not args.only or line["id"] in args.only) and (not args.profile or pname in args.profile)
                               and (not args.engine or engname in args.engine))
                     for take, speed, sample in takes:
-                        tempo = 1.0 if recorded else round(speed * float(emo.get("speed", 1.0)), 4)
                         for prefix in prefixes:
                             prefix_text = engine.render(prefix) if prefix else ""
                             for inflection in inflections:
@@ -643,20 +840,41 @@ def plan_clips(cfg: dict, get_engine, args, out: Path, index: dict, notes: set) 
                                     continue
                                 parts = [line["id"], ename] + ([slug(prefix)] if named else [])
                                 name = ".".join(parts + [engname, pname, inflection, str(take)]) + f".{fmt}"
+                                # Each recording draws its own tempo from a range around the centre (profile speed x
+                                # emotion speed), so repeats of a line are not metronomic. The draw comes from the clip's
+                                # name, so a rerun makes the same clip. An engine with no speed control of its own is
+                                # stretched afterwards (`tempo: "stretch"`); its `speed` then only varies the take.
+                                jitter = float(line.get("tempo_jitter", emo.get("tempo_jitter", meta["tempo_jitter"])))
+                                draw = int(hashlib.sha256(name.encode()).hexdigest()[:8], 16) / 0xFFFFFFFF * 2.0 - 1.0
+                                emo_speed = float(emo.get("speed", 1.0)) * (1.0 + jitter * draw)
+                                if recorded:
+                                    tempo, rate = 1.0, 1.0
+                                elif engine.cfg.get("tempo") == "stretch":
+                                    tempo, rate = round(speed, 4), round(emo_speed, 4)
+                                else:
+                                    tempo, rate = round(speed * emo_speed, 4), 1.0
+                                dname = line.get("dropout", emo.get("dropout"))
                                 payload = {
                                     "engine": engname, "engine_cfg": engine.fingerprint(), "voice": voice, "options": opts,
                                     "text": " ".join(r[1] if r[0] == "speech" else "{" + r[1] + "}" for r in rendered),
                                     "prefix": prefix_text, "pause_ms": pause_ms if prefix_text else 0,
                                     "speed": tempo, "inflection": inflection, "mode": mode,
-                                    "semis": semis if mode == "pitch" else None,
-                                    "inflect_ms": meta["inflect_ms"] if mode == "pitch" else None,
-                                    "voiced_db": meta["voiced_db"] if mode == "pitch" else None,
                                     "radio": prof.get("radio", "none"),
                                     "radio_cfg": cfg["radio"].get(prof.get("radio", "none")),
                                     "peak_db": meta["peak_db"], "format": fmt,
                                 }
+                                if rate != 1.0:
+                                    payload["rate"] = rate
+                                if dname:
+                                    payload["dropout"] = cfg["dropout"][dname]
+                                if mode == "pitch" and inflection != "flat" and not cut:
+                                    # the bend's settings only matter to clips that are bent, so tuning them does not
+                                    # regenerate every flat or cut-off clip (the slow engines' clips included)
+                                    payload.update({"semis": semis, "inflect_ms": meta["inflect_ms"],
+                                                    "inflect_hold_ms": meta["inflect_hold_ms"], "voiced_db": meta["voiced_db"]})
                                 if cut:  # only when set, so clips without a cut keep their cache keys
                                     payload["cut"] = cut
+                                    payload["voiced_db"] = meta["voiced_db"]  # where the cut lands depends on it
                                 used = sorted({r[1] for r in rendered if r[0] == "event"})
                                 if used:  # likewise for radio events
                                     payload["events"] = {n: cfg["event"][n] for n in used}
@@ -672,10 +890,11 @@ def plan_clips(cfg: dict, get_engine, args, out: Path, index: dict, notes: set) 
                                     "line": line["id"], "emotion": ename, "profile": pname, "inflection": inflection,
                                     "take": take, "prefix": prefix, "mode": mode, "semis": semis, "pause_ms": pause_ms,
                                     "radio": prof.get("radio", "none"), "cut": cut,
+                                    "rate": rate, "dropout": cfg["dropout"][dname] if dname else None,
                                     "parts": [("speech", Job(r[1], voice, tempo, opts), r[2]) if r[0] == "speech" else r
                                               for r in rendered],
                                     "prefix_job": Job(prefix_text, voice, tempo, opts) if prefix_text else None,
-                                    "tags": line["tags"], "text": line["text"],
+                                    "tags": expand_tags(line["tags"], pname), "text": line["text"],
                                 })
     return specs
 
@@ -755,11 +974,12 @@ def run(args) -> int:
     for s in specs:
         label = f"{s['emotion']}, {s['engine']}, {s['profile']}, {s['inflection']} {s['take']}"
         manifest.append({
-            "filename": f"sound/voice/{s['name']}",
+            "filename": f"sound/voice-{s['name']}",
             "name": f"Voice: {s['text']} ({label}" + (f", \u201c{s['prefix']}\u201d" if s["prefix"] else "") + ")",
-            "author": meta.get("author", ""),
-            "license": meta.get("license", ""),
-            "url": meta.get("url", ""),
+            # An engine's own `author`, `license` and `url` override meta's (each model has its own licence).
+            "author": cfg["engine"].get(s["engine"], {}).get("author", meta.get("author", "")),
+            "license": cfg["engine"].get(s["engine"], {}).get("license", meta.get("license", "")),
+            "url": cfg["engine"].get(s["engine"], {}).get("url", meta.get("url", "")),
             "tags": s["tags"],
             "volume": meta.get("volume", 1.0),
             "pitchVariance": meta.get("pitchVariance", 0),

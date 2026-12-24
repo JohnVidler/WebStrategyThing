@@ -126,8 +126,13 @@ export const PYLON_CLASS: ClassTemplate = template('Power Pylon', ['frame.small'
 // --- Units ---------------------------------------------------------------------------
 
 /** Orders every moving unit takes, and recharging when low. */
-const BASICS = (below: number) => `use(TakeOrders, { types: [MOVE, STOP, CHARGE], urgent: REPLACE });
-use(RechargeWhenLow, { below: ${below} });`;
+const BASICS = (below: number, voice = 'MARINE') => `use(TakeOrders, { types: [MOVE, STOP, CHARGE], urgent: REPLACE });
+use(RechargeWhenLow, { below: ${below} });
+use(VoiceCharacter, { speaker: VOICE_${voice} });
+use(VoiceLines);`;
+
+/** A program text with its speaker changed (the units' voices: marine, veteran and scout are squad voices, machine and drone the robots'). */
+const voiced = (text: string, voice: string): string => text.replace('VOICE_MARINE', `VOICE_${voice}`);
 
 export const HARVESTER_CLASS: ClassTemplate = template('Harvester', ['chassis.light', 'cpu.basic', 'motor.small', 'cargo.bay', 'battery.cell'], `// Harvester: the engine walks, gathers and unloads; the program only decides what comes next.
 ${BASICS(25)}
@@ -145,7 +150,7 @@ use(BuildJobs, { interval: 20 });
 export const REPAIR_CLASS: ClassTemplate = template('Repair Drone', ['chassis.medium', 'cpu.basic', 'motor.small', 'cargo.bay', 'repair.beam', 'battery.cell'], `// Repair drone: mends own units and buildings. Repairs cost energy and matter (more for armour); the
 // matter is carried in the cargo bay and fetched from the nearest stocked silo. REPAIR orders are worked
 // first; when free it picks the nearest damaged own unit or building itself.
-${BASICS(25)}
+${BASICS(25, 'SCOUT')}
 use(ReviveFlatUnits);
 use(RepairJobs, { interval: 20 });
 `);
@@ -165,12 +170,12 @@ const resupply = (below: number) => `use(Resupply, { below: ${below} });
 /** The fighter program in stored form (also run by the bots). */
 export const FIGHTER_PROGRAM = programFromText('Fighter', FIGHTER_PROGRAM_TEXT);
 
-export const SCOUT_CLASS: ClassTemplate = template('Scout', ['chassis.light', 'cpu.basic', 'motor.small', 'sensor.short', 'gun.light'], FIGHTER_PROGRAM_TEXT);
+export const SCOUT_CLASS: ClassTemplate = template('Scout', ['chassis.light', 'cpu.basic', 'motor.small', 'sensor.short', 'gun.light'], voiced(FIGHTER_PROGRAM_TEXT, 'SCOUT'));
 
-export const HAWK_CLASS: ClassTemplate = template('Hawk', ['chassis.light', 'cpu.basic', 'rotor', 'sensor.short', 'gun.light'], FIGHTER_PROGRAM_TEXT);
+export const HAWK_CLASS: ClassTemplate = template('Hawk', ['chassis.light', 'cpu.basic', 'rotor', 'sensor.short', 'gun.light'], voiced(FIGHTER_PROGRAM_TEXT, 'DRONE'));
 
 /** One unit for each weapon, so every weapon gets played: cannon, laser, tesla coil and missiles (the gun is the Scout and Hawk). */
-export const TANK_CLASS: ClassTemplate = template('Tank', ['chassis.medium', 'cpu.basic', 'motor.large', 'sensor.short', 'gun.cannon', 'cargo.bay', 'battery.cell'], FIGHTER_PROGRAM_TEXT + resupply(6));
+export const TANK_CLASS: ClassTemplate = template('Tank', ['chassis.medium', 'cpu.basic', 'motor.large', 'sensor.short', 'gun.cannon', 'cargo.bay', 'battery.cell'], voiced(FIGHTER_PROGRAM_TEXT, 'VETERAN') + resupply(6));
 
 /** The Flamer holds its fire while one of its own stands within 3 tiles of the target, since the flames burn everyone. */
 const FLAMER_PROGRAM_TEXT = `// Flamer: follows MOVE / ATTACK / STOP / CHARGE orders and burns the nearest enemy its sensor finds. Fire burns
@@ -182,26 +187,26 @@ use(EngageEnemies, { watch: [ENEMY], interval: 5, holdFireKey: 'F', spareAllies:
 ` + resupply(6);
 
 /** The flamethrower unit: expensive and slow, lobs burning fuel at close range. Its fire burns friend and foe, and it goes up in a ring of fire when destroyed, so a tight group can set itself off. */
-export const FLAMER_CLASS: ClassTemplate = template('Flamer', ['chassis.medium', 'cpu.basic', 'motor.large', 'sensor.short', 'flame.projector', 'cargo.bay', 'battery.cell'], FLAMER_PROGRAM_TEXT);
+export const FLAMER_CLASS: ClassTemplate = template('Flamer', ['chassis.medium', 'cpu.basic', 'motor.large', 'sensor.short', 'flame.projector', 'cargo.bay', 'battery.cell'], voiced(FLAMER_PROGRAM_TEXT, 'VETERAN'));
 
 export const LANCER_CLASS: ClassTemplate = template('Lancer', ['chassis.medium', 'cpu.basic', 'motor.small', 'sensor.short', 'laser.beam', 'battery.cell', 'battery.cell'], FIGHTER_PROGRAM_TEXT);
 
-export const STORMER_CLASS: ClassTemplate = template('Stormer', ['chassis.light', 'cpu.basic', 'motor.small', 'sensor.short', 'tesla.coil'], FIGHTER_PROGRAM_TEXT);
+export const STORMER_CLASS: ClassTemplate = template('Stormer', ['chassis.light', 'cpu.basic', 'motor.small', 'sensor.short', 'tesla.coil'], voiced(FIGHTER_PROGRAM_TEXT, 'SCOUT'));
 
-export const ROCKET_CLASS: ClassTemplate = template('Rocket Truck', ['chassis.medium', 'cpu.basic', 'motor.small', 'sensor.long', 'missile.medium', 'cargo.bay', 'cargo.bay'], FIGHTER_PROGRAM_TEXT + resupply(12));
+export const ROCKET_CLASS: ClassTemplate = template('Rocket Truck', ['chassis.medium', 'cpu.basic', 'motor.small', 'sensor.long', 'missile.medium', 'cargo.bay', 'cargo.bay'], voiced(FIGHTER_PROGRAM_TEXT, 'VETERAN') + resupply(12));
 
 /** Long-range artillery on a double-length chassis: it out-ranges every sensor, so it fires at what allies or radar show it. */
-export const ARTILLERY_CLASS: ClassTemplate = template('Rocket Artillery', ['chassis.long.medium', 'cpu.basic', 'motor.large', 'sensor.long', 'missile.huge', 'cargo.bay', 'cargo.bay', 'cargo.bay', 'battery.cell', 'battery.cell'], FIGHTER_PROGRAM_TEXT + resupply(60));
+export const ARTILLERY_CLASS: ClassTemplate = template('Rocket Artillery', ['chassis.long.medium', 'cpu.basic', 'motor.large', 'sensor.long', 'missile.huge', 'cargo.bay', 'cargo.bay', 'cargo.bay', 'battery.cell', 'battery.cell'], voiced(FIGHTER_PROGRAM_TEXT, 'VETERAN') + resupply(60));
 
 /**
  * Lobbed artillery: shells arc over rock and shields to a spot up to 32 (mortar) or 60 (howitzer) tiles away, but only at a target the
  * side can see right now or a radar just showed. Give it an Attack order on something a scout, a tower or a radar shows you; its own
  * sensor only finds what comes close.
  */
-export const MORTAR_CLASS: ClassTemplate = template('Mortar Truck', ['chassis.medium', 'cpu.basic', 'motor.small', 'sensor.short', 'mortar.lob', 'cargo.bay', 'battery.cell'], FIGHTER_PROGRAM_TEXT + resupply(8));
+export const MORTAR_CLASS: ClassTemplate = template('Mortar Truck', ['chassis.medium', 'cpu.basic', 'motor.small', 'sensor.short', 'mortar.lob', 'cargo.bay', 'battery.cell'], voiced(FIGHTER_PROGRAM_TEXT, 'VETERAN') + resupply(8));
 
 /** The longest reach in the game: a super-heavy gun carriage that needs a spotter or radar and a Titan Works. */
-export const HOWITZER_CLASS: ClassTemplate = template('Howitzer', ['chassis.superheavy', 'cpu.basic', 'motor.huge', 'sensor.long', 'howitzer.lob', 'armor.heavy', 'cargo.hold', 'battery.large', 'battery.large'], FIGHTER_PROGRAM_TEXT + resupply(30));
+export const HOWITZER_CLASS: ClassTemplate = template('Howitzer', ['chassis.superheavy', 'cpu.basic', 'motor.huge', 'sensor.long', 'howitzer.lob', 'armor.heavy', 'cargo.hold', 'battery.large', 'battery.large'], voiced(FIGHTER_PROGRAM_TEXT, 'VETERAN') + resupply(30));
 
 /** A mortar on a post, fed from silos beside it. It obeys Attack orders, since its reach is far beyond its own sensor. */
 export const MORTAR_TOWER_CLASS: ClassTemplate = template('Mortar Tower', ['frame.medium', 'cpu.basic', 'sensor.long', 'mortar.lob', 'silo', 'battery.bank'], `// Mortar tower: lobs shells over rock and shields at whatever your side can see, up to 32 tiles away. Give it an
@@ -220,7 +225,7 @@ use(EngageEnemies, { watch: [AIR], interval: 2, holdFireKey: 'F' });
 export const FLAK_CLASS: ClassTemplate = template('Flak Truck', ['chassis.medium', 'cpu.basic', 'motor.small', 'sensor.short', 'flak.cannon', 'battery.cell'], FLAK_PROGRAM_TEXT);
 
 /** Screens itself: when hit, throws smoke towards whoever hurt it (one volley every 30 s). */
-export const SMOKE_CLASS: ClassTemplate = template('Smoke Screen', ['chassis.medium', 'cpu.basic', 'motor.small', 'sensor.short', 'gun.light', 'smoke.launcher', 'battery.cell'], FIGHTER_PROGRAM_TEXT + `// When hit it throws smoke towards whoever hurt it, blinding their sensors for 15 seconds.
+export const SMOKE_CLASS: ClassTemplate = template('Smoke Screen', ['chassis.medium', 'cpu.basic', 'motor.small', 'sensor.short', 'gun.light', 'smoke.launcher', 'battery.cell'], voiced(FIGHTER_PROGRAM_TEXT, 'SCOUT') + `// When hit it throws smoke towards whoever hurt it, blinding their sensors for 15 seconds.
 use(SmokeScreen, { minAmount: 5 });
 `);
 
@@ -230,13 +235,13 @@ export const GUARDIAN_CLASS: ClassTemplate = template('Guardian', ['chassis.medi
 /** Disables a module of whatever it hits for 6 seconds (aim it with config.aim): expensive, so it carries a lot of battery. */
 export const DISRUPTOR_CLASS: ClassTemplate = template('Disruptor', ['chassis.medium', 'cpu.basic', 'motor.small', 'sensor.short', 'ion.gun', 'battery.cell', 'battery.cell'], `// Disruptor: holds down one module of the nearest enemy (a random one; use config.aim(M_WEAPON) to choose) for 6 seconds.
 // 350 energy a shot, so it empties its batteries in a few shots: pair it with a charging pad.
-${BASICS(25)}
+${BASICS(25, 'SCOUT')}
 use(ReviveFlatUnits);
 use(EngageEnemies, { watch: [ENEMY], interval: 5, holdFireKey: 'F' });
 `);
 
 /** Heavy railgun tank: it must stand still to charge, so it wants an escort. */
-export const LONGBOW_CLASS: ClassTemplate = template('Longbow', ['chassis.heavy', 'cpu.basic', 'motor.large', 'sensor.long', 'rail.gun', 'battery.large', 'battery.large'], FIGHTER_PROGRAM_TEXT + `// It stops to charge its railgun (5 seconds, in plain sight) and fires a line through up to four enemies.
+export const LONGBOW_CLASS: ClassTemplate = template('Longbow', ['chassis.heavy', 'cpu.basic', 'motor.large', 'sensor.long', 'rail.gun', 'battery.large', 'battery.large'], voiced(FIGHTER_PROGRAM_TEXT, 'VETERAN') + `// It stops to charge its railgun (5 seconds, in plain sight) and fires a line through up to four enemies.
 `);
 
 /**
@@ -251,7 +256,7 @@ export const DRONE_PRESETS: readonly ClassTemplate[] = [WASP_CLASS];
 /** A heavy carrier: its bay builds drones from the cargo it hauls, launches them at enemies and calls them home. */
 export const HIVE_CLASS: ClassTemplate = template('Hive', ['chassis.heavy', 'cpu.basic', 'motor.large', 'sensor.long', 'hangar.bay', 'cargo.hold', 'battery.large'], `// Hive: a drone carrier. Its bay builds Wasps from the matter in its cargo hold and the energy in its batteries,
 // launches them when its sensor finds an enemy, and calls them home when the enemy has gone.
-${BASICS(25)}
+${BASICS(25, 'MACHINE')}
 use(ReviveFlatUnits);
 use(DroneBay, { class: 'Wasp', interval: 5 });
 ` + resupply(80));

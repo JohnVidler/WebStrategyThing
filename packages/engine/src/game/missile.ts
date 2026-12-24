@@ -34,6 +34,8 @@ export interface MissileFlight {
   /** Chance that a hit-scan shot at it connects. */
   hitChance: number;
   owner: number;
+  /** Handle of the unit that launched it (credited with a kill). */
+  src: number;
   /** Handle of the target; it flies on straight if that is gone. */
   target: number;
   /** Module class the launcher aimed at (0 = any). */
@@ -70,6 +72,7 @@ export function launchMissile(sim: Simulation, e: number, target: number, w: Lau
     hp: m.hp,
     hitChance: m.hitChance,
     owner,
+    src: sim.world.handle(e),
     target: sim.world.handle(target),
     aim: sim.firing.f.aim[e],
   };
@@ -96,7 +99,7 @@ function detonate(sim: Simulation, e: number, f: MissileFlight): void {
     const edge = Math.max(0, Math.hypot(px[o] - f.x, py[o] - f.y) - halfSize(sim, o));
     if (edge > f.blast) return;
     const share = 1 - (1 - MISSILE_EDGE_DAMAGE) * (edge / f.blast);
-    sim.damage(o, Math.max(1, Math.round(f.damage * share)), f.owner, f.aim);
+    sim.damage(o, Math.max(1, Math.round(f.damage * share)), f.owner, f.aim, f.src);
   });
   sim.emit(SimEvent.Death, e, 0);
   sim.destroyEntity(e);

@@ -25,7 +25,7 @@ const SELF_PROPERTIES: readonly string[] = [
 /** Things the unit does or asks, written `self.name(...)`. */
 const SELF_METHODS: readonly string[] = [
   'rest', 'after', 'moveTo', 'move', 'stop', 'goTo', 'approach', 'harvest', 'dock', 'take', 'build', 'repair', 'charge', 'supply',
-  'engage', 'suspendActivity', 'resumeActivity', 'nextOrder', 'swapOrder', 'clearOrders', 'alert', 'notify', 'giveEnergy',
+  'engage', 'suspendActivity', 'resumeActivity', 'nextOrder', 'swapOrder', 'clearOrders', 'alert', 'notify', 'voice', 'setVoice', 'giveEnergy',
   'moduleKind', 'moduleOn', 'moduleBroken', 'setModule',
 ];
 
@@ -45,6 +45,7 @@ const MODULE_MEMBERS: Readonly<Record<string, readonly [module: string, member: 
   shieldRange: ['shield', 'range'],
   shieldUp: ['shield', 'up'],
   incomingBearing: ['shield', 'incomingBearing'],
+  shieldRoom: ['shield', 'room'],
   lightAngle: ['light', 'angle'],
   lightPower: ['light', 'power'],
   lightHeading: ['light', 'heading'],

@@ -111,6 +111,7 @@ export function launchLob(sim: Simulation, e: number, target: number, w: LobStat
     left: 1,
     damage: w.damage,
     owner,
+    src: sim.world.handle(e),
     aim: sim.firing.f.aim[e],
     height: 0,
     bounces: 0,
@@ -147,7 +148,7 @@ export function flyLob(sim: Simulation, e: number, f: ShellFlight & { lob: LobFl
     const reach = Math.max(0, Math.hypot(sim.pos.f.x[o] - f.x, sim.pos.f.y[o] - f.y) - halfSize(sim, o));
     if (reach > lob.splash) return;
     const share = 100 - ((100 - LOB_EDGE_PERCENT) * reach) / lob.splash;
-    sim.damage(o, Math.max(1, Math.round((f.damage * share) / 100)), f.owner, f.aim);
+    sim.damage(o, Math.max(1, Math.round((f.damage * share) / 100)), f.owner, f.aim, f.src);
     hit = true;
   });
   sim.emit(hit ? SimEvent.ShellHit : SimEvent.ShellLand, e, e);

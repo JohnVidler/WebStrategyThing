@@ -5,6 +5,7 @@
  */
 
 import { cleanPortrait } from '../game/campaignMedia';
+import { VOICE_SPEAKER_NAMES } from '../game/voice';
 
 /** How a dev "end the match" button ends it. */
 export type DevOutcome = 'win' | 'win-last-player' | 'win-no-power' | 'loss' | 'loss-no-power' | 'draw';
@@ -35,6 +36,8 @@ export type DevCommand =
   | { kind: 'heal'; owner: number }
   /** Hurt the listed units or buildings (entity ids, as selected on the map) by `amount` hit points each; enough kills them. */
   | { kind: 'damage'; ids: number[]; amount: number }
+  /** Make the first of the listed units say voice line `line` (a `VoiceLine` number) now, whatever its chance and cooldowns: only its owner hears it. `speaker` (a `VoiceSpeaker`) makes it say it in that voice instead of its own. */
+  | { kind: 'voice'; ids: number[]; line: number; speaker?: number }
   /** The new weapons and modules, on demand. `smoke` drops a volley of clouds round tile (x, y); the rest act on the listed units or buildings: `ion` holds a random module of each down for a few seconds, `rail` makes a railgun with a target fire at once, `fill` fills drone bays, `launch` and `recall` send the drones out and home. */
   | { kind: 'weapons'; action: DevWeaponAction; ids: number[]; x: number; y: number }
   /** Drop a new HQ pod for `owner` with tile (x, y) as the HQ's top-left tile: the pod falls, the starting units come out and the Builder queues the starting base. */
@@ -142,6 +145,10 @@ export function parseDevCommand(raw: unknown): DevCommand | null {
     case 'damage':
       if (!Array.isArray(m.ids) || m.ids.length > DEV_LIMITS.damageIds || !m.ids.every((id) => inRange(id, 0, 1_000_000)) || !inRange(m.amount, 1, DEV_LIMITS.amount)) return null;
       return { kind: 'damage', ids: m.ids as number[], amount: m.amount };
+    case 'voice':
+      if (!Array.isArray(m.ids) || m.ids.length > DEV_LIMITS.damageIds || !m.ids.every((id) => inRange(id, 0, 1_000_000)) || !inRange(m.line, 1, 64)) return null;
+      if (m.speaker !== undefined && !inRange(m.speaker, 1, VOICE_SPEAKER_NAMES.length - 1)) return null;
+      return m.speaker === undefined ? { kind: 'voice', ids: m.ids as number[], line: m.line } : { kind: 'voice', ids: m.ids as number[], line: m.line, speaker: m.speaker as number };
     case 'weapons':
       if (typeof m.action !== 'string' || !(DEV_WEAPON_ACTIONS as readonly string[]).includes(m.action) || !isTile(m.x) || !isTile(m.y)) return null;
       if (!Array.isArray(m.ids) || m.ids.length > DEV_LIMITS.damageIds || !m.ids.every((id) => inRange(id, 0, 1_000_000))) return null;

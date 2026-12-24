@@ -70,6 +70,8 @@ export type ClientMessage =
   | { t: 'place'; blueprint: number; x: number; y: number; builders: number[]; queue: boolean }
   /** Ask where an own unit's CPU goes (the info panel polls this about once a second while one unit is selected). */
   | { t: 'cpuProfile'; unit: number }
+  /** The player picked one of their units by clicking it (`again`: the same one a moment ago): it may answer aloud (voice lines Select and SelectSpam). */
+  | { t: 'voiceSelect'; unit: number; again: boolean }
   /** The Designer is open (on) or closed (off): a single-player room pauses quietly while it is open. Other rooms ignore it. */
   | { t: 'designing'; on: boolean }
   /** Skip the cutscene that is playing (a mission only). Applied at a tick like any command; ignored when no scene is on. */
@@ -172,6 +174,8 @@ export type ServerMessage =
   | { t: 'error'; message: string }
   /** A pop-up alert raised by one of the player's own programs (`notify()`); `kind` indexes `NOTICE_KINDS`. Only sent to the owner. */
   | { t: 'notice'; kind: number; text: string }
+  /** One of the player's own units said a voice line (`voice()` in its program): `line` is a `VoiceLine`, `speaker` a `VoiceSpeaker` (the sound is `voiceTag(speaker, line)`), `unit` its entity index, and (x, y) where it stood, in tiles. Only sent to the owner. */
+  | { t: 'voice'; line: number; speaker: number; unit: number; x: number; y: number }
   /**
    * Terrain changed (only a developer command does this today): flat [cell index (row-major), signed elevation, ...] pairs,
    * where elevation is above 0 for rock of that height, 0 for dry ground and below 0 for liquid of that depth.
@@ -377,6 +381,9 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
     case 'cpuProfile':
       if (!isInt(m.unit) || m.unit < 0) return null;
       return { t: m.t, unit: m.unit };
+    case 'voiceSelect':
+      if (!isInt(m.unit) || m.unit < 0 || typeof m.again !== 'boolean') return null;
+      return { t: m.t, unit: m.unit, again: m.again };
     case 'dev': {
       const cmd = parseDevCommand(m.cmd);
       return cmd ? { t: m.t, cmd } : null;

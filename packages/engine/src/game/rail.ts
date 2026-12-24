@@ -131,7 +131,7 @@ function fire(sim: Simulation, e: number, t: number, range: number, damage: numb
   for (const c of candidates) {
     if (hits >= RAIL_PIERCE) break;
     if (hits === 0) first = c.o;
-    sim.damage(c.o, Math.max(1, Math.round(dealt)), owner, sim.weaponStores[slot].f.aim[e]);
+    sim.damage(c.o, Math.max(1, Math.round(dealt)), owner, sim.weaponStores[slot].f.aim[e], sim.world.handle(e));
     dealt = (dealt * RAIL_FALLOFF_PERMILLE) / 1000;
     hits++;
   }

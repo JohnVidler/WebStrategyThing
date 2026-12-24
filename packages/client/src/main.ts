@@ -1,5 +1,5 @@
 import './style.css';
-import { applyTick, DEFAULT_MAP_ID, MAX_TERRAIN_PATCH_CELLS, MAX_UNITS_PER_PLAYER, messageAllowed, NOTICE_KINDS, parseGameMode, parseScenario, Terrain, type ClientMessage, type ServerMessage } from '@wst/engine';
+import { applyTick, DEFAULT_MAP_ID, MAX_TERRAIN_PATCH_CELLS, MAX_UNITS_PER_PLAYER, messageAllowed, NOTICE_KINDS, parseGameMode, parseScenario, Terrain, voiceTag, type ClientMessage, type ServerMessage } from '@wst/engine';
 import { Connection } from './connection';
 import { log, logLine } from './consoleLog';
 import { installConsole } from './consoleHost';
@@ -523,6 +523,12 @@ async function main(): Promise<void> {
       }
       case 'error':
         ui.showResult(msg.message, false);
+      case 'voice': {
+        // A line one of our units said: the tag is the line's; the manifest decides what (if anything) it sounds like.
+        const tag = voiceTag(msg.speaker, msg.line);
+        if (tag) playSound(tag, { x: msg.x, y: msg.y });
+        break;
+      }
         if (designer?.isOpen) designer.showResult(msg.message, false);
         break;
     }

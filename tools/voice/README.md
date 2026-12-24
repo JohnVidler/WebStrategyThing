@@ -52,13 +52,14 @@ They are not part of `npm test`.
 YAML. Quote text (a bare `yes`, `on`, `...` or `{x}` is not the string you meant; the loader rejects non-string text).
 
 - `meta`: author/licence/URL written into the manifest entries, output format, peak level, per-play volume, the default
-  `engines`, and the end-of-line inflection settings (`inflections`, `inflect_mode`, `inflect_semitones`, `inflect_ms`).
+  `engines`, and the end-of-line inflection settings (`inflections`, `inflect_mode`, `inflect_semitones`, `inflect_ms`, `inflect_hold_ms`).
 - `engine`: engine definitions and tag maps (below).
 - `radio`: filter presets (band-pass, soft clipping, hiss, key click and squelch tail, optional bit crush). `field`
-  and `battered` suit the units' own radios; `comms` is a light link for a command-post voice.
+  and `battered` suit the units' own radios; `comms` is a light link for a command-post voice; `machine` and `drone` add the
+  robot effects (see "Robot voices").
 - `profile`: a voice character: `voice` (Kokoro) and/or `voices` (per other engine), `options` (per engine), a `radio`
-  preset (or `"none"`) and `speeds`. Each speed is one take.
-- `emotion`: recipes (`speed`, `replace`, `prefixes`, `prefix_pause_ms`, `inflect_scale`, `engines`, `options`).
+  preset (or `"none"`), `speeds` (each is one take) and `emotions` (the only emotions this speaker sounds).
+- `emotion`: recipes (`speed`, `replace`, `prefixes`, `prefix_pause_ms`, `inflect_scale`, `inflections`, `engines`, `options`).
 - `line`: a list of `id`, `text`, `tags` (sound-manifest tags, see `SOUND_EVENTS.md`), and optionally `emotion` (a name or
   a list), `engines`, `text_for`, `profiles`, `samples`, `speeds`, `inflections` and the per-line overrides.
 
@@ -178,8 +179,9 @@ clip was cut. Every setting is listed in the header comment of `voices.yaml`.
 Most engines have no prosody control, so there are two ways to give a line a rising or falling end (`meta.inflect_mode`, or
 `inflect_mode` on a line). Every clip is made as "up" and "down" (and optionally "flat").
 
-- `pitch` (default): after synthesis, the pitch of the **last voiced syllable only** is bent by `inflect_semitones` over
-  the `inflect_ms` before the voice stops. The end of the voice is found from the audio (the last sample above
+- `pitch` (default): after synthesis, the pitch of the **last voiced syllable only** is bent by `inflect_semitones`. The bend
+  eases in over `inflect_ms` (default 300) and is at full size `inflect_hold_ms` (default 120) before the voice stops, then
+  holds, so the tick is audible on the last syllable rather than only in its final fraction of a second. The end of the voice is found from the audio (the last sample above
   `voiced_db` of the peak), so trailing breath is ignored, and everything before the bend is exactly what the engine made.
   Lines ending on a stop or hiss ("target") have little voiced sound to bend; raise the settings if the tick is hard to hear.
 - `text`: no audio processing. "up" ends the line in "?" and "down" in ".", so the engine's own intonation does the work.
@@ -197,10 +199,74 @@ pause, so its intonation does not bleed into the line, and each makes its own se
 line. A line can set its own `prefixes` and `prefix_pause_ms`, which replace the emotion's. Defined: neutral, bored, tired,
 annoyed, concerned, eager. A line can name several emotions to get a set of clips for each.
 
+## Unit voice lines: speakers, tags and the line pool
+
+`voices.yaml` holds the whole pool of unit lines (orders, done, hit, badly hurt, death, select, spawn, out of power ...)
+and the operator's announcements. The decisions behind it:
+
+- **A speaker is a profile.** `marine`, `veteran`, `scout` (a second female voice, British), `operator` (human, Kokoro and, for some lines, Chatterbox), `machine`
+  (heavy robots: the Hive) and `drone` (light flyers). The voice is chosen by the unit's script in the game, not by its
+  class, so any unit can use any speaker.
+- **Tags are written once.** A line tagged `voice.order.move` becomes `voice.<profile>.order.move` for each profile
+  that says it (`voice.marine.order.move`, `voice.drone.order.move` ...), so a unit's speaker is in the tag. Tags
+  that do not start with `voice.` (the operator's `alert.*`, `building.*`, `match.*`) are used as written.
+- **Characters stay consistent through `emotions` on the profile.** A line's emotions outside the speaker's list are not
+  made for it: the marine is `neutral`, `eager` and `panicked`, the veteran `neutral`, `bored`, `tired`, `annoyed`, `concerned` and `panicked`, the
+  scout `neutral`, `eager`, `annoyed`, `concerned` and `panicked`, the operator `neutral`, the robots only `robot`. That also keeps wording apart: robot lines are `emotion: "robot"` (so only the robots get them) and human
+  lines never get the robots. `profiles` narrows a line further (the Hive-only and drone-only lines).
+- **Chatterbox-only lines** (anything with `{groan}`, `{sigh}`, `{fear}`, `{gasp}`, `{angry}`) pull in `<<: *cb`, which limits them to the
+  marine, veteran and scout (the ones with a Chatterbox voice we use for barks) and makes them flat.
+- **Shared settings** live under `_defs` as YAML anchors (`&cb`, `&robot`); the generator ignores that key.
+
+A robot taking damage glitches (`dropout: "glitch"`), and a robot's death is only a chunk of static: those lines cut at 0 ms, so
+no words are heard. Counting everything, a full run makes about 800 clips, almost all from Kokoro (seconds each); the Chatterbox ones
+take about five seconds each on a CPU. Keep unit lines under about 1.5 s: a unit may speak again after 2 s.
+
+### Tempo variance, panic and losing signal
+
+- **Tempo.** Each clip has a centre tempo (the profile's `speeds` entry times the emotion's `speed`), and each recording draws
+  its own from `tempo_jitter` either side (`meta`, or per emotion or line; default 0.06 = 6 per cent). The draw comes from the
+  clip's name, so a rerun makes the same clip. An engine with no speed control of its own (Chatterbox, marked `tempo: "stretch"`)
+  is time-stretched afterwards without changing the pitch; its profile `speeds` then only vary the take.
+- **`panicked`** is the emotion for every hit, badly-hurt and death line (fast, clipped, a wide tempo range). Only the marine,
+  veteran and scout have it, so the operator and the robots never say those lines.
+- **`dropout`** (a table of presets; a line or emotion names one with `dropout: "failing"`) is losing the signal: the voice is
+  cross-faded with static by a random, wandering amount over a steady bed, and the clip ends in static. `weak` is for low
+  energy, `failing` for out of power, `glitch` (a fast flicker) for a robot taking damage. See the comment above `dropout:`.
+- **Up/down ticks are off** (`meta.inflections: ["flat"]`): they added little. The machinery is still there (list `up` and `down` in
+  `meta.inflections` to bring them back), but every clip is now `.flat.`.
+
+### Robot voices
+
+The `machine` and `drone` speakers are Kokoro only (a Chatterbox clone adds humanity, and its groans and sighs break the
+machine character), with the `robot` emotion (no tick, no exclamations or questions) and a radio preset that adds, in
+this order, before the distortion: `decimate_hz` (hold samples at a lower rate, grainy), `vocoder` (`bands`, `carrier`
+`saw` or `square`, `carrier_hz`, `mix`: the speech shapes a fixed-pitch buzz, which flattens the pitch that Kokoro cannot flatten
+itself), `ring` (`hz`, `mix`) and `comb` (`ms`, `feedback`). The built-in events `{chirp}`, `{servo}` (a `sweep` kind: a
+gliding tone, with `f0_hz`, `f1_hz`, `ms`, `wobble_hz`, `wobble_depth`) and `{ping}` give the robots their own blips. The starting values
+and the two Kokoro voices (`am_onyx`, `af_sky`) are untuned: nothing was listened to, so audition (`--list-voices`) and adjust.
+
 ## Adding clips to the game
 
-Nothing is wired in automatically. When you are happy with the clips: copy them to `assets/core/sound/voice/`, add their
-entries from the fragment to `assets/core/sound/sound_manifest.json`, then run `npm run assets:lock`.
-Generated speech has no per-file attribution to carry, but keep the `meta` licence text in the entries. Check each engine's
-and each voice's licence before shipping its output (Kokoro's is Apache 2.0; others differ), and record recordings'
-sources in the entry's `author`/`url`.
+```
+npm run voice            # make (or update) the clips in tools/voice/out/
+npm run voice:install    # copy them into the game and write their manifest entries
+npm run assets:lock      # record the new files in assets.lock.json
+```
+
+`voice:install` (`install.py`) copies each clip to `assets/core/sound/voice-<clip name>` (flat: the server keeps only a
+file's base name) and rewrites `assets/core/sound/sound_manifest.json`:
+
+- one file entry per clip, with the `tags`, `volume` and `pitchVariance` from the config and the credit of the engine
+  that made it (`author`, `license`, `url` under the engine in `voices.yaml` replace those of `meta`: Kokoro-82M is
+  Apache 2.0, Chatterbox Turbo is MIT and its clips carry the inaudible Perth watermark);
+- a tag entry (`positional: false`) for every speaker x line. A speaker with no clip for a line **uses** the default
+  speaker's tag (`voice.marine.<line>`), so a missing voice is never silent; a line the default speaker lacks too stays empty;
+- the operator's announcements (`alert.*`, `building.*`, `match.*`) are just files carrying those tags, so they join
+  whatever sounds the tag already has (at the time of writing none).
+
+It is idempotent: it owns the files called `voice-*` and the tag entries `voice.<profile>.<line>`, replaces them on every run
+and removes stale ones; every other entry is left as it was, character for character (line endings included). The old
+generic `voice.<line>` entries are not touched and nothing plays them any more.
+Check each engine's and each voice's licence before shipping its output (Kokoro's is Apache 2.0, Chatterbox's MIT; others
+differ), and record recordings' sources in the entry's `author`/`url`. Tests: `InstallTests` in `test_generate.py`.

@@ -43,6 +43,8 @@ const LINE_PX = 16;
 
 /** Recalling the same control group twice within this time centres the view on it. */
 const DOUBLE_TAP_MS = 400;
+/** Clicking the same unit again within this long counts as poking it (its voice may grumble). */
+const REPICK_MS = 2000;
 
 /** The queue modifier(s) chosen in Options (Ctrl and Shift by default; Firefox hijacks Shift + right click). */
 const isQueueModifier = (ev: MouseEvent | KeyboardEvent) => controls.modifierHeld('queue', ev);
@@ -75,6 +77,9 @@ const isQueueModifier = (ev: MouseEvent | KeyboardEvent) => controls.modifierHel
  */
 export class Input implements ViewState {
   readonly selection = new Set<number>();
+  /** The unit last picked by a single click and when, so a repeated click on it can be told to the server (its voice grumbles). */
+  private lastPick = -1;
+  private lastPickAt = 0;
   band: ViewState['band'] = null;
   readonly pings: ViewState['pings'] = [];
   placement: Placement | null = null;
@@ -434,10 +439,22 @@ export class Input implements ViewState {
         else this.selection.add(e);
       }
     }
+    const clicked = !this.band && this.selection.size === 1 ? [...this.selection][0] : -1;
     this.dragFrom = null;
     this.band = null;
     this.onSelectionChanged();
     this.playSelectionSound();
+    if (clicked >= 0) this.voiceSelect(clicked);
+  }
+
+  /** A click picked one own unit: ask the server for its voice (`again`: the same unit was clicked a moment ago). Buildings and other players' units stay quiet. */
+  private voiceSelect(e: number): void {
+    if (!this.isMine(e) || this.state.isStructure(e)) return;
+    const now = performance.now();
+    const again = e === this.lastPick && now - this.lastPickAt < REPICK_MS;
+    this.lastPick = e;
+    this.lastPickAt = now;
+    this.send({ t: 'voiceSelect', unit: e, again });
   }
 
   /** One sound for what was just selected: nothing, one unit, one building, or several. */

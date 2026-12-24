@@ -209,6 +209,20 @@ Played by a level's script with `sound(SND_...)` (`engine/src/mission/cues.ts`, 
 
 Music cues (`music(S_TRACK)`, text is a track id the server lists; `musicClear()` restores the level's or the usual choice) go through `MusicPlayer.prefer`, not this manifest.
 
+### Unit voice lines (`voice.*`)
+
+Spoken by the unit's own program (`voice(VOICE_ORDER_MOVE)`, see `engine/src/game/voice.ts`), only ever to the unit's owner, from a `voice` server message. No sounds are filed yet: the tags are listed empty in the core manifest. Order lines are non-positional (always heard); the rest are positional.
+
+| Tag | When |
+| --- | --- |
+| `voice.order.move` / `.attack` / `.stop` / `.harvest` / `.dock` / `.charge` / `.build` / `.supply` / `.repair` | The player gave an order: exactly one unit of the selection (picked at random each time) answers for the whole group |
+| `voice.hit` | A unit took a hit (rarely) |
+| `voice.badly_hurt` | A hit left it in its last quarter of health (occasionally) |
+| `voice.death` | A unit was destroyed (sometimes) |
+| `voice.done.move` / `.attack` / `.harvest` / `.dock` / `.charge` / `.build` / `.supply` / `.repair` | A player's order was finished (only after the last of a queued run, and never for a job the unit picked itself) |
+
+Chances, cooldowns and the speaker rules are in `voice.ts` (`VOICE_CHANCE_PERCENT`, `LINE_RULES`, `OWNER_COOLDOWN`): tune them there.
+
 ## Implementation notes
 
 - **Low overhead:** all resolution happens once, when the manifest loads. Each tag is flattened into a plain array of ready sounds (own sounds + references + parent-tag fallback, de-duplicated) and stored in a `Map<string, Sound[]>` (or an object keyed by tag id). Triggering is one lookup, one `Math.random()` index and one play call, with no string splitting or manifest walking at event time. Tags with no sound at all resolve to an empty array, so an unused event costs a single failed lookup. Audio files are decoded once into `AudioBuffer`s (Web Audio) on first use or idle preload and reused, so repeated plays don't make new elements.

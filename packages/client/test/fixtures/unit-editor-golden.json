@@ -9,16 +9,16 @@
   "#/m-design": "26678b778b888684",
   "#/m-code": "1e339cd4309359c4",
   "#/m-graph": "e1bbcd2074d86ddf",
-  "#/m-recipes": "94e6f58aa5a39167",
-  "#/m-blocks": "ce32099c6999748e",
+  "#/m-recipes": "c6601025c25d1941",
+  "#/m-blocks": "5de61680ec27ea81",
   "#/m-help": "88c72b77a7948d71",
   "#/start": "4da94c537c8dff09",
   "#/language": "2eaba38de96ae218",
-  "#/events": "fd977979bd7db161",
+  "#/events": "60a8c303e83bad6b",
   "#/cost": "88f161ff70999800",
   "#/orders": "42477051248ff31b",
   "#/lists": "564f8153a4e83e35",
-  "#/blocks": "1f24d32ec47a417e",
+  "#/blocks": "e429a5206047088c",
   "#/fog": "c1e337dca935f0e7",
   "#/buttons": "4fc474dc6bf97ece",
   "#/buildings": "d5dde926a85f4771",
@@ -26,22 +26,22 @@
   "#/construction": "92b77cec7a5ff249",
   "#/modules": "95474977e801fac7",
   "#/movement": "08874d555800cb67",
-  "#/api/index": "fb2f52a71024f183",
+  "#/api/index": "1b4d8253cc15048f",
   "#/api/self": "60019a383defe8db",
   "#/api/orders": "96188ff8c9ff510f",
-  "#/api/sensing": "1dee648be4225c62",
+  "#/api/sensing": "d1989c05f9c28d3d",
   "#/api/lists": "b88d00b6c60ec61d",
   "#/api/movement": "70ebd2f6d383cbd0",
   "#/api/activities": "1313e851de52f8fd",
-  "#/api/actions": "2aaab4ac46b44701",
+  "#/api/actions": "1c8e3894f68e3e68",
   "#/api/construction-resources": "f1127681cdfdcf21",
   "#/api/energy-modules": "b4b9027de2b48eb3",
   "#/api/power-network": "6bac0fb06930e201",
   "#/api/communication": "23e542c5a6cc495b",
   "#/api/buildings": "d034596f3792274c",
-  "#/constants": "469e76299eb752a2",
+  "#/constants": "5881450b4237ac0d",
   "#/parts": "b68b2fdb391f040e",
-  "#/examples": "ab4f05735485fa17"
+  "#/examples": "42f3ae9c9f4f6d57"
  },
  "palette": [
   {
@@ -147,7 +147,7 @@
    "label": "ShieldGuard",
    "group": "Blocks",
    "kind": "block",
-   "doc": "Points the energy shield at the nearest incoming enemy shell or missile, else at the nearest enemy its sensor finds, and leaves it where it was when there is nothing to face. Needs a shield emitter (and a sensor for the enemy part)."
+   "doc": "Points the energy shield at the nearest incoming enemy shell or missile, else at the nearest enemy its sensor finds, and leaves it where it was when there is nothing to face. It narrows the arc, when it must, to keep clear of the shield of a neighbouring ally (crossing arcs cost both extra energy). Needs a shield emitter (and a sensor for the enemy part)."
   },
   {
    "id": "bl:Hunt",
@@ -176,6 +176,20 @@
    "group": "Blocks",
    "kind": "block",
    "doc": "Points the spotlight at the nearest enemy its sensor finds. With none in sight it pans left and right across the way out from home (away from the allied units and buildings round it) to light the edge of the fog, and turns back rather than shine on an allied unit. Gives the player a Light power slider. Needs a spotlight module (and a sensor to follow enemies)."
+  },
+  {
+   "id": "bl:VoiceLines",
+   "label": "VoiceLines",
+   "group": "Blocks",
+   "kind": "block",
+   "doc": "The unit cries out when it is hit (a different line when it is down to its last quarter of health) and when it is destroyed, and speaks up when it is built, runs out of energy, is supplied again, has had nothing to do for a long time and when it destroys an enemy. Each is only now and then, and a player's units are held to a cooldown, so a big fight stays quiet. Each setting is how often that line plays: VOICE_DEFAULT (its usual chance), VOICE_ALWAYS, VOICE_FREQUENTLY, VOICE_OFTEN, VOICE_SOMETIMES, VOICE_OCCASIONALLY, VOICE_RARELY or VOICE_NEVER. Orders and finished jobs are voiced by the blocks that carry them out (their voice setting)."
+  },
+  {
+   "id": "bl:VoiceCharacter",
+   "label": "VoiceCharacter",
+   "group": "Blocks",
+   "kind": "block",
+   "doc": "Chooses who speaks for this unit: its voice lines (orders, being hit, finishing a job ...) sound in that speaker's voice. A unit with no such block speaks as VOICE_MARINE. VOICE_MARINE, VOICE_VETERAN and VOICE_SCOUT are human squad voices, VOICE_OPERATOR the command post, VOICE_MACHINE a heavy robot and VOICE_DRONE a light one."
   },
   {
    "id": "ev:Spawned",
@@ -268,6 +282,41 @@
    "group": "Events",
    "kind": "event",
    "doc": "A radio or laser message from an allied unit or building reached this one. `channel` and `value` are what the sender passed to radioSend / laserSend, `sender` is its handle and `link` is RADIO or LASER. Needs a radio or laser module of the same kind."
+  },
+  {
+   "id": "ev:Died",
+   "label": "Died",
+   "group": "Events",
+   "kind": "event",
+   "doc": "The unit was destroyed. The handler gets one last turn, in the tick it dies (within the CPU's cycles for a tick), so it can say a last word with `voice()`; what it orders or starts goes nowhere, and a unit with no working CPU says nothing."
+  },
+  {
+   "id": "ev:Flat",
+   "label": "Flat",
+   "group": "Events",
+   "kind": "event",
+   "doc": "The unit just ran out of energy. It has no power to run on, so the handler gets one last turn in that tick (within the CPU's cycles for a tick), as with Died: it can say a line with `voice()`; what it orders or starts goes nowhere."
+  },
+  {
+   "id": "ev:Revived",
+   "label": "Revived",
+   "group": "Events",
+   "kind": "event",
+   "doc": "The unit has energy again after going flat (somebody supplied it)."
+  },
+  {
+   "id": "ev:Bored",
+   "label": "Bored",
+   "group": "Events",
+   "kind": "event",
+   "doc": "The unit has had nothing to do for a long time: no orders and no job for `after` ticks (a tick is a tenth of a second). A class without a Bored block never pays for the count."
+  },
+  {
+   "id": "ev:Killed",
+   "label": "Killed",
+   "group": "Events",
+   "kind": "event",
+   "doc": "The unit destroyed an enemy with a weapon of its own (`building` is 1 if it was a building, 0 for a unit). Guns, cannons, missiles, mortars and railguns count; flames, lightning and shield bursts do not (they no longer know who fired them)."
   },
   {
    "id": "ev:EnergyFull",
@@ -1311,6 +1360,27 @@
    "group": "Queries",
    "kind": "query",
    "doc": "Deepest liquid (see depthAt) this unit can enter: 2 (shallow water, slowly) on wheels, tracks and legs, 5 on an amphibious drive, 8 on a hover skirt (which skims at full speed, and is scorched by lava). Flying units: 0."
+  },
+  {
+   "id": "ex:call:shieldRoom",
+   "label": "shieldRoom()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "The widest arc in degrees the energy shield can have, pointing where it is turning to, without crossing the arc of a lower-numbered allied shield (a crossing costs both extra energy), never more than the emitter's standard arc, or -1 without a working shield emitter: pass it to config.shieldArc."
+  },
+  {
+   "id": "st:call:voice",
+   "label": "voice(line, chance, scope)",
+   "group": "Actions",
+   "kind": "action",
+   "doc": "Say a voice line aloud (only its owner hears it): line is a VOICE_* constant such as VOICE_ORDER_MOVE, VOICE_DONE_BUILD, VOICE_HIT or VOICE_DEATH. chance is how often it really plays: VOICE_ALWAYS, VOICE_FREQUENTLY, VOICE_OFTEN, VOICE_SOMETIMES, VOICE_OCCASIONALLY, VOICE_RARELY or VOICE_NEVER; leave it out (or VOICE_DEFAULT) for the line's usual chance. scope is VOICE_SELF (this unit rolls on its own) or VOICE_GROUP (one unit picked at random from those the player gave the same order answers for all of them); leave it out for the line's usual one. Lines of an order or of finishing one only play for an order the player gave (and finishing only after the last of them), so call them before nextOrder() and never for a job the unit chose itself. Units and players are also held to a cooldown, so a big fight stays quiet. Returns 1 if the line plays, else 0."
+  },
+  {
+   "id": "st:call:setVoice",
+   "label": "setVoice(speaker)",
+   "group": "Actions",
+   "kind": "action",
+   "doc": "Choose who speaks for this unit: a VOICE_* speaker constant (VOICE_MARINE, VOICE_VETERAN, VOICE_SCOUT, VOICE_OPERATOR, VOICE_MACHINE or VOICE_DRONE). It decides which voice its voice lines sound in; a unit that never calls this speaks as VOICE_MARINE. Do it once, when the unit starts."
   },
   {
    "id": "ex:bin:+",

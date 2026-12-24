@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { WebSocket } from 'ws';
-import { parseClientMessage, type DevCommand } from '@wst/engine';
+import { Caps, parseClientMessage, VoiceLine, type DevCommand } from '@wst/engine';
 import { readLevel } from '../src/campaign';
 import { Match } from '../src/match';
 
@@ -251,6 +251,30 @@ describe('developer commands', () => {
     expect(match.sim.unit.has(a)).toBe(false);
   });
 
+  it('voice: the first listed unit says the line now, to its owner only', () => {
+    const { match, socket, id, run } = startMatch(true);
+    const units = match.sim.unit.dense.filter((u) => match.sim.unit.f.owner[u] === id && !match.sim.stats(u).structure);
+    const before = socket.messages.filter((m) => m.t === 'voice').length; // units say hello as they appear
+    run({ kind: 'voice', ids: [999_999, units[0]], line: VoiceLine.DoneBuild });
+    const said = socket.messages.filter((m) => m.t === 'voice').slice(before);
+    expect(said).toHaveLength(1);
+    expect(said[0]).toMatchObject({ line: VoiceLine.DoneBuild, unit: units[0] });
+    run({ kind: 'voice', ids: [999_999], line: VoiceLine.Hit });
+    expect(socket.messages.filter((m) => m.t === 'voice')).toHaveLength(before + 1);
+  });
+
+  it('voice: a player order is answered by exactly one of the units that got it', () => {
+    const { match, socket, id } = startMatch(true);
+    const sim = match.sim;
+    const units = sim.unit.dense.filter((u) => sim.unit.f.owner[u] === id && !sim.stats(u).structure && sim.stats(u).caps & Caps.Move);
+    expect(units.length).toBeGreaterThan(1);
+    const before = socket.messages.filter((m) => m.t === 'voice').length;
+    match.receive(asSocket(socket), { t: 'order', units, x: 20, y: 20, target: -1, queue: false });
+    ticks(match, 5);
+    const said = socket.messages.filter((m) => m.t === 'voice').slice(before);
+    expect(said.filter((m) => m.line === VoiceLine.OrderMove)).toHaveLength(1);
+  });
+
   it('weapons: smoke at a point, an ion hold, an instant railgun shot and drone bays on demand', () => {
     const { match, id, run } = startMatch(true);
     const sim = match.sim;
@@ -362,6 +386,10 @@ describe('developer commands', () => {
       { t: 'dev', cmd: { kind: 'damage', ids: [-1], amount: 5 } },
       { t: 'dev', cmd: { kind: 'damage', ids: Array(501).fill(1), amount: 5 } },
       { t: 'dev', cmd: { kind: 'damage', ids: 'all', amount: 5 } },
+      { t: 'dev', cmd: { kind: 'voice', ids: [1], line: 0 } },
+      { t: 'dev', cmd: { kind: 'voice', ids: [1], line: 65 } },
+      { t: 'dev', cmd: { kind: 'voice', ids: [-1], line: 1 } },
+      { t: 'dev', cmd: { kind: 'voice', ids: Array(501).fill(1), line: 1 } },
       { t: 'dev', cmd: { kind: 'weapons', action: 'nuke', ids: [], x: 1, y: 1 } },
       { t: 'dev', cmd: { kind: 'weapons', action: 'ion', ids: Array(501).fill(1), x: 1, y: 1 } },
       { t: 'dev', cmd: { kind: 'weapons', action: 'smoke', ids: [-1], x: 1, y: 1 } },

@@ -39,6 +39,8 @@ export interface ShellFlight {
   left: number;
   damage: number;
   owner: number;
+  /** Handle of the unit that fired it (credited with a kill). */
+  src: number;
   /** Module class the cannon aimed at (0 = any). */
   aim: number;
   /** Rock up to this height is flown over. */
@@ -98,6 +100,7 @@ export function launchShell(sim: Simulation, e: number, target: number, w: Canno
     left: w.range + rangeBonus(sim, e, target, w.kind) + halfSize(sim, target),
     damage: w.damage,
     owner,
+    src: sim.world.handle(e),
     aim: sim.firing.f.aim[e],
     height: elevationOf(sim, e),
     bounces: 0,
@@ -214,7 +217,7 @@ export function shellSystem(sim: Simulation): void {
           glance(sim, e, f, away);
         } else {
           finish(sim, e, f, SimEvent.ShellHit);
-          sim.damage(o, f.damage, f.owner, f.aim);
+          sim.damage(o, f.damage, f.owner, f.aim, f.src);
         }
         break;
       }

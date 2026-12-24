@@ -1,4 +1,5 @@
 import type { ConfigField } from './events';
+import { VOICE_CHANCE_NAMES, VOICE_SPEAKER_CONSTS } from '../game/voice';
 import { hostBlocks } from './blocks';
 import { hostEvents } from './events';
 import type { FlowHost } from './host';
@@ -14,6 +15,15 @@ export const CONFIG_NAMES: Readonly<Record<string, readonly string[]>> = {
   'TakeOrders.types': ['MOVE', 'STOP', 'CHARGE'],
   'TakeOrders.urgent': ['QUEUE', 'REPLACE'],
   'EngageEnemies.watch': ['ENEMY', 'RESOURCE', 'DAMAGED_ALLY', 'MISSILE', 'FLIER', 'AIR'],
+  'VoiceLines.hit': VOICE_CHANCE_NAMES,
+  'VoiceLines.badlyHurt': VOICE_CHANCE_NAMES,
+  'VoiceLines.death': VOICE_CHANCE_NAMES,
+  'VoiceLines.spawn': VOICE_CHANCE_NAMES,
+  'VoiceLines.flat': VOICE_CHANCE_NAMES,
+  'VoiceLines.revived': VOICE_CHANCE_NAMES,
+  'VoiceLines.idle': VOICE_CHANCE_NAMES,
+  'VoiceLines.kill': VOICE_CHANCE_NAMES,
+  'VoiceCharacter.speaker': VOICE_SPEAKER_CONSTS,
   'Message.link': ['RADIO', 'LASER'],
   'Visitor.reasons': ['PRODUCED', 'DOCKED'],
 };
@@ -37,6 +47,8 @@ const POLICY: readonly ConfigChoice[] = [
   { text: 'REPLACE', label: 'Replace: drop the plan' },
 ];
 const YES_NO = (yes: string, no: string): readonly ConfigChoice[] => [{ text: '0', label: no }, { text: '1', label: yes }];
+const VOICE_ON_OFF = YES_NO('Yes: answers orders and says when it is done', 'No: silent');
+const VOICE_CHANCES: readonly ConfigChoice[] = VOICE_CHANCE_NAMES.map((text, i) => ({ text, label: ['Usual for this line', 'Always', 'Frequently (75%)', 'Often (50%)', 'Sometimes (30%)', 'Occasionally (15%)', 'Rarely (5%)', 'Never'][i] }));
 
 /**
  * The drop-downs (single choice) and tick lists (a setting that holds several, `ints`) of the graph editor, by
@@ -87,6 +99,23 @@ export const CONFIG_CHOICES: Readonly<Record<string, readonly ConfigChoice[]>> =
   ],
   'Button.aim': YES_NO('Yes: the player picks a point or unit', 'No: acts at once'),
   'EngageEnemies.orders': YES_NO('Yes: obeys ATTACK orders (units)', 'No: a turret'),
+  'VoiceCharacter.speaker': VOICE_SPEAKER_CONSTS.map((text) => ({ text, label: text.slice(6).charAt(0) + text.slice(7).toLowerCase() })),
+  'VoiceLines.hit': VOICE_CHANCES,
+  'VoiceLines.badlyHurt': VOICE_CHANCES,
+  'VoiceLines.death': VOICE_CHANCES,
+  'VoiceLines.spawn': VOICE_CHANCES,
+  'VoiceLines.flat': VOICE_CHANCES,
+  'VoiceLines.revived': VOICE_CHANCES,
+  'VoiceLines.idle': VOICE_CHANCES,
+  'VoiceLines.kill': VOICE_CHANCES,
+  'TakeOrders.voice': VOICE_ON_OFF,
+  'RechargeWhenLow.voice': YES_NO('Yes: says it is low on energy', 'No: silent'),
+  'Resupply.voice': YES_NO('Yes: says it is out of ammunition', 'No: silent'),
+  'ReviveFlatUnits.voice': VOICE_ON_OFF,
+  'HarvestLoop.voice': VOICE_ON_OFF,
+  'BuildJobs.voice': VOICE_ON_OFF,
+  'RepairJobs.voice': VOICE_ON_OFF,
+  'EngageEnemies.voice': VOICE_ON_OFF,
 };
 
 /** The fixed set a setting is chosen from, or undefined if it is a free number or text. */

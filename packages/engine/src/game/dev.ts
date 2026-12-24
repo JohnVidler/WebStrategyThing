@@ -8,6 +8,7 @@ import type { DevRemoveScope } from '../net/dev';
 import { flameBurstAt, lobFlame } from './flame';
 import { dropSmoke } from './smoke';
 import { startRail } from './rail';
+import { voiceTile } from './voice';
 import { ionHold } from './ion';
 import { bayCapacity, engageNearest, fillBay, recallDrones } from './hangar';
 import type { DevWeaponAction } from '../net/dev';
@@ -129,6 +130,15 @@ export function devHeal(sim: Simulation, owner: number): number {
     n++;
   }
   return n;
+}
+
+/** Makes the first of these entities that is a live unit say voice line `line` now, whatever the chance, cooldowns and orders (DevCommand 'voice'). Returns whether one did. */
+export function devVoice(sim: Simulation, ids: readonly number[], line: number, speaker = 0): boolean {
+  for (const e of ids) {
+    if (!sim.unit.has(e)) continue;
+    return sim.voices.force(sim.unit.f.owner[e], e, line, voiceTile(sim.pos.f.x[e]), voiceTile(sim.pos.f.y[e]), speaker || (sim.voiceSpeakers[e] ?? 0));
+  }
+  return false;
 }
 
 /** Hurts each of these entities that is a live unit or building by `amount`, as an unattributed hit (so enough of it destroys them). Returns how many were hit. */

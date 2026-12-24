@@ -52,6 +52,7 @@ export * from './game/defence';
 export * from './game/rail';
 export * from './game/ion';
 export * from './game/hangar';
+export * from './game/voice';
 export * from './game/simulation';
 export * from './game/sandbox';
 export * from './game/designs';

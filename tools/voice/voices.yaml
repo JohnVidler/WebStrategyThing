@@ -59,16 +59,24 @@ meta:
   # inflection. "up" lifts the end of the line, "down" drops it, "flat" leaves it alone. A line can override the list
   # with its own `inflections`, and the mode with `inflect_mode`. Two ways to do it (most engines have no prosody
   # control):
-  #   "pitch"  bend the pitch of the last voiced syllable only, by `inflect_semitones` over the last `inflect_ms`
-  #            before the voice stops (found from the audio: the last sample above `voiced_db` of the peak). The rest
-  #            of the line is untouched. Lines ending on a stop or hiss ("target") have little voiced sound to bend.
+  #   "pitch"  bend the pitch of the end of the line by `inflect_semitones`. The bend eases in over `inflect_ms`
+  #            and reaches its full size `inflect_hold_ms` before the voice stops, then holds, so the last syllable
+  #            is fully lifted or dropped and the start of the bend runs back into the word before it. The end of
+  #            the voice is found from the audio (the last sample above `voiced_db` of the peak). The rest of the
+  #            line is untouched. Lines ending on a stop or hiss ("target") have little voiced sound to bend.
   #   "text"   no audio processing: "up" ends the line in "?" and "down" in ".", so the engine's own intonation does
   #            it. Sounds natural, but "up" can come out as a real question. (Not available to the sample engine.)
-  inflections: ["up", "down"]
+  inflections: ["flat"]        # up/down ticks are off: they added little (see the comment above); list them to bring them back
   inflect_mode: "pitch"
   inflect_semitones: 2.0       # size of the tick; an emotion scales it with inflect_scale
-  inflect_ms: 200
+  inflect_ms: 300              # how far back from the end the bend starts to ease in
+  inflect_hold_ms: 120         # the bend is at full size this long before the voice ends
   voiced_db: -30
+
+  # Tempo variance: each clip has a centre tempo (profile `speeds` x emotion `speed`) and each recording draws its own
+  # tempo from this fraction either side of it (0.06 = plus or minus 6 per cent), so repeats of a line differ. The draw
+  # is made from the clip's name, so a rerun makes the same clip. An emotion or a line can set its own `tempo_jitter`.
+  tempo_jitter: 0.06
 
 # ------------------------------------------------------------------------------------------------------------------
 # Engines. `kokoro` and `sample` are built in and need no entry here (add one to set options). Others are `type: exec`:
@@ -90,6 +98,11 @@ engine:
   chatterbox:
     type: "exec"
     command: [".venv-chatterbox/Scripts/python.exe", "workers/chatterbox_worker.py"]
+    tempo: "stretch"           # no speed control of its own: tempo is applied afterwards (pitch kept)
+    # The manifest credit for this engine's clips (replaces `meta.author`, `license` and `url`).
+    author: "Generated with Chatterbox Turbo (Resemble AI)"
+    license: "MIT (Chatterbox Turbo model); generated audio carries an inaudible Perth watermark"
+    url: "https://huggingface.co/ResembleAI/chatterbox-turbo"
     timeout_s: 3600
     tags:
       groan: "[groan]"
@@ -115,11 +128,13 @@ engine:
 # ------------------------------------------------------------------------------------------------------------------
 # Radio events. Audio the generator makes itself (no engine needed), written in a line's `text` as {name}, in the
 # order it is heard: "{beep} Moving out {squelch}". Each event splits the speech around it into pieces that are voiced
-# separately. Built in: beep, squelch, static. Anything here overrides them; a preset with a new name needs a `kind`
+# separately. Built in: beep, squelch, static, chirp, servo, ping. Anything here overrides them; a preset with a new name needs a `kind`
 # (beep, squelch or static) and can then be used as {name}. An event takes precedence over an engine tag of the same name.
 # Levels are in dB relative to the loudest speech in the clip; pad_ms is silence either side.
 #   beep      freqs_hz (one tone per entry, so two entries is a two-tone chirp), ms (each tone), gap_ms, level_db
 #   squelch   the burst of noise as a transmission ends: ms, click_ms (the sharp start), lo_hz, hi_hz, level_db
+#   sweep     a tone gliding f0_hz to f1_hz over ms, optionally wobbling in level (wobble_hz, wobble_depth 0 to 1): the
+#             built-in {chirp} (a quick rising blip) and {servo} (a whining motor) for the robot speakers
 #   static    a burst of static, with all the settings under "Static" below, ms and level_db (ms may be [min, max])
 # Static (`cut:` uses the same settings with a static_ prefix on ms and db): tail_db is the level the burst has
 # decayed to by its end (default -26; use -12 or so for a long burst that keeps a steady bed of noise underneath);
@@ -141,6 +156,20 @@ event:
     ms: [1500, 3000]
     level_db: -14
     tail_db: -10
+
+# ------------------------------------------------------------------------------------------------------------------
+# Dropout: losing the signal. A line or emotion names one with `dropout: "failing"`. The voice is cross-faded with
+# static by a random, wandering amount (so it keeps coming and going), over a steady bed of noise, and the clip ends in
+# static. Applied after the radio filter.
+#   rate_hz    how fast the fading wanders: 2 to 4 is a failing link, 10 to 20 is a glitching one
+#   depth      how much of the voice is lost at the worst moments (0 to 1; 1 = all of it)
+#   static_db  the static's level relative to the voice;  bed_db  the steady noise under everything
+#   worsen     (true) the loss grows towards the end;  tail_ms  static after the voice (250)
+# ------------------------------------------------------------------------------------------------------------------
+dropout:
+  weak: {rate_hz: 2.5, depth: 0.7, static_db: -12, bed_db: -26, tail_ms: 200}        # low on energy: the link wavers
+  failing: {rate_hz: 3.5, depth: 0.95, static_db: -8, bed_db: -18, tail_ms: 500}     # out of power: it is going
+  glitch: {rate_hz: 16, depth: 0.9, static_db: -8, bed_db: -22, worsen: false, tail_ms: 150}   # a machine breaking up
 
 # ------------------------------------------------------------------------------------------------------------------
 # Radio presets: how a clip is dirtied up after synthesis. A profile names one (or "none" for a clean voice).
@@ -171,6 +200,37 @@ radio:
     keyclick_ms: 25
     bits: 9                    # optional bit crush
 
+  # Machine voices. Optional effects, applied in this order before the distortion:
+  #   decimate_hz  hold samples down to this rate (8000 to 11000): grainy, digital
+  #   vocoder      {bands, carrier (saw|square), carrier_hz, mix}: the speech shapes a fixed-pitch buzz, which flattens
+  #                the pitch (the main robot effect); mix is how much is the buzz rather than the dry voice
+  #   ring         {hz, mix}: ring modulation, a metallic edge
+  #   comb         {ms, feedback}: a short feedback delay, hollow and tube-like
+  # Starting values, untuned: judge by ear and adjust.
+  machine:
+    highpass_hz: 250
+    lowpass_hz: 4500
+    vocoder: {bands: 20, carrier: "saw", carrier_hz: 95, mix: 0.9}
+    ring: {hz: 70, mix: 0.25}
+    comb: {ms: 4, feedback: 0.45}
+    drive: 1.6
+    bits: 10
+    noise_db: -50
+    squelch_ms: 40
+    keyclick_ms: 0
+
+  drone:
+    highpass_hz: 400
+    lowpass_hz: 5200
+    vocoder: {bands: 16, carrier: "saw", carrier_hz: 165, mix: 0.95}
+    ring: {hz: 110, mix: 0.35}
+    decimate_hz: 9000
+    drive: 1.6
+    bits: 9
+    noise_db: -50
+    squelch_ms: 30
+    keyclick_ms: 0
+
 # ------------------------------------------------------------------------------------------------------------------
 # Profiles: one voice character.
 #   voice     the Kokoro voice id (run `generate.py --list-voices`); shorthand for `voices.kokoro`
@@ -178,6 +238,8 @@ radio:
 #             An engine with no voice here is skipped for this profile (the sample engine needs none)
 #   options   settings handed to an engine, by engine name: { chatterbox: { cfg_weight: 0.4 } }
 #   radio     a preset above, or "none"
+#   emotions  the emotions this speaker can sound (default: all). A line's emotions outside the list are not made
+#             for it, which keeps a character consistent (a robot is never bored, a marine never tired)
 #   speeds    each entry is one take (the engine is deterministic, so takes differ by speed). Several takes let the
 #             game pick at random so a line does not sound identical every time.
 # ------------------------------------------------------------------------------------------------------------------
@@ -188,18 +250,43 @@ profile:
     voices: { chatterbox: "refs/am_michael.wav" }
     radio: "field"
     speeds: [1.0]
+    emotions: ["neutral", "eager", "annoyed", "panicked"]
+
+  scout:                       # a second female voice (British), a lighter squad radio
+    voice: "bf_emma"
+    voices: { chatterbox: "refs/bf_emma.wav" }
+    radio: "field"
+    speeds: [1.03]
+    emotions: ["neutral", "eager", "annoyed", "concerned", "panicked"]
 
   veteran:
     voice: "bm_lewis"
     voices: { chatterbox: "refs/bm_lewis.wav" }
     radio: "battered"
     speeds: [0.96]
+    emotions: ["neutral", "bored", "tired", "annoyed", "concerned", "panicked"]
 
   operator:                    # calm command-post voice over a light comms link
     voice: "af_nicole"
     voices: { chatterbox: "refs/af_nicole.wav" }
     radio: "comms"
     speeds: [1.0]
+    emotions: ["neutral"]
+
+  # Robot speakers (Kokoro only: a Chatterbox clone adds humanity and its groans break the machine character). The
+  # voice ids are starting guesses (a deep voice for the heavy Hive, a light one for the small flyers) and the
+  # vocoder flattens the pitch anyway; audition by ear (generate.py --list-voices) and swap if they do not suit.
+  machine:                     # Hive and other heavy carriers: lower, slower, hollow
+    voice: "am_onyx"
+    radio: "machine"
+    speeds: [0.95]
+    emotions: ["robot"]
+
+  drone:                       # Wasp, Hawk and other flyers: smaller, quicker, buzzier
+    voice: "af_sky"
+    radio: "drone"
+    speeds: [1.1]
+    emotions: ["robot"]
 
 # ------------------------------------------------------------------------------------------------------------------
 # Emotions. An emotion is a recipe built from things engines respond to (whole-line pitch shifting was tried and
@@ -214,6 +301,7 @@ profile:
 #                    are spoken by every engine.
 #   prefix_pause_ms  the silence between a prefix and the line
 #   inflect_scale    multiplies inflect_semitones: small ticks sound flat and weary, large ones animated
+#   inflections      the inflections this emotion is made in (default meta.inflections; a line's own list wins)
 #   engines          engines for this emotion (replaces meta.engines; a line's own list replaces this)
 #   options          settings handed to an engine, by engine name: { chatterbox: { exaggeration: 0.9 } }
 # A line picks one with `emotion: "bored"`, or several (`["bored", "annoyed"]`) to get a set of clips for each. A line
@@ -255,14 +343,26 @@ emotion:
     inflect_scale: 1.0
     replace: [["...", "!"]]
 
+  # Taking damage or dying: never calm. Fast, clipped, the punch left in; a wide tempo range so no two screams match.
+  panicked:
+    speed: 1.28
+    tempo_jitter: 0.1
+    replace: [["...", "!"], [".", "!"]]
+
+  robot:                       # the machine speakers' only emotion: no pitch tick, no exclamations or questions
+    inflections: ["flat"]
+    replace: [["!", "."], ["?", "."], ["...", "."]]
+
 # ------------------------------------------------------------------------------------------------------------------
-# Lines. `tags` are sound-manifest tags (SOUND_EVENTS.md) that the clips will play on.
+# Lines. `tags` are sound-manifest tags (SOUND_EVENTS.md) that the clips will play on. A tag written `voice.<name>`
+# is expanded for each profile that says the line to `voice.<profile>.<name>` (a unit's speaker is its profile name);
+# any other tag is used as written.
 #   text            what is said; "..." gives a pause, "?" lifts the pitch; {groan} style markers are an engine's sounds
 #                   and {beep} {squelch} {static} {roger} ... are radio events (see "Radio events")
 #   text_for        { engine: "text" } to give one engine different wording
 #   emotion         an [emotion] name, or a list (one set of clips per emotion). Default: neutral
 #   engines         engines that render this line (default: the emotion's, else meta.engines)
-#   profiles        limit the line to some profiles (default: all)
+#   profiles        limit the line to some profiles (default: all; a profile's `emotions` can still exclude it)
 #   samples         for the sample engine: the recordings to use, one take each (relative to tools/voice/);
 #                   `text` is then just the transcript
 #   cut             cut the transmission off mid-line, followed by a burst of radio static ("IT'S GONNA BL-"). Give
@@ -276,102 +376,403 @@ emotion:
 #                   towards `at`, so after a leading sound like {groan} use `ms` instead
 #   prefixes, prefix_pause_ms, speeds, inflections, inflect_mode, options   per-line overrides
 # ------------------------------------------------------------------------------------------------------------------
+# Shared settings that lines pull in with `<<: *name` (YAML merge keys). Ignored by the generator itself.
+_defs:
+  # a line only Chatterbox can voice (a sound like {groan}); the unit speakers that have a Chatterbox voice. Flat: a
+  # tick on a cry sounds wrong
+  cb: &cb {engines: ["chatterbox"], profiles: ["marine", "veteran", "scout"], inflections: ["flat"]}
+  # a robot line: Kokoro, emotion robot, the two machine speakers
+  robot: &robot {emotion: "robot", profiles: ["machine", "drone"]}
+
 line:
+  # ================================================================================================================
+  # UNIT VOICE LINES. Tags written `voice.<name>` are expanded per speaker to `voice.<profile>.<name>` (marine,
+  # veteran, operator, machine, drone), so the game plays a unit's own speaker. Humans and robots are kept apart by
+  # emotion: a profile's `emotions` list says which emotions it can sound (robots only `robot`), so a line with
+  # `emotion: "robot"` is made for machines only and every other line for humans only. Add `profiles` to narrow a
+  # line further. `<<: *cb` marks a line only Chatterbox can voice (a sound like {groan}); `<<: *robot` a robot line.
+  # ================================================================================================================
+
+  # ---- order.move ----------------------------------------------------------------------------------------------
   - id: "moving"
     text: "Moving!"
-    tags: ["order.move"]
+    tags: ["voice.order.move"]
     emotion: ["neutral", "eager"]
 
   - id: "on-the-way"
     text: "On the way..."
-    tags: ["order.move"]
+    tags: ["voice.order.move"]
     emotion: "tired"
 
   - id: "are-we-sure"
     text: "Are we sure about that?"
-    tags: ["order.move"]
+    tags: ["voice.order.move"]
     emotion: ["tired", "neutral", "concerned"]
 
   - id: "en-route"
     text: "En route..."
-    tags: ["order.move"]
+    tags: ["voice.order.move"]
     emotion: ["neutral", "bored"]
 
   - id: "moving-to-target"
     text: "Moving to target"
-    tags: ["order.move"]
+    tags: ["voice.order.move"]
     emotion: ["neutral", "eager", "annoyed"]
 
-  # Units under fire: only Chatterbox can voice these sounds (Kokoro would skip them). Flat inflection (a tick on a
-  # cry sounds wrong), and two speeds so each profile gets two takes (for Chatterbox the speed only changes the seed).
-  - id: "hit-groan"
-    text: "{groan} I'm hit!"
-    tags: ["combat.damage_critical"]
-    engines: ["chatterbox"]
-    inflections: ["flat"]
-    speeds: [1.0, 1.01]
+  - {id: "heading-out", text: "Heading out.", tags: ["voice.order.move"]}
+  - {id: "radio-check", text: "{beep} Moving out. {squelch}", tags: ["voice.order.move"]}
+  - {id: "roger-that", text: "Understood. {roger}", tags: ["voice.order.move"]}
+  - {id: "copy-that", text: "Copy that.", tags: ["voice.order.move"]}
+  - {id: "ugh-fine", text: "{sigh} Ugh. Fine.", tags: ["voice.order.move"], <<: *cb, speeds: [1.0, 1.01]}
 
-  - id: "taking-fire"
-    text: "{angry} Taking fire!"
-    tags: ["alert.under_attack"]
-    engines: ["chatterbox"]
-    inflections: ["flat"]
-    speeds: [1.0, 1.01]
+  # ---- order.attack --------------------------------------------------------------------------------------------
+  - {id: "engaging", text: "Engaging!", tags: ["voice.order.attack"], emotion: "eager"}
+  - {id: "weapons-free", text: "Weapons free.", tags: ["voice.order.attack"]}
+  - {id: "target-acquired", text: "Target acquired.", tags: ["voice.order.attack"]}
+  - {id: "moving-to-engage", text: "Moving to engage.", tags: ["voice.order.attack"]}
+  - {id: "taking-the-shot", text: "Taking the shot.", tags: ["voice.order.attack"]}
+  - {id: "go-hunting", text: "Let's go hunting.", tags: ["voice.order.attack"], emotion: "eager"}
+  - {id: "with-pleasure", text: "{angry} With pleasure.", tags: ["voice.order.attack"], <<: *cb}
+  - {id: "locked-on", text: "Locked on.", tags: ["voice.order.attack"]}
 
-  - id: "about-to-blow"
-    text: "{fear} It's gonna... it's gonna blow!"
-    tags: ["combat.damage_critical"]
-    engines: ["chatterbox"]
-    inflections: ["flat"]
-    speeds: [1.0, 1.01]
+  # ---- order.stop ----------------------------------------------------------------------------------------------
+  - {id: "holding", text: "Holding.", tags: ["voice.order.stop"]}
+  - {id: "standing-by-bored", text: "Standing by.", tags: ["voice.order.stop"], emotion: "bored"}
+  - {id: "halting", text: "Halting.", tags: ["voice.order.stop"]}
+  - {id: "holding-position", text: "Holding position.", tags: ["voice.order.stop"]}
+  - {id: "powering-down", text: "Powering down... for now.", tags: ["voice.order.stop"], emotion: "tired"}
+  - {id: "waiting-on-you", text: "Waiting on you.", tags: ["voice.order.stop"], emotion: ["bored", "annoyed"]}
 
-  # The same line, cut off mid-word and followed by static. {fear} is delivery, not a sound, so it does not count
-  # towards `at`. jitter_ms makes the two takes cut at slightly different points.
+  # ---- order.harvest -------------------------------------------------------------------------------------------
+  - {id: "to-the-field", text: "Heading to the field.", tags: ["voice.order.harvest"]}
+  - {id: "gathering-matter", text: "Gathering matter.", tags: ["voice.order.harvest"]}
+  - {id: "off-to-collect", text: "Off to collect.", tags: ["voice.order.harvest"]}
+  - {id: "more-matter", text: "More matter, coming up.", tags: ["voice.order.harvest"], emotion: "eager"}
+  - {id: "back-to-the-grind", text: "Back to the grind.", tags: ["voice.order.harvest"], emotion: ["tired", "bored"]}
+  - {id: "harvest-underway", text: "Harvest underway.", tags: ["voice.order.harvest"]}
+  - {id: "more-digging", text: "{sigh} More digging.", tags: ["voice.order.harvest"], emotion: "tired", <<: *cb}
+
+  # ---- order.dock ----------------------------------------------------------------------------------------------
+  - {id: "returning-to-base", text: "Returning to base.", tags: ["voice.order.dock"]}
+  - {id: "to-the-dock", text: "Heading to the dock.", tags: ["voice.order.dock"]}
+  - {id: "dropping-off", text: "Dropping off.", tags: ["voice.order.dock"]}
+  - {id: "bringing-it-home", text: "Bringing it home.", tags: ["voice.order.dock"]}
+  - {id: "docking", text: "Docking.", tags: ["voice.order.dock"]}
+
+  # ---- order.charge --------------------------------------------------------------------------------------------
+  - {id: "to-charge", text: "Heading to charge.", tags: ["voice.order.charge"]}
+  - {id: "running-low", text: "Running low, going to charge.", tags: ["voice.order.charge"], emotion: "concerned"}
+  - {id: "need-a-recharge", text: "Need a recharge.", tags: ["voice.order.charge"], emotion: "tired"}
+  - {id: "charging-up", text: "Charging up.", tags: ["voice.order.charge"], emotion: ["neutral", "eager"]}
+  - {id: "off-to-the-pad", text: "Off to the pad.", tags: ["voice.order.charge"]}
+
+  # ---- order.build ---------------------------------------------------------------------------------------------
+  - {id: "on-it", text: "On it.", tags: ["voice.order.build"]}
+  - {id: "construction-underway", text: "Construction underway.", tags: ["voice.order.build"]}
+  - {id: "building", text: "Building.", tags: ["voice.order.build"]}
+  - {id: "starting-the-site", text: "Starting the site.", tags: ["voice.order.build"], emotion: "eager"}
+  - {id: "laying-foundations", text: "Laying foundations.", tags: ["voice.order.build"]}
+  - {id: "up-in-no-time", text: "I'll have it up in no time.", tags: ["voice.order.build"], emotion: "eager"}
+  - {id: "to-the-site", text: "Heading to the site.", tags: ["voice.order.build"]}
+  - {id: "another-one", text: "{sigh} Another one?", tags: ["voice.order.build"], emotion: "tired", <<: *cb}
+
+  # ---- order.supply --------------------------------------------------------------------------------------------
+  - {id: "supplying-energy", text: "Supplying energy.", tags: ["voice.order.supply"]}
+  - {id: "power-on-the-way", text: "Power's on the way.", tags: ["voice.order.supply"]}
+  - {id: "hold-on", text: "Hold on, I'm coming.", tags: ["voice.order.supply"], emotion: "concerned"}
+  - {id: "sending-a-charge", text: "Sending a charge.", tags: ["voice.order.supply"]}
+  - {id: "sharing-power", text: "Sharing power.", tags: ["voice.order.supply"]}
+
+  # ---- order.repair --------------------------------------------------------------------------------------------
+  - {id: "patch-you-up", text: "On my way to patch you up.", tags: ["voice.order.repair"]}
+  - {id: "repairing", text: "Repairing.", tags: ["voice.order.repair"]}
+  - {id: "hold-still", text: "Hold still.", tags: ["voice.order.repair"]}
+  - {id: "coming-to-help", text: "Coming to help.", tags: ["voice.order.repair"], emotion: "concerned"}
+  - {id: "medic-on-the-way", text: "Medic on the way.", tags: ["voice.order.repair"], emotion: "eager"}
+  - {id: "get-you-fixed", text: "Let's get you fixed.", tags: ["voice.order.repair"]}
+
+  # ---- hit (positional, rare). Chatterbox cries are made flat: a tick on a cry sounds wrong -------------------------
+  - {id: "hit-groan", text: "{groan} I'm hit!", tags: ["voice.hit"], emotion: "panicked", <<: *cb, speeds: [1.0, 1.01]}
+  - {id: "taking-fire", text: "{angry} Taking fire!", tags: ["voice.hit"], emotion: "panicked", <<: *cb, speeds: [1.0, 1.01]}
+  - {id: "contact", text: "Contact!", tags: ["voice.hit"], emotion: "panicked"}
+  - {id: "ow", text: "Ow!", tags: ["voice.hit"], emotion: "panicked"}
+  - {id: "under-fire", text: "Under fire!", tags: ["voice.hit"], emotion: "panicked"}
+  - {id: "shooting-at-me", text: "They're shooting at me!", tags: ["voice.hit"], emotion: "panicked"}
+  - {id: "that-hurt", text: "{groan} That hurt.", tags: ["voice.hit"], emotion: "panicked", <<: *cb}
+  - {id: "armour-holding", text: "Armour's holding!", tags: ["voice.hit"], emotion: "panicked"}
+
+  # ---- badly_hurt (last quarter of health) -----------------------------------------------------------------------
+  - {id: "badly-hurt", text: "I'm badly hurt!", tags: ["voice.badly_hurt"], emotion: "panicked"}
+  - {id: "about-to-blow", text: "{fear} It's gonna... it's gonna blow!", tags: ["voice.badly_hurt"], emotion: "panicked", <<: *cb, speeds: [1.0, 1.01]}
+  - {id: "systems-failing", text: "Systems failing!", tags: ["voice.badly_hurt"], emotion: "panicked"}
+  - {id: "need-repairs", text: "Need repairs, now!", tags: ["voice.badly_hurt"], emotion: "panicked"}
+  - {id: "critical-damage", text: "Critical damage!", tags: ["voice.badly_hurt"], emotion: "panicked"}
+  - {id: "cant-take-much-more", text: "I can't take much more!", tags: ["voice.badly_hurt"], emotion: "panicked"}
+  - {id: "medic-medic", text: "Medic! Medic!", tags: ["voice.badly_hurt"], emotion: "panicked"}
+
+  # The same line cut off mid-word and followed by static. {fear} is delivery, not a sound, so it does not count
+  # towards `at`. jitter_ms makes the takes cut at slightly different points.
   - id: "blow-cut-off"
+    emotion: "panicked"
     text: "{fear} It's gonna... it's gonna blow!"
-    tags: ["combat.damage_critical"]
-    engines: ["chatterbox"]
+    tags: ["voice.badly_hurt"]
+    <<: *cb
     speeds: [1.0, 1.01]
-    cut:
-      at: "It's gonna... it's gonna bl"
-      static_ms: 500
-      jitter_ms: 60
-
-  # Radio events and long static. Kokoro voices these, so they need nothing but the generator.
-  - id: "radio-check"
-    text: "{beep} Moving out. {squelch}"
-    tags: ["order.move"]
-    emotion: "neutral"
-
-  - id: "roger-that"
-    text: "Understood. {roger}"
-    tags: ["order.move"]
-    emotion: "neutral"
+    cut: {at: "It's gonna... it's gonna bl", static_ms: 500, jitter_ms: 60}
 
   # A long burst of static after the cut, a different length each take (1.5 to 3.5 s), keeping a bed of noise that
   # steps up and down as if other traffic were on the channel.
   - id: "blow-cut-long"
+    emotion: "panicked"
     text: "It's gonna... it's gonna blow!"
-    tags: ["combat.damage_critical"]
+    tags: ["voice.badly_hurt"]
     speeds: [1.0, 1.01]
-    cut:
-      at: "It's gonna... it's gonna bl"
-      static_ms: [1500, 3500]
-      static_db: -8
-      tail_db: -14
-      jitter_ms: 60
+    cut: {at: "It's gonna... it's gonna bl", static_ms: [1500, 3500], static_db: -8, tail_db: -14, jitter_ms: 60}
 
-  - id: "ugh-fine"
-    text: "{sigh} Ugh. Fine."
-    tags: ["order.move"]
-    engines: ["chatterbox"]
-    inflections: ["flat"]
-    speeds: [1.0, 1.01]
+  - id: "armour-gone-cut"
+    emotion: "panicked"
+    text: "Armour's gone, I'm hit again!"
+    tags: ["voice.badly_hurt"]
+    cut: {at: "Armour's gone, I'm hi", static_ms: [500, 1200], jitter_ms: 60}
 
+  # ---- death (last words) ----------------------------------------------------------------------------------------
+  - {id: "tell-them", text: "{groan} Tell them... I tried.", tags: ["voice.death"], emotion: "panicked", <<: *cb}
+  - {id: "aah", text: "Aah!", tags: ["voice.death"], emotion: "panicked"}
+  - {id: "aah-no", text: "No, no, aah!", tags: ["voice.death"], emotion: "panicked"}
+  - {id: "no-no-no", text: "No... no no no!", tags: ["voice.death"], emotion: "panicked"}
+  - id: "signal-lost-cut"
+    emotion: "panicked"
+    text: "Signal lost."
+    tags: ["voice.death"]
+    cut: {at: "Signal lo", static_ms: [600, 1500], jitter_ms: 40}
+  - {id: "going-down", text: "I'm going down!", tags: ["voice.death"], emotion: "panicked"}
+  - {id: "not-like-this", text: "{gasp} Not like this!", tags: ["voice.death"], emotion: "panicked", <<: *cb}
   # Recorded sounds work the same way; the files must exist (README "Engines"):
   #
   # - id: "death-cry"
-  #   text: "Argh!"                       # transcript only: the files below are what is played
-  #   tags: ["death.unit"]
+  #   text: "Aah!"                        # transcript only: the files below are what is played
+  #   tags: ["voice.death"]
   #   engines: ["sample"]
-  #   samples: ["samples/argh-1.wav", "samples/argh-2.wav"]
+  #   samples: ["samples/aah-1.wav", "samples/aah-2.wav"]
+
+  # ---- done.* (positional, once at the end of a queued run) --------------------------------------------------------
+  - {id: "done-move-arrived", text: "Arrived.", tags: ["voice.done.move"]}
+  - {id: "done-move-in-position", text: "In position.", tags: ["voice.done.move"]}
+  - {id: "done-move-destination", text: "At the destination.", tags: ["voice.done.move"]}
+  - {id: "done-move-made-it", text: "Made it.", tags: ["voice.done.move"], emotion: "tired"}
+  - {id: "done-move-now-what", text: "Here, boss. Now what?", tags: ["voice.done.move"], emotion: "bored"}
+  - {id: "done-move-standing-by", text: "Standing by.", tags: ["voice.done.move"]}
+
+  - {id: "done-attack-neutralised", text: "Target neutralised.", tags: ["voice.done.attack"]}
+  - {id: "done-attack-hostile-down", text: "Hostile down.", tags: ["voice.done.attack"]}
+  - {id: "done-attack-area-clear", text: "Area clear.", tags: ["voice.done.attack"]}
+  - {id: "done-attack-got-em", text: "Got 'em.", tags: ["voice.done.attack"], emotion: "eager"}
+  - {id: "done-attack-thats-that", text: "That's that.", tags: ["voice.done.attack"], emotion: "bored"}
+  - {id: "done-attack-eliminated", text: "Threat eliminated.", tags: ["voice.done.attack"]}
+
+  - {id: "done-harvest-hold-full", text: "Hold full.", tags: ["voice.done.harvest"]}
+  - {id: "done-harvest-cargo-loaded", text: "Cargo's loaded.", tags: ["voice.done.harvest"]}
+  - {id: "done-harvest-tapped-out", text: "Field's tapped out.", tags: ["voice.done.harvest"], emotion: "tired"}
+  - {id: "done-harvest-all-of-it", text: "That's all of it.", tags: ["voice.done.harvest"]}
+
+  - {id: "done-dock-delivered", text: "Cargo delivered.", tags: ["voice.done.dock"]}
+  - {id: "done-dock-dropped-off", text: "Dropped off.", tags: ["voice.done.dock"]}
+  - {id: "done-dock-silo-got-it", text: "Silo's got it.", tags: ["voice.done.dock"]}
+  - {id: "done-dock-unloaded", text: "Unloaded.", tags: ["voice.done.dock"], emotion: "bored"}
+  - {id: "done-dock-matter-delivered", text: "Matter delivered.", tags: ["voice.done.dock"]}
+
+  - {id: "done-charge-fully", text: "Fully charged.", tags: ["voice.done.charge"], emotion: "eager"}
+  - {id: "done-charge-batteries-full", text: "Batteries full.", tags: ["voice.done.charge"]}
+  - {id: "done-charge-hundred", text: "Back to a hundred percent.", tags: ["voice.done.charge"], emotion: "eager"}
+  - {id: "done-charge-ready-to-roll", text: "Ready to roll.", tags: ["voice.done.charge"]}
+
+  - {id: "done-build-complete", text: "Construction complete.", tags: ["voice.done.build"]}
+  - {id: "done-build-all-done", text: "All done.", tags: ["voice.done.build"]}
+  - {id: "done-build-whats-next", text: "Built. What's next?", tags: ["voice.done.build"], emotion: "eager"}
+  - {id: "done-build-standing", text: "It's standing.", tags: ["voice.done.build"], emotion: "tired"}
+  - {id: "done-build-site-finished", text: "Site's finished.", tags: ["voice.done.build"]}
+
+  - {id: "done-supply-transferred", text: "Power transferred.", tags: ["voice.done.supply"]}
+  - {id: "done-supply-back-online", text: "You're back online.", tags: ["voice.done.supply"]}
+  - {id: "done-supply-delivered", text: "Energy delivered.", tags: ["voice.done.supply"]}
+  - {id: "done-supply-should-hold", text: "That should hold you.", tags: ["voice.done.supply"]}
+
+  - {id: "done-repair-complete", text: "Repairs complete.", tags: ["voice.done.repair"]}
+  - {id: "done-repair-good-as-new", text: "Good as new.", tags: ["voice.done.repair"], emotion: "eager"}
+  - {id: "done-repair-patched", text: "All patched up.", tags: ["voice.done.repair"]}
+  - {id: "done-repair-dont-get-hit", text: "Fixed. Try not to get hit again.", tags: ["voice.done.repair"], emotion: ["annoyed", "bored"]}
+  - {id: "done-repair-welcome", text: "You're welcome.", tags: ["voice.done.repair"], emotion: "annoyed"}
+
+  # ---- events with no engine line yet (select, spawn, flat ...): ready for when the engine says them ---------------
+  - {id: "select-yes", text: "Yes?", tags: ["voice.select"]}
+  - {id: "select-ready", text: "Ready.", tags: ["voice.select"]}
+  - {id: "select-reporting", text: "Reporting.", tags: ["voice.select"]}
+  - {id: "select-awaiting", text: "Awaiting orders.", tags: ["voice.select"]}
+  - {id: "select-go-ahead", text: "Go ahead.", tags: ["voice.select"]}
+  - {id: "select-standing-by", text: "Standing by.", tags: ["voice.select"]}
+  - {id: "select-what-now", text: "What now?", tags: ["voice.select"], emotion: "annoyed"}
+
+  - {id: "spam-stop-poking", text: "Stop poking me.", tags: ["voice.select_spam"], emotion: "annoyed"}
+  - {id: "spam-im-busy", text: "I'm busy.", tags: ["voice.select_spam"], emotion: "annoyed"}
+  - {id: "spam-yes-yes", text: "Yes, yes, I'm here.", tags: ["voice.select_spam"], emotion: ["annoyed", "bored"]}
+  - {id: "spam-do-i-have-to", text: "Do I have to?", tags: ["voice.select_spam"], emotion: ["tired", "annoyed"]}
+
+  - {id: "spawn-reporting", text: "Reporting for duty.", tags: ["voice.spawn"]}
+  - {id: "spawn-online", text: "Online.", tags: ["voice.spawn"]}
+  - {id: "spawn-fresh", text: "Fresh off the line.", tags: ["voice.spawn"], emotion: "eager"}
+  - {id: "spawn-nominal", text: "Systems nominal.", tags: ["voice.spawn"]}
+  - {id: "spawn-ready", text: "Ready.", tags: ["voice.spawn"]}
+
+  - {id: "flat-out-of-power", text: "I'm out of power.", tags: ["voice.flat"], dropout: "failing"}
+  - {id: "flat-running-on-empty", text: "{sigh} Running on empty.", tags: ["voice.flat"], emotion: "tired", <<: *cb, dropout: "failing"}
+  - {id: "flat-dimming", text: "Lights are dimming...", tags: ["voice.flat"], emotion: "tired", dropout: "failing"}
+  - {id: "flat-need-a-charge", text: "Need a charge.", tags: ["voice.flat"], dropout: "failing"}
+  - {id: "flat-power-gone", text: "Power's gone.", tags: ["voice.flat"], dropout: "failing"}
+
+  - {id: "low-energy-low", text: "Energy low.", tags: ["voice.low_energy"], emotion: "concerned", dropout: "weak"}
+  - {id: "low-energy-battery", text: "Battery's getting low.", tags: ["voice.low_energy"], dropout: "weak"}
+  - {id: "low-energy-thin", text: "Running thin on power.", tags: ["voice.low_energy"], emotion: "concerned", dropout: "weak"}
+
+  - {id: "revived-back-online", text: "Back online!", tags: ["voice.revived"], emotion: "eager"}
+  - {id: "revived-close", text: "Thanks, that was close.", tags: ["voice.revived"]}
+  - {id: "revived-restored", text: "Systems restored.", tags: ["voice.revived"]}
+  - {id: "revived-power-back", text: "Power's back.", tags: ["voice.revived"]}
+
+  - {id: "invalid-cant", text: "Can't do that.", tags: ["voice.order_invalid"]}
+  - {id: "invalid-no-path", text: "No path.", tags: ["voice.order_invalid"]}
+  - {id: "invalid-not-possible", text: "That's not possible.", tags: ["voice.order_invalid"]}
+  - {id: "invalid-negative", text: "Negative.", tags: ["voice.order_invalid"]}
+  - {id: "invalid-not-from-here", text: "Not from here.", tags: ["voice.order_invalid"], emotion: ["neutral", "annoyed"]}
+
+  - {id: "cargo-holds-full", text: "Hold's full.", tags: ["voice.cargo_full"]}
+  - {id: "cargo-nowhere", text: "Nowhere to put it.", tags: ["voice.cargo_full"], emotion: ["neutral", "annoyed"]}
+  - {id: "cargo-need-dock", text: "Cargo's full, need a dock.", tags: ["voice.cargo_full"]}
+
+  - {id: "ammo-out", text: "Out of ammo.", tags: ["voice.no_ammo"]}
+  - {id: "ammo-empty", text: "Empty!", tags: ["voice.no_ammo"], emotion: "concerned"}
+  - {id: "ammo-need-resupply", text: "Need a resupply.", tags: ["voice.no_ammo"]}
+  - {id: "ammo-dry", text: "Magazine's dry.", tags: ["voice.no_ammo"]}
+
+  - {id: "spotted-contact", text: "Contact!", tags: ["voice.enemy_spotted"]}
+  - {id: "spotted-in-sight", text: "Enemy in sight.", tags: ["voice.enemy_spotted"]}
+  - {id: "spotted-hostiles", text: "Hostiles ahead.", tags: ["voice.enemy_spotted"]}
+  - {id: "spotted-company", text: "We've got company.", tags: ["voice.enemy_spotted"]}
+  - {id: "spotted-see-them", text: "I see them.", tags: ["voice.enemy_spotted"]}
+
+  - {id: "idle-anyone", text: "Anyone there?", tags: ["voice.idle"]}
+  - {id: "idle-awaiting", text: "Awaiting orders.", tags: ["voice.idle"]}
+  - {id: "idle-bored", text: "I'm getting bored.", tags: ["voice.idle"], emotion: "bored"}
+  - {id: "idle-hello", text: "Hello?", tags: ["voice.idle"]}
+  - {id: "idle-is-that-it", text: "Is that it?", tags: ["voice.idle"], emotion: "bored"}
+
+  - {id: "kill-got-one", text: "Got one!", tags: ["voice.kill"], emotion: "eager"}
+  - {id: "kill-down-you-go", text: "Down you go.", tags: ["voice.kill"]}
+  - {id: "kill-thats-one", text: "That's one.", tags: ["voice.kill"]}
+  - {id: "kill-next", text: "Next!", tags: ["voice.kill"], emotion: "eager"}
+
+  # ---- robot wording (`machine` and `drone` only: Kokoro, emotion robot, no sighs, groans or contractions) ----------
+  - {id: "r-move-1", text: "Acknowledged.", tags: ["voice.order.move"], <<: *robot}
+  - {id: "r-move-2", text: "Executing.", tags: ["voice.order.move"], <<: *robot}
+  - {id: "r-move-3", text: "Vector set.", tags: ["voice.order.move"], <<: *robot}
+  - {id: "r-move-4", text: "Proceeding.", tags: ["voice.order.move"], <<: *robot}
+  - {id: "r-move-5", text: "Route accepted.", tags: ["voice.order.move"], <<: *robot}
+  - {id: "r-move-6", text: "{chirp} Moving.", tags: ["voice.order.move"], <<: *robot}
+  - {id: "r-attack-1", text: "Target locked.", tags: ["voice.order.attack"], <<: *robot}
+  - {id: "r-attack-2", text: "Engaging.", tags: ["voice.order.attack"], <<: *robot}
+  - {id: "r-attack-3", text: "Firing solution ready.", tags: ["voice.order.attack"], <<: *robot}
+  - {id: "r-attack-4", text: "Hostile marked.", tags: ["voice.order.attack"], <<: *robot}
+  - {id: "r-attack-5", text: "Weapons active.", tags: ["voice.order.attack"], <<: *robot}
+  - {id: "r-stop-1", text: "Halting.", tags: ["voice.order.stop"], <<: *robot}
+  - {id: "r-stop-2", text: "Holding position.", tags: ["voice.order.stop"], <<: *robot}
+  - {id: "r-stop-3", text: "Idle.", tags: ["voice.order.stop"], <<: *robot}
+  - {id: "r-stop-4", text: "Awaiting input.", tags: ["voice.order.stop"], <<: *robot}
+  - {id: "r-harvest-1", text: "Collection started.", tags: ["voice.order.harvest"], <<: *robot}
+  - {id: "r-harvest-2", text: "Proceeding to field.", tags: ["voice.order.harvest"], <<: *robot}
+  - {id: "r-harvest-3", text: "Matter acquisition active.", tags: ["voice.order.harvest"], <<: *robot}
+  - {id: "r-dock-1", text: "Returning to dock.", tags: ["voice.order.dock"], <<: *robot}
+  - {id: "r-dock-2", text: "Delivery route set.", tags: ["voice.order.dock"], <<: *robot}
+  - {id: "r-charge-1", text: "Seeking charge.", tags: ["voice.order.charge"], <<: *robot}
+  - {id: "r-charge-2", text: "Power low. Recharging.", tags: ["voice.order.charge"], <<: *robot}
+  - {id: "r-charge-3", text: "Heading to charger.", tags: ["voice.order.charge"], <<: *robot}
+  - {id: "r-build-1", text: "Construction started.", tags: ["voice.order.build"], <<: *robot}
+  - {id: "r-build-2", text: "Assembling.", tags: ["voice.order.build"], <<: *robot}
+  - {id: "r-build-3", text: "Site accepted.", tags: ["voice.order.build"], <<: *robot}
+  - {id: "r-supply-1", text: "Transferring energy.", tags: ["voice.order.supply"], <<: *robot}
+  - {id: "r-supply-2", text: "Power link established.", tags: ["voice.order.supply"], <<: *robot}
+  - {id: "r-repair-1", text: "Repair sequence started.", tags: ["voice.order.repair"], <<: *robot}
+  - {id: "r-repair-2", text: "Proceeding to damaged unit.", tags: ["voice.order.repair"], <<: *robot}
+  - {id: "r-repair-3", text: "Initiating repairs.", tags: ["voice.order.repair"], <<: *robot}
+  - {id: "r-hit-1", text: "Damage sustained.", tags: ["voice.hit"], <<: *robot, dropout: "glitch"}
+  - {id: "r-hit-2", text: "Impact detected.", tags: ["voice.hit"], <<: *robot, dropout: "glitch"}
+  - {id: "r-hit-3", text: "Hull breach.", tags: ["voice.hit"], <<: *robot, dropout: "glitch"}
+  - {id: "r-hit-4", text: "Taking fire.", tags: ["voice.hit"], <<: *robot, dropout: "glitch"}
+  - {id: "r-hurt-1", text: "Hull integrity critical.", tags: ["voice.badly_hurt"], <<: *robot, dropout: "glitch"}
+  - {id: "r-hurt-2", text: "Warning. Systems failing.", tags: ["voice.badly_hurt"], <<: *robot, dropout: "glitch"}
+  - {id: "r-hurt-3", text: "Structural damage severe.", tags: ["voice.badly_hurt"], <<: *robot, dropout: "glitch"}
+  - {id: "r-hurt-4", text: "Damage exceeds limits.", tags: ["voice.badly_hurt"], <<: *robot, dropout: "glitch"}
+  # A robot's last words are not words: the line is cut at 0 ms, so only a chunk of static is left (what it said is
+  # never heard; the text only has to exist). Different lengths each take.
+  - id: "r-death-static-1"
+    text: "Systems failing."
+    tags: ["voice.death"]
+    <<: *robot
+    speeds: [1.0, 1.01]
+    cut: {ms: 0, static_ms: [500, 1100], static_db: -6, tail_db: -16, steps: false}
+  - id: "r-death-static-2"
+    text: "Signal lost."
+    tags: ["voice.death"]
+    <<: *robot
+    speeds: [1.0, 1.01]
+    cut: {ms: 0, static_ms: [900, 1800], static_db: -6, tail_db: -12, steps_from_ms: 400}
+  - {id: "r-done-move", text: "Position reached.", tags: ["voice.done.move"], <<: *robot}
+  - {id: "r-done-attack", text: "Target destroyed.", tags: ["voice.done.attack"], <<: *robot}
+  - {id: "r-done-harvest", text: "Collection complete.", tags: ["voice.done.harvest"], <<: *robot}
+  - {id: "r-done-dock", text: "Cargo delivered.", tags: ["voice.done.dock"], <<: *robot}
+  - {id: "r-done-charge", text: "Charge complete.", tags: ["voice.done.charge"], <<: *robot}
+  - {id: "r-done-build", text: "Construction complete.", tags: ["voice.done.build"], <<: *robot}
+  - {id: "r-done-supply", text: "Task complete.", tags: ["voice.done.supply"], <<: *robot}
+  - {id: "r-done-repair", text: "Repairs finished.", tags: ["voice.done.repair"], <<: *robot}
+  - {id: "r-select-1", text: "Unit online.", tags: ["voice.select"], <<: *robot}
+  - {id: "r-select-2", text: "Awaiting orders.", tags: ["voice.select"], <<: *robot}
+  - {id: "r-spam-1", text: "Input received.", tags: ["voice.select_spam"], <<: *robot}
+  - {id: "r-spam-2", text: "Unit is busy.", tags: ["voice.select_spam"], <<: *robot}
+  - {id: "r-spawn-1", text: "Online.", tags: ["voice.spawn"], <<: *robot}
+  - {id: "r-spawn-2", text: "Systems nominal.", tags: ["voice.spawn"], <<: *robot}
+  - {id: "r-flat-1", text: "Power depleted.", tags: ["voice.flat"], <<: *robot, dropout: "failing"}
+  - {id: "r-low-1", text: "Energy low.", tags: ["voice.low_energy"], <<: *robot, dropout: "weak"}
+  - {id: "r-revived-1", text: "Systems restored.", tags: ["voice.revived"], <<: *robot}
+  - {id: "r-invalid-1", text: "Order rejected.", tags: ["voice.order_invalid"], <<: *robot}
+  - {id: "r-invalid-2", text: "No route found.", tags: ["voice.order_invalid"], <<: *robot}
+  - {id: "r-cargo-1", text: "Cargo capacity reached.", tags: ["voice.cargo_full"], <<: *robot}
+  - {id: "r-ammo-1", text: "Ammunition exhausted.", tags: ["voice.no_ammo"], <<: *robot}
+  - {id: "r-spotted-1", text: "Hostile detected.", tags: ["voice.enemy_spotted"], <<: *robot}
+  - {id: "r-spotted-2", text: "{ping} Hostile in range.", tags: ["voice.enemy_spotted"], <<: *robot}
+  - {id: "r-idle-1", text: "Awaiting orders.", tags: ["voice.idle"], <<: *robot}
+  - {id: "r-kill-1", text: "Target eliminated.", tags: ["voice.kill"], <<: *robot}
+  # Drone only (small swarm flavour) and Hive only (carrier flavour)
+  - {id: "r-drone-1", text: "Swarm ready.", tags: ["voice.select"], emotion: "robot", profiles: ["drone"]}
+  - {id: "r-drone-2", text: "{servo} Buzzing in.", tags: ["voice.spawn"], emotion: "robot", profiles: ["drone"]}
+  - {id: "r-drone-3", text: "Unit online.", tags: ["voice.spawn"], emotion: "robot", profiles: ["drone"]}
+  - {id: "r-hive-1", text: "Drone bay ready.", tags: ["voice.select"], emotion: "robot", profiles: ["machine"]}
+  - {id: "r-hive-2", text: "Launching drones.", tags: ["voice.order.attack"], emotion: "robot", profiles: ["machine"]}
+  - {id: "r-hive-3", text: "Recalling drones.", tags: ["voice.order.dock"], emotion: "robot", profiles: ["machine"]}
+  - {id: "r-hive-4", text: "Hive online.", tags: ["voice.spawn"], emotion: "robot", profiles: ["machine"]}
+
+  # ---- operator / announcer: global alerts in the comms voice (not unit barks, so the tags are not voice.*) -------
+  - {id: "op-under-attack-1", text: "Our units are under attack.", tags: ["alert.under_attack"], profiles: ["operator"]}
+  - {id: "op-under-attack-2", text: "Contact on the field.", tags: ["alert.under_attack"], profiles: ["operator"]}
+  - {id: "op-base-attack-1", text: "Base under attack.", tags: ["alert.base_under_attack"], profiles: ["operator"]}
+  - {id: "op-base-attack-2", text: "Structures taking damage.", tags: ["alert.base_under_attack"], profiles: ["operator"]}
+  - {id: "op-low-power", text: "Power is low.", tags: ["alert.low_power"], profiles: ["operator"]}
+  - {id: "op-power-out", text: "Power is down.", tags: ["alert.power_out"], profiles: ["operator"]}
+  - {id: "op-power-restored", text: "Power restored.", tags: ["alert.power_restored"], profiles: ["operator"]}
+  - {id: "op-low-credits", text: "Matter reserves low.", tags: ["alert.low_credits"], profiles: ["operator"]}
+  - {id: "op-unit-cap", text: "Unit limit reached.", tags: ["alert.unit_cap"], profiles: ["operator"]}
+  - {id: "op-unit-lost", text: "Unit lost.", tags: ["alert.unit_lost"], profiles: ["operator"]}
+  - {id: "op-building-lost", text: "Structure lost.", tags: ["alert.building_lost"], profiles: ["operator"]}
+  - {id: "op-building-complete", text: "Construction complete.", tags: ["building.complete"], profiles: ["operator"]}
+  - {id: "op-silo-full", text: "Silo full.", tags: ["building.silo_full"], profiles: ["operator"]}
+  - {id: "op-victory-1", text: "Mission accomplished.", tags: ["match.victory"], profiles: ["operator"]}
+  - {id: "op-victory-2", text: "All objectives secured.", tags: ["match.victory"], profiles: ["operator"]}
+  - {id: "op-defeat-1", text: "Mission failed.", tags: ["match.defeat"], profiles: ["operator"]}
+  - {id: "op-defeat-2", text: "We have lost the field.", tags: ["match.defeat"], profiles: ["operator"]}

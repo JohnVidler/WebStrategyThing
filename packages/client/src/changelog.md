@@ -20,6 +20,7 @@ Shield Towers and Aegis escorts are now better neighbours: when their shields wo
 - New lines for running out of power, being revived, an order they cannot carry out, a full harvester, an empty magazine, spotting an enemy, scoring a kill, a long wait with nothing to do, and arriving from the factory
 - Six distinct voices: three squad members, a command-post operator, and a heavy and a light robot, plus operator announcements for alerts and the end of a match
 - The Credits screen now fills the whole window with an easy-to-read roll over a softly dimmed backdrop that ends on "Digital Chaos" and a thank-you, and stays there until you head back to the main menu
+- The Credits now open with a note about the game: a free, open-source experiment in how far this kind of game can go with modern AI tools, with a link to the repository, an invitation to contribute through a pull request, and a link to the author's website
 - The main menu now fades up slowly from black into its moving backdrop when the game loads
 - Opening the Credits has a flourish: the menu glitches harder and harder, then switches off like an old CRT screen, and the credits roll up the black screen as the buttons fade in (with full-screen flashes turned off it is a gentle fade to black instead)
 - The Credits now close with a heartfelt request to support the music artists, with links to their sites, just before the final thank-you

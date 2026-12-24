@@ -66,7 +66,7 @@ const ints = (name: string, def: readonly number[], doc: string): ConfigField =>
 
 export const EVENTS: readonly EventDef[] = [
   {
-    id: 1, name: 'Spawned', params: ['reason'], config: [], multi: false,
+    id: 1, name: 'Spawned', params: ['reason'], config: [], multi: true, // several blocks may handle it: a voice greeting beside a program's own start-up
     doc: 'The unit was just built (reason 0) or rebooted after a crash or a new program (reason 1).',
   },
   {
@@ -95,7 +95,7 @@ export const EVENTS: readonly EventDef[] = [
   },
   { id: 6, name: 'Arrived', params: [], config: [], multi: false, doc: 'Travel finished (or ended near the goal).' },
   {
-    id: 7, name: 'Damaged', params: ['amount', 'attacker'], multi: false,
+    id: 7, name: 'Damaged', params: ['amount', 'attacker'], multi: true, // several blocks may handle it: a voice reaction beside a smoke screen
     config: [int('minAmount', 0, 0, 100000, 'Ignore hits smaller than this')],
     doc: 'The unit took damage. `attacker` is the owner id of the weapon that hit.',
   },
@@ -142,6 +142,29 @@ export const EVENTS: readonly EventDef[] = [
       int('link', CommsAny, 0, 2, 'Only RADIO (1) or LASER (2) messages; 0 = either'),
     ],
     doc: 'A radio or laser message from an allied unit or building reached this one. `channel` and `value` are what the sender passed to radioSend / laserSend, `sender` is its handle and `link` is RADIO or LASER. Needs a radio or laser module of the same kind.',
+  },
+  {
+    id: 15, name: 'Died', params: [], config: [], multi: true,
+    doc: 'The unit was destroyed. The handler gets one last turn, in the tick it dies (within the CPU\'s cycles for a tick), so it can say a last word with `voice()`; what it orders or starts goes nowhere, and a unit with no working CPU says nothing.',
+  },
+  {
+    id: 16, name: 'Flat', params: [], config: [], multi: true,
+    doc: 'The unit just ran out of energy. It has no power to run on, so the handler gets one last turn in that tick (within the CPU\'s cycles for a tick), as with Died: it can say a line with `voice()`; what it orders or starts goes nowhere.',
+  },
+  {
+    id: 17, name: 'Revived', params: [], config: [], multi: true,
+    doc: 'The unit has energy again after going flat (somebody supplied it).',
+  },
+  {
+    id: 18, name: 'Bored', params: [], config: [
+      int('after', 600, 10, 36000, 'Ticks the unit must have had nothing to do (no order, no job) before it fires'),
+      int('repeat', 0, 0, 36000, 'Fire again every this many ticks while it stays free (0: only once)'),
+    ], multi: true,
+    doc: 'The unit has had nothing to do for a long time: no orders and no job for `after` ticks (a tick is a tenth of a second). A class without a Bored block never pays for the count.',
+  },
+  {
+    id: 19, name: 'Killed', params: ['building'], config: [], multi: true,
+    doc: 'The unit destroyed an enemy with a weapon of its own (`building` is 1 if it was a building, 0 for a unit). Guns, cannons, missiles, mortars and railguns count; flames, lightning and shield bursts do not (they no longer know who fired them).',
   },
   {
     id: 12, name: 'EnergyFull', params: [], multi: false,
@@ -208,6 +231,6 @@ export const EVENT_BY_NAME: ReadonlyMap<string, EventDef> = UNIT_EVENTS.byName;
 export const EVENT_BY_ID: ReadonlyMap<number, EventDef> = UNIT_EVENTS.byId;
 export const isCustomEventName = (name: string, table: EventTable = UNIT_EVENTS): boolean => table.custom && CUSTOM_NAME.test(name) && !table.byName.has(name);
 export const EventId = Object.fromEntries(EVENTS.map((e) => [e.name, e.id])) as Record<
-  'Spawned' | 'Idle' | 'Every' | 'Timer' | 'Order' | 'Arrived' | 'Damaged' | 'Detected' | 'Visitor' | 'Button' | 'EnergyLow' | 'EnergyFull' | 'Free' | 'Message',
+  'Spawned' | 'Idle' | 'Every' | 'Timer' | 'Order' | 'Arrived' | 'Damaged' | 'Detected' | 'Visitor' | 'Button' | 'EnergyLow' | 'EnergyFull' | 'Free' | 'Message' | 'Died' | 'Flat' | 'Revived' | 'Bored' | 'Killed',
   number
 >;

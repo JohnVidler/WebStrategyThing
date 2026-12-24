@@ -99,6 +99,8 @@ export interface FlowState {
   freeAt: number;
   /** The unit should be told it is Free the next time its handlers have all finished and nothing is running. */
   freePending: boolean;
+  /** Ticks the unit has had nothing to do (counted only by a program with a Bored block). */
+  boredFor: number;
   /** Handlers suspended in blocking calls (see `resumeBlocked`). */
   readonly parked: Parked[];
   /** Tokens handed out so far, and the token of the blocking call being made right now (a builtin reads it to find the suspension again). */
@@ -142,6 +144,7 @@ export function createFlow(program: FlowProgram, memSlots: number, queueCapacity
     lowAt: 0,
     freeAt: 0,
     freePending: false,
+    boredFor: 0,
     parked: [],
     blockSeq: 0,
     blockToken: 0,
@@ -173,6 +176,7 @@ export function boot(fs: FlowState, tick: number, reason: number): void {
   fs.orderContext = false;
   fs.lowAt = 0;
   fs.freeAt = 0;
+  fs.boredFor = 0;
   fs.pendings.length = 0;
   fs.parked.length = 0;
   fs.freePending = handles(p, EventId.Free);

@@ -90,6 +90,7 @@ import {
 } from './systems';
 import { TaskFlag, TaskQueue, TaskType } from './tasks';
 import { Terrain } from './terrain';
+import { VoiceBox, VoiceLine, VoiceSpeaker, voiceSpeaker, voiceTile } from './voice';
 
 export interface SimConfig {
   /** Map size in tiles. */
@@ -275,6 +276,8 @@ export class Simulation {
   readonly notices: Notice[] = [];
   /** Tick before which each unit (by entity index) may not raise another `notify()`. */
   readonly noticeReady: number[] = [];
+  /** Unit voice lines (see voice.ts): this tick's cues go to their owners, and commit() clears them. */
+  readonly voices: VoiceBox;
   /** Radar pulses fired this tick; the server reports them to their owners, and commit() clears them. */
   readonly radarPulses: RadarPulse[] = [];
   /** Tick at which each radar-carrying unit (by handle) may pulse again. */
@@ -290,6 +293,8 @@ export class Simulation {
   /** Units that have an activity, in the order they started (so ticking them is deterministic). */
   readonly activeUnits = new Set<number>();
   readonly tasks: (TaskQueue | undefined)[] = [];
+  /** Who speaks for each unit (`VoiceSpeaker`; its script sets it with `setVoice`): 0, the default speaker, until then. */
+  readonly voiceSpeakers: number[] = [];
   /** Remaining waypoints in sub-tile units [x, y, ...]. */
   readonly paths: (number[] | undefined)[] = [];
   /** Path-search work (cells expanded) left this tick; when it runs out, new routes wait their turn in `planWaiting`. */
@@ -349,6 +354,8 @@ export class Simulation {
   readonly bays = new Map<number, Bay>();
   /** Entity -> owner of the last weapon that damaged it (0 = none). */
   readonly lastHitBy: number[] = [];
+  /** Entity -> handle of the unit whose own weapon last hit it (-1: not known, such as flames), so a kill can be credited to the shooter (`Killed`). */
+  readonly lastHitUnit: number[] = [];
   /** Mission support: owner id -> 1 while that owner's forces take no damage (`damage` returns at once). Set by the mission director only. */
   readonly immune: number[] = [];
   /** Units and finished buildings lost this tick as (entity, owner, blueprint id) triples, and construction sites finished this tick as the same; cleared by `commit`. Read by the mission director. */
@@ -485,6 +492,7 @@ export class Simulation {
     terrain?: Terrain,
   ) {
     this.rng = new Rng(config.seed);
+    this.voices = new VoiceBox(config.seed, (e) => this.world.isAlive(e));
     this.terrain = terrain ?? new Terrain(config.width, config.height);
     this.spatial = new SpatialGrid(this.widthSub, this.heightSub, 4 * TILE);
     this.scriptCtx = { sim: this, e: -1, bp: undefined!, stats: undefined! };
@@ -769,7 +777,10 @@ export class Simulation {
     this.energy.add(e, { amount: bp.stats.energyCapacity });
     this.energyView.add(e, { pct: 100 });
     this.tasks[e] = new TaskQueue();
+    // A drone design has no CPU, so no program to pick a voice: it is always a drone's (and the engine speaks for it, see `damage`).
+    this.voiceSpeakers[e] = isDroneDesign(bp.parts) ? VoiceSpeaker.Drone : 0;
     this.lastHitBy[e] = 0;
+    this.lastHitUnit[e] = -1;
     this.genCarry[e] = 0;
     this.stunUntil[e] = 0;
     this.flatTicks[e] = 0;
@@ -848,18 +859,21 @@ export class Simulation {
   /**
    * Hurts `t` by `amount` for the player `owner` (a shot, a missile burst): raises its Damaged event and notes who to credit.
    * The hit also lands on one of its modules: one of class `aim` (a SLOT_CODES value) if it has a working one,
-   * otherwise any module at random (`aim` 0).
+   * otherwise any module at random (`aim` 0). `by` is the handle of the shooter if it is known (it is told when the hit kills).
    */
-  damage(t: number, amount: number, owner: number, aim = 0): void {
+  damage(t: number, amount: number, owner: number, aim = 0, by = -1): void {
     if (this.immune[this.unit.f.owner[t]] === 1) return; // mission immunity: one array read
     if (this.trackDamage && amount > 0 && this.damageSeen.length < DAMAGE_SEEN_MAX * 3) this.damageSeen.push(t, owner, amount);
     if (carriesFlame(this, t)) amount = Math.ceil(amount * FLAME_VULNERABILITY); // full of fuel
     this.health.f.hp[t] -= amount;
     this.lastHitBy[t] = owner;
+    this.lastHitUnit[t] = by;
     if (this.health.f.hp[t] > 0) this.hitModule(t, amount, aim);
     const victim = this.flows[t];
     if (victim && handles(victim.program, EventId.Damaged)) {
       raise(victim, EventId.Damaged, amount, owner, 0, 0, (h) => amount >= ((victim.program.handlers[h].config.minAmount as number | undefined) ?? 0));
+    } else if (!victim && this.voiceSpeakers[t] === VoiceSpeaker.Drone && this.health.f.hp[t] > 0 && amount > 0 && this.unit.has(t)) {
+      this.say(t, this.health.f.hp[t] * 4 < this.stats(t).hp ? VoiceLine.BadlyHurt : VoiceLine.Hit, 0, 0); // a program-less drone cries out for itself
     }
     this.health.markChanged(t);
   }
@@ -1361,14 +1375,71 @@ export class Simulation {
   pushOrder(e: number, type: number, x: number, y: number, handle: number, flags: number): boolean {
     const q = this.tasks[e]!;
     const f = this.flowFor(e);
-    if (!f || !handles(f.program, EventId.Order)) return true;
+    if (!f || !handles(f.program, EventId.Order)) {
+      this.refuse(e, flags);
+      return true;
+    }
     if (flags & TaskFlag.Urgent && f.program.byEvent[EventId.Order]!.some((h) => configInt(f.program.handlers[h], 'urgent') === OrderPolicy.Replace)) {
       q.clear();
       cancelActivity(this, e, true, true);
     }
+    // A player's order joins the command group being given (if any): one of the group answers it aloud.
+    if (flags & TaskFlag.Player) flags |= this.voices.groupBits(this.tick);
     if (!q.push(type, x, y, handle, flags)) return false;
+    this.voices.join(e, flags);
     if (q.count === 1) this.raiseFrontOrder(e);
     return true;
+  }
+
+  /**
+   * Runs `give`, which issues the player's orders for one command to one selection, as a command group: one of those
+   * units (picked at random) answers aloud for them all. Orders given outside a group (the starting base the game queues
+   * for you, a bot's orders) are never voiced.
+   */
+  orderGroup(give: () => void): void {
+    this.voices.beginGroup(this.tick);
+    try {
+      give();
+    } finally {
+      this.voices.endGroup();
+    }
+  }
+
+  /**
+   * Asks for a voice line for unit `e` (`voice()` in a program; `chance` and `scope` as in voice.ts). The unit's own
+   * orders decide what is allowed: lines of an order only play for one the player gave. Returns 1 if the line plays.
+   */
+  say(e: number, line: number, chance: number, scope: number): number {
+    const q = this.tasks[e];
+    const who = this.voices.who;
+    who.tick = this.tick;
+    who.owner = this.unit.f.owner[e];
+    who.e = e;
+    who.x = voiceTile(this.pos.f.x[e]);
+    who.y = voiceTile(this.pos.f.y[e]);
+    who.speaker = this.voiceSpeakers[e] ?? 0;
+    who.orders = q?.count ?? 0;
+    who.frontFlags = q && q.count > 0 ? q.flags(0) : 0;
+    return this.voices.say(line, chance, scope);
+  }
+
+  /**
+   * The player clicked their own unit `e` (`again`: the same one a moment ago): it may answer aloud, by the usual rules of
+   * the lines Select and SelectSpam. A unit that is not theirs, not alive, a building or a site stays quiet (a crafted id is no error). Returns 1 if it speaks.
+   */
+  selectVoice(owner: number, e: number, again: boolean): number {
+    if (!this.world.isAlive(e) || !this.unit.has(e) || this.unit.f.owner[e] !== owner || this.isSite(e) || this.stats(e).structure) return 0;
+    return this.say(e, again ? VoiceLine.SelectSpam : VoiceLine.Select, 0, 0);
+  }
+
+  /** Sets who speaks for unit `e` (`setVoice()` in a program): a `VoiceSpeaker` number, anything unknown the default speaker. */
+  setVoice(e: number, speaker: number): void {
+    this.voiceSpeakers[e] = voiceSpeaker(speaker);
+  }
+
+  /** A unit that cannot take an order the player gave it says so (`VoiceLine.OrderInvalid`; buildings and orders from anyone else stay quiet). */
+  private refuse(e: number, flags: number): void {
+    if ((flags & TaskFlag.Player) !== 0 && this.unit.has(e) && !this.stats(e).structure) this.say(e, VoiceLine.OrderInvalid, 0, 0);
   }
 
   /** Raises Order for the order at the front of the list. An order no block wants is dropped and the next one tried. */
@@ -1377,6 +1448,7 @@ export class Simulation {
     const f = this.flowFor(e);
     while (q && q.count > 0) {
       if (!f || !handles(f.program, EventId.Order)) {
+        this.refuse(e, q.flags(0));
         q.clear();
         break;
       }
@@ -1389,6 +1461,7 @@ export class Simulation {
         return (types.length === 0 || types.includes(type)) && (from === 0 || (from & flags) !== 0);
       });
       if (taken > 0) return;
+      this.refuse(e, flags);
       q.remove(0);
     }
     if (f) f.freePending = true;
@@ -1406,8 +1479,10 @@ export class Simulation {
     const q = this.tasks[e];
     if (!q || !this.flowFor(e)) return false;
     cancelActivity(this, e);
+    // The new order keeps who gave the old one (and its voice group), so a player's job swapped for another stays the player's.
+    const kept = q.count > 0 ? q.flags(0) & ~TaskFlag.Urgent : 0;
     if (q.count > 0) q.remove(0);
-    if (!q.push(type, x, y, handle, 0)) return false;
+    if (!q.push(type, x, y, handle, kept)) return false;
     q.toFront(q.count - 1);
     this.raiseFrontOrder(e);
     return true;
@@ -1887,6 +1962,7 @@ export class Simulation {
     this.damageSeen.length = 0;
     this.alerts.length = 0;
     this.notices.length = 0;
+    this.voices.clear();
     this.radarPulses.length = 0;
   }
 

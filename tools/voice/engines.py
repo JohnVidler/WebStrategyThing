@@ -77,8 +77,8 @@ class Engine:
 
     def fingerprint(self) -> dict:
         """What about this engine changes its audio (goes into each clip's cache key)."""
-        # not `tags` or `on_unsupported`: they only decide what text the engine is given, and that is in the key already
-        return {k: v for k, v in self.cfg.items() if k not in ("command", "timeout_s", "tags", "on_unsupported")}
+        # not `tags`, `on_unsupported` or the credit (`author`, `license`, `url`): they only decide what text the engine is given, and that is in the key already
+        return {k: v for k, v in self.cfg.items() if k not in ("command", "timeout_s", "tags", "on_unsupported", "author", "license", "url")}
 
     def synthesize(self, jobs: list[Job]) -> list[np.ndarray]:
         raise NotImplementedError

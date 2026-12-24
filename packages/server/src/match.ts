@@ -13,6 +13,7 @@ import {
   mapStarts,
   devClear,
   devDamage,
+  devVoice,
   devWeapons,
   devPaintTerrain,
   devFinishSites,
@@ -629,6 +630,7 @@ export class Match {
         });
       }
       for (const n of this.sim.notices) if (n.owner === p.id) this.send(p, { t: 'notice', kind: n.kind, text: n.text });
+      for (const v of this.sim.voices.cues) if (v.owner === p.id) this.send(p, { t: 'voice', line: v.line, speaker: v.speaker, unit: v.unit, x: v.x, y: v.y });
       const updates = tasks.get(p.id);
       if (updates) this.send(p, { t: 'tasks', updates });
       if (this.sim.tick % NETWORK_REPORT_TICKS === 0) this.reportNetworks(p);
@@ -1185,17 +1187,25 @@ export class Match {
       }
       case 'order':
         // Selections can go stale between click and tick (units die): skip those quietly.
-        for (const e of msg.units) ignoreRefused(() => this.sim.issueOrder(player.id, e, msg.x, msg.y, msg.target, msg.queue));
+        this.sim.orderGroup(() => {
+          for (const e of msg.units) ignoreRefused(() => this.sim.issueOrder(player.id, e, msg.x, msg.y, msg.target, msg.queue));
+        });
         return;
       case 'stop':
-        for (const e of msg.units) ignoreRefused(() => this.sim.issueStop(player.id, e, msg.queue));
+        this.sim.orderGroup(() => {
+          for (const e of msg.units) ignoreRefused(() => this.sim.issueStop(player.id, e, msg.queue));
+        });
         return;
       case 'command':
-        for (const e of msg.units) ignoreRefused(() => this.sim.issueCommand(player.id, e, msg.task, msg.x, msg.y, msg.target, msg.queue));
+        this.sim.orderGroup(() => {
+          for (const e of msg.units) ignoreRefused(() => this.sim.issueCommand(player.id, e, msg.task, msg.x, msg.y, msg.target, msg.queue));
+        });
         return;
       case 'button':
         // Mixed selections: units whose class lacks the button refuse quietly.
-        for (const e of msg.units) ignoreRefused(() => this.sim.issueButton(player.id, e, msg.name, msg.x, msg.y, msg.target, msg.queue));
+        this.sim.orderGroup(() => {
+          for (const e of msg.units) ignoreRefused(() => this.sim.issueButton(player.id, e, msg.name, msg.x, msg.y, msg.target, msg.queue));
+        });
         return;
       case 'control':
         for (const e of msg.units) ignoreRefused(() => this.sim.issueControl(player.id, e, msg.name, msg.value));
@@ -1215,7 +1225,7 @@ export class Match {
         for (const e of msg.units) ignoreRefused(() => this.sim.demolish(player.id, e));
         return;
       case 'place':
-        this.sim.placeBlueprint(player.id, msg.blueprint, msg.x, msg.y, msg.builders, msg.queue);
+        this.sim.orderGroup(() => this.sim.placeBlueprint(player.id, msg.blueprint, msg.x, msg.y, msg.builders, msg.queue));
         return;
       case 'setModule':
         for (const e of msg.units) ignoreRefused(() => this.sim.issueModule(player.id, e, msg.index, msg.on));
@@ -1228,6 +1238,9 @@ export class Match {
         this.send(player, { t: 'cpuProfile', unit: e, tick: this.sim.tick, profile: flow ? cpuProfile(flow) : null });
         return;
       }
+      case 'voiceSelect':
+        this.sim.selectVoice(player.id, msg.unit, msg.again);
+        return;
       case 'produce': {
         const owned = this.sim.unit.dense.filter((e) => this.sim.unit.f.owner[e] === player.id && !this.sim.stats(e).structure && !this.sim.drone.has(e)).length;
         if (owned >= this.sim.unitCap) throw new CommandError(`Unit cap (${this.sim.unitCap}) reached`);
@@ -1382,6 +1395,9 @@ export class Match {
       }
       case 'damage':
         note(`Hurt ${devDamage(this.sim, cmd.ids, cmd.amount)} of ${cmd.ids.length} selected things by ${cmd.amount}.`, cmd.ids.length > 0);
+        return;
+      case 'voice':
+        note(devVoice(this.sim, cmd.ids, cmd.line, cmd.speaker) ? 'Said the line.' : 'Select one of your units first (and pick a line that exists).', cmd.ids.length > 0);
         return;
       case 'weapons': {
         const n = devWeapons(this.sim, cmd.action, cmd.ids, cmd.x, cmd.y);

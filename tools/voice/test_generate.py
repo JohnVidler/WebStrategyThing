@@ -21,6 +21,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import engines  # noqa: E402
 import generate  # noqa: E402
+import install  # noqa: E402
 
 PY = sys.executable  # the interpreter running the tests also runs the tone worker (it has numpy and soundfile)
 
@@ -209,6 +210,143 @@ class EngineTests(unittest.TestCase):
         self.assertAlmostEqual(20 * np.log10(np.abs(s).max() / 0.8), -9.0, delta=0.1)
         self.assertGreater(np.abs(s[:2400]).mean(), 4 * np.abs(s[-2400:]).mean())  # dies away
 
+    def test_tick_reaches_full_size_before_the_voice_ends(self):
+        sr = generate.SAMPLE_RATE
+        t = np.arange(int(sr * 1.5)) / sr
+        tone = (0.5 * np.sin(2 * np.pi * 150 * t)).astype(np.float32)
+
+        def pitch(a, t0, t1):
+            seg = a[int(sr * t0): int(sr * t1)] * np.hanning(int(sr * t1) - int(sr * t0))
+            spec = np.abs(np.fft.rfft(seg, 1 << 18))
+            return np.argmax(spec) * sr / (1 << 18)
+
+        for st in (2.0, -2.0):
+            out = generate.shape_tail(tone, st, 500, -30, 120)
+            want = 150 * 2 ** (st / 12)
+            end = out.size / sr
+            self.assertAlmostEqual(pitch(out, 0.2, 0.6), 150, delta=2)  # before the ramp: untouched
+            self.assertAlmostEqual(pitch(out, end - 0.3, end - 0.15), want, delta=want * 0.03)  # full size, still audible
+        # with no hold the end of the voice is where the bend completes, so earlier windows only see part of it
+        late = generate.shape_tail(tone, 2.0, 200, -30, 0)
+        e = late.size / sr
+        self.assertLess(pitch(late, e - 0.3, e - 0.15), 150 * 2 ** (1 / 12))
+
+    def test_voice_tags_expand_per_profile_and_emotions_filter_speakers(self):
+        cfg = self.dir / "speakers.yaml"
+        cfg.write_text("""
+meta: { format: "wav", engines: ["plain"], inflections: ["flat"] }
+engine:
+  plain: { type: "exec", command: [%s, "workers/tone.py"] }
+radio: { machine: { vocoder: { bands: 8, carrier_hz: 100, mix: 0.9 }, ring: { hz: 70, mix: 0.2 },
+                    comb: { ms: 4, feedback: 0.4 }, decimate_hz: 9000 } }
+profile:
+  marine: { voices: { plain: "a" }, radio: "none", emotions: ["neutral", "eager"] }
+  bot: { voices: { plain: "b" }, radio: "machine", emotions: ["robot"] }
+emotion:
+  eager: {}
+  robot: { inflections: ["flat"], replace: [["!", "."]] }
+line:
+  - { id: "human", text: "Go!", tags: ["voice.order.move", "alert.x"], emotion: ["neutral", "eager"] }
+  - { id: "machine", text: "{chirp} Go!", tags: ["voice.order.move"], emotion: "robot" }
+""" % json.dumps(PY), encoding="utf8")
+        out = self.dir / "speakers-out"
+        run(cfg, out)
+        manifest = json.loads((out / "sound_manifest.fragment.json").read_text(encoding="utf8"))
+        by_name = {m["filename"].split("/")[-1].removeprefix("voice-"): m["tags"] for m in manifest}  # the manifest names carry the install prefix
+        self.assertEqual(set(by_name), {"human.neutral.plain.marine.flat.1.wav", "human.eager.plain.marine.flat.1.wav",
+                                        "machine.robot.plain.bot.flat.1.wav"})  # nobody else sounds that emotion
+        self.assertEqual(by_name["human.neutral.plain.marine.flat.1.wav"], ["voice.marine.order.move", "alert.x"])
+        self.assertEqual(by_name["machine.robot.plain.bot.flat.1.wav"], ["voice.bot.order.move"])
+        audio, _ = sf.read(out / "machine.robot.plain.bot.flat.1.wav")
+        self.assertTrue(np.all(np.isfinite(audio)) and np.max(np.abs(audio)) > 0.1)
+
+    def test_machine_effects(self):
+        sr = generate.SAMPLE_RATE
+        t = np.arange(int(sr * 0.6)) / sr
+        voice = np.sin(2 * np.pi * 220 * t) * (0.6 + 0.4 * np.sin(2 * np.pi * 4 * t))
+
+        def peak_hz(a):
+            spec = np.abs(np.fft.rfft(a * np.hanning(a.size), 1 << 17))
+            return np.argmax(spec) * sr / (1 << 17)
+
+        voc = generate.vocode(voice, 16, 100.0, 1.0)
+        self.assertEqual(voc.size, voice.size)
+        self.assertTrue(np.all(np.isfinite(voc)))
+        self.assertAlmostEqual(float(np.std(voc)), float(np.std(voice)), delta=0.05)  # level kept
+        # the buzz replaces the voice's own pitch: the strongest frequency sits on a harmonic of the carrier (100 Hz)
+        self.assertLess(abs(peak_hz(voc) / 100.0 - round(peak_hz(voc) / 100.0)), 0.08)
+        ring = generate.ring_mod(voice, 100.0, 1.0)  # a 220 Hz tone becomes 120 and 320 Hz
+        self.assertTrue(abs(peak_hz(ring) - 120.0) < 8.0 or abs(peak_hz(ring) - 320.0) < 8.0)
+        comb = generate.comb_filter(np.r_[1.0, np.zeros(2000)], 4.0, 0.5)  # an impulse echoes every 4 ms at half height
+        d = int(sr * 0.004)
+        self.assertAlmostEqual(comb[d], 0.5, places=6)
+        self.assertAlmostEqual(comb[2 * d], 0.25, places=6)
+        dec = generate.decimate(voice, 6000.0)  # held samples: far fewer distinct values than the source
+        self.assertLess(len(np.unique(dec)), len(np.unique(voice)) / 3)
+        self.assertEqual(dec.size, voice.size)
+        for bad in ({"vocoder": {"bands": 2}}, {"comb": {"feedback": 1.2}}, {"decimate_hz": 5}, {"ring": 3}):
+            with self.assertRaises(SystemExit):
+                generate.check_radio("radio.x", bad)
+
+    def test_sweep_events(self):
+        rng = np.random.default_rng(1)
+        for name in ("chirp", "servo", "ping"):
+            preset = generate.EVENT_DEFAULTS[name]
+            a = generate.make_event(preset, rng, 0.5)
+            self.assertGreater(a.size, generate.SAMPLE_RATE * 0.05, name)
+            self.assertTrue(np.all(np.isfinite(a)), name)
+            self.assertLessEqual(float(np.max(np.abs(a))), 0.5, name)
+            self.assertGreater(float(np.max(np.abs(a))), 0.1, name)
+
+    def test_stretch_changes_tempo_not_pitch(self):
+        sr = generate.SAMPLE_RATE
+        t = np.arange(int(sr * 1.0)) / sr
+        tone = (0.5 * np.sin(2 * np.pi * 180 * t) * (0.7 + 0.3 * np.sin(2 * np.pi * 3 * t))).astype(np.float64)
+        for rate in (0.8, 1.25):
+            out = generate.stretch(tone, rate)
+            self.assertAlmostEqual(out.size / tone.size, 1 / rate, delta=0.03)
+            spec = np.abs(np.fft.rfft(out * np.hanning(out.size), 1 << 17))
+            self.assertAlmostEqual(np.argmax(spec) * sr / (1 << 17), 180.0, delta=4.0)
+            self.assertTrue(np.all(np.isfinite(out)))
+        self.assertIs(generate.stretch(tone, 1.0), tone)
+
+    def test_dropout_adds_static_and_a_tail(self):
+        sr = generate.SAMPLE_RATE
+        t = np.arange(int(sr * 1.2)) / sr
+        voice = 0.5 * np.sin(2 * np.pi * 200 * t)
+        preset = {"rate_hz": 3.0, "depth": 0.9, "static_db": -8.0, "bed_db": -20.0, "tail_ms": 400}
+        a = generate.dropout_fx(voice, preset, np.random.default_rng(3))
+        b = generate.dropout_fx(voice, preset, np.random.default_rng(3))
+        self.assertTrue(np.array_equal(a, b))                       # same seed, same clip
+        self.assertEqual(a.size, voice.size + int(sr * 0.4))        # the clip ends in static
+        self.assertGreater(float(np.std(a[voice.size:])), 0.01)     # and the tail is not silent
+        # the voice comes and goes: its level varies a lot between short windows
+        lvl = [float(np.std(a[i: i + 2400])) for i in range(0, voice.size - 2400, 2400)]
+        self.assertGreater(max(lvl) / max(1e-6, min(lvl)), 1.5)
+        with self.assertRaises(SystemExit):
+            generate.check_dropout("dropout.x", {"depth": 0})
+
+    def test_tempo_is_drawn_per_clip_and_stable(self):
+        cfg = self.dir / "tempo.yaml"
+        cfg.write_text("""
+meta: { format: "wav", engines: ["plain"], inflections: ["flat"], tempo_jitter: 0.1 }
+engine:
+  plain: { type: "exec", command: [%s, "workers/tone.py"] }
+profile:
+  marine: { voices: { plain: "a" }, radio: "none", speeds: [1.0, 1.0, 1.0, 1.0] }
+emotion:
+  fast: { speed: 1.3 }
+line:
+  - { id: "go", text: "Go", tags: ["x"], emotion: "fast" }
+""" % json.dumps(PY), encoding="utf8")
+        c = generate.load_config(cfg)
+        args = argparse.Namespace(only=[], profile=[], engine=[], force=False)
+        make = lambda: generate.plan_clips(c, lambda n: engines.make_engine(n, c["engine"], c["meta"]), args, self.dir / "o", {}, set())  # noqa: E731
+        first = [s["parts"][0][1].speed for s in make()]
+        self.assertEqual(first, [s["parts"][0][1].speed for s in make()])  # a rerun draws the same tempos
+        self.assertEqual(len(set(first)), 4)                                 # four takes, four different tempos
+        self.assertTrue(all(1.3 * 0.9 - 1e-3 <= v <= 1.3 * 1.1 + 1e-3 for v in first))
+
     def test_unknown_engine_and_bad_yaml(self):
         self.cfg.write_text("meta: {engines: [nope]}\n", encoding="utf8")
         with self.assertRaises(SystemExit) as e:
@@ -230,6 +368,100 @@ class EngineTests(unittest.TestCase):
         self.assertIsNone(e.render("{groan} Fine."))
         strip = engines.Engine("y", {"on_unsupported": "strip"}, {})
         self.assertEqual(strip.render("{groan} Fine."), "Fine.")
+
+
+class InstallTests(unittest.TestCase):
+    """install.py: clips and manifest entries into the game's sound folder."""
+
+    OTHER = '  {"tag": "ui.click", "use": []},\r\n\r\n  {"tag": "voice.hit", "use": [], "positional": true},\r\n  {"tag": "alert.low_power", "use": [], "cooldownMs": 8000}'
+    SPEAKERS = ["marine", "scout", "operator"]
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        root = Path(self.tmp.name)
+        self.out, self.assets = root / "out", root / "assets"
+        self.out.mkdir()
+        self.assets.mkdir()
+        (self.assets / "other.mp3").write_bytes(b"other")
+        (self.assets / "sound_manifest.json").write_bytes(
+            ('[\r\n  {\r\n    "filename": "sound/other.mp3",\r\n    "name": "Other",\r\n    "author": "a",\r\n    "license": "CC0",\r\n    "url": "u",\r\n    "tags": ["ui.click"],\r\n    "volume": 1\r\n  },\r\n\r\n'
+             + self.OTHER + "\r\n]\r\n").encode())
+        self.before = (self.assets / "sound_manifest.json").read_bytes()
+        self.set_clips({"a.neutral.kokoro.marine.flat.1.mp3": ["voice.marine.order.move"],
+                        "a.neutral.kokoro.scout.flat.1.mp3": ["voice.scout.order.move"],
+                        "b.neutral.kokoro.marine.flat.1.mp3": ["voice.marine.hit"],
+                        "c.neutral.kokoro.operator.flat.1.mp3": ["alert.under_attack"]})
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def set_clips(self, clips: dict):
+        for f in self.out.glob("*.mp3"):
+            f.unlink()
+        frag = []
+        for name, tags in clips.items():
+            (self.out / name).write_bytes(name.encode())
+            frag.append({"filename": f"sound/voice-{name}", "name": f"Voice: {name}", "author": "A", "license": "Apache 2.0 x",
+                         "url": "http://u", "tags": tags, "volume": {"min": 0.8, "max": 1.0}, "pitchVariance": 0.05})
+        (self.out / "sound_manifest.fragment.json").write_text(json.dumps(frag), encoding="utf8")
+
+    def run_install(self):
+        return install.install(self.out, self.assets, self.SPEAKERS)
+
+    def manifest(self) -> list:
+        return json.loads((self.assets / "sound_manifest.json").read_bytes().decode("utf8"))
+
+    def tags(self) -> dict:
+        return {e["tag"]: e for e in self.manifest() if "tag" in e}
+
+    def test_installs_files_and_entries(self):
+        r = self.run_install()
+        self.assertEqual(r["files"], 4)
+        for name in ("a.neutral.kokoro.marine.flat.1.mp3", "c.neutral.kokoro.operator.flat.1.mp3"):
+            self.assertTrue((self.assets / f"voice-{name}").is_file())
+        files = {e["filename"]: e for e in self.manifest() if "filename" in e}
+        e = files["sound/voice-a.neutral.kokoro.marine.flat.1.mp3"]
+        self.assertEqual((e["author"], e["license"], e["tags"], e["volume"]), ("A", "Apache 2.0 x", ["voice.marine.order.move"], {"min": 0.8, "max": 1.0}))
+        # the operator's announcement joins the live tag entry; it gets no entry of its own
+        self.assertEqual(files["sound/voice-c.neutral.kokoro.operator.flat.1.mp3"]["tags"], ["alert.under_attack"])
+        self.assertNotIn("voice.operator.alert.under_attack", self.tags())
+
+    def test_fallbacks(self):
+        self.run_install()
+        t = self.tags()
+        self.assertEqual(t["voice.marine.order.move"]["use"], [])
+        self.assertEqual(t["voice.scout.order.move"]["use"], [])  # has its own clip
+        self.assertEqual(t["voice.scout.hit"]["use"], ["voice.marine.hit"])  # none: falls back to the default speaker
+        self.assertEqual(t["voice.operator.order.move"]["use"], ["voice.marine.order.move"])
+        for tag in ("voice.marine.hit", "voice.scout.hit", "voice.operator.order.move"):
+            self.assertIs(t[tag]["positional"], False)
+
+    def test_idempotent_and_keeps_other_entries(self):
+        self.run_install()
+        first = (self.assets / "sound_manifest.json").read_bytes()
+        r = self.run_install()
+        self.assertEqual(r["copied"], 0)
+        self.assertEqual((self.assets / "sound_manifest.json").read_bytes(), first)
+        text = first.decode()
+        self.assertIn("\r\n", text)
+        self.assertNotIn("\n\n", text.replace("\r\n", ""))
+        for line in self.OTHER.split("\r\n"):  # every foreign entry is still there, character for character
+            self.assertIn(line.rstrip(","), text)
+        self.assertIn('"filename": "sound/other.mp3"', text)
+        self.assertEqual((self.assets / "other.mp3").read_bytes(), b"other")
+
+    def test_removes_stale_entries_and_files(self):
+        self.run_install()
+        self.set_clips({"b.neutral.kokoro.marine.flat.1.mp3": ["voice.marine.hit"]})
+        self.run_install()
+        self.assertFalse((self.assets / "voice-a.neutral.kokoro.marine.flat.1.mp3").exists())
+        self.assertTrue((self.assets / "voice-b.neutral.kokoro.marine.flat.1.mp3").exists())
+        names = [e["filename"] for e in self.manifest() if "filename" in e]
+        self.assertEqual(sorted(names), ["sound/other.mp3", "sound/voice-b.neutral.kokoro.marine.flat.1.mp3"])
+        t = self.tags()
+        self.assertNotIn("voice.marine.order.move", t)  # no line of that name any more
+        self.assertEqual(t["voice.scout.hit"]["use"], ["voice.marine.hit"])
+        self.assertIn("voice.hit", t)  # a generic entry is not ours: it stays
 
 
 if __name__ == "__main__":

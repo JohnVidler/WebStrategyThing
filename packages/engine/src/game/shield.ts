@@ -32,6 +32,9 @@ const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 /** The least arc a script can ask for (radians, about 10 degrees). */
 export const SHIELD_MIN_ARC = 0.17;
 
+/** `shieldRoom` stops this far (radians, about 3 degrees) short of a neighbour's arc, so the two never quite touch. */
+const SHIELD_ROOM_MARGIN = 0.05;
+
 /** The part of a shield that does not replicate. Angles in radians (0 = east, increasing towards south, as for missiles). */
 export interface ShieldState {
   /** Where the arc points now, and where it is turning to. */
@@ -339,6 +342,46 @@ export function setShieldRange(sim: Simulation, e: number, tiles: number): numbe
 export function bearingTo(sim: Simulation, e: number, t: number): number {
   const d = (Math.atan2(sim.pos.f.y[t] - sim.pos.f.y[e], sim.pos.f.x[t] - sim.pos.f.x[e]) * 180) / Math.PI;
   return ((Math.round(d) % 360) + 360) % 360;
+}
+
+let roomSim: Simulation;
+let roomE = 0;
+let roomRange = 0;
+let roomHead = 0;
+let roomLimit = TAU;
+const roomPoints: number[] = [];
+/** Narrows `roomLimit` to keep the arc off every point where a lower-numbered allied shield's arc crosses the circle of the one on `roomE`. */
+const visitRoom = (o: number): void => {
+  if (o >= roomE) return; // the lower entity keeps its arc; the higher one makes room (so two neighbours never both give way)
+  const b = roomSim.shields[o];
+  if (!b || !b.cand || !roomSim.allied(roomSim.unit.f.owner[o], roomSim.unit.f.owner[roomE])) return;
+  const x = roomSim.pos.f.x[roomE];
+  const y = roomSim.pos.f.y[roomE];
+  roomPoints.length = 0;
+  // A full circle on our side keeps every point that lies on the neighbour's arc.
+  const n = circleArcCrossings(x, y, roomRange, roomHead, TAU, roomSim.pos.f.x[o], roomSim.pos.f.y[o], b.range, b.head, b.arc, roomPoints);
+  for (let k = 0; k < n; k++) {
+    const away = Math.abs(wrap(Math.atan2(roomPoints[k * 2 + 1] - y, roomPoints[k * 2] - x) - roomHead));
+    roomLimit = Math.min(roomLimit, 2 * away);
+  }
+};
+
+/**
+ * The widest arc, in degrees, that `e`'s shield can have, pointing where it is turning to and at the range it is moving to, without
+ * crossing the arc of a lower-numbered allied shield (which would cost both of them extra energy), and never more than the
+ * emitter's standard arc. A script passes it to shieldArc, which keeps it at least 10 degrees. -1 without a working emitter.
+ */
+export function shieldRoom(sim: Simulation, e: number): number {
+  const st = sim.shields[e];
+  const sh = sim.stats(e).shield;
+  if (!st || !sh) return -1;
+  roomSim = sim;
+  roomE = e;
+  roomRange = st.wantRange;
+  roomHead = st.want;
+  roomLimit = sh.arc + SHIELD_ROOM_MARGIN; // never more than the emitter's standard arc: a wider one costs more every tick
+  sim.spatial.forEachInRadius(sim.pos.f.x[e], sim.pos.f.y[e], st.wantRange + sh.maxRange, visitRoom);
+  return Math.max(1, Math.floor(((roomLimit - SHIELD_ROOM_MARGIN) * 180) / Math.PI));
 }
 
 /** Bearing in degrees to the nearest enemy shell or missile in flight within SHIELD_INCOMING_RANGE of `e`, or -1 if there is none. */

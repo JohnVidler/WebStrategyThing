@@ -1,5 +1,6 @@
 import { configProblem } from './check';
 import { TaskType } from '../game/tasks';
+import { VOICE_CHANCE_NAMES, VOICE_SPEAKER_CONSTS, VOICE_SPEAKER_NAMES } from '../game/voice';
 import { DetectKind, OrderPolicy, Toggle, type ConfigField } from './events';
 import { FlowError, type BlockUse, type ConfigValue, type FlowDoc } from './ir';
 
@@ -59,6 +60,13 @@ const ${pick} = ${home} < 0 ? findResources(${min})${skip}.first() : findResourc
 /** Indents every line of `text` after the first by `by` (the first is placed by the caller). */
 const indent = (text: string, by: string): string => text.split('\n').join(`\n${by}`);
 
+/** The setting the blocks that take orders share: whether the unit answers them aloud (see `voice`). */
+const VOICE_SETTING: ConfigField = int('voice', Toggle.On, 0, 1, '1: the unit says a voice line when it is given an order and when it finishes one (also, for a harvester, when its hold is full with nowhere to put it, and for a unit that fights, on first sight of an enemy; only the player\'s own orders, and only now and then: see the voice call); 0: silent');
+/** A `voice(VOICE_line);` line at the top of a handler (with its newline) when the block's voice setting is on. */
+const voiceIf = (c: BlockContext, line: string): string => (c.num('voice') ? `  voice(VOICE_${line});\n` : '');
+/** A voice call's chance argument: left out for the line's usual chance. */
+const chanceArg = (n: number): string => (n > 0 && n < VOICE_CHANCE_NAMES.length ? `, ${VOICE_CHANCE_NAMES[n]}` : '');
+
 const FIELD_SETTINGS: readonly ConfigField[] = [
   int('fieldsToChooseFrom', 4, 1, 10, 'Choose among this many fields nearest the depot (so no field is farmed out)'),
   int('minMatter', 10, 0, 1000, 'Ignore fields with less matter than this'),
@@ -73,13 +81,14 @@ export const BLOCKS: readonly BlockDef[] = [
     settings: [
       ints('types', [TaskType.Move, TaskType.Stop, TaskType.Charge], 'Which orders to obey: MOVE, STOP, CHARGE'),
       int('urgent', OrderPolicy.Replace, 0, 1, 'REPLACE (1): an urgent order drops the plan and starts at once. QUEUE (0): it waits its turn'),
+      VOICE_SETTING,
     ],
     text: (c) => {
       const has = (name: string) => c.list('types').includes(c.c(name));
       const out: string[] = [];
-      if (has('MOVE')) out.push(`on(Order, { types: [MOVE], urgent: ${c.num('urgent') ? 'REPLACE' : 'QUEUE'} }, (type, tx, ty) => {\n  goTo(tx, ty);\n});`);
-      if (has('STOP')) out.push('on(Order, { types: [STOP] }, () => {\n  stop();\n  fire(-1);\n  nextOrder();\n});');
-      if (has('CHARGE')) out.push('on(Order, { types: [CHARGE] }, (type, tx, ty, pad) => {\n  charge(pad);\n});');
+      if (has('MOVE')) out.push(`on(Order, { types: [MOVE], urgent: ${c.num('urgent') ? 'REPLACE' : 'QUEUE'} }, (type, tx, ty) => {\n${voiceIf(c, 'ORDER_MOVE')}  goTo(tx, ty${c.num('voice') ? `, {\n    arrived: () => {\n      voice(VOICE_DONE_MOVE);\n      nextOrder();\n    },\n  }` : ''});\n});`);
+      if (has('STOP')) out.push(`on(Order, { types: [STOP] }, () => {\n${voiceIf(c, 'ORDER_STOP')}  stop();\n  fire(-1);\n  nextOrder();\n});`);
+      if (has('CHARGE')) out.push(`on(Order, { types: [CHARGE] }, (type, tx, ty, pad) => {\n${voiceIf(c, 'ORDER_CHARGE')}  charge(pad${c.num('voice') ? `, {\n    charged: () => {\n      voice(VOICE_DONE_CHARGE);\n      nextOrder();\n    },\n  }` : ''});\n});`);
       return out.join('\n\n');
     },
   },
@@ -87,8 +96,8 @@ export const BLOCKS: readonly BlockDef[] = [
     name: 'RechargeWhenLow', group: 'Energy',
     doc: 'Below a threshold, puts the current activity aside, recharges at the nearest charging pad, then carries on with what it was doing. Raises Charged when it is done.',
     emits: ['Charged'],
-    settings: [int('below', 25, 1, 99, 'Percent of stored energy')],
-    text: (c) => `on(EnergyLow, { below: ${c.num('below')} }, () => {
+    settings: [int('below', 25, 1, 99, 'Percent of stored energy'), int('voice', Toggle.On, 0, 1, '1: the unit says aloud that it is low on energy (only now and then: see the voice call); 0: silent')],
+    text: (c) => `on(EnergyLow, { below: ${c.num('below')} }, () => {${c.num('voice') ? '\n  voice(VOICE_LOW_ENERGY);' : ''}
   const pad = nearestCharger();
   if (pad >= 0 && activity() !== A_CHARGE) {
     suspendActivity();
@@ -119,16 +128,16 @@ export const BLOCKS: readonly BlockDef[] = [
   {
     name: 'ReviveFlatUnits', group: 'Energy',
     doc: 'Right-click a flat unit: hand it 10% of our capacity until it reaches 50%, as long as we stay above half ourselves.',
-    settings: [],
-    text: () => 'on(Order, { types: [SUPPLY] }, (type, tx, ty, flat) => {\n  supply(flat);\n});',
+    settings: [VOICE_SETTING],
+    text: (c) => `on(Order, { types: [SUPPLY] }, (type, tx, ty, flat) => {\n${voiceIf(c, 'ORDER_SUPPLY')}  supply(flat${c.num('voice') ? `, {\n    revived: () => {\n      voice(VOICE_DONE_SUPPLY);\n      nextOrder();\n    },\n  }` : ''});\n});`,
   },
   {
     name: 'HarvestLoop', group: 'Work',
     doc: 'Harvest, unload at the nearest depot when full, and swap an empty or unreachable field for another. It prefers fields close to a depot and moves on to another depot (and its fields) when one is overcrowded. When free it unloads any cargo and finds a field itself. Raises Delivered(amount) after each unload.',
     emits: ['Delivered'],
-    settings: [...FIELD_SETTINGS, int('interval', 50, 1, 6000, 'Ticks between looks for work while the unit is free')],
+    settings: [...FIELD_SETTINGS, int('interval', 50, 1, 6000, 'Ticks between looks for work while the unit is free'), VOICE_SETTING],
     text: (c) => `on(Order, { types: [HARVEST] }, (type, tx, ty, field) => {
-  harvest(field, {
+${voiceIf(c, 'ORDER_HARVEST')}  harvest(field, {
     full: () => {
       const load = cargo();
       dock(nearestDepot(), {
@@ -166,7 +175,7 @@ export const BLOCKS: readonly BlockDef[] = [
 });
 
 on(Order, { types: [DOCK] }, (type, tx, ty, depot) => {
-  dock(depot);
+${voiceIf(c, 'ORDER_DOCK')}  dock(depot${c.num('voice') ? `, {\n    docked: () => {\n      voice(VOICE_DONE_DOCK);\n      nextOrder();\n    },\n  }` : ''});
 });
 
 on(Free, { repeat: ${c.num('interval')} }, () => {
@@ -174,7 +183,7 @@ on(Free, { repeat: ${c.num('interval')} }, () => {
     const ${c.v('room')} = nearestDepot();
     if (${c.v('room')} >= 0) {
       swapOrder(DOCK, 0, 0, ${c.v('room')});
-    }
+    }${c.num('voice') ? ` else if (cargo() >= cargoMax()) {\n      voice(VOICE_CARGO_FULL);\n    }` : ''}
   } else {
     ${indent(chooseField(c), '    ')}
     if (${c.v('pick')} >= 0) {
@@ -186,9 +195,9 @@ on(Free, { repeat: ${c.num('interval')} }, () => {
   {
     name: 'BuildJobs', group: 'Work',
     doc: 'Works BUILD orders; a remote site with nothing to build with sends it to fetch a load from the nearest stocked depot. When free it picks the nearest unfinished site itself.',
-    settings: [int('interval', 20, 1, 6000, 'Ticks between looks for a site while the unit is free')],
+    settings: [int('interval', 20, 1, 6000, 'Ticks between looks for a site while the unit is free'), VOICE_SETTING],
     text: (c) => `on(Order, { types: [BUILD] }, (type, tx, ty, site) => {
-  build(site, {
+${voiceIf(c, 'ORDER_BUILD')}  build(site, {${c.num('voice') ? `\n    built: () => {\n      voice(VOICE_DONE_BUILD);\n      nextOrder();\n    },` : ''}
     starved: () => {
       take(nearestStock(), cargoMax(), {
         taken: () => {
@@ -209,9 +218,9 @@ on(Free, { repeat: ${c.num('interval')} }, () => {
   {
     name: 'RepairJobs', group: 'Work',
     doc: 'Works REPAIR orders (fetching matter when starved) and, when free, picks the nearest damaged own unit or building itself.',
-    settings: [int('interval', 20, 1, 6000, 'Ticks between looks for a patient while the unit is free')],
+    settings: [int('interval', 20, 1, 6000, 'Ticks between looks for a patient while the unit is free'), VOICE_SETTING],
     text: (c) => `on(Order, { types: [REPAIR] }, (type, tx, ty, patient) => {
-  repair(patient, {
+${voiceIf(c, 'ORDER_REPAIR')}  repair(patient, {${c.num('voice') ? `\n    repaired: () => {\n      voice(VOICE_DONE_REPAIR);\n      nextOrder();\n    },` : ''}
     starved: () => {
       take(nearestStock(), cargoMax(), {
         taken: () => {
@@ -252,6 +261,7 @@ on(Free, { repeat: ${c.num('interval')} }, () => {
       text('holdFireKey', 'F', 'Hotkey of the Hold fire button: one upper-case letter, or empty for no button'),
       int('orders', Toggle.On, 0, 1, '1: obey ATTACK orders (units); 0: turrets, which cannot move'),
       int('spareAllies', 0, 0, 20, 'Tiles: do not open fire while another own unit is this close to the target (for weapons whose fire burns friends too); 0 = always fire'),
+      VOICE_SETTING,
     ],
     text: (c) => {
       const key = c.str('holdFireKey');
@@ -266,9 +276,12 @@ on(Free, { repeat: ${c.num('interval')} }, () => {
       const shoot = spare > 0 ? `const friend = scanAlly();\n    if (friend < 0 || distBetween(enemy, friend) > ${spare}) {\n      fire(enemy);\n    }` : 'fire(enemy);';
       const fireText = key ? `if (${quiet} === 0) {\n      ${shoot}\n    }` : shoot;
       const wait = `after(${c.num('interval') + 1}, ${REGROUP_TIMER});`;
-      const body = c.num('orders')
+      // A line on first sight of an enemy (units only: a turret that sees one has nothing to tell the player).
+      const watch = c.list('watch');
+      const spotted = c.num('voice') && c.num('orders') && watch.includes(c.c('ENEMY')) ? (watch.length === 1 ? '\n  voice(VOICE_ENEMY_SPOTTED);' : '\n  if (kind === ENEMY) {\n    voice(VOICE_ENEMY_SPOTTED);\n  }') : '';
+      const body = spotted + (c.num('orders')
         ? `\n  if (kind === ENEMY && orderType() === ATTACK && (activity() === A_GOTO || activity() === A_NONE)${key ? ` && ${quiet} === 0` : ''}) {\n    if (activity() === A_GOTO) {\n      suspendActivity();\n    }\n    engage(enemy, {\n      destroyed: () => { ${wait} },\n      lost: () => { ${wait} },\n      blocked: () => { ${wait} },\n    });\n  } else {\n    ${fireText}\n  }\n`
-        : `\n  ${fireText}\n`;
+        : `\n  ${fireText}\n`);
       out.push(`on(Detected, { watch: [${c.list('watch').join(', ')}], interval: ${c.num('interval')} }, (kind, enemy) => {${body}});`);
       if (c.num('orders')) {
         out.push(`on(Timer, { ids: [${REGROUP_TIMER}] }, () => {
@@ -280,8 +293,8 @@ on(Free, { repeat: ${c.num('interval')} }, () => {
   }
 });`);
         out.push(`on(Order, { types: [ATTACK] }, (type, tx, ty, target) => {
-  if (target >= 0) {
-    engage(target, {
+${voiceIf(c, 'ORDER_ATTACK')}  if (target >= 0) {
+    engage(target, {${c.num('voice') ? `\n      destroyed: () => {\n        voice(VOICE_DONE_ATTACK);\n        nextOrder();\n      },` : ''}
       lost: () => {
         goTo(tx, ty);
       },
@@ -297,9 +310,9 @@ on(Free, { repeat: ${c.num('interval')} }, () => {
   {
     name: 'Resupply', group: 'Combat',
     doc: 'For weapons that use matter: when the cargo bay runs low, puts the job aside, fetches a full load from the nearest stocked silo, then goes back to it.',
-    settings: [int('below', 6, 1, 500, 'Fetch more when the cargo bay holds less than this'), int('interval', 20, 1, 6000, 'Ticks between checks')],
+    settings: [int('below', 6, 1, 500, 'Fetch more when the cargo bay holds less than this'), int('interval', 20, 1, 6000, 'Ticks between checks'), int('voice', Toggle.On, 0, 1, '1: the unit says aloud that it is out of ammunition when it goes for more (only now and then: see the voice call); 0: silent')],
     text: (c) => `on(Every, { ticks: ${c.num('interval')} }, () => {
-  if (cargo() < ${c.num('below')} && activity() !== A_TAKE && activity() !== A_CHARGE) {
+  if (cargo() < ${c.num('below')} && activity() !== A_TAKE && activity() !== A_CHARGE) {${c.num('voice') ? '\n    voice(VOICE_NO_AMMO);' : ''}
     const depot = nearestStock();
     if (depot >= 0) {
       suspendActivity();
@@ -383,7 +396,7 @@ on(Every, { ticks: ${c.num('interval')} }, () => {
   },
   {
     name: 'ShieldGuard', group: 'Combat',
-    doc: 'Points the energy shield at the nearest incoming enemy shell or missile, else at the nearest enemy its sensor finds, and leaves it where it was when there is nothing to face. Needs a shield emitter (and a sensor for the enemy part).',
+    doc: 'Points the energy shield at the nearest incoming enemy shell or missile, else at the nearest enemy its sensor finds, and leaves it where it was when there is nothing to face. It narrows the arc, when it must, to keep clear of the shield of a neighbouring ally (crossing arcs cost both extra energy). Needs a shield emitter (and a sensor for the enemy part).',
     settings: [int('interval', 3, 1, 100, 'Ticks between looks')],
     text: (c) => `on(Every, { ticks: ${c.num('interval')} }, () => {
   const threat = incomingBearing();
@@ -395,6 +408,7 @@ on(Every, { ticks: ${c.num('interval')} }, () => {
       config.shieldAngle(bearing(foe));
     }
   }
+  config.shieldArc(shieldRoom());
 });`,
   },
   {
@@ -467,6 +481,62 @@ on(Every, { ticks: ${c.num('interval')} }, () => {
   }
 });`;
     },
+  },
+  {
+    name: 'VoiceLines', group: 'Combat',
+    doc: 'The unit cries out when it is hit (a different line when it is down to its last quarter of health) and when it is destroyed, and speaks up when it is built, runs out of energy, is supplied again, has had nothing to do for a long time and when it destroys an enemy. Each is only now and then, and a player\'s units are held to a cooldown, so a big fight stays quiet. Each setting is how often that line plays: VOICE_DEFAULT (its usual chance), VOICE_ALWAYS, VOICE_FREQUENTLY, VOICE_OFTEN, VOICE_SOMETIMES, VOICE_OCCASIONALLY, VOICE_RARELY or VOICE_NEVER. Orders and finished jobs are voiced by the blocks that carry them out (their voice setting).',
+    settings: [
+      int('hit', 0, 0, 7, 'How often a hit makes it cry out (0: the usual, rarely)'),
+      int('badlyHurt', 0, 0, 7, 'How often a hit that leaves it in its last quarter of health does (0: the usual, now and then)'),
+      int('death', 0, 0, 7, 'How often it cries out as it is destroyed (0: the usual, sometimes)'),
+      int('spawn', 0, 0, 7, 'How often it speaks when it comes out of the factory (0: the usual, often)'),
+      int('flat', 0, 0, 7, 'How often it says it is out of energy (0: the usual, frequently)'),
+      int('revived', 0, 0, 7, 'How often it says it is back online after being supplied (0: the usual, frequently)'),
+      int('idle', 0, 0, 7, 'How often it speaks up after standing idle for a long time (0: the usual, now and then)'),
+      int('idleAfter', 60, 5, 3600, 'Seconds with nothing to do before it speaks up'),
+      int('kill', 0, 0, 7, 'How often it speaks when it destroys an enemy (0: the usual, now and then)'),
+    ],
+    text: (c) => `on(Damaged, { minAmount: 1 }, (amount, attacker) => {
+  if (hp() * 4 < hpMax()) {
+    voice(VOICE_BADLY_HURT${chanceArg(c.num('badlyHurt'))});
+  } else {
+    voice(VOICE_HIT${chanceArg(c.num('hit'))});
+  }
+});
+
+on(Died, () => {
+  voice(VOICE_DEATH${chanceArg(c.num('death'))});
+});
+
+on(Spawned, (reason) => {
+  if (reason === 0) {
+    voice(VOICE_SPAWN${chanceArg(c.num('spawn'))});
+  }
+});
+
+on(Flat, () => {
+  voice(VOICE_FLAT${chanceArg(c.num('flat'))});
+});
+
+on(Revived, () => {
+  voice(VOICE_REVIVED${chanceArg(c.num('revived'))});
+});
+
+on(Bored, { after: ${c.num('idleAfter') * 10}, repeat: ${c.num('idleAfter') * 30} }, () => {
+  voice(VOICE_IDLE${chanceArg(c.num('idle'))});
+});
+
+on(Killed, (building) => {
+  voice(VOICE_KILL${chanceArg(c.num('kill'))});
+});`,
+  },
+  {
+    name: 'VoiceCharacter', group: 'Combat',
+    doc: 'Chooses who speaks for this unit: its voice lines (orders, being hit, finishing a job ...) sound in that speaker\'s voice. A unit with no such block speaks as VOICE_MARINE. VOICE_MARINE, VOICE_VETERAN and VOICE_SCOUT are human squad voices, VOICE_OPERATOR the command post, VOICE_MACHINE a heavy robot and VOICE_DRONE a light one.',
+    settings: [int('speaker', 1, 1, VOICE_SPEAKER_NAMES.length - 1, 'The voice: a VOICE_* speaker constant (1 marine, 2 veteran, 3 scout, 4 operator, 5 machine, 6 drone)')],
+    text: (c) => `on(Spawned, () => {
+  setVoice(${VOICE_SPEAKER_CONSTS[Math.min(Math.max(c.num('speaker'), 1), VOICE_SPEAKER_NAMES.length - 1) - 1]});
+});`,
   },
 ];
 

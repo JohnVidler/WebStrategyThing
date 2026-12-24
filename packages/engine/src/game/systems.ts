@@ -17,6 +17,7 @@ import { ACCEL_TICKS_BASE, ACCEL_TICKS_PER_TILE, BRAKE_FACTOR, CORNER_MIN_SPEED,
 import { launchLob, spotTarget, Spot } from './lob';
 import { LOB_BLIND_RETRY, LOB_MIN_RANGE, LASER_ARMOUR_BLOCK_PERMILLE, LASER_ARMOUR_MAX_BLOCK, SHIELD_STRAIN_KINETIC, SHIELD_STRAIN_LASER } from './rules';
 import { CHARGE_PAD_RATE_MULTIPLIER, CHARGE_RANGE, FLAK_AIR_DAMAGE, FLAK_BURST_RADIUS, FLAME_SHOTS_PER_MATTER, SMOKE_LASER_PERCENT, factoryCanBuild } from './rules';
+import { VoiceLine, VoiceSpeaker } from './voice';
 import { smokeBlocks, smokeCrosses } from './smoke';
 import { startRail } from './rail';
 import { ionStrike } from './ion';
@@ -220,9 +221,12 @@ export function scriptSystem(sim: Simulation): void {
 
     if (!bp.program || s.cyclesPerTick === 0 || sim.isSite(e)) state = CpuState.Offline;
     else if (sim.tick < sim.stunUntil[e]) state = CpuState.Stunned;
-    else if (sim.energy.f.amount[e] < 1) state = CpuState.NoPower;
-    else {
+    else if (sim.energy.f.amount[e] < 1) {
+      state = CpuState.NoPower;
+      if (cpu.f.state[e] !== CpuState.NoPower) flatWords(sim, e); // it has just gone flat
+    } else {
       fs = sim.flowFor(e)!;
+      if (cpu.f.state[e] === CpuState.NoPower && handles(fs.program, EventId.Revived)) raise(fs, EventId.Revived);
       if (fs.fault) {
         // A crashed unit spends one tick rebooting (and forgets any visitor).
         reboot(fs, sim.tick);
@@ -290,6 +294,19 @@ function raiseDue(sim: Simulation, e: number, fs: NonNullable<Simulation['flows'
       if (!sim.spend(e, s.sensorUse)) continue;
       const found = sensorSweep(sim, e, sweep);
       for (let i = 0; i < found.length; i += 2) enqueue(fs, h, found[i], found[i + 1], 0, 0);
+    }
+  }
+
+  const bored = p.byEvent[EventId.Bored];
+  if (bored) {
+    if (sim.activities[e] !== undefined || (sim.tasks[e]?.count ?? 0) > 0) fs.boredFor = 0;
+    else {
+      const n = ++fs.boredFor;
+      for (const h of bored) {
+        const after = (p.handlers[h].config.after as number | undefined) ?? 600;
+        const repeat = (p.handlers[h].config.repeat as number | undefined) ?? 0;
+        if (n === after || (repeat > 0 && n > after && (n - after) % repeat === 0)) enqueue(fs, h, 0, 0, 0, 0);
+      }
     }
   }
 
@@ -851,7 +868,7 @@ function fireWeapons(sim: Simulation, slot: number, store: Simulation['weapon'])
       const plating = sim.stats(t).armourShare;
       if (plating > 0) damage = Math.max(1, Math.round((damage * (1000 - Math.min(LASER_ARMOUR_MAX_BLOCK, Math.round(plating * LASER_ARMOUR_BLOCK_PERMILLE)))) / 1000));
     }
-    sim.damage(t, damage, sim.unit.f.owner[e], w.aim[e]);
+    sim.damage(t, damage, sim.unit.f.owner[e], w.aim[e], sim.world.handle(e));
   }
 }
 
@@ -993,10 +1010,52 @@ export function productionSystem(sim: Simulation): void {
   }
 }
 
+/** How many ticks' worth of the unit's cycles its Died handlers get (once, in the tick it dies). */
+const LAST_WORDS_TICKS = 3;
+
+/** Gives a dying unit's program its last turn: the Died handlers run now (within the unit's cycles for a tick), since there is no next tick. */
+function lastWords(sim: Simulation, e: number): void {
+  if (!sim.unit.has(e)) return;
+  const fs = sim.flowFor(e);
+  if (!fs && sim.voiceSpeakers[e] === VoiceSpeaker.Drone) sim.say(e, VoiceLine.Death, 0, 0); // a program-less drone's last cry
+  if (!fs || !handles(fs.program, EventId.Died)) return;
+  const ctx = sim.scriptCtx;
+  ctx.e = e;
+  ctx.bp = sim.blueprintOf(e)!;
+  ctx.stats = sim.stats(e);
+  raise(fs, EventId.Died);
+  // A few ticks' worth of cycles: the hit that killed it has just queued a Damaged handler ahead of this one.
+  runFlow(fs, UNIT_API, ctx, ctx.stats.cyclesPerTick * LAST_WORDS_TICKS, sim.tick);
+}
+
+/** A unit that has just run out of energy gets one last turn for its Flat handlers (it cannot run a program any more: the handler may only speak). */
+function flatWords(sim: Simulation, e: number): void {
+  const fs = sim.flows[e];
+  if (!fs || fs.fault || !handles(fs.program, EventId.Flat)) return;
+  const ctx = sim.scriptCtx;
+  ctx.e = e;
+  ctx.bp = sim.blueprintOf(e)!;
+  ctx.stats = sim.stats(e);
+  raise(fs, EventId.Flat);
+  runFlow(fs, UNIT_API, ctx, ctx.stats.cyclesPerTick, sim.tick);
+}
+
+/** Tells the unit whose weapon dealt the last hit that the victim is destroyed (its Killed handlers). */
+function creditKill(sim: Simulation, e: number): void {
+  const h = sim.lastHitUnit[e] ?? -1;
+  if (h < 0 || !sim.unit.has(e) || sim.isSite(e)) return;
+  const k = sim.world.resolve(h);
+  if (k < 0 || k === e) return;
+  const fs = sim.flows[k];
+  if (fs && handles(fs.program, EventId.Killed)) raise(fs, EventId.Killed, sim.stats(e).structure ? 1 : 0);
+}
+
 export function deathSystem(sim: Simulation): void {
   const hp = sim.health.f.hp;
   for (const e of sim.world.query(sim.health.def)) {
     if (hp[e] > 0) continue;
+    lastWords(sim, e);
+    creditKill(sim, e);
     sim.emit(SimEvent.Death, e, 0);
     sim.recordDeath(e);
     if (carriesFlame(sim, e)) flameBurst(sim, e); // its fuel goes up
