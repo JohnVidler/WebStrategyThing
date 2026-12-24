@@ -2,6 +2,10 @@
 
 Changes to the codebase, grouped by day (newest first). Recent days are in detail; older days are summarised in "Earlier work". The full pre-2026-10-27 log is in git (commit `b449816`, `git show b449816:PROGRESS.md`).
 
+## 2026-12-24 (CI actions on the Node 24 runtime)
+
+- **Workflow actions bumped** (`.github/workflows/publish-images.yml`): the runner warned that `checkout@v4`, `setup-node@v4` and the Docker actions run on the deprecated Node 20 runtime. Now `checkout@v7`, `setup-node@v7`, `setup-buildx-action@v4`, `login-action@v4`, `metadata-action@v6`, `build-push-action@v7`; each one's `action.yml` declares `node24`. The build itself was already on Node 24 (`.nvmrc`, Dockerfile). Not run: needs a push to see the workflow go green; no dev control needed.
+
 ## 2026-12-24 (Voice volume slider)
 
 - **Options > Sound has a "Voice volume" slider** (`client/src/sound.ts`, `lobby.ts`): it scales every spoken line (the generated `voice-*` clips) on top of the effects volume, saved with it in the `wst-sfx` setting (default full; old saved settings load fine); at 0 those sounds are skipped. A sample plays on release. Mute all and the effects slider still apply. Two sliders, keyed on the clip: a generated `voice-*` clip played on a `voice.*` tag follows "Unit voices volume", the same clips on the `alert.*`, `building.*` and `match.*` tags follow "Operator voice volume" (both saved in `wst-sfx`, default full). Client tests pass; not heard in a browser. No dev control needed (it is on the options screen).
