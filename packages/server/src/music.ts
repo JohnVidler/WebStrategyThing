@@ -11,7 +11,8 @@ import { assetDirs, readManifest } from './manifest';
  */
 export const MUSIC_DIRS = process.env.MUSIC_DIR ? [resolve(process.env.MUSIC_DIR)] : assetDirs('music');
 const MANIFEST = 'music_manifest.json';
-const TAGS = ['idle', 'combat', 'menu'] as const;
+/** `credits` tracks play only while the Credits screen is open. */
+const TAGS = ['idle', 'combat', 'menu', 'credits'] as const;
 
 const TYPES: Record<string, string> = {
   '.mp3': 'audio/mpeg',

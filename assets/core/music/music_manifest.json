@@ -6,7 +6,7 @@
         "url": "http://incompetech.com",
         "license": "Licensed under Creative Commons: By Attribution 4.0 License",
         "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
-        "tags": ["idle", "menu"]
+        "tags": ["idle"]
     },
     {
         "filename": "music/Crypto.mp3",
@@ -36,22 +36,13 @@
         "tags": ["idle"]
     },
     {
-        "filename": "music/Final Battle of the Dark Wizards.mp3",
-        "name": "Final Battle of the Dark Wizards",
-        "composer": "Kevin MacLeod",
-        "url": "http://incompetech.com",
-        "license": "Licensed under Creative Commons: By Attribution 4.0 License",
-        "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
-        "tags": ["menu"]
-    },
-    {
         "filename": "music/Black Vortex.mp3",
         "name": "Black Vortex",
         "composer": "Kevin MacLeod",
         "url": "http://incompetech.com",
         "license": "Licensed under Creative Commons: By Attribution 4.0 License",
         "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
-        "tags": ["idle", "menu"]
+        "tags": ["idle"]
     },
     {
         "filename": "music/Volatile Reaction.mp3",
@@ -69,7 +60,7 @@
         "url": "http://incompetech.com",
         "license": "Licensed under Creative Commons: By Attribution 4.0 License",
         "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
-        "tags": ["idle", "menu"]
+        "tags": ["idle"]
     },
     {
         "filename": "music/In a Heartbeat.mp3",
@@ -79,5 +70,77 @@
         "license": "Licensed under Creative Commons: By Attribution 4.0 License",
         "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
         "tags": ["combat"]
+    },
+    {
+        "filename": "music/Emergent.mp3",
+        "name": "Emergent",
+        "composer": "Scott Buckley",
+        "url": "https://www.scottbuckley.com.au/library/emergent/",
+        "license": "Licensed under Creative Commons: By Attribution 4.0 License",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "tags": ["menu"]
+    },
+    {
+        "filename": "music/Juggernaut.mp3",
+        "name": "Juggernaut",
+        "composer": "Scott Buckley",
+        "url": "https://www.scottbuckley.com.au/library/juggernaut/",
+        "license": "Licensed under Creative Commons: By Attribution 4.0 License",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "tags": ["combat"]
+    },
+    {
+        "filename": "music/The Summoning.mp3",
+        "name": "The Summoning",
+        "composer": "Scott Buckley",
+        "url": "https://www.scottbuckley.com.au/library/the-summoning/",
+        "license": "Licensed under Creative Commons: By Attribution 4.0 License",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "tags": ["idle", "menu"]
+    },
+    {
+        "filename": "music/Katabasis I.mp3",
+        "name": "Katabasis I",
+        "composer": "Scott Buckley",
+        "url": "https://www.scottbuckley.com.au/library/katabasis-i/",
+        "license": "Licensed under Creative Commons: By Attribution 4.0 License",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "tags": ["idle"]
+    },
+    {
+        "filename": "music/Uprising.mp3",
+        "name": "Uprising",
+        "composer": "Scott Buckley",
+        "url": "https://www.scottbuckley.com.au/library/uprising/",
+        "license": "Licensed under Creative Commons: By Attribution 4.0 License",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "tags": ["combat"]
+    },
+    {
+        "filename": "music/And Then We Rest.mp3",
+        "name": "And Then We Rest",
+        "composer": "Scott Buckley",
+        "url": "https://www.scottbuckley.com.au/library/and-then-we-rest/",
+        "license": "Licensed under Creative Commons: By Attribution 4.0 License",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "tags": ["idle"]
+    },
+    {
+        "filename": "music/The Encounter.mp3",
+        "name": "The Encounter",
+        "composer": "Scott Buckley",
+        "url": "https://www.scottbuckley.com.au/library/the-encounter/",
+        "license": "Licensed under Creative Commons: By Attribution 4.0 License",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "tags": ["menu", "idle"]
+    },
+    {
+        "filename": "music/There Was A Time.mp3",
+        "name": "There Was A Time",
+        "composer": "Scott Buckley",
+        "url": "https://www.scottbuckley.com.au/library/there-was-a-time/",
+        "license": "Licensed under Creative Commons: By Attribution 4.0 License",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "tags": ["credits"]
     }
 ]

@@ -586,6 +586,47 @@ export function glitchMenuBackground(): void {
   drift?.cut();
 }
 
+/**
+ * The black veil over the backdrop: the menu starts black and fades up to the moving picture, and the credits take the
+ * picture away again. `level` is the veil's opacity (1 = black); a fade is skipped with Reduce motion.
+ */
+const VEIL_IN_MS = 4000;
+let veil: HTMLElement | undefined;
+let veilLevel = 1;
+let veilTouched = false;
+let veilAnim: Animation | undefined;
+
+function applyVeil(level: number, ms: number): void {
+  veilLevel = level;
+  if (!veil) return;
+  const from = getComputedStyle(veil).opacity;
+  veilAnim?.cancel();
+  veil.style.opacity = String(level);
+  veilAnim = ms > 0 && !reduceMotion() ? veil.animate([{ opacity: from }, { opacity: level }], { duration: ms, easing: 'ease-in-out' }) : undefined;
+}
+
+export function setMenuVeil(level: number, ms: number): void {
+  veilTouched = true;
+  applyVeil(level, ms);
+}
+
+/**
+ * The credits' black centre column: black across the middle of the screen with the sides left clear, so the backdrop
+ * shows down each edge while the credits roll. It has its own level, faded like the veil.
+ */
+let centre: HTMLElement | undefined;
+let centreLevel = 0;
+let centreAnim: Animation | undefined;
+
+export function setMenuCentre(level: number, ms: number): void {
+  centreLevel = level;
+  if (!centre) return;
+  const from = getComputedStyle(centre).opacity;
+  centreAnim?.cancel();
+  centre.style.opacity = String(level);
+  centreAnim = ms > 0 && !reduceMotion() ? centre.animate([{ opacity: from }, { opacity: level }], { duration: ms, easing: 'ease-in-out' }) : undefined;
+}
+
 /** Starts (or keeps running) the backdrop behind `root`; it is hidden whenever `root` is hidden. */
 export function startMenuBackground(root: HTMLElement): void {
   if (backdrop) {
@@ -609,12 +650,17 @@ async function begin(root: HTMLElement): Promise<void> {
   el.setAttribute('aria-hidden', 'true');
   el.style.setProperty('--menu-bg-tile', `${SIZE}px`);
   el.style.setProperty('--menu-bg-pad', `${PAD}px`);
-  el.innerHTML = '<div class="menu-bg-scroll"></div><div class="menu-bg-crt"></div>';
+  el.innerHTML = '<div class="menu-bg-scroll"></div><div class="menu-bg-crt"></div><div class="menu-bg-centre"></div><div class="menu-bg-veil"></div>';
   const scroll = el.querySelector<HTMLElement>('.menu-bg-scroll')!;
   scroll.style.backgroundImage = `url(${url})`;
   el.hidden = root.hidden;
   document.body.prepend(el);
   backdrop = el;
+  veil = el.querySelector<HTMLElement>('.menu-bg-veil')!;
+  if (!veilTouched && reduceMotion()) veilLevel = 0;
+  veil.style.opacity = String(veilLevel);
+  centre = el.querySelector<HTMLElement>('.menu-bg-centre')!;
+  centre.style.opacity = String(centreLevel);
   drift = startDrift(el, scroll);
   wakeSparks = startSparks(el, scroll, drift.offset);
   // The game takes over by hiding the lobby; follow that without polling.
@@ -624,7 +670,12 @@ async function begin(root: HTMLElement): Promise<void> {
     drift?.wake();
   }).observe(root, { attributes: true, attributeFilter: ['hidden'] });
   // Structures and crystals arrive once their pictures are drawn; the grid shows meanwhile.
-  const art = await renderArt();
+  const artReady = renderArt();
+  // Fade up from black once the structures are drawn (or after a moment, whichever is first), unless the credits got there first.
+  void Promise.race([artReady, new Promise((done) => window.setTimeout(done, 2500))]).then(() => {
+    if (!veilTouched) applyVeil(0, VEIL_IN_MS);
+  });
+  const art = await artReady;
   if (!art) return;
   const withArt = await paintTexture(art);
   if (withArt) scroll.style.backgroundImage = `url(${withArt})`;

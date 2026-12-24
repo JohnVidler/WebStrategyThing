@@ -5,11 +5,13 @@ import { getPlayerName,getSavedPlayerName, NAME_MAX, setPlayerName } from './pla
 import { showNews } from './newsMenu';
 import { CHANGELOG } from './changelog';
 import { playSound, sound } from './sound';
-import { musicPlayer, placeMusic } from './music';
+import { fadeOutMusic, musicPlayer, placeMusic } from './music';
 import { fadeIn, growRow, isShown, setShown, shrinkRow, swapContent } from './transition';
-import { glitchMenuBackground, startMenuBackground } from './menuBackground';
+import { glitchMenuBackground, setMenuCentre, setMenuVeil, startMenuBackground } from './menuBackground';
+import { glitchBuildUp } from './glitch';
+import { crtOff } from './crtOff';
 import { mountControlsEditor } from './controlsMenu';
-import { fullScreenFlashes, lightFlicker, reduceMotion, setFullScreenFlashes, setLightFlicker, setReduceMotion, setShowAlphaMaps, setWeatherDetail, showAlphaMaps, weatherDetail } from './settings';
+import { flashesAllowed, fullScreenFlashes, lightFlicker, reduceMotion, setFullScreenFlashes, setLightFlicker, setReduceMotion, setShowAlphaMaps, setWeatherDetail, showAlphaMaps, weatherDetail } from './settings';
 import { devMode, fetchCampaigns, showCampaigns, startCampaignLevel } from './campaignMenu';
 import { createRoom, roomUrl, type RoomSpec } from './roomApi';
 import { BOT_SKILLS, createMapTerrain, MAP_SIZES, mapSizeOf, DEFAULT_BOT_LEVEL, DEFAULT_MAP_ID, GAME_MODES, MAPS, parseGameMode, pickBotName, parseScenario, SCENARIOS, type GameMode, type MapDefinition, type Scenario } from '@wst/engine';
@@ -73,6 +75,12 @@ const CREDIT_PEOPLE = [
   { name: 'Claude Opus 5.5', role: 'Chief Engineer: simulation engine and the flow language' },
   { name: 'Claude Sonnet 5.5', role: 'Sound Engineer and Keeper of the Credits' },
 ];
+
+const REPO_URL = 'https://github.com/JohnVidler/WebStrategyThing';
+const AUTHOR_URL = 'https://johnvidler.co.uk/';
+
+/** Credits roll speed, in pixels a second. */
+const CREDITS_SPEED = 55;
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
@@ -190,7 +198,7 @@ const watchOnline = (apiBase: string, box: HTMLElement) => {
 const join = (room: string, name: string) => {
   log.debug(1, () => `menu: joining room ${room}`);
   setPlayerName(name);
-  location.href = roomUrl(room);
+  void fadeOutMusic().then(() => (location.href = roomUrl(room)));
 };
 
 /** Starts a campaign level: a private room whose map comes from the campaign folder. */
@@ -489,25 +497,83 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
     }
   });
 
+  /** Newest navigation; an older one still playing its intro gives up when it sees this has moved on. */
+  let navTicket = 0;
+  /** The backdrop is blacked out for the credits and must fade back when they are left. */
+  let creditsBlack = false;
   const go = (to: View, pushEntry = true) => {
     log.debug(1, () => `menu: ${current} -> ${to}`);
+    const from = current;
+    const ticket = ++navTicket;
+    /** Resolves when the credits intro is over and the roll may start. */
+    let ready: Promise<void> = Promise.resolve();
+    if (to !== 'credits' && creditsBlack) {
+      creditsBlack = false;
+      setMenuVeil(0, 3500); // the picture comes slowly back
+      setMenuCentre(0, 3500);
+    }
     if (pushEntry && to !== current) push(to);
     else if (!lobbyState()) history.replaceState({ lobby: true, view: to, depth: 0 } satisfies LobbyState, '');
     current = to;
+    musicPlayer()?.setContext(to === 'credits' ? 'credits' : 'menu'); // the credits have their own track
     lobbyDev?.dispose();
     lobbyDev = undefined;
     clearInterval(refreshTimer);
     refreshTimer = undefined;
     // Going back to the main menu slides the other way from going deeper into it.
     const render = () => {
+      root.classList.toggle('credits-mode', to === 'credits'); // the credits use the whole window
       if (to === 'main') renderMain();
-      else if (to === 'credits') void renderCredits();
+      else if (to === 'credits') void renderCredits(ready);
       else if (to === 'options') renderOptions();
       else if (to === 'news') showNews({ view, back: () => up(() => go('main', false)) });
       else if (to === 'campaigns') void showCampaigns({ view, apiBase, back: () => up(() => go('main', false)), play: (campaign, level, index) => joinCampaign(apiBase, campaign, level, index) }, campaignTarget());
       else renderSection(to);
     };
+    if (to === 'credits' && from !== 'credits') {
+      void enterCredits(ticket, render, (p) => (ready = p));
+      return;
+    }
     void swapContent(view, render, to === 'main' ? -1 : 1);
+  };
+
+  /**
+   * Opening the credits: the menu glitches harder and harder, a CRT switches off (line, then dot), the backdrop is black,
+   * and the roll starts with the buttons fading back in. Without full-screen flashes it is a plain fade to black; with
+   * Reduce motion, a cut.
+   */
+  const enterCredits = async (ticket: number, render: () => void, setReady: (p: Promise<void>) => void): Promise<void> => {
+    const alive = () => ticket === navTicket;
+    let open!: () => void;
+    setReady(new Promise<void>((done) => (open = done)));
+    creditsBlack = true;
+    root.style.pointerEvents = 'none';
+    try {
+      if (flashesAllowed()) {
+        await glitchBuildUp([root, ...document.querySelectorAll('#menu-bg .menu-bg-scroll')], 1000);
+        if (!alive()) return; // left again during the glitch: no white flash
+        await crtOff(() => {
+          if (!alive()) return;
+          setMenuVeil(1, 0);
+          setMenuCentre(1, 0);
+          render();
+        });
+      } else if (!reduceMotion()) {
+        setMenuVeil(1, 800);
+        setMenuCentre(1, 800);
+        await new Promise((done) => window.setTimeout(done, 800));
+        if (alive()) render();
+      } else {
+        setMenuVeil(1, 0);
+        setMenuCentre(1, 0);
+        render();
+      }
+    } finally {
+      root.style.pointerEvents = '';
+      open();
+      // The roll is under way: the backdrop slowly shows again down both sides, the middle staying black.
+      if (alive()) setMenuVeil(0, 5000);
+    }
   };
 
   const renderMain = () => {
@@ -649,10 +715,10 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
   };
 
   /** A scrolling credits roll: the people, then every music track and sound effect with its licence. */
-  const renderCredits = async () => {
+  const renderCredits = async (ready: Promise<void>) => {
     view.innerHTML = `
-      <div class="section-head"><button id="lobby-back" data-sound="menu.back">← Main menu</button><h2>Credits</h2></div>
-      <div id="credits-view" class="muted">Loading…</div>`;
+      <div class="section-head credits-hold"><button id="lobby-back" data-sound="menu.back">← Main menu</button><h2>Credits</h2></div>
+      <div id="credits-view" class="muted" aria-label="Credits">Loading…</div>`;
     view.querySelector<HTMLButtonElement>('#lobby-back')!.onclick = () => up(() => go('main', false));
     const box = view.querySelector<HTMLDivElement>('#credits-view')!;
     const load = async <T>(path: string, pick: (json: unknown) => T[] | undefined): Promise<T[]> => {
@@ -681,24 +747,82 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
         <b>${esc(name)}</b>${by ? ` — ${esc(by)}` : ''}
         <small>${url ? link(url, url) : ''}${url && license ? '<br>' : ''}${license ? (licenseUrl ? link(licenseUrl, license) : esc(license)) : ''}</small>
       </div>`;
+    // Sound credits are grouped by author and licence: one "By X under Y" line, then the sounds. Sounds that share
+    // a source page (e.g. generated voice lines from one model) beyond a few are counted under that single link.
+    const SOUND_LIST_MAX = 3;
+    const soundGroups = () => {
+      const groups = new Map<string, CreditSound[]>();
+      for (const s of sounds) {
+        const key = `${s.author}|${s.license}`;
+        const list = groups.get(key);
+        if (list) list.push(s);
+        else groups.set(key, [s]);
+      }
+      return [...groups.values()]
+        .map((list) => {
+          const { author, license } = list[0];
+          const lead = !author ? '' : /^generated/i.test(author) ? esc(author) : `By <b>${esc(author)}</b>`;
+          const head = lead && license ? `${lead} under ${esc(license)}` : lead || esc(license);
+          const byUrl = new Map<string, CreditSound[]>();
+          for (const s of list) byUrl.set(s.url, [...(byUrl.get(s.url) ?? []), s]);
+          const names: string[] = [];
+          const counted: string[] = [];
+          for (const [url, items] of byUrl) {
+            if (items.length > SOUND_LIST_MAX) counted.push(`${items.length} sounds from ${link(url, url)}`);
+            else for (const s of items) names.push(url ? link(url, s.name) : esc(s.name));
+          }
+          return `<div class="credit-group"><div class="credit-head">${head}</div><div class="credit-names">${[...names, ...counted].join(' · ')}</div></div>`;
+        })
+        .join('');
+    };
     const person = (name: string, role: string) => `<div class="credit-person"><b>${esc(name)}</b><span>${esc(role)}</span></div>`;
     const html =
+      `<div class="credits-about"><p>Digital Chaos is a fully experimental game, made to see how far a design like this can be taken with this technology stack using modern AI methods. It is released for free and is open source: ${link(REPO_URL, REPO_URL)}</p><p>Anyone can contribute. Please open a pull request, or reach out through GitHub.</p><p>For contact details and my other work, visit ${link(AUTHOR_URL, AUTHOR_URL)}</p></div>` +
       '<h3>Made by</h3>' +
       CREDIT_PEOPLE.map((p) => person(p.name, p.role)).join('') +
       (tracks.length ? '<h3>Music</h3>' + tracks.map((t) => entry(t.name, t.composer, t.url, t.license, t.licenseUrl)).join('') : '') +
-      (sounds.length ? '<h3>Sound effects</h3>' + sounds.map((s) => entry(s.name, s.author, s.url, s.license)).join('') : '') +
-      '<p class="credits-end">Thank you for playing.</p>';
+      (sounds.length ? '<h3>Sound effects</h3>' + soundGroups() : '');
+    // A plea to support the musicians: each composer once, linked to their site.
+    const artists = new Map<string, string>();
+    for (const t of tracks) {
+      if (!t.composer || artists.has(t.composer)) continue;
+      try {
+        artists.set(t.composer, new URL(t.url).origin);
+      } catch {
+        artists.set(t.composer, '');
+      }
+    }
+    const support = artists.size
+      ? `<div class="credits-support"><h3>Please support the artists</h3><p>The music in this game is the work of independent composers who share it for free. Their amazing work helps set the scene for so much of the game. If you enjoyed it, please, please consider donating to them or buying their music.</p>${[...artists].map(([name, url]) => `<div class="credit-person"><b>${url ? link(url, name) : esc(name)}</b></div>`).join('')}</div>`
+      : '';
     box.className = '';
-    box.innerHTML = `<div class="credits-roll">${html}</div>`;
-    const pause = document.createElement('button');
+    // The roll starts below the window and ends on the finale, which comes to rest in the middle.
+    box.innerHTML = `<div class="credits-roll"><div class="credits-gap"></div><div class="credits-title small">Digital Chaos</div>${html}${support}<div class="credits-finale"><div class="credits-title">Digital Chaos</div><p class="credits-end">Thank you for playing.</p></div></div>`;
+    const roll = box.querySelector<HTMLDivElement>('.credits-roll')!;
+    const finale = roll.querySelector<HTMLDivElement>('.credits-finale')!;
+    const pause = view.querySelector<HTMLButtonElement>('#credits-pause') ?? document.createElement('button');
     pause.id = 'credits-pause';
     pause.textContent = 'Pause';
     pause.onclick = () => {
       pause.textContent = box.classList.toggle('paused') ? 'Resume' : 'Pause';
     };
-    box.after(pause);
-    // Roughly three seconds per credit, so the pace is the same however long the list grows.
-    box.style.setProperty('--roll-s', `${Math.max(40, (CREDIT_PEOPLE.length + tracks.length + sounds.length) * 3)}s`);
+    const head = view.querySelector<HTMLElement>('.section-head')!;
+    head.append(pause);
+    // The roll and the buttons wait for the intro (if there is one), then the buttons fade in slowly.
+    box.classList.add('holding');
+    void ready.then(() => {
+      box.classList.remove('holding');
+      requestAnimationFrame(() => head.classList.remove('credits-hold'));
+    });
+    const size = () => {
+      box.style.setProperty('--view-h', `${box.clientHeight}px`);
+      roll.style.setProperty('--roll-dist', `${-finale.offsetTop}px`);
+    };
+    size();
+    new ResizeObserver(size).observe(box);
+    // A steady pace however long the list grows; it plays once and stops with the finale centred.
+    roll.style.setProperty('--roll-s', `${Math.max(30, finale.offsetTop / CREDITS_SPEED)}s`);
+    roll.addEventListener('animationend', () => pause.classList.add('done'));
   };
 
   const renderSection = (which: RoomView) => {

@@ -5,6 +5,44 @@
 # one "- " line per change. Write for players: no file names or internals.
 # Other lines starting with # and blank lines are ignored.
 
+## 2026-12-24
+### Your units talk back, plus a bolder fog of war, smoother music and shield towers that give each other room
+Your units have voices now: they answer orders, report when a job is done, cry out when hit and call in when they run low on power or spot the enemy, each in the voice of its own squad member, scout or robot. Music now flows from the menu into the match: the track you were listening to carries on while the game loads, then cross-fades into the match music as play begins. The fog of war has a more solid feel, and a new in-game console (press the key left of 1, on any screen) keeps a log of what is happening. The edge of what your units can see is now a clean, sharp line instead of a wide soft fade, with a thin shadow just outside it, so you can tell at a glance where your vision ends.
+
+Charging pads come alive too: a bright ring now spreads slowly from each pad out to the edge of its charge area, with soft ripples trailing behind it, while the area itself is dimmer so the ring stands out.
+
+The main menu gets a little more life, too: its backdrop is now a large map in the game's own style, and every so often it glitches and cuts to a new camera position, drifting off in a fresh direction. The same glitch now greets a defeat, dimming the battlefield down to your message.
+
+Shield Towers and Aegis escorts are now better neighbours: when their shields would overlap an ally's, they narrow their arc just enough to stay clear, so you stop paying the extra energy for crossing shields, and they widen again once there is room. If you write your own shield programs, a new shieldRoom call tells you how wide your arc can be.
+- Units answer your orders aloud, and say so when a job is finished (only for orders you gave, and only now and then, so big armies stay quiet)
+- Click a unit and it speaks up; keep clicking and it gets a little impatient
+- Units call out when they are hit, badly hurt or destroyed, with a faster, more panicked delivery, and robots break up into static
+- New lines for running out of power, being revived, an order they cannot carry out, a full harvester, an empty magazine, spotting an enemy, scoring a kill, a long wait with nothing to do, and arriving from the factory
+- Six distinct voices: three squad members, a command-post operator, and a heavy and a light robot, plus operator announcements for alerts and the end of a match
+- The Credits screen now fills the whole window with an easy-to-read roll over a softly dimmed backdrop that ends on "Digital Chaos" and a thank-you, and stays there until you head back to the main menu
+- The main menu now fades up slowly from black into its moving backdrop when the game loads
+- Opening the Credits has a flourish: the menu glitches harder and harder, then switches off like an old CRT screen, and the credits roll up the black screen as the buttons fade in (with full-screen flashes turned off it is a gentle fade to black instead)
+- The Credits now close with a heartfelt request to support the music artists, with links to their sites, just before the final thank-you
+- The Credits screen now has its own music: "There Was A Time" by Scott Buckley plays while the roll scrolls, and the menu music returns when you leave
+- The music player on the menu screens has a new Next button (⏭): skip to another track whenever you fancy, and it cross-fades in just like a track change does on its own
+- Losing a match now has a touch of drama: the screen glitches briefly and then fades down, leaving only the defeat message in focus, with a fresh glitch rippling through the dimmed view every few seconds (with Reduce motion or screen flashes off, it just fades)
+- The main menu background is now a much bigger, less repetitive map in the game's own look: rocky ridges with outlined edges, water, lava and contour lines, with bases and crystal fields scattered around
+- Every little while (never more often than every 10 seconds) the menu background glitches and cuts to a new camera position, then drifts off in a new direction (nothing moves with Reduce motion on)
+- New in-game console: press ` (the key left of 1 on a UK keyboard) on any screen to see a log of game events, alerts and connection news; it also has a prompt where you can type JavaScript and look at or poke the match through `game`, `units` and `weather` objects. You can change the key under Options, Controls, General
+- In the console, type net.graph = true to see live graphs of your connection (data in and out, and how steadily game updates arrive) under the players panel; net.summary() lists the counts
+- Menu music now keeps playing as a match loads, then cross-fades smoothly into the match music once play begins
+- While you line up a building, its ghost now throws off the odd spark along the grid, a little preview of the finished build
+- Build and repair beams now dwell on one spot and flick quickly to the next, so your builders look like they are working different parts of a unit or building in different ways
+- Build and repair beams now spray sparks where they strike and cast a flickering pool of light, cyan for building and green for repairs, which looks great at night
+- Shield Towers and Aegis escorts narrow their shield to avoid crossing the shield of a nearby ally, saving energy
+- New shieldRoom call for your own shield programs: the widest arc that keeps clear of allied shields
+- Ground in view is fully clear and stands out sharply
+- Areas you have seen before are dimmed more strongly, so the difference is easy to read
+- Unexplored ground is darker still, fading towards black far from anything you know
+- A thin shadow just outside the edge of your vision makes it easy to follow
+- The edge of your vision follows a smooth curve with no blocky steps
+- In mist, the edge still closes in with a soft pale haze
+
 ## 2026-11-17
 ### Campaigns are open, a deck for your designs, mechs on the march, and designing in peace
 Campaigns have arrived on the main menu: play the Tutorial, then the Digital Chaos story, with briefings from the radio, scenes, objectives that tick off as you go, and routes that change with how you play. Your designs now live in a library, and you choose which of them go into your deck: the part of the library taken into multiplayer and Single Player skirmish matches. Open the Designer from the main menu, then Files and Library and deck, to see both side by side and move designs across with the buttons, by dragging, or several at once. Every design you already have starts in your deck, so matches play exactly as they did until you decide otherwise. The Tutorial campaign has grown too: Making a Stand and The Gauntlet now have an instructor on the radio, warnings before each wave and their own objectives, and a new bonus course, Relay Run, opens for commanders who build a strong economy. Walkers also stride on a few heavy mechanical legs and leave footprints and the occasional thump behind them, and in Single Player and campaign levels the game waits while the Designer is open, so you can build and reprogram units without the clock running. Deep lava wears a cooled, cracked crust too, with glowing seams in the deepest pools. Campaign levels that run against the clock now show a countdown beside your objectives.

@@ -51,3 +51,27 @@ export function glitchBands(host: HTMLElement, count: number, live = false): voi
       .onfinish = () => bar.remove();
   }
 }
+
+/**
+ * A glitch that builds up over `ms`: a run of stutters on every target (and live bands over the page) that come closer
+ * together, shift further and shift colour harder as the time goes by. A full-screen effect: check `flashesAllowed()` first.
+ */
+export function glitchBuildUp(targets: Element[], ms = 1000): Promise<void> {
+  const pulses = 10;
+  return new Promise((done) => {
+    for (let i = 0; i < pulses; i++) {
+      const severity = (i + 1) / pulses;
+      window.setTimeout(() => {
+        const amp = 8 + 70 * severity;
+        const state = (): Keyframe => ({
+          translate: `${between(-amp, amp)}px ${between(-amp / 6, amp / 6)}px`,
+          filter: `hue-rotate(${between(-90, 90) * severity}deg) saturate(${1 + severity * 1.5}) brightness(${1 + (Math.random() - 0.5) * 0.5 * severity})`,
+        });
+        const frames = bandSteps([{ translate: '0 0', filter: 'none' }, state(), state(), state(), { translate: '0 0', filter: 'none' }]);
+        for (const el of targets) el.animate(frames, { duration: 120 + 90 * severity });
+        glitchBands(document.body, 1 + Math.round(4 * severity), true);
+      }, (ms * i) / pulses);
+    }
+    window.setTimeout(done, ms);
+  });
+}

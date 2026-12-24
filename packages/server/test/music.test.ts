@@ -42,6 +42,12 @@ describe('music', () => {
     expect(tracks[0].tags).toEqual(['idle', 'menu']);
   });
 
+  it('keeps the credits tag', async () => {
+    const dir = await folder();
+    await writeFile(join(dir, 'music_manifest.json'), JSON.stringify([{ filename: 'music/a.mp3', name: 'A', tags: ['credits'] }]));
+    expect((await loadTracks(dir)).map((t) => t.tags)).toEqual([['credits']]);
+  });
+
   it('returns nothing when there is no manifest', async () => {
     expect(await loadTracks(await mkdtemp(join(tmpdir(), 'wst-empty-')))).toEqual([]);
   });

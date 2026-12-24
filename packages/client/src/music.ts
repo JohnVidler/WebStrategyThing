@@ -1,7 +1,8 @@
 import { playSound, sound } from './sound';
+import { log } from './consoleLog';
 
 /** What the background music should suit. */
-export type MusicContext = 'menu' | 'idle' | 'combat';
+export type MusicContext = 'menu' | 'idle' | 'combat' | 'credits';
 
 interface Track {
   file: string;
@@ -12,9 +13,24 @@ interface Track {
 }
 
 const FADE_MS = 1500;
+/** The slower cross-fade into and out of the credits track. */
+const CREDITS_FADE_MS = 3000;
 /** Longest random silence before an idle track starts. */
 const IDLE_PAUSE_MS = 6000;
 const STORAGE_KEY = 'wst-music';
+/** How long the music takes to fade out before a game session starts. */
+const LEAVE_FADE_MS = 450;
+const HANDOFF_KEY = 'wst-music-handoff';
+/** A track left by the previous page is only carried on if the new page loads within this many seconds. */
+const HANDOFF_MAX_S = 20;
+
+interface Handoff {
+  file: string;
+  /** What the music suited when the page was left. */
+  ctx?: MusicContext;
+  time: number;
+  at: number;
+}
 
 interface Saved {
   muted: boolean;
@@ -52,6 +68,11 @@ export function placeMusic(slot: HTMLElement | null): void {
   instance?.mountIn(slot);
 }
 
+/** Quickly fades the music out (for a page change that would cut it dead), then resolves. */
+export function fadeOutMusic(): Promise<void> {
+  return instance?.fadeOut() ?? Promise.resolve();
+}
+
 /** The running music player, for the options screen. */
 export function musicPlayer(): MusicPlayer | undefined {
   return instance;
@@ -72,14 +93,19 @@ export class MusicPlayer {
   private failures = 0;
   private lastNudge = 0;
   private gestured = false;
+  /** A page change is under way: the fade is quick and no new track is started. */
+  private leaving = false;
+  /** Length of the cross-fade now under way; back to FADE_MS once it ends. */
+  private fadeMs = FADE_MS;
   private readonly label: HTMLElement;
   private readonly toggle: HTMLButtonElement;
+  private readonly next: HTMLButtonElement;
   private readonly root: HTMLElement;
 
   /** `dock`: sit in the side panel, above the designs bar, instead of floating bottom-right. */
   constructor(
     private readonly apiBase: string,
-    dock = false,
+    private readonly dock = false,
   ) {
     instance = this;
     this.root = document.createElement('div');
@@ -92,7 +118,15 @@ export class MusicPlayer {
     this.label.className = 'music-label';
     // Sound effects follow the mute button but have their own volume (set in Options).
     sound.setMuted(this.saved.muted);
-    this.root.append(this.toggle, this.label);
+    // Skip: menu screens only (the docked in-match widget stays minimal). Cross-fades like any track change.
+    this.next = document.createElement('button');
+    this.next.className = 'music-next';
+    this.next.textContent = '⏭';
+    this.next.title = 'Next track';
+    this.next.setAttribute('aria-label', 'Next track');
+    this.next.hidden = dock;
+    this.next.onclick = () => this.skip();
+    this.root.append(this.toggle, this.next, this.label);
     // Docked in the left pane, just above the player and session line (the pane's bottom stack).
     const bar = dock ? document.querySelector('#panel > header') : null;
     if (bar) {
@@ -103,6 +137,7 @@ export class MusicPlayer {
     }
     this.renderToggle();
     // Capture phase on the window, so nothing in the page can swallow the gesture.
+    window.addEventListener('pagehide', this.onPageHide);
     for (const type of ['pointerdown', 'mousedown', 'touchend', 'keydown', 'click'])
       window.addEventListener(type, this.onGesture, true);
   }
@@ -129,6 +164,17 @@ export class MusicPlayer {
     this.saved.volume = Math.min(1, Math.max(0, volume));
     this.save();
     this.applyVolume();
+  }
+
+  /** Fades everything out in LEAVE_FADE_MS; the next page picks the track up and fades it back in. */
+  fadeOut(): Promise<void> {
+    if (!this.voices.some((v) => !v.audio.paused && v.gain > 0)) return Promise.resolve();
+    window.clearTimeout(this.pause);
+    this.onPageHide(); // the faded-out voice will be gone by the time the page unloads
+    this.leaving = true;
+    for (const v of this.voices) v.target = 0;
+    this.startTicker();
+    return new Promise((done) => window.setTimeout(done, LEAVE_FADE_MS));
   }
 
   private home: { parent: Node; next: Node | null } | undefined;
@@ -160,7 +206,7 @@ export class MusicPlayer {
     }
     if (!this.tracks.length) return;
     this.root.hidden = false;
-    this.playNext();
+    if (!this.resume()) this.playNext();
   }
 
   /** Ids of the tracks the server lists (empty until loaded). */
@@ -180,11 +226,17 @@ export class MusicPlayer {
   setContext(context: MusicContext): void {
     this.nudge();
     if (context === this.context) return;
+    const from = this.context;
     this.context = context;
+    if (context === 'credits' || from === 'credits') this.fadeMs = CREDITS_FADE_MS;
+    log.debug(2, () => `music: context ${from} -> ${context}`);
     if (!this.tracks.length) return;
     if (this.preferredTrack()) return; // a campaign track plays whatever the context
-    if (this.current?.tags.includes(context)) return; // it still fits: keep it
-    this.playNext();
+    // Leaving the menu for a match: switch even if the menu track would fit, so it does not fade into itself.
+    if (this.current?.tags.includes(context) && !(from === 'menu' && this.hasOtherCandidate())) return;
+    // Something is sounding (e.g. the menu track carried into the match): cross-fade straight
+    // into the new context's track instead of fading out and waiting in silence.
+    this.playNext(this.voices.some((v) => v.target > 0 && !v.audio.paused));
   }
 
   /**
@@ -198,6 +250,21 @@ export class MusicPlayer {
     if (!voice?.audio.paused || voice.audio.error || now - this.lastNudge < 1000) return;
     this.lastNudge = now;
     this.start(voice);
+  }
+
+  private hasOtherCandidate(): boolean {
+    return this.candidates().some((t) => t !== this.current);
+  }
+
+  /** The player's "next" button: cross-fades to another fitting track straight away (no idle pause). */
+  skip(): void {
+    if (this.leaving) return;
+    this.changeTrack();
+  }
+
+  /** Cross-fades to a different fitting track, if there is one. */
+  private changeTrack(): void {
+    if (this.hasOtherCandidate()) this.playNext(true);
   }
 
   private preferredTrack(): Track | undefined {
@@ -232,15 +299,56 @@ export class MusicPlayer {
     if (!options.length) return;
     // Avoid an immediate repeat when there is a choice.
     const pool = options.length > 1 ? options.filter((t) => t !== this.current) : options;
-    const track = pool[Math.floor(Math.random() * pool.length)];
+    this.startVoice(pool[Math.floor(Math.random() * pool.length)]);
+  }
+
+  /** Remembers what is playing so the next page (menu to match) can carry on from the same point. */
+  private readonly onPageHide = (): void => {
+    if (this.leaving) return;
+    const voice = this.voices[this.voices.length - 1];
+    if (!this.current || !voice || voice.audio.paused || !Number.isFinite(voice.audio.currentTime)) return;
+    try {
+      const handoff: Handoff = { file: this.current.file, ctx: this.context, time: voice.audio.currentTime, at: Date.now() };
+      sessionStorage.setItem(HANDOFF_KEY, JSON.stringify(handoff));
+    } catch {
+      // Not persisted; the next page just picks its own track.
+    }
+  };
+
+  /** Continues the track the previous page was playing, if it was left a moment ago. Returns whether it did. */
+  private resume(): boolean {
+    let handoff: Handoff | undefined;
+    try {
+      handoff = JSON.parse(sessionStorage.getItem(HANDOFF_KEY) ?? 'null') as Handoff | null ?? undefined;
+      sessionStorage.removeItem(HANDOFF_KEY);
+    } catch {
+      return false;
+    }
+    if (!handoff || typeof handoff.file !== 'string' || typeof handoff.time !== 'number' || typeof handoff.at !== 'number') return false;
+    const gap = (Date.now() - handoff.at) / 1000;
+    if (gap < 0 || gap > HANDOFF_MAX_S) return false;
+    const track = this.tracks.find((t) => t.file === handoff.file);
+    if (!track || this.preferredTrack()) return false;
+    this.startVoice(track, handoff.time + gap);
+    // Back at the menu from a match: the carried-over track may not suit it, so cross-fade into a menu track.
+    // Also when it fits but came from a match: the same track would sound like fading into itself.
+    if (!this.dock && (!track.tags.includes(this.context) || (handoff.ctx && handoff.ctx !== this.context))) this.changeTrack();
+    return true;
+  }
+
+  /** Starts `track` (from `from` seconds, at fade level `gain`), fading every other voice out. */
+  private startVoice(track: Track, from = 0, gain = 0): void {
     this.current = track;
+    log.debug(2, () => `music: playing ${track.file}`);
     this.showCredit(track);
 
     for (const v of this.voices) v.target = 0;
-    const voice: Voice = { audio: new Audio(`${this.apiBase}/music/${encodeURIComponent(track.file)}`), gain: 0, target: 1, handedOver: false };
+    const audio = new Audio(`${this.apiBase}/music/${encodeURIComponent(track.file)}`);
+    if (from > 0) audio.addEventListener('loadedmetadata', () => { if (from < audio.duration - 2) audio.currentTime = from; }, { once: true });
+    const voice: Voice = { audio, gain, target: 1, handedOver: false };
     this.voices.push(voice);
     const handOver = () => {
-      if (voice.handedOver || voice !== this.voices[this.voices.length - 1]) return;
+      if (this.leaving || voice.handedOver || voice !== this.voices[this.voices.length - 1]) return;
       voice.handedOver = true;
       this.playNext();
     };
@@ -315,7 +423,7 @@ export class MusicPlayer {
     let last = performance.now();
     this.ticker = window.setInterval(() => {
       const now = performance.now();
-      const step = (now - last) / FADE_MS;
+      const step = (now - last) / (this.leaving ? LEAVE_FADE_MS : this.fadeMs);
       last = now;
       for (const v of [...this.voices]) {
         if (v.gain < v.target) v.gain = Math.min(v.target, v.gain + step);
@@ -326,6 +434,7 @@ export class MusicPlayer {
       if (this.voices.every((v) => v.gain === v.target)) {
         window.clearInterval(this.ticker);
         this.ticker = undefined;
+        this.fadeMs = FADE_MS;
       }
     }, 50);
   }

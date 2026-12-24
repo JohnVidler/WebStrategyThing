@@ -242,6 +242,9 @@ body.spectating #build-section, body.spectating #buildmenu, body.spectating #uni
 /* The layer reaches --menu-bg-pad past the screen on every side; menuBackground.ts slides it (and cuts to new offsets and headings) with the Web Animations API. */
 .menu-bg-scroll { position: absolute; inset: calc(var(--menu-bg-pad) * -1); background-repeat: repeat; background-size: var(--menu-bg-tile) var(--menu-bg-tile); }
 /* A bright bar that flickers across the screen during a camera-cut glitch. */
+/* Black down the middle, clear at each side (a plain linear ramp over the outer 20%): the credits' column. */
+.menu-bg-centre { position: absolute; inset: 0; z-index: 2; background: #000; opacity: 0; pointer-events: none; -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 20%, #000 80%, transparent 100%); mask-image: linear-gradient(to right, transparent 0%, #000 20%, #000 80%, transparent 100%); }
+.menu-bg-veil { position: absolute; inset: 0; z-index: 3; background: #000; pointer-events: none; }
 .menu-bg-glitch-bar { position: absolute; left: 0; right: 0; z-index: 1; opacity: 0; pointer-events: none; background: rgba(150, 210, 255, 0.5); mix-blend-mode: screen; }
 /* A spark: a short bright streak whose leading end is the head; positioned on a grid line and sized (--spark-tail) by menuBackground.ts. */
 .menu-bg-spark { position: absolute; pointer-events: none; opacity: 0; border-radius: 2px; box-shadow: 0 0 8px 2px rgba(120, 190, 255, 0.55); }
@@ -298,22 +301,48 @@ html[data-reduce-motion] .menu-bg-scroll { animation: none; }
 .section-head { width: 100%; display: flex; align-items: center; gap: 12px; }
 #credits { width: min(700px, 100%); display: flex; flex-direction: column; gap: 6px; }
 #credits h3 { margin: 0 0 4px; }
-#credits-view { width: min(700px, 100%); height: 65vh; margin: 0 auto; overflow: hidden; -webkit-mask-image: linear-gradient(transparent, #000 8%, #000 92%, transparent); mask-image: linear-gradient(transparent, #000 8%, #000 92%, transparent); }
+/* Credits: the whole window, with only Main menu and Pause on show; the roll plays once and ends on the finale. */
+#lobby.credits-mode { padding-top: 8px; }
+/* The credits start behind a switched-off screen: the buttons fade in slowly and the roll waits for them (see go() in lobby.ts). */
+#lobby.credits-mode .section-head { transition: opacity 3s ease; }
+#lobby.credits-mode .section-head.credits-hold { opacity: 0; pointer-events: none; }
+#credits-view.holding .credits-roll { animation-play-state: paused; }
+html[data-reduce-motion] #lobby.credits-mode .section-head { transition: none; }
+/* A CRT switching off (crtOff.ts): a white sheet that collapses to a line, then a dot. */
+#crt-off { position: fixed; left: 50%; top: 50%; width: 100vw; height: 100vh; translate: -50% -50%; background: #fff; z-index: 10000; pointer-events: none; }
+#lobby.credits-mode > h1, #lobby.credits-mode > .lobby-player, #lobby.credits-mode > .lobby-version { display: none; }
+#lobby.credits-mode #lobby-view { margin-block: 0; width: min(1400px, 100%); }
+/* Main menu and Pause sit along the bottom, clear of the music widget at the top left. */
+#lobby.credits-mode .section-head { position: fixed; left: 0; right: 0; bottom: 12px; z-index: 5; justify-content: center; }
+#lobby.credits-mode .section-head h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#credits-view { --view-h: 70vh; width: min(900px, 100%); background: rgba(0, 0, 0, 0.5); height: calc(100vh - 80px); margin: 0 auto; overflow: hidden; -webkit-mask-image: linear-gradient(transparent, #000 6%, #000 94%, transparent); mask-image: linear-gradient(transparent, #000 6%, #000 94%, transparent); }
 #credits-view.muted { height: auto; }
 #credits-view.paused .credits-roll { animation-play-state: paused; }
-#credits-pause { display: block; margin: 10px auto 0; }
+#credits-pause { transition: opacity 1.2s; }
+#credits-pause.done { opacity: 0; pointer-events: none; }
 html[data-reduce-motion] #credits-pause { display: none; }
-.credits-roll { display: flex; flex-direction: column; gap: 6px; padding: 65vh 0; animation: credits-roll var(--roll-s, 60s) linear infinite; }
-.credits-roll h3 { margin: 18px 0 4px; text-align: center; }
+.credits-roll { display: flex; flex-direction: column; gap: 12px; animation: credits-roll var(--roll-s, 60s) linear forwards; }
+.credits-gap { flex: none; height: var(--view-h); }
+.credits-roll h3 { margin: 36px 0 8px; text-align: center; }
 .credits-roll .credit, .credit-person { text-align: center; }
-.credit-person { display: flex; flex-direction: column; padding: 6px 10px; }
+.credit-person { display: flex; flex-direction: column; padding: 12px 10px; }
 .credit-person b { font-size: 1.15em; }
 .credit-person span { color: var(--muted); }
-.credits-end { margin: 24px 0 0; text-align: center; color: var(--muted); }
-@keyframes credits-roll { to { transform: translateY(-100%); } }
+.credit-group { padding: 10px 10px; text-align: center; overflow-wrap: anywhere; }
+.credit-names { margin-top: 6px; font-size: 0.7em; line-height: 1.6; color: var(--muted); }
+.credits-about { display: flex; flex-direction: column; gap: 10px; text-align: center; color: var(--muted); }
+.credits-about p { margin: 0 auto; max-width: 34em; font-size: 0.8em; line-height: 1.5; }
+.credits-support { display: flex; flex-direction: column; gap: 12px; margin-top: 48px; text-align: center; }
+.credits-support p { margin: 0 auto; max-width: 34em; }
+.credits-finale { flex: none; height: var(--view-h); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+.credits-title { font-size: clamp(32px, 6vw, 56px); line-height: 1.1; letter-spacing: 0.04em; font-weight: 700; text-align: center; text-shadow: 0 0 18px rgba(78, 161, 255, 0.45); }
+.credits-title.small { font-size: clamp(30px, 4.2vw, 40px); margin-bottom: 12px; }
+.credits-end { margin: 0; text-align: center; color: var(--muted); }
+@keyframes credits-roll { to { transform: translateY(var(--roll-dist, -100%)); } }
 html[data-reduce-motion] #credits-view { overflow-y: auto; }
-html[data-reduce-motion] .credits-roll { animation: none; padding: 0; }
-.credit { padding: 6px 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; }
+html[data-reduce-motion] .credits-roll { animation: none; }
+html[data-reduce-motion] .credits-gap { display: none; }
+.credit { padding: 12px 10px; overflow-wrap: anywhere; }
 .credit small { display: block; color: var(--muted); }
 .section-blurb { margin: 0; text-align: center; max-width: 620px; }
 /*
