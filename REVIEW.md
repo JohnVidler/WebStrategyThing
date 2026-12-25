@@ -28,7 +28,7 @@ S1 to S3 server crashes, S4 budgets and rate limits, S5 class cap, S6 HTML escap
 - [ ] **Path planning**: one shared search per command batch; build `freeMoveTile`'s taken set once per batch (22 ms to issue 256 orders).
 - [ ] **Side tables** not reset when an index is reused: `chargeFlow` (cosmetic; `repairCarry` and `radarReady` are done). Clear in `destroyEntity` / `addCommon`.
 - [ ] Add a comment on `SpatialGrid.rebuild` that the grid is rebuilt once at the start of `step()` (new units and missiles are missing until next tick; destroyed indices linger, callbacks check `has`).
-- [ ] **Power transmission floor bug** (see `PLAN.md`, Open work 2): decision needed, then flip the test in `known-bugs.test.ts`.
+- [x] (fixed 2026-12-25, test moved to `power-balance.test.ts`) **Power transmission floor bug** (see `PLAN.md`, Open work 2): decision needed, then flip the test in `known-bugs.test.ts`.
 
 ### Server: match lifecycle (needs a design decision)
 - [ ] Replace the `started`/`over` and `defeated`/`spectating`/`hadForces`/`away` booleans in `match.ts` with an explicit `phase: 'lobby' | 'running' | 'over'` and per-player `status: 'playing' | 'defeated' | 'spectating'`, with named transitions (`startMatch`, `defeat`, `spectate`). `messageAllowed` already centralises what a client may send.

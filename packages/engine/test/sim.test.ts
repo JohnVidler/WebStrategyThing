@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ANTENNA_THROUGHPUT_PER_TILE } from '../src/game/rules';
 import {
   applyTick,
   CORNERS,
@@ -202,26 +203,27 @@ describe('energy and power', () => {
     const throughput = (pylonParts: string[], pylonFrame = 'frame.small') => {
       const sim = new Simulation({ width: 40, height: 40, seed: 1 });
       sim.tick = 420; // midday
-      const solar = sim.blueprints.define(1, 'Solar', ['frame.large', ...Array(20).fill('solar.panel')]);
+      // Plenty of sun: five 3x3 buildings of panels, more than the largest cap tried below.
+      const solar = sim.blueprints.define(1, 'Solar', ['frame.large', ...Array(30).fill('solar.panel')]);
       const sink = sim.blueprints.define(1, 'Sink', ['frame.small', 'battery.cell']);
       const pylon = sim.blueprints.define(1, 'Pylon', [pylonFrame, ...pylonParts]);
-      sim.spawnStructure(solar, 2, 2);
-      const near = sim.spawnStructure(sink, 5, 2, 0); // short link: uncapped
-      const far = sim.spawnStructure(sink, 5, 12, 0); // reached over a long link through the pylon
-      sim.spawnStructure(pylon, 5, 7);
+      for (let i = 0; i < 5; i++) sim.spawnStructure(solar, 2 + i * 4, 0);
+      const near = sim.spawnStructure(sink, 5, 4, 0); // short link: uncapped
+      const far = sim.spawnStructure(sink, 5, 14, 0); // reached over a long link through the pylon
+      sim.spawnStructure(pylon, 5, 9);
       run(sim, 1);
       return { near: sim.energy.f.amount[near], far: sim.energy.f.amount[far], sim };
     };
     const one = throughput(['antenna.large']);
     expect(one.near).toBeGreaterThan(20); // not capped
     expect(one.far).toBeGreaterThan(0);
-    expect(one.far).toBeLessThanOrEqual(20);
+    expect(one.far).toBeLessThanOrEqual(ANTENNA_THROUGHPUT_PER_TILE);
     const two = throughput(['antenna.large', 'antenna.large']);
     expect(two.far).toBeGreaterThan(one.far);
-    expect(two.far).toBeLessThanOrEqual(40);
+    expect(two.far).toBeLessThanOrEqual(2 * ANTENNA_THROUGHPUT_PER_TILE);
     const big = throughput(['antenna.large'], 'frame.medium');
     expect(big.far).toBeGreaterThan(one.far);
-    expect(big.far).toBeLessThanOrEqual(40);
+    expect(big.far).toBeLessThanOrEqual(2 * ANTENNA_THROUGHPUT_PER_TILE);
   });
 
   it('counts only what consumers actually received as delivered', () => {
@@ -266,7 +268,8 @@ describe('energy and power', () => {
     config.storageMode(DISCHARGE);
   }
 });`));
-    const sink = sim.blueprints.define(1, 'Sink', ['frame.small', 'battery.cell']);
+    // A pad is a real consumer (a bare battery only fills from surplus, never from another store's discharge).
+    const sink = sim.blueprints.define(1, 'Sink', ['frame.small', 'battery.cell', 'charger.pad']);
     const store = sim.spawnStructure(storeBp, 2, 2, 0.5);
     const consumer = sim.spawnStructure(sink, 4, 2, 0);
     const before = sim.energy.f.amount[store];

@@ -1154,6 +1154,14 @@ export class Renderer {
     }
   }
 
+  /** The part of the map in view, in tiles (it can reach past the map edges); for the minimap's rectangle. */
+  viewTiles(out: { x0: number; y0: number; x1: number; y1: number }): void {
+    out.x0 = -this.offX / this.scale;
+    out.y0 = -this.offY / this.scale;
+    out.x1 = (this.app.screen.width - this.offX) / this.scale;
+    out.y1 = (this.app.screen.height - this.offY) / this.scale;
+  }
+
   /** Moves the camera to a tile position, keeping the zoom. */
   centreOn(x: number, y: number): void {
     if (this.sceneCam) return;
@@ -1709,6 +1717,16 @@ export class Renderer {
         }
         continue;
       }
+      if (info.events[i] === SimEvent.RailSpoil) {
+        // The spoiled charge lets go: a small blue-white discharge round the gun and a spray of sparks.
+        const a = info.events[i + 1];
+        if (this.sprites.has(a) && !reduceMotion()) {
+          const x = this.curX[a], y = this.curY[a];
+          if (this.explosions.length < MAX_EXPLOSIONS) this.explosions.push(makeBlast('energy', x, y, energyRadius(this.state.stats(a)?.footprint ?? 1, 0.35), now, { power: 0.35, targets: [] }));
+          burstSparks(this.sparks, x, y, 10, now, { colour: 0xcdeeff, reach: [0.3, 0.9], ms: [200, 420], width: 2.2 });
+        }
+        continue;
+      }
       if (info.events[i] === SimEvent.DroneLaunch || info.events[i] === SimEvent.DroneDock) {
         // Amber sparks round the carrier's hatch as a drone leaves or comes home.
         const a = info.events[i + 1];
@@ -2000,7 +2018,7 @@ export class Renderer {
       const r = length * this.scale;
       if (p.x + r < 0 || p.y + r < 0 || p.x - r > width || p.y - r > height) continue;
       const skip = (this.state.stats(e)?.footprint ?? 1) / 2 + 0.6;
-      beamReach(this.state.terrain, this.tileX(e), this.tileY(e), head, length, skip, this.beamReaches);
+      beamReach(this.state.terrain, this.tileX(e), this.tileY(e), head, length, skip, this.beamReaches, this.state.stats(e)?.structure === true);
       drawBeam(g, { x: p.x, y: p.y, scale: this.scale, head, reach: this.beamReaches, skip, strength: strength * (store.f.dim[e] / 255) });
     }
     this.beamHeadings.retain(seen);
@@ -2027,6 +2045,8 @@ export class Renderer {
   private drawFlames(g: Graphics, now: number, still: boolean): void {
     const store = this.state.world.store(Flame);
     this.softsUsed = 0;
+    this.tonguesUsed = 0;
+    setTongueSink(this.tongueSink);
     // The more fires a jet has laid, the fewer flames each gets, and only some give off smoke, so a stream stays cheap to draw.
     const fires = store.dense.length;
     const tongues = Math.max(2, Math.min(MAX_TONGUES, Math.round(MAX_TONGUES * 16 / Math.max(16, fires))));
@@ -2045,8 +2065,6 @@ export class Renderer {
     this.embers = this.embers.filter((m) => now - m.born < m.ms);
     for (const m of this.embers) {
       if (now >= m.nextFrag) {
-    this.tonguesUsed = 0;
-    setTongueSink(this.tongueSink);
         // A big wreck cooks off now and then: a few fragments fly from the fire.
         m.nextFrag = now + BIG_FRAGMENT_MS[0] + Math.random() * (BIG_FRAGMENT_MS[1] - BIG_FRAGMENT_MS[0]);
         if (Math.random() < 0.6) throwShrapnel(this.shrapnel, m.x, m.y, 0.6, now);
@@ -2098,6 +2116,8 @@ export class Renderer {
   /** Hides the soft blobs this frame did not use. */
   private hideSofts(): void {
     for (let i = this.softsUsed; i < this.softs.length; i++) this.softs[i].visible = false;
+    for (let i = this.tonguesUsed; i < this.tongues.length && this.tongues[i].visible; i++) this.tongues[i].visible = false;
+    setTongueSink(null);
   }
 
   /** How far along its lob a fireball is, 0..1, eased between the last two ticks so it rises and falls smoothly. */
@@ -2116,8 +2136,6 @@ export class Renderer {
       if (!s.visible || !this.state.isDrone(e)) continue;
       const st = this.state.stats(e);
       const body = ((st?.radius ?? 0.2 * TILE) / TILE) * this.scale * 0.7; // the drone's body radius on screen
-    for (let i = this.tonguesUsed; i < this.tongues.length && this.tongues[i].visible; i++) this.tongues[i].visible = false;
-    setTongueSink(null);
       const moved = Math.hypot(this.curX[e] - this.prevX[e], this.curY[e] - this.prevY[e]) * TILE;
       const thrust = st && st.speed > 0 ? Math.min(1, 0.35 + (0.65 * moved) / st.speed) : 0.5;
       // The sprite faces up at rotation 0, so forward is (sin, -cos) and the tail is the other way.
@@ -3781,6 +3799,23 @@ export class Renderer {
       .stroke({ width: 2, color: 0x10161a, alpha: 0.85, join: 'round' });
   }
 
+  /** A flat bar from a pooled sprite (alpha 0.8, as the damaged-health bars always were). */
+  private bar(x: number, y: number, w: number, h: number, colour: number): void {
+    let s = this.barSprites[this.barsUsed];
+    if (!s) {
+      s = new Sprite(Texture.WHITE);
+      this.barSprites.push(s);
+      this.barLayer.addChild(s);
+    }
+    this.barsUsed++;
+    s.visible = true;
+    s.tint = colour;
+    s.alpha = 0.8;
+    s.position.set(x, y);
+    s.width = w;
+    s.height = h;
+  }
+
   private drawOverlay(now: number): void {
     const g = this.overlay.clear();
     const { world } = this.state;
@@ -3799,23 +3834,6 @@ export class Renderer {
       const id = `${from}-${to}`;
       let load: number | null = null;
       if (amount !== null) {
-  /** A flat bar from a pooled sprite (alpha 0.8, as the damaged-health bars always were). */
-  private bar(x: number, y: number, w: number, h: number, colour: number): void {
-    let s = this.barSprites[this.barsUsed];
-    if (!s) {
-      s = new Sprite(Texture.WHITE);
-      this.barSprites.push(s);
-      this.barLayer.addChild(s);
-    }
-    this.barsUsed++;
-    s.visible = true;
-    s.tint = colour;
-    s.alpha = 0.8;
-    s.position.set(x, y);
-    s.width = w;
-    s.height = h;
-  }
-
         const before = this.flowLoad.get(id) ?? amount;
         load = before + (amount - before) * Math.min(1, dt * FLOW_EASE);
         if (load < 0.05 && amount <= 0) continue; // nothing moving
@@ -3917,17 +3935,21 @@ export class Renderer {
 
     // Health bars on anything damaged (selected things get theirs below).
     const barH = Math.min(5, Math.max(2.5, this.scale * 0.1));
+    const barMargin = this.scale * 4;
+    this.barsUsed = 0;
     for (const e of health.dense) {
       if (this.view.selection.has(e) || !this.sprites.has(e)) continue;
       const s = this.state.stats(e);
       if (!s || health.f.hp[e] >= s.hp || this.state.isSite(e)) continue;
       const p = this.screenOf(e);
+      if (p.x < -barMargin || p.y < -barMargin || p.x > this.app.screen.width + barMargin || p.y > this.app.screen.height + barMargin) continue; // off screen: nothing to see, and every bar is two shapes Pixi rebuilds each frame
       const half = s.structure ? (s.footprint * this.scale) / 2 : Math.max(6, this.scale * Math.max(0.45, (s.radius / TILE) * 1.1));
       const w = Math.max(14, half * 1.6);
       const y = p.y - half - barH - 3;
       this.bar(p.x - w / 2, y, w, barH, 0x3a1d1d);
       this.bar(p.x - w / 2, y, (w * Math.max(0, health.f.hp[e])) / s.hp, barH, healthColour(health.f.hp[e] / s.hp));
     }
+    for (let i = this.barsUsed; i < this.barSprites.length && this.barSprites[i].visible; i++) this.barSprites[i].visible = false;
 
     for (const e of this.view.selection) {
       if (!this.sprites.has(e)) continue;
@@ -3935,21 +3957,17 @@ export class Renderer {
       const s = this.state.stats(e);
       const mine = this.state.isMine(e);
       const ringColour = !unit.has(e) ? RESOURCE_COLOUR : mine ? 0x5bd68a : 0xff6b5b;
-    const barMargin = this.scale * 4;
-    this.barsUsed = 0;
       const half = s?.structure ? (s.footprint * this.scale) / 2 + 2 : Math.max(6, this.scale * Math.max(0.55, ((s?.radius ?? 0) / TILE) * 1.3));
       if (s?.structure) g.rect(p.x - half, p.y - half, half * 2, half * 2).stroke({ width: 1.5, color: ringColour });
       else g.circle(p.x, p.y, half).stroke({ width: 1.5, color: ringColour });
       if (health.has(e) && s) {
         // Bars grow with zoom (within limits) and sit just above the ring.
-      if (p.x < -barMargin || p.y < -barMargin || p.x > this.app.screen.width + barMargin || p.y > this.app.screen.height + barMargin) continue; // off screen: nothing to see, and every bar is two shapes Pixi rebuilds each frame
         const w = Math.max(16, half * 1.6);
         const showEnergy = energy.has(e) && mine;
         const y = p.y - half - (showEnergy ? barH * 2 + 4 : barH + 3);
         g.rect(p.x - w / 2, y, w, barH).fill(0x3a1d1d);
         g.rect(p.x - w / 2, y, (w * Math.max(0, health.f.hp[e])) / s.hp, barH).fill(healthColour(health.f.hp[e] / s.hp));
         if (showEnergy) {
-    for (let i = this.barsUsed; i < this.barSprites.length && this.barSprites[i].visible; i++) this.barSprites[i].visible = false;
           g.rect(p.x - w / 2, y + barH + 1, w, barH * 0.8).fill(0x2e2a1a);
           g.rect(p.x - w / 2, y + barH + 1, (w * energy.f.pct[e]) / 100, barH * 0.8).fill(ENERGY_COLOUR);
         }

@@ -73,7 +73,7 @@ export const MAX_TRANSMISSION_LOSS = 0.7;
  * on the building, times the building's footprint (tiles per side); several antennas on one
  * building add up. A long link uses the stronger of its two ends.
  */
-export const ANTENNA_THROUGHPUT_PER_TILE = 20;
+export const ANTENNA_THROUGHPUT_PER_TILE = 100;
 
 /** A discharging storage building gives at most this share of its capacity to the network per tick. */
 export const STORAGE_DISCHARGE_FRACTION = 0.02;
@@ -119,6 +119,12 @@ export const RAIL_CHARGE_TICKS = 50;
 export const RAIL_PIERCE = 4;
 export const RAIL_FALLOFF_PERMILLE = 600;
 export const RAIL_BREAK_PERMILLE = 150;
+/**
+ * How fast a charging railgun swings its aim round to its target, in radians per tick (about 1.7 degrees, so roughly 90 degrees in 3 seconds).
+ * A new target does not spoil the charge: the beam slews towards it and fires along wherever it is pointing when the charge ends, so a big
+ * swing can leave it off-angle.
+ */
+export const RAIL_TRACK_RATE = 0.03;
 
 /** Ion gun: the module it hits is off for ION_TICKS, and the target cannot be ion-disabled again for ION_IMMUNITY_TICKS after. A shield that stops the bolt loses ION_SHIELD_DRAIN energy. */
 export const ION_TICKS = 60;

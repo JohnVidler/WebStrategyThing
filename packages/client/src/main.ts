@@ -17,7 +17,8 @@ import { showLobby } from './lobby';
 import { MusicPlayer } from './music';
 import { getPlayerName, getSavedPlayerName } from './playerName';
 import { randomHex } from './random';
-import { Renderer, setOwnerColours } from './renderer';
+import { Minimap } from './minimap';
+import { ownerColour, Renderer, setOwnerColours } from './renderer';
 import { ObjectivesPanel } from './objectivesPanel';
 import { SceneView } from './sceneView';
 import { playSound, sound } from './sound';
@@ -211,6 +212,8 @@ async function main(): Promise<void> {
   );
   const renderer = await Renderer.create(document.getElementById('map')!, state, input);
   input.attach(renderer);
+  // The minimap at the top of the left pane: the map as the player knows it, with the main view as a rectangle.
+  new Minimap(document.getElementById('panel')!, state, { viewTiles: (out) => renderer.viewTiles(out), centreOn: (x, y) => renderer.centreOn(x, y) }, ownerColour);
   // What the console can reach in a match: `game`, `units`, `weather` and friends, built from the client's mirror (the server still checks everything sent).
   exposeGameToConsole({
     state,

@@ -1,5 +1,5 @@
 import { SimEvent } from './events';
-import { RAIL_BREAK_PERMILLE, RAIL_CHARGE_TICKS, RAIL_FALLOFF_PERMILLE, RAIL_PIERCE, SHIELD_STRAIN_KINETIC, TILE } from './rules';
+import { RAIL_BREAK_PERMILLE, RAIL_CHARGE_TICKS, RAIL_FALLOFF_PERMILLE, RAIL_PIERCE, RAIL_TRACK_RATE, SHIELD_STRAIN_KINETIC, TILE } from './rules';
 import { elevationOf, rangeBonus } from './shell';
 import { shieldAbsorb, shieldBlock, shieldHit } from './shield';
 import type { Simulation } from './simulation';
@@ -13,7 +13,11 @@ import type { Simulation } from './simulation';
  *
  * The charge is easy to spoil, which is what keeps the weapon fair: it is lost (energy and all, and the weapon rests its cooldown) when the
  * carrier takes RAIL_BREAK_PERMILLE of its hit points in damage, is stunned, loses the module (broken or switched off), or loses its target
- * (dead, or out of range), or when a vehicle starts to move. For a tick after firing the Charge component stays (`state` 1, `len` the length of
+ * (dead, or out of range, with no other target to turn to), or when a vehicle starts to move.
+ *
+ * A new target does not spoil the charge: the beam swings round to it at RAIL_TRACK_RATE per tick, far slower than an ordinary weapon turns,
+ * and fires along wherever it points when the charge ends. A target that moved or a big swing can leave it off-angle, and it still hurts
+ * whatever stands in that line. For a tick after firing the Charge component stays (`state` 1, `len` the length of
  * the line) so clients can draw the beam.
  */
 
@@ -26,16 +30,24 @@ export interface RailCharge {
   target: number;
   /** Which of the carrier's weapons is charging (an index into `stats.weapons`). */
   slot: number;
+  /** Where the beam points now, in radians. It swings towards the target at RAIL_TRACK_RATE per tick, and the shot goes along it. */
+  aim: number;
 }
 
 const TAU = Math.PI * 2;
 const quantise = (a: number): number => Math.round((((a % TAU) + TAU) % TAU) / TAU * 256) & 255;
 
-/** Begins charging at `t` if it is not charging already and the energy is there. */
+/** Begins charging at `t` if it is not charging already and the energy is there. A charge already under way keeps its progress and just turns to the new target. */
 export function startRail(sim: Simulation, e: number, t: number, use: number, slot: number): void {
-  if (sim.rails.has(e) || !sim.spend(e, use)) return;
-  sim.rails.set(e, { left: RAIL_CHARGE_TICKS, hp0: sim.health.f.hp[e], target: sim.world.handle(t), slot });
-  const heading = quantise(Math.atan2(sim.pos.f.y[t] - sim.pos.f.y[e], sim.pos.f.x[t] - sim.pos.f.x[e]));
+  const going = sim.rails.get(e);
+  if (going) {
+    if (going.slot === slot) going.target = sim.world.handle(t);
+    return;
+  }
+  if (!sim.spend(e, use)) return;
+  const aim = Math.atan2(sim.pos.f.y[t] - sim.pos.f.y[e], sim.pos.f.x[t] - sim.pos.f.x[e]);
+  sim.rails.set(e, { left: RAIL_CHARGE_TICKS, hp0: sim.health.f.hp[e], target: sim.world.handle(t), slot, aim });
+  const heading = quantise(aim);
   if (sim.charge.has(e)) {
     sim.charge.f.heading[e] = heading;
     sim.charge.f.pct[e] = 0;
@@ -50,6 +62,7 @@ export function startRail(sim: Simulation, e: number, t: number, use: number, sl
 function spoil(sim: Simulation, e: number, slot: number): void {
   sim.rails.delete(e);
   if (sim.charge.has(e)) sim.charge.remove(e);
+  sim.emit(SimEvent.RailSpoil, e, e);
   const w = sim.stats(e).weapons[slot];
   const store = sim.weaponStores[slot];
   if (w && store.has(e)) store.f.cooldown[e] = w.cooldown;
@@ -65,35 +78,48 @@ export function railSystem(sim: Simulation): void {
   for (const [e, r] of sim.rails) {
     const s = sim.stats(e);
     const w = s.weapons[r.slot];
-    const t = sim.world.resolve(r.target);
+    let t = sim.world.resolve(r.target);
     const hp = sim.health.f.hp[e];
     const stunned = (sim.stunUntil[e] ?? 0) > sim.tick;
-    if (
-      !w || w.kind !== 'rail' || hp <= 0 || stunned || t < 0 || !sim.health.has(t) || sim.health.f.hp[t] <= 0 ||
-      ((r.hp0 - hp) * 1000) >= (s.hp * RAIL_BREAK_PERMILLE) ||
-      (sim.motion.has(e) && sim.motion.f.moving[e] === 1) ||
-      Math.hypot(sim.pos.f.x[t] - sim.pos.f.x[e], sim.pos.f.y[t] - sim.pos.f.y[e]) > w.range + rangeBonus(sim, e, t, w.kind) + (sim.unit.has(t) ? (sim.stats(t).footprint * TILE) / 2 : 0)
-    ) {
+    if (!w || w.kind !== 'rail' || hp <= 0 || stunned || ((r.hp0 - hp) * 1000) >= (s.hp * RAIL_BREAK_PERMILLE) || (sim.motion.has(e) && sim.motion.f.moving[e] === 1)) {
       spoil(sim, e, r.slot);
       continue;
     }
+    // The target it was turning to is gone or out of reach: carry on towards whatever the weapon is aimed at now, or lose the charge.
+    if (!railTargetOk(sim, e, t, w)) {
+      t = sim.weaponStores[r.slot].has(e) ? sim.world.resolve(sim.weaponStores[r.slot].f.target[e]) : -1;
+      if (!railTargetOk(sim, e, t, w)) {
+        spoil(sim, e, r.slot);
+        continue;
+      }
+      r.target = sim.world.handle(t);
+    }
     r.left--;
-    const heading = quantise(Math.atan2(sim.pos.f.y[t] - sim.pos.f.y[e], sim.pos.f.x[t] - sim.pos.f.x[e]));
+    // Swing towards the target, no faster than RAIL_TRACK_RATE.
+    const want = Math.atan2(sim.pos.f.y[t] - sim.pos.f.y[e], sim.pos.f.x[t] - sim.pos.f.x[e]);
+    const diff = Math.atan2(Math.sin(want - r.aim), Math.cos(want - r.aim));
+    r.aim += Math.max(-RAIL_TRACK_RATE, Math.min(RAIL_TRACK_RATE, diff));
+    const heading = quantise(r.aim);
     sim.charge.f.heading[e] = heading;
     sim.charge.f.pct[e] = Math.min(255, Math.round(((RAIL_CHARGE_TICKS - r.left) * 255) / RAIL_CHARGE_TICKS));
     sim.charge.markChanged(e);
-    if (r.left <= 0) fire(sim, e, t, w.range, w.damage, w.cooldown, r.slot);
+    if (r.left <= 0) fire(sim, e, r.aim, w.range, w.damage, w.cooldown, r.slot);
   }
+}
+
+/** Whether `t` is a live target in reach of the railgun `w` on `e`. */
+function railTargetOk(sim: Simulation, e: number, t: number, w: { range: number; kind: string }): boolean {
+  if (t < 0 || !sim.health.has(t) || sim.health.f.hp[t] <= 0) return false;
+  return Math.hypot(sim.pos.f.x[t] - sim.pos.f.x[e], sim.pos.f.y[t] - sim.pos.f.y[e]) <= w.range + rangeBonus(sim, e, t, 'rail') + (sim.unit.has(t) ? (sim.stats(t).footprint * TILE) / 2 : 0);
 }
 
 const candidates: { along: number; o: number }[] = [];
 
-function fire(sim: Simulation, e: number, t: number, range: number, damage: number, cooldown: number, slot: number): void {
+function fire(sim: Simulation, e: number, angle: number, range: number, damage: number, cooldown: number, slot: number): void {
   sim.rails.delete(e);
   const owner = sim.unit.f.owner[e];
   const x0 = sim.pos.f.x[e];
   const y0 = sim.pos.f.y[e];
-  const angle = Math.atan2(sim.pos.f.y[t] - y0, sim.pos.f.x[t] - x0);
   const cos = Math.cos(angle), sin = Math.sin(angle);
   // Rock ends the line.
   const up = elevationOf(sim, e);

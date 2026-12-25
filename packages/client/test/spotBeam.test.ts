@@ -28,6 +28,12 @@ describe('spotlight beam', () => {
     built.occupy(15, 10, 1, 1);
     beamReach(built, 5.5, 10.5, 0, 30, 1.1, out);
     expect(out[Math.floor(BEAM_RAYS / 2)]).toBeLessThan(11);
+    beamReach(built, 5.5, 10.5, 0, 30, 1.1, out, true); // a tall tower's lamp shines over a 1x1 building
+    expect(Array.from(out).every((r) => r === 30)).toBe(true);
+    const big = new Terrain(60, 20);
+    big.occupy(15, 9, 3, 1);
+    beamReach(big, 5.5, 10.5, 0, 30, 1.1, out, true);
+    expect(out[Math.floor(BEAM_RAYS / 2)]).toBeLessThan(11);
   });
 
   it('leaves the building that holds the lamp out of the way', () => {

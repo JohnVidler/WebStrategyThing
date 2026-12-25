@@ -8,7 +8,9 @@ import {
   PD_COOLDOWN,
   RAIL_CHARGE_TICKS,
   RAIL_PIERCE,
+  RAIL_TRACK_RATE,
   SMOKE_CANISTERS,
+  SimEvent,
   SMOKE_COOLDOWN,
   SMOKE_TICKS,
   SHIELD_ENERGY_PER_DAMAGE,
@@ -236,7 +238,9 @@ describe('railgun', () => {
     tick(sim, 10);
     expect(sim.rails.has(gun)).toBe(true);
     sim.damage(gun, Math.ceil(sim.stats(gun).hp * 0.2), 2);
-    tick(sim, 1);
+    sim.step();
+    expect(sim.events.includes(SimEvent.RailSpoil)).toBe(true);
+    sim.commit();
     expect(sim.rails.has(gun)).toBe(false);
     expect(sim.charge.has(gun)).toBe(false);
     expect(sim.weapon.f.cooldown[gun]).toBeGreaterThan(0);
@@ -257,6 +261,42 @@ describe('railgun', () => {
     b.sim.health.f.hp[b.targets[0]] = 0;
     tick(b.sim, 1);
     expect(b.sim.rails.has(b.gun)).toBe(false);
+  });
+
+  it('swapping targets keeps the charge, and a big swing fires off-angle along the line it reached', () => {
+    const { sim, gun, targets } = line(2, 2);
+    // A second victim straight up from the gun, 90 degrees away from the line of dummies.
+    const side = sim.spawnUnit(sim.blueprints.define(2, 'Dummy2', DUMMY), at(10), at(22));
+    sim.health.f.hp[side] = 10000;
+    sim.weapon.f.target[gun] = sim.world.handle(targets[0]);
+    tick(sim, 10);
+    const left = sim.rails.get(gun)!.left;
+    sim.weapon.f.target[gun] = sim.world.handle(side);
+    tick(sim, 1);
+    sim.weapon.f.target[gun] = sim.world.handle(targets[0]);
+    tick(sim, 1);
+    sim.weapon.f.target[gun] = sim.world.handle(side);
+    tick(sim, 1);
+    expect(sim.rails.has(gun)).toBe(true);
+    expect(sim.rails.get(gun)!.left).toBe(left - 3);
+    tick(sim, RAIL_CHARGE_TICKS);
+    // It has turned only part of the way to the side target, so that one is untouched, and the shot still went down a line.
+    expect(sim.health.f.hp[side]).toBe(10000);
+    expect(sim.rails.has(gun)).toBe(false);
+    expect(sim.weapon.f.cooldown[gun]).toBeGreaterThan(0);
+  });
+
+  it('turns no faster than RAIL_TRACK_RATE', () => {
+    const { sim, gun, targets } = line(1, 1);
+    const side = sim.spawnUnit(sim.blueprints.define(2, 'Dummy3', DUMMY), at(10), at(22));
+    sim.weapon.f.target[gun] = sim.world.handle(targets[0]);
+    tick(sim, 1);
+    const r = sim.rails.get(gun)!;
+    const a0 = r.aim;
+    sim.weapon.f.target[gun] = sim.world.handle(side);
+    tick(sim, 5);
+    expect(r.aim - a0).toBeGreaterThan(0);
+    expect(r.aim - a0).toBeLessThanOrEqual(5 * RAIL_TRACK_RATE + 1e-9);
   });
 
   it('does not hurt its own side and `charging(h)` is visible while it charges', () => {

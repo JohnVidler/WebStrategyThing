@@ -554,11 +554,11 @@ export class AiPlayer implements BotController {
     // Storage: a full silo wastes every load a harvester brings.
     if (pool > cap * 0.7 && !this.sites.get('Resource Silo') && can('Resource Silo', 0.5)) this.buildNear('Resource Silo', back.x, back.y, 10);
 
-    // Power: enough generators for what is running, more when the batteries run low.
+    // Power: enough generators for what is running (a big army needs charging), more when the batteries run low.
     const factories = this.count('Light Factory') + this.count('Vehicle Factory');
     const turrets = this.count('Laser Turret') + this.count('Flak Turret');
     const gens = this.count('Wind Turbine') + this.count('Solar Array');
-    const wantGens = 3 + factories + (turrets >> 1) + (h >> 2) + (this.energyBelow(0.35) ? 2 : 0);
+    const wantGens = 3 + factories + (turrets >> 1) + (h >> 2) + (this.fighters.length >> 3) + (this.energyBelow(0.35) ? 2 : 0);
     if (gens < wantGens && !this.sites.get('Wind Turbine') && !this.sites.get('Solar Array')) {
       const kind = this.count('Wind Turbine') <= this.count('Solar Array') * 2 ? 'Wind Turbine' : 'Solar Array';
       if (can(kind, 0.5)) this.buildNear(kind, back.x, back.y, 10);

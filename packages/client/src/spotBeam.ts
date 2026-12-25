@@ -31,9 +31,11 @@ const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
  * How far (tiles) each of `out.length` rays across the beam gets before rock or a building stops it, up to `length`. The beam starts
  * `skip` tiles out from the lamp (clear of the building that holds it, which would otherwise stop every ray at once). Writes into `out`.
  */
-export function beamReach(terrain: Terrain, x: number, y: number, head: number, length: number, skip: number, out: Float32Array): void {
+export function beamReach(terrain: Terrain, x: number, y: number, head: number, length: number, skip: number, out: Float32Array, tall = false): void {
   const n = out.length;
-  const { width, height, passable, depth, occupied } = terrain;
+  const { width, height, passable, depth } = terrain;
+  // A lamp on a tall tower shines over 1x1 buildings; only larger ones stop it.
+  const occupied = tall ? terrain.bulk : terrain.occupied;
   for (let i = 0; i < n; i++) {
     const a = head + (n === 1 ? 0 : (i / (n - 1) - 0.5) * 2 * LIGHT_HALF_ANGLE);
     const dx = Math.cos(a);

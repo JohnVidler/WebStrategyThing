@@ -67,6 +67,20 @@ describe('spotlight module', () => {
     expect(sees(dark.sim, 1, far)).toBe(false);
   });
 
+  it('sees over 1x1 buildings, but not over larger ones or rock', () => {
+    const { sim, dummy, tower } = setup();
+    const ahead = sim.spawnUnit(dummy, at(20), at(20));
+    sim.lights[tower]!.want = sim.lights[tower]!.head = 0;
+    sim.terrain.occupy(10, 20, 1, 1); // a small building in the beam
+    run(sim, 1);
+    expect(sees(sim, 1, ahead)).toBe(true);
+    sim.terrain.occupy(12, 19, 3, 1); // a big one
+    expect(sees(sim, 1, ahead)).toBe(false);
+    sim.terrain.occupy(12, 19, 3, -1);
+    sim.terrain.passable[20 * 80 + 14] = 0; // rock
+    expect(sees(sim, 1, ahead)).toBe(false);
+  });
+
   it('reaches further with more power, and does not reach past its length', () => {
     const { sim, dummy, tower } = setup();
     const far = sim.spawnUnit(dummy, at(35), at(20)); // 30 tiles: past 5 power (20 tiles)

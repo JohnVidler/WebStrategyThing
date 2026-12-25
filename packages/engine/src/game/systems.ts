@@ -27,6 +27,11 @@ import { liquidKind } from './terrain';
 /** Energy a storage building keeps back from discharging (and refills first), so its script can always run. */
 const reserveOf = (capacity: number): number => Math.max(1, Math.ceil(capacity * STORAGE_RESERVE_FRACTION));
 
+/** True for a building that spends its own store on something other than a script: pads, factories, builders, repair and shields. */
+function drawsPower(s: ReturnType<Simulation['stats']>): boolean {
+  return s.chargeRate > 0 || s.factoryUse > 0 || s.builderUse > 0 || s.repairUse > 0 || s.shield !== null || s.radioUse > 0 || s.laserUse > 0 || s.sensorUse > 0 || s.radarMaxEnergy > 0;
+}
+
 /** Generation, then distribution inside each power network (consumers first, then storage). */
 export function powerSystem(sim: Simulation): void {
   if (sim.powerDirty) sim.rebuildNetworks();
@@ -50,19 +55,26 @@ export function powerSystem(sim: Simulation): void {
       const s = sim.stats(b);
       // Output is in 1/GENERATION_SCALE energy; the fraction left over carries to the next tick.
       const unit = 100 * GENERATION_SCALE;
+      // Transmission loss is taken off the exact output, before the whole-energy floor, so a small generator is not
+      // rounded down a second time (the carry is already after loss, so it is not taxed again).
       const total =
-        s.solar * sun * SOLAR_GENERATION_MULTIPLIER +
-        s.wind * air * WIND_GENERATION_MULTIPLIER +
-        (s.steam > 0 ? (s.steam * Math.min(sim.ventsUnder[b] ?? 0, s.steamTurbines) * 100 * STEAM_GENERATION_MULTIPLIER) / s.steamTurbines : 0) +
+        (s.solar * sun * SOLAR_GENERATION_MULTIPLIER +
+          s.wind * air * WIND_GENERATION_MULTIPLIER +
+          (s.steam > 0 ? (s.steam * Math.min(sim.ventsUnder[b] ?? 0, s.steamTurbines) * 100 * STEAM_GENERATION_MULTIPLIER) / s.steamTurbines : 0)) *
+          efficiency +
         (sim.genCarry[b] ?? 0);
       gen[i] = Math.floor(total / unit);
       sim.genCarry[b] = total - gen[i] * unit;
-      gen[i] = Math.floor(gen[i] * efficiency);
       generated += gen[i];
       const room = s.energyCapacity - store[b];
       // Below a small floor a store takes part as a normal consumer whatever its mode: a store
       // left in DISCHARGE or HOLD that ran dry could never power its CPU to switch back.
-      const mode = store[b] < reserveOf(s.energyCapacity) ? StorageMode.Normal : sim.storage.f.mode[b];
+      const starving = store[b] < reserveOf(s.energyCapacity);
+      let mode = starving ? StorageMode.Normal : sim.storage.f.mode[b];
+      // A store that only holds energy (no pad, factory, builder, shield or the like drawing on it) fills from what the
+      // working buildings leave, like a store in charge mode. Otherwise a few big empty batteries share the supply by
+      // their room and starve the pads and factories beside them for as long as they take to fill.
+      if (mode === StorageMode.Normal && !starving && !drawsPower(s)) mode = StorageMode.Charge;
       switch (mode) {
         case StorageMode.Charge:
           charging.push(i);

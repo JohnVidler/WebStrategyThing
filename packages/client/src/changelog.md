@@ -5,6 +5,23 @@
 # one "- " line per change. Write for players: no file names or internals.
 # Other lines starting with # and blank lines are ignored.
 
+## 2026-12-25
+### A minimap, power that flows where it is needed, and railguns that track their targets
+The left-hand pane now opens with a minimap showing the whole map as you know it, with your view marked as a rectangle, so you can see the shape of the battle and jump anywhere with a click. Charging pads and your other working buildings now get first call on your power, so units refill quickly even when you have built a lot of empty batteries. Long antenna links carry far more energy, which keeps outlying pads and factories running.
+
+Railguns now hold on to their charge when you change their target, swinging slowly round to the new one instead of starting over. Sweep them too far too fast and the shot may fly off-angle, but it still hits whatever is in its path.
+- New minimap at the top of the left-hand pane: the whole map in a square box, with unexplored ground dark, ground you have seen before dimmed, and every unit and building you know of as a dot in its owner's colour
+- Click or drag on the minimap to move your view; the white rectangle shows what the main screen covers
+- Minimap Sight and Radar buttons: Sight tints the ground you can see right now, and Radar shows where your recent radar pulses swept, fading as their contacts do, plus a dashed ring for the furthest each of your radars can reach
+- Charging pads, factories, builders, repair bays and shields are served before plain batteries, so big empty battery banks no longer drain the supply while pads sit idle
+- Plain batteries fill up with whatever power the working buildings leave over
+- Long antenna links now carry five times as much energy (100 per tick per antenna for each tile of the building's side)
+- A charging pad at the far end of an antenna link can now keep a whole queue of units topped up
+- Small generators lose much less to the gaps in a power link: wind turbines and panels linked with a gap make nearly their full output
+- Storage scripts now see the real demand from working buildings, so charge and discharge decisions follow what is actually needed
+- A railgun whose charge is broken now lets the energy go in a crackle of blue-white sparks, so you can see when a shot has been lost
+- Railguns keep their charge when they switch targets, and turn to the new target at a limited rate, so a big swing can fire off-angle (the shot still damages everything along its line). Balance note: a railgun no longer wastes its charge when its target changes, but it cannot snap round to a far-off enemy
+
 ## 2026-12-24
 ### Your units talk back, plus a bolder fog of war, smoother music and shield towers that give each other room
 Your units have voices now: they answer orders, report when a job is done, cry out when hit and call in when they run low on power or spot the enemy, each in the voice of its own squad member, scout or robot. Music now flows from the menu into the match: the track you were listening to carries on while the game loads, then cross-fades into the match music as play begins. The fog of war has a more solid feel, and a new in-game console (press the key left of 1, on any screen) keeps a log of what is happening. The edge of what your units can see is now a clean, sharp line instead of a wide soft fade, with a thin shadow just outside it, so you can tell at a glance where your vision ends.

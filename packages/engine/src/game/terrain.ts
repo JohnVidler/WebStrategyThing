@@ -43,6 +43,8 @@ export class Terrain {
   readonly heights: Uint8Array;
   /** How many building footprints cover each cell. */
   readonly occupied: Uint8Array;
+  /** How many footprints larger than 1x1 cover each cell: the buildings a tall viewer (a spotlight tower) cannot see over. */
+  readonly bulk: Uint8Array;
   /** Bumped on every change, so callers can cache paths. */
   version = 0;
   /** Counts every cell set through `setElevation`: a cheap key for caches (the client's liquid outlines) that depend on the shape of the ground but not on buildings. */
@@ -64,6 +66,7 @@ export class Terrain {
     this.depth = depth ?? new Uint8Array(width * height);
     if (depth) this.hasLiquid = depth.some((v) => v > 0);
     this.occupied = new Uint8Array(width * height);
+    this.bulk = new Uint8Array(width * height);
     if (!heights) this.computeHeights();
   }
 
@@ -212,7 +215,9 @@ export class Terrain {
     for (let j = y; j < y + size; j++) {
       for (let i = x; i < x + size; i++) {
         if (shape && shape[j - y][i - x] !== 'X') continue;
-        if (this.inBounds(i, j)) this.occupied[j * this.width + i] += delta;
+        if (!this.inBounds(i, j)) continue;
+        this.occupied[j * this.width + i] += delta;
+        if (size > 1) this.bulk[j * this.width + i] += delta;
       }
     }
     this.version++;
@@ -220,6 +225,7 @@ export class Terrain {
 
   clearOccupancy(): void {
     this.occupied.fill(0);
+    this.bulk.fill(0);
     this.version++;
   }
 

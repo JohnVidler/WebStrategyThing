@@ -38,4 +38,6 @@ export const SimEvent = {
   /** A drone launched from or docked in a carrier: the carrier, and the drone (launch) or the carrier again (dock). */
   DroneLaunch: 20,
   DroneDock: 21,
+  /** A railgun's charge was spoiled and its energy let go: the carrier (twice). */
+  RailSpoil: 22,
 } as const;
