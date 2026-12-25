@@ -223,7 +223,38 @@ export function makeBlast(kind: BlastKind, x: number, y: number, radius: number,
 }
 
 /** Draws one blast at time `now`; `still` freezes the electric flicker (Reduce motion). */
-export function drawBlast(g: Graphics, b: Blast, now: number, offX: number, offY: number, scale: number, still = false): void {
+/**
+ * Where a blast's rings, filled discs and spark streaks go instead of Graphics shapes, when set: the renderer draws them as pooled tinted
+ * sprites (a stroked path is re-built by Pixi every frame; a sprite is not). Not set, they are drawn as strokes.
+ */
+export interface BlastSink {
+  ring(cx: number, cy: number, radius: number, width: number, colour: number, alpha: number): void;
+  /** A filled disc (fireball, flash, glow, smoke puff, debris). */
+  disc(cx: number, cy: number, radius: number, colour: number, alpha: number): void;
+  streak(x0: number, y0: number, x1: number, y1: number, width: number, colour: number, alpha: number): void;
+}
+let sink: BlastSink | null = null;
+export function setBlastSink(s: BlastSink | null): void {
+  sink = s;
+}
+
+function ring(g: Graphics, cx: number, cy: number, radius: number, width: number, colour: number, alpha: number): void {
+  if (sink) sink.ring(cx, cy, radius, width, colour, alpha);
+  else g.circle(cx, cy, radius).stroke({ width, color: colour, alpha });
+}
+
+function disc(g: Graphics, cx: number, cy: number, radius: number, colour: number, alpha: number): void {
+  if (sink) sink.disc(cx, cy, radius, colour, alpha);
+  else g.circle(cx, cy, radius).fill({ color: colour, alpha });
+}
+
+function streak(g: Graphics, x0: number, y0: number, x1: number, y1: number, width: number, colour: number, alpha: number): void {
+  if (sink) sink.streak(x0, y0, x1, y1, width, colour, alpha);
+  else g.moveTo(x0, y0).lineTo(x1, y1).stroke({ width, color: colour, alpha });
+}
+
+/** `lean` thins the detail (half the sparks, debris and smoke, no secondary fireballs) when many blasts are going off at once: each piece is a shape Pixi rebuilds every frame. */
+export function drawBlast(g: Graphics, b: Blast, now: number, offX: number, offY: number, scale: number, still = false, lean = false): void {
   const t = (now - b.born) / b.ms;
   if (t < 0 || t >= 1) return;
   const cx = offX + b.x * scale;
@@ -237,12 +268,13 @@ export function drawBlast(g: Graphics, b: Blast, now: number, offX: number, offY
       drawShieldBurst(g, b, t, cx, cy, R, scale, still ? 0 : Math.floor((now - b.born) / FLICKER_MS));
       break;
     default:
-      drawFire(g, b, t, cx, cy, R);
+      drawFire(g, b, t, cx, cy, R, lean);
   }
 }
 
 /** Flash, fireball, shockwaves, sparks, debris and smoke (and, for buildings, a dust cloud and staggered pops); every motion eases out. */
-function drawFire(g: Graphics, b: Blast, t: number, cx: number, cy: number, R: number): void {
+function drawFire(g: Graphics, b: Blast, t: number, cx: number, cy: number, R: number, lean = false): void {
+  const step = lean ? 2 : 1;
   const p = b.palette;
   const out = 1 - (1 - t) ** 3;
   const shell = b.kind === 'shell';
@@ -252,21 +284,22 @@ function drawFire(g: Graphics, b: Blast, t: number, cx: number, cy: number, R: n
   // Light: a bright flash in the first moments, then a warm glow that fades with the fireball.
   const flash = Math.max(0, 1 - t / (shell ? 0.3 : 0.2));
   if (flash > 0) {
-    g.circle(cx, cy, R * 2.6).fill({ color: p.ring, alpha: 0.14 * flash });
-    g.circle(cx, cy, R * 1.7).fill({ color: p.core, alpha: 0.3 * flash });
-    g.circle(cx, cy, R * 0.9).fill({ color: 0xffffff, alpha: 0.85 * flash });
+    disc(g, cx, cy, R * 2.6, p.ring, 0.14 * flash);
+    disc(g, cx, cy, R * 1.7, p.core, 0.3 * flash);
+    disc(g, cx, cy, R * 0.9, 0xffffff, 0.85 * flash);
   }
   const glow = (1 - t) ** 2;
-  g.circle(cx, cy, R * 2.2).fill({ color: p.body, alpha: 0.1 * glow });
-  g.circle(cx, cy, R * 1.4).fill({ color: p.body, alpha: 0.14 * glow });
+  disc(g, cx, cy, R * 2.2, p.body, 0.1 * glow);
+  disc(g, cx, cy, R * 1.4, p.body, 0.14 * glow);
 
   // A collapsing building throws up a low dust cloud that spreads along the ground.
   if (structure) {
     const dustT = Math.max(0, (t - 0.05) / 0.95);
     const ease = 1 - (1 - dustT) ** 2;
-    for (const f of b.smoke) {
+    for (let i = 0; i < b.smoke.length; i += step) {
+      const f = b.smoke[i];
       const d = R * f.reach * 1.1 * ease;
-      g.circle(cx + Math.cos(f.angle) * d, cy + Math.sin(f.angle) * d * 0.8, R * f.size * (0.6 + 1.1 * ease)).fill({ color: DUST, alpha: 0.28 * (1 - dustT) });
+      disc(g, cx + Math.cos(f.angle) * d, cy + Math.sin(f.angle) * d * 0.8, R * f.size * (0.6 + 1.1 * ease), DUST, 0.28 * (1 - dustT));
     }
   }
 
@@ -275,54 +308,55 @@ function drawFire(g: Graphics, b: Blast, t: number, cx: number, cy: number, R: n
   if (smokeT > 0 && !shell) {
     const ease = 1 - (1 - smokeT) ** 2;
     const rise = missile || structure ? 1.1 : 0.6;
-    for (const f of b.smoke) {
+    for (let i = 0; i < b.smoke.length; i += step) {
+      const f = b.smoke[i];
       const d = R * f.reach * ease;
       const px = cx + Math.cos(f.angle) * d;
       const py = cy + Math.sin(f.angle) * d - R * rise * ease;
-      g.circle(px, py, R * f.size * (0.5 + ease)).fill({ color: SMOKE, alpha: (b.variant === 2 ? 0.55 : 0.4) * (1 - smokeT) });
+      disc(g, px, py, R * f.size * (0.5 + ease), SMOKE, (b.variant === 2 ? 0.55 : 0.4) * (1 - smokeT));
     }
   }
 
   // Secondary fireballs: each flares, swells and dies in a third of the blast's life.
-  for (const pop of b.pops) {
+  for (const pop of lean ? [] : b.pops) {
     const pt = (t - pop.delay) / 0.35;
     if (pt <= 0 || pt >= 1) continue;
     const px = cx + Math.cos(pop.angle) * R * pop.dist;
     const py = cy + Math.sin(pop.angle) * R * pop.dist;
     const pr = R * pop.size * (0.4 + 0.9 * (1 - (1 - pt) ** 2));
-    g.circle(px, py, pr * 1.5).fill({ color: p.ring, alpha: 0.2 * (1 - pt) });
-    g.circle(px, py, pr).fill({ color: p.body, alpha: 0.7 * (1 - pt) });
-    g.circle(px, py, pr * 0.55).fill({ color: pt < 0.3 ? 0xffffff : p.core, alpha: 0.9 * (1 - pt) });
+    disc(g, px, py, pr * 1.5, p.ring, 0.2 * (1 - pt));
+    disc(g, px, py, pr, p.body, 0.7 * (1 - pt));
+    disc(g, px, py, pr * 0.55, pt < 0.3 ? 0xffffff : p.core, 0.9 * (1 - pt));
   }
 
   // Fireball: hot core inside a coloured body, shrinking in brightness as it grows.
   const body = R * (0.25 + 0.55 * out);
-  g.circle(cx, cy, body).fill({ color: p.body, alpha: 0.55 * (1 - t) });
-  g.circle(cx, cy, body * 0.6).fill({ color: p.core, alpha: 0.7 * (1 - t) ** 1.5 });
+  disc(g, cx, cy, body, p.body, 0.55 * (1 - t));
+  disc(g, cx, cy, body * 0.6, p.core, 0.7 * (1 - t) ** 1.5);
 
   // Shockwaves: the coloured ring, plus a thin fast white one ahead of it (a missile's is wider and has a third, fainter one).
-  g.circle(cx, cy, R * (0.2 + 0.8 * out)).fill({ color: p.ring, alpha: 0.2 * (1 - t) });
-  g.circle(cx, cy, R * (0.2 + 0.8 * out)).stroke({ width: shell ? 1.5 : 3, color: p.ring, alpha: 1 - t });
-  g.circle(cx, cy, R * (0.3 + 1.2 * out)).stroke({ width: 1.5, color: 0xffffff, alpha: 0.6 * (1 - t) ** 2 });
-  if (missile) g.circle(cx, cy, R * (0.4 + 1.8 * out)).stroke({ width: 1, color: p.ring, alpha: 0.4 * (1 - t) ** 2 });
+  disc(g, cx, cy, R * (0.2 + 0.8 * out), p.ring, 0.2 * (1 - t));
+  ring(g, cx, cy, R * (0.2 + 0.8 * out), shell ? 1.5 : 3, p.ring, 1 - t);
+  ring(g, cx, cy, R * (0.3 + 1.2 * out), 1.5, 0xffffff, 0.6 * (1 - t) ** 2);
+  if (missile) ring(g, cx, cy, R * (0.4 + 1.8 * out), 1, p.ring, 0.4 * (1 - t) ** 2);
 
   // Sparks: bright streaks flung outwards, cooling as they go.
-  for (const f of b.sparks) {
+  for (let i = 0; i < b.sparks.length; i += step) {
+    const f = b.sparks[i];
     const head = R * f.reach * out;
     const tail = R * f.reach * Math.max(0, out - 0.18);
     const cos = Math.cos(f.angle);
     const sin = Math.sin(f.angle);
-    g.moveTo(cx + cos * tail, cy + sin * tail)
-      .lineTo(cx + cos * head, cy + sin * head)
-      .stroke({ width: f.size, color: t < 0.4 ? p.spark : p.sparkCool, alpha: (1 - t) ** 1.5 });
+    streak(g, cx + cos * tail, cy + sin * tail, cx + cos * head, cy + sin * head, f.size, t < 0.4 ? p.spark : p.sparkCool, (1 - t) ** 1.5);
   }
 
   // Debris: dark chunks that arc outwards and fall back under gravity.
-  for (const f of b.debris) {
+  for (let i = 0; i < b.debris.length; i += step) {
+    const f = b.debris[i];
     const d = R * f.reach * out;
     const px = cx + Math.cos(f.angle) * d;
     const py = cy + Math.sin(f.angle) * d + R * 0.5 * t * t;
-    g.circle(px, py, f.size).fill({ color: t < 0.3 ? 0xffb347 : 0x3b3f47, alpha: 1 - t * t });
+    disc(g, px, py, f.size, t < 0.3 ? 0xffb347 : 0x3b3f47, 1 - t * t);
   }
 }
 
@@ -333,22 +367,22 @@ function drawEnergy(g: Graphics, b: Blast, t: number, cx: number, cy: number, R:
   const fade = 1 - t;
   const flash = Math.max(0, 1 - t / 0.22);
   if (flash > 0) {
-    g.circle(cx, cy, R * 2.4).fill({ color: p.body, alpha: 0.16 * flash });
-    g.circle(cx, cy, R * 1.5).fill({ color: p.ring, alpha: 0.3 * flash });
-    g.circle(cx, cy, R * 0.8).fill({ color: 0xffffff, alpha: 0.9 * flash });
+    disc(g, cx, cy, R * 2.4, p.body, 0.16 * flash);
+    disc(g, cx, cy, R * 1.5, p.ring, 0.3 * flash);
+    disc(g, cx, cy, R * 0.8, 0xffffff, 0.9 * flash);
   }
   // A cold glow that lingers while the charge drains away.
-  g.circle(cx, cy, R * 1.6).fill({ color: p.body, alpha: 0.1 * (1 - t) ** 2 });
-  g.circle(cx, cy, R * (0.15 + 0.35 * out)).fill({ color: p.core, alpha: 0.75 * fade ** 2 });
+  disc(g, cx, cy, R * 1.6, p.body, 0.1 * (1 - t) ** 2);
+  disc(g, cx, cy, R * (0.15 + 0.35 * out), p.core, 0.75 * fade ** 2);
 
   // Two rings of charge, the outer one thin and fast; beads ride the inner one.
-  const ring = R * (0.2 + 0.9 * out);
-  g.circle(cx, cy, ring).stroke({ width: 3, color: p.ring, alpha: fade });
-  g.circle(cx, cy, R * (0.3 + 1.5 * out)).stroke({ width: 1.2, color: 0xffffff, alpha: 0.6 * fade ** 2 });
+  const ringR = R * (0.2 + 0.9 * out);
+  ring(g, cx, cy, ringR, 3, p.ring, fade);
+  ring(g, cx, cy, R * (0.3 + 1.5 * out), 1.2, 0xffffff, 0.6 * fade ** 2);
   const beads = 12;
   for (let i = 0; i < beads; i++) {
     const a = (i / beads) * Math.PI * 2 + noise(b.discharge[0]?.seed ?? 1, i, frame) * 0.12;
-    g.circle(cx + Math.cos(a) * ring, cy + Math.sin(a) * ring, Math.max(1.2, scale * 0.05)).fill({ color: 0xffffff, alpha: fade });
+    disc(g, cx + Math.cos(a) * ringR, cy + Math.sin(a) * ringR, Math.max(1.2, scale * 0.05), 0xffffff, fade);
   }
 
   // The charge jumps outwards from point to point, each hop flashing and fading in turn.
@@ -359,9 +393,7 @@ function drawEnergy(g: Graphics, b: Blast, t: number, cx: number, cy: number, R:
     const tail = R * f.reach * Math.max(0, out - 0.2);
     const cos = Math.cos(f.angle);
     const sin = Math.sin(f.angle);
-    g.moveTo(cx + cos * tail, cy + sin * tail)
-      .lineTo(cx + cos * head, cy + sin * head)
-      .stroke({ width: f.size, color: t < 0.5 ? p.spark : p.sparkCool, alpha: fade ** 1.5 });
+    streak(g, cx + cos * tail, cy + sin * tail, cx + cos * head, cy + sin * head, f.size, t < 0.5 ? p.spark : p.sparkCool, fade ** 1.5);
   }
 }
 
@@ -376,15 +408,15 @@ function drawShieldBurst(g: Graphics, b: Blast, t: number, cx: number, cy: numbe
     // Everything is drawn in: a ring shrinking to a point, with streaks racing inwards.
     const k = t / IMPLODE;
     const r = R * (1.4 - 1.2 * k * k);
-    g.circle(cx, cy, r).stroke({ width: 2.5, color: b.colour, alpha: 0.35 + 0.65 * k });
-    g.circle(cx, cy, r * 0.8).stroke({ width: 1, color: 0xffffff, alpha: 0.5 * k });
-    g.circle(cx, cy, R * (0.1 + 0.25 * k)).fill({ color: p.core, alpha: 0.4 + 0.5 * k });
+    ring(g, cx, cy, r, 2.5, b.colour, 0.35 + 0.65 * k);
+    ring(g, cx, cy, r * 0.8, 1, 0xffffff, 0.5 * k);
+    disc(g, cx, cy, R * (0.1 + 0.25 * k), p.core, 0.4 + 0.5 * k);
     for (const f of b.sparks) {
       const head = r * (1 - 0.15 * k);
       const tail = r * (1 + 0.3 * (1 - k));
       const cos = Math.cos(f.angle);
       const sin = Math.sin(f.angle);
-      g.moveTo(cx + cos * tail, cy + sin * tail).lineTo(cx + cos * head, cy + sin * head).stroke({ width: 1.2, color: p.spark, alpha: 0.7 * k });
+      streak(g, cx + cos * tail, cy + sin * tail, cx + cos * head, cy + sin * head, 1.2, p.spark, 0.7 * k);
     }
     return;
   }
@@ -393,14 +425,14 @@ function drawShieldBurst(g: Graphics, b: Blast, t: number, cx: number, cy: numbe
   const fade = 1 - u;
   const flash = Math.max(0, 1 - u / 0.2);
   if (flash > 0) {
-    g.circle(cx, cy, R * 2.2).fill({ color: b.colour, alpha: 0.2 * flash });
-    g.circle(cx, cy, R * 1.1).fill({ color: 0xffffff, alpha: 0.85 * flash });
+    disc(g, cx, cy, R * 2.2, b.colour, 0.2 * flash);
+    disc(g, cx, cy, R * 1.1, 0xffffff, 0.85 * flash);
   }
-  g.circle(cx, cy, R * 1.5).fill({ color: b.colour, alpha: 0.08 * fade ** 2 });
+  disc(g, cx, cy, R * 1.5, b.colour, 0.08 * fade ** 2);
   // Shockwave: a thick ring in the shield's colour, a thin white one ahead of it, and a faint disc between.
-  g.circle(cx, cy, R * (0.2 + 1.1 * out)).fill({ color: b.colour, alpha: 0.12 * fade });
-  g.circle(cx, cy, R * (0.2 + 1.1 * out)).stroke({ width: 3.5, color: b.colour, alpha: fade });
-  g.circle(cx, cy, R * (0.3 + 1.7 * out)).stroke({ width: 1.2, color: 0xffffff, alpha: 0.6 * fade ** 2 });
+  disc(g, cx, cy, R * (0.2 + 1.1 * out), b.colour, 0.12 * fade);
+  ring(g, cx, cy, R * (0.2 + 1.1 * out), 3.5, b.colour, fade);
+  ring(g, cx, cy, R * (0.3 + 1.7 * out), 1.2, 0xffffff, 0.6 * fade ** 2);
 
   // Shards: short bright chips of the field that spin as they fly.
   for (let i = 0; i < b.debris.length; i++) {
@@ -410,9 +442,7 @@ function drawShieldBurst(g: Graphics, b: Blast, t: number, cx: number, cy: numbe
     const py = cy + Math.sin(f.angle) * d;
     const spin = f.angle + u * (i % 2 === 0 ? 5 : -5);
     const len = Math.max(3, scale * 0.1) * f.size * 2.2;
-    g.moveTo(px - Math.cos(spin) * len, py - Math.sin(spin) * len)
-      .lineTo(px + Math.cos(spin) * len, py + Math.sin(spin) * len)
-      .stroke({ width: 1.6, color: i % 3 === 0 ? 0xffffff : b.colour, alpha: fade ** 1.2 });
+    streak(g, px - Math.cos(spin) * len, py - Math.sin(spin) * len, px + Math.cos(spin) * len, py + Math.sin(spin) * len, 1.6, i % 3 === 0 ? 0xffffff : b.colour, fade ** 1.2);
   }
   // The emitter's discharge: a few arcs that jump outwards.
   drawDischarge(g, b.discharge, u, b.colour, 0xffffff, frame, cx - b.x * scale, cy - b.y * scale, scale);
@@ -421,8 +451,6 @@ function drawShieldBurst(g: Graphics, b: Blast, t: number, cx: number, cy: numbe
     const tail = R * f.reach * Math.max(0, out - 0.18);
     const cos = Math.cos(f.angle);
     const sin = Math.sin(f.angle);
-    g.moveTo(cx + cos * tail, cy + sin * tail)
-      .lineTo(cx + cos * head, cy + sin * head)
-      .stroke({ width: f.size, color: u < 0.4 ? p.spark : p.sparkCool, alpha: fade ** 1.5 });
+    streak(g, cx + cos * tail, cy + sin * tail, cx + cos * head, cy + sin * head, f.size, u < 0.4 ? p.spark : p.sparkCool, fade ** 1.5);
   }
 }

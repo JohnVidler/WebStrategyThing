@@ -600,6 +600,7 @@ export class Match {
     const shared = this.fog ? undefined : encodeTick(this.sim.world, this.sim.tick, this.sim.events, false, undefined, this.sim.alerts);
     // Spectators see everything, fog or not.
     let unfiltered = shared;
+    const teamSight = new Map<number, Set<number>>();
     const tasks = this.collectTaskUpdates();
     // Energy moved per building, summed over the report window (single ticks are too jumpy to animate).
     for (const net of paused ? [] : this.sim.networks) {
@@ -610,7 +611,7 @@ export class Match {
       if (p.spectating) unfiltered ??= encodeTick(this.sim.world, this.sim.tick, this.sim.events, false, undefined, this.sim.alerts);
       const frame =
         (p.spectating ? unfiltered : shared) ??
-        encodeTick(this.sim.world, this.sim.tick, this.sim.events, false, p.interest.update(this.visibleTo(p), this.sim.world.despawned), this.sim.alerts);
+        encodeTick(this.sim.world, this.sim.tick, this.sim.events, false, p.interest.update(this.visibleTo(p, teamSight), this.sim.world.despawned), this.sim.alerts);
       traffic.out += payloadBytes(frame);
       p.socket.send(frame);
       const amount = this.sim.pool(p.id);
@@ -998,11 +999,20 @@ export class Match {
     this.send(player, { t: 'networks', list });
   }
 
-  private visibleTo(player: Player): Set<number> {
+  /**
+   * What `player` sees. `shared`, kept for one tick's broadcast, lets allies reuse one answer: the shadowcasting
+   * behind it is the dearest part of a fogged tick, and a team of N humans would otherwise pay it N times.
+   */
+  private visibleTo(player: Player, shared?: Map<number, Set<number>>): Set<number> {
     // Allies (a team of humans, or humans and computer players) see what each other sees.
     const team = this.sim.teams.get(player.id);
+    const key = team === undefined ? undefined : -1 - team; // a team's answer and a lone player's id never collide
+    const have = key === undefined ? undefined : shared?.get(key);
+    if (have) return have;
     const mates = team === undefined ? undefined : new Set([...this.players.values(), ...[...this.away.values()].map((a) => a.player), ...this.allBots].filter((s) => this.sim.teams.get(s.id) === team).map((s) => s.id));
-    return visibleTo(this.sim.world, mates ?? player.id,(e) => this.sim.stats(e), this.sim.terrain, this.sim.sunNow(), this.sim.hazeNow());
+    const seen = visibleTo(this.sim.world, mates ?? player.id,(e) => this.sim.stats(e), this.sim.terrain, this.sim.sunNow(), this.sim.hazeNow());
+    if (key !== undefined) shared?.set(key, seen);
+    return seen;
   }
 
   /** Full queues of units whose tasks changed, grouped by owner (only the owner sees them). */

@@ -10,9 +10,23 @@ const stored = (): boolean | undefined => {
   }
 };
 
-/** Reduce motion: the player's choice, else the system preference. */
+const compute = (): boolean => stored() ?? window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+
+/**
+ * Reduce motion: the player's choice, else the system preference. The renderer asks this per unit per frame, and reading
+ * localStorage and matchMedia each time cost about 3% of a big fight's frame, so the answer is kept until it can change:
+ * the player sets it, another tab does, or the system preference moves.
+ */
+let cached: boolean | undefined;
 export function reduceMotion(): boolean {
-  return stored() ?? window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  return (cached ??= compute());
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => {
+    if (e.key === STORAGE_KEY || e.key === null) cached = undefined;
+  });
+  window.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener?.('change', () => (cached = undefined));
 }
 
 const apply = (): void => {
@@ -26,6 +40,7 @@ export function setReduceMotion(on: boolean): void {
   } catch {
     // Not persisted; fine.
   }
+  cached = undefined;
   apply();
 }
 

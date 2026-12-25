@@ -2,7 +2,7 @@ import type { DevGlow, EffectSinks } from './devEffects';
 import { drawShot, SHOT_LIFE_MS, shotKindOf, shotPower, type ShotKind } from './beams';
 import { ARC_REACH, drawDischarge, flickerFrame, hopStrength, makeDischarge, type Hop } from './discharge';
 import { drawDropPod, podLayout } from './dropPod';
-import { drawBlast, energyRadius, hasBatteryPart, makeBlast, SHIELD_IMPLODE, shieldRadius, type Blast, type BlastKind } from './blasts';
+import { drawBlast, energyRadius, hasBatteryPart, makeBlast, setBlastSink, SHIELD_IMPLODE, shieldRadius, type Blast, type BlastKind } from './blasts';
 import { buildSparksDone, drawBuildSparks, makeBuildSparks, type BuildSparks } from './buildSparks';
 import {
   Cargo,
@@ -71,7 +71,7 @@ import { MUD_COLOUR, MUD_PER_TILE, MudTracks, TRACK_MIN_WET } from './mudTracks'
 import { Footsteps, impactChance } from './footsteps';
 import { kickOf, kickOffset, NO_KICK, type Kick } from './recoil';
 import { buildField, CrystalDust, DUST_PER_TILE, dustMask, FIELD_SKIRT, glowPoints, scatterShards, type CrystalField, type Shards } from './crystalField';
-import { DAMAGE_SMOKE_BELOW, drawDamage, drawFire, drawFireball, MAX_TONGUES, fireStrength, flicker, FIRE_LIGHT, FIRE_YELLOW, LOB_HEIGHT, lobHeight } from './flames';
+import { DAMAGE_SMOKE_BELOW, drawDamage, drawFire, drawFireball, MAX_TONGUES, setTongueSink, fireStrength, flicker, FIRE_LIGHT, FIRE_YELLOW, LOB_HEIGHT, lobHeight } from './flames';
 import { landWrecks, wreckFireMs, wreckFlameSize, wreckThrowsFragments, MAX_WRECKS, shouldCrash, SMOKE_EVERY_MS, startWreck, wreckGround, wreckHeight, wreckProgress, wreckRotation, type Wreck } from './wrecks';
 import { drawShrapnel, emberChance, emberLife, landShrapnel, throwShrapnel, type Shrapnel } from './shrapnel';
 import { renderClassImage, TEX, TEX_RESOLUTION } from './artstudio';
@@ -300,8 +300,71 @@ function cellHash(a: number, b: number): number {
   return h >>> 0;
 }
 
+/** One soft flame tongue, white: a rounded teardrop that is solid at the base and fades and blurs towards the tip, so overlapping tongues blend like flame, not like cones. */
+function makeTongueTexture(): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 128;
+  const x = c.getContext('2d')!;
+  const fade = x.createLinearGradient(0, 126, 0, 4);
+  fade.addColorStop(0, 'rgba(255,255,255,1)');
+  fade.addColorStop(0.55, 'rgba(255,255,255,0.8)');
+  fade.addColorStop(1, 'rgba(255,255,255,0.2)');
+  x.filter = 'blur(3px)';
+  x.fillStyle = fade;
+  x.beginPath();
+  x.moveTo(8, 124);
+  x.bezierCurveTo(2, 84, 24, 56, 32, 8);
+  x.bezierCurveTo(40, 56, 62, 84, 56, 124);
+  x.closePath();
+  x.fill();
+  return c;
+}
+
+/** A thin white ring in a 128 px picture (outer radius 63), `lineWidth` px thick, for blast shockwaves. */
+function makeRingTexture(lineWidth: number): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const x = c.getContext('2d')!;
+  x.strokeStyle = '#ffffff';
+  x.lineWidth = lineWidth;
+  x.beginPath();
+  x.arc(64, 64, 63 - lineWidth / 2, 0, Math.PI * 2);
+  x.stroke();
+  return c;
+}
+
+/** A solid white disc in a 128 px picture (radius 63), for blast fireballs, flashes and puffs. */
+function makeDiscTexture(): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const x = c.getContext('2d')!;
+  x.fillStyle = '#ffffff';
+  x.beginPath();
+  x.arc(64, 64, 63, 0, Math.PI * 2);
+  x.fill();
+  return c;
+}
+
+/** A white streak with rounded ends in a 32 x 8 picture: scaled to a spark's length and width. */
+function makeStreakTexture(): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = 32;
+  c.height = 8;
+  const x = c.getContext('2d')!;
+  x.fillStyle = '#ffffff';
+  x.beginPath();
+  x.roundRect(0, 0, 32, 8, 4);
+  x.fill();
+  return c;
+}
+
 const SOFT_CAP = 600;
 const MAX_EMBERS = 40;
+/** More blasts than this at once and each is drawn with less detail (see `drawBlast`). */
+const LEAN_BLASTS = 6;
 const flameDirOut = { x: 0, y: 0 };
 /** Between fragments from a big burning wreck (ms, min and max), and the hull radius assumed when the unit's stats are not known. */
 const BIG_FRAGMENT_MS = [1200, 3200];
@@ -523,6 +586,29 @@ export class Renderer {
   private readonly glows: Sprite[] = [];
   private glowsUsed = 0;
   private readonly softLayer = new Container();
+  /** Flame tongues: pooled tinted sprites of one teardrop texture (see `setTongueSink`), above the soft blobs. */
+  private readonly tongueLayer = new Container();
+  private readonly tongues: Sprite[] = [];
+  private tonguesUsed = 0;
+  private tongueTexture: Texture | undefined;
+  private readonly tongueSink = (bx: number, by: number, w: number, h: number, sway: number, colour: number, alpha: number): void => {
+    if (alpha < 0.01 || h < 1) return;
+    let s = this.tongues[this.tonguesUsed];
+    if (!s) {
+      this.tongueTexture ??= Texture.from(makeTongueTexture());
+      s = new Sprite(this.tongueTexture);
+      s.anchor.set(0.5, 1);
+      this.tongueLayer.addChild(s);
+      this.tongues[this.tonguesUsed] = s;
+    }
+    this.tonguesUsed++;
+    s.visible = true;
+    s.position.set(bx, by);
+    s.scale.set((2 * w) / 56, h / 122); // the drawn teardrop fills 56 x 122 of its 64 x 128 picture
+    s.rotation = Math.atan2(sway, h); // the tip leans the way the flame sways
+    s.tint = colour;
+    s.alpha = Math.min(1, alpha);
+  };
   private softs: Sprite[] = [];
   private softsUsed = 0;
   /** Draws a soft, dark-or-coloured blob (smoke, scorch) from the pool: a radial sprite with no hard edge. */
@@ -589,6 +675,85 @@ export class Renderer {
   private readonly radarSprites: Sprite[] = [];
   private fogDrawnFor = '';
   private readonly overlay = new Graphics();
+  /** Health bars of damaged things: pooled tinted sprites, because hundreds of Graphics rectangles were re-tessellated by Pixi every frame in a big fight. */
+  private readonly barLayer = new Container();
+  /** Blast rings and spark streaks: pooled tinted sprites (see `setBlastSink`), above the overlay. */
+  private readonly blastFxLayer = new Container();
+  private readonly blastRings: Sprite[] = [];
+  private readonly blastStreaks: Sprite[] = [];
+  /** Discs sit under the rings and streaks, as the fills were drawn before the strokes. */
+  private readonly blastDiscLayer = new Container();
+  private readonly blastDiscs: Sprite[] = [];
+  private blastDiscsUsed = 0;
+  private discTexture: Texture | undefined;
+  private blastRingsUsed = 0;
+  private blastStreaksUsed = 0;
+  private readonly ringTextures = new Map<number, Texture>();
+  private streakTexture: Texture | undefined;
+  private readonly blastSink = {
+    ring: (cx: number, cy: number, radius: number, width: number, colour: number, alpha: number): void => {
+      if (alpha < 0.01 || radius < 0.5) return;
+      const outer = radius + width / 2;
+      const lw = Math.min(12, Math.max(1, Math.round(((width / outer) * 63) * 2) / 2)); // line width in the 128 px picture, in half pixels
+      let tex = this.ringTextures.get(lw);
+      if (!tex) this.ringTextures.set(lw, (tex = Texture.from(makeRingTexture(lw))));
+      let s = this.blastRings[this.blastRingsUsed];
+      if (!s) {
+        s = new Sprite(tex);
+        s.anchor.set(0.5);
+        this.blastFxLayer.addChild(s);
+        this.blastRings[this.blastRingsUsed] = s;
+      }
+      this.blastRingsUsed++;
+      s.texture = tex;
+      s.visible = true;
+      s.position.set(cx, cy);
+      s.scale.set(outer / 63);
+      s.tint = colour;
+      s.alpha = Math.min(1, alpha);
+    },
+    disc: (cx: number, cy: number, radius: number, colour: number, alpha: number): void => {
+      if (alpha < 0.01 || radius < 0.4) return;
+      let s = this.blastDiscs[this.blastDiscsUsed];
+      if (!s) {
+        this.discTexture ??= Texture.from(makeDiscTexture());
+        s = new Sprite(this.discTexture);
+        s.anchor.set(0.5);
+        this.blastDiscLayer.addChild(s);
+        this.blastDiscs[this.blastDiscsUsed] = s;
+      }
+      this.blastDiscsUsed++;
+      s.visible = true;
+      s.position.set(cx, cy);
+      s.scale.set(radius / 63);
+      s.tint = colour;
+      s.alpha = Math.min(1, alpha);
+    },
+    streak: (x0: number, y0: number, x1: number, y1: number, width: number, colour: number, alpha: number): void => {
+      if (alpha < 0.01) return;
+      const dx = x1 - x0;
+      const dy = y1 - y0;
+      const len = Math.hypot(dx, dy);
+      if (len < 0.5) return;
+      let s = this.blastStreaks[this.blastStreaksUsed];
+      if (!s) {
+        this.streakTexture ??= Texture.from(makeStreakTexture());
+        s = new Sprite(this.streakTexture);
+        s.anchor.set(0, 0.5);
+        this.blastFxLayer.addChild(s);
+        this.blastStreaks[this.blastStreaksUsed] = s;
+      }
+      this.blastStreaksUsed++;
+      s.visible = true;
+      s.position.set(x0, y0);
+      s.rotation = Math.atan2(dy, dx);
+      s.scale.set(len / 32, Math.max(1, width) / 8);
+      s.tint = colour;
+      s.alpha = Math.min(1, alpha);
+    },
+  };
+  private readonly barSprites: Sprite[] = [];
+  private barsUsed = 0;
   /** Mission points of interest: bouncing triangles above the fog (redrawn only while there are some, plus once to clear). */
   private readonly poiGfx = new Graphics();
   private poiDrawn = false;
@@ -769,7 +934,7 @@ export class Renderer {
     this.liquidFx.setMask({ mask: this.rockMask, inverse: true });
     this.zoneLayer.setMask({ mask: this.rockMask, inverse: true }); // the charge zone lies on the ground, never over rock
     this.rippleLayer.setMask({ mask: this.rockMask, inverse: true });
-    app.stage.addChild(this.mapGeo, this.liquidFx, this.zoneLayer, this.rippleLayer, this.trackLayer, this.linkLayer, this.shadowLayer, this.fieldGlow, this.fieldShards, this.groundLayer, this.beamLayer, this.layer, this.steamLayer, this.smokeLayer, this.lavaSteam, this.hissSteam, this.nightLayer, this.lightLayer, this.spotBeamLayer, this.shieldLayer, this.fogView, this.precipitation.view, this.radarLayer, this.softLayer, this.glowLayer, this.overlay, this.poiGfx, this.haloLayer, this.damageLayer, this.bubbleLayer, this.powerLabelLayer, this.ghost);
+    app.stage.addChild(this.mapGeo, this.liquidFx, this.zoneLayer, this.rippleLayer, this.trackLayer, this.linkLayer, this.shadowLayer, this.fieldGlow, this.fieldShards, this.groundLayer, this.beamLayer, this.layer, this.steamLayer, this.smokeLayer, this.lavaSteam, this.hissSteam, this.nightLayer, this.lightLayer, this.spotBeamLayer, this.shieldLayer, this.fogView, this.precipitation.view, this.radarLayer, this.softLayer, this.tongueLayer, this.glowLayer, this.overlay, this.barLayer, this.blastDiscLayer, this.blastFxLayer, this.poiGfx, this.haloLayer, this.damageLayer, this.bubbleLayer, this.powerLabelLayer, this.ghost);
     app.ticker.add(() => this.frame());
   }
 
@@ -1864,7 +2029,7 @@ export class Renderer {
     this.softsUsed = 0;
     // The more fires a jet has laid, the fewer flames each gets, and only some give off smoke, so a stream stays cheap to draw.
     const fires = store.dense.length;
-    const tongues = Math.max(3, Math.min(MAX_TONGUES, Math.round(MAX_TONGUES * 40 / Math.max(40, fires))));
+    const tongues = Math.max(2, Math.min(MAX_TONGUES, Math.round(MAX_TONGUES * 16 / Math.max(16, fires))));
     const smokeEvery = Math.max(1, Math.ceil(fires / 50));
     for (const e of this.flying) {
       if (!store.has(e)) continue;
@@ -1880,12 +2045,18 @@ export class Renderer {
     this.embers = this.embers.filter((m) => now - m.born < m.ms);
     for (const m of this.embers) {
       if (now >= m.nextFrag) {
+    this.tonguesUsed = 0;
+    setTongueSink(this.tongueSink);
         // A big wreck cooks off now and then: a few fragments fly from the fire.
         m.nextFrag = now + BIG_FRAGMENT_MS[0] + Math.random() * (BIG_FRAGMENT_MS[1] - BIG_FRAGMENT_MS[0]);
         if (Math.random() < 0.6) throwShrapnel(this.shrapnel, m.x, m.y, 0.6, now);
       }
       const age = (now - m.born) / m.ms;
-      drawFire(g, this.softBlob, this.offX + m.x * this.scale, this.offY + m.y * this.scale, this.scale * m.size, 1 - age, now, m.seed, still);
+      const ex = this.offX + m.x * this.scale;
+      const ey = this.offY + m.y * this.scale;
+      const em = this.scale * (m.size + 3);
+      if (ex < -em || ey < -em * 1.5 || ex > this.app.screen.width + em || ey > this.app.screen.height + em) continue; // off screen
+      drawFire(g, this.softBlob, ex, ey, this.scale * m.size, 1 - age, now, m.seed, still);
     }
     if (this.dustTiles) this.crystalDust.draw(now, this.softBlob, this.offX, this.offY, this.scale);
     this.mudDust.draw(now, this.softBlob, this.offX, this.offY, this.scale);
@@ -1945,6 +2116,8 @@ export class Renderer {
       if (!s.visible || !this.state.isDrone(e)) continue;
       const st = this.state.stats(e);
       const body = ((st?.radius ?? 0.2 * TILE) / TILE) * this.scale * 0.7; // the drone's body radius on screen
+    for (let i = this.tonguesUsed; i < this.tongues.length && this.tongues[i].visible; i++) this.tongues[i].visible = false;
+    setTongueSink(null);
       const moved = Math.hypot(this.curX[e] - this.prevX[e], this.curY[e] - this.prevY[e]) * TILE;
       const thrust = st && st.speed > 0 ? Math.min(1, 0.35 + (0.65 * moved) / st.speed) : 0.5;
       // The sprite faces up at rotation 0, so forward is (sin, -cos) and the tail is the other way.
@@ -3626,6 +3799,23 @@ export class Renderer {
       const id = `${from}-${to}`;
       let load: number | null = null;
       if (amount !== null) {
+  /** A flat bar from a pooled sprite (alpha 0.8, as the damaged-health bars always were). */
+  private bar(x: number, y: number, w: number, h: number, colour: number): void {
+    let s = this.barSprites[this.barsUsed];
+    if (!s) {
+      s = new Sprite(Texture.WHITE);
+      this.barSprites.push(s);
+      this.barLayer.addChild(s);
+    }
+    this.barsUsed++;
+    s.visible = true;
+    s.tint = colour;
+    s.alpha = 0.8;
+    s.position.set(x, y);
+    s.width = w;
+    s.height = h;
+  }
+
         const before = this.flowLoad.get(id) ?? amount;
         load = before + (amount - before) * Math.min(1, dt * FLOW_EASE);
         if (load < 0.05 && amount <= 0) continue; // nothing moving
@@ -3735,8 +3925,8 @@ export class Renderer {
       const half = s.structure ? (s.footprint * this.scale) / 2 : Math.max(6, this.scale * Math.max(0.45, (s.radius / TILE) * 1.1));
       const w = Math.max(14, half * 1.6);
       const y = p.y - half - barH - 3;
-      g.rect(p.x - w / 2, y, w, barH).fill({ color: 0x3a1d1d, alpha: 0.8 });
-      g.rect(p.x - w / 2, y, (w * Math.max(0, health.f.hp[e])) / s.hp, barH).fill({ color: healthColour(health.f.hp[e] / s.hp), alpha: 0.8 });
+      this.bar(p.x - w / 2, y, w, barH, 0x3a1d1d);
+      this.bar(p.x - w / 2, y, (w * Math.max(0, health.f.hp[e])) / s.hp, barH, healthColour(health.f.hp[e] / s.hp));
     }
 
     for (const e of this.view.selection) {
@@ -3745,17 +3935,21 @@ export class Renderer {
       const s = this.state.stats(e);
       const mine = this.state.isMine(e);
       const ringColour = !unit.has(e) ? RESOURCE_COLOUR : mine ? 0x5bd68a : 0xff6b5b;
+    const barMargin = this.scale * 4;
+    this.barsUsed = 0;
       const half = s?.structure ? (s.footprint * this.scale) / 2 + 2 : Math.max(6, this.scale * Math.max(0.55, ((s?.radius ?? 0) / TILE) * 1.3));
       if (s?.structure) g.rect(p.x - half, p.y - half, half * 2, half * 2).stroke({ width: 1.5, color: ringColour });
       else g.circle(p.x, p.y, half).stroke({ width: 1.5, color: ringColour });
       if (health.has(e) && s) {
         // Bars grow with zoom (within limits) and sit just above the ring.
+      if (p.x < -barMargin || p.y < -barMargin || p.x > this.app.screen.width + barMargin || p.y > this.app.screen.height + barMargin) continue; // off screen: nothing to see, and every bar is two shapes Pixi rebuilds each frame
         const w = Math.max(16, half * 1.6);
         const showEnergy = energy.has(e) && mine;
         const y = p.y - half - (showEnergy ? barH * 2 + 4 : barH + 3);
         g.rect(p.x - w / 2, y, w, barH).fill(0x3a1d1d);
         g.rect(p.x - w / 2, y, (w * Math.max(0, health.f.hp[e])) / s.hp, barH).fill(healthColour(health.f.hp[e] / s.hp));
         if (showEnergy) {
+    for (let i = this.barsUsed; i < this.barSprites.length && this.barSprites[i].visible; i++) this.barSprites[i].visible = false;
           g.rect(p.x - w / 2, y + barH + 1, w, barH * 0.8).fill(0x2e2a1a);
           g.rect(p.x - w / 2, y + barH + 1, (w * energy.f.pct[e]) / 100, barH * 0.8).fill(ENERGY_COLOUR);
         }
@@ -3792,7 +3986,16 @@ export class Renderer {
     this.explosions = this.explosions.filter((x) => now - x.born < x.ms);
     const still = reduceMotion();
     this.drawDrop(g, now, still);
-    for (const x of this.explosions) drawBlast(g, x, now, this.offX, this.offY, this.scale, still);
+    const leanBlasts = this.explosions.length > LEAN_BLASTS;
+    this.blastRingsUsed = 0;
+    this.blastDiscsUsed = 0;
+    this.blastStreaksUsed = 0;
+    setBlastSink(this.blastSink);
+    for (const x of this.explosions) drawBlast(g, x, now, this.offX, this.offY, this.scale, still, leanBlasts);
+    setBlastSink(null);
+    for (let i = this.blastDiscsUsed; i < this.blastDiscs.length && this.blastDiscs[i].visible; i++) this.blastDiscs[i].visible = false;
+    for (let i = this.blastRingsUsed; i < this.blastRings.length && this.blastRings[i].visible; i++) this.blastRings[i].visible = false;
+    for (let i = this.blastStreaksUsed; i < this.blastStreaks.length && this.blastStreaks[i].visible; i++) this.blastStreaks[i].visible = false;
     landShrapnel(this.shrapnel, now, this.landFragment);
     drawShrapnel(g, this.shrapnel, now, this.offX, this.offY, this.scale);
     expireSparks(this.sparks, now);

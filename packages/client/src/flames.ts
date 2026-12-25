@@ -54,7 +54,18 @@ export type Blob = (x: number, y: number, radius: number, colour: number, alpha:
 const tongue: number[] = new Array(10).fill(0);
 
 /** One flame tongue: a teardrop from a base point up to a swaying tip. */
+/** Where flame tongues go instead of Graphics polygons, when set: the renderer draws them as pooled tinted sprites (a polygon is re-triangulated by Pixi every frame; a sprite is not). */
+export type TongueSink = (bx: number, by: number, w: number, h: number, sway: number, colour: number, alpha: number) => void;
+let tongueSink: TongueSink | null = null;
+export function setTongueSink(sink: TongueSink | null): void {
+  tongueSink = sink;
+}
+
 function drawTongue(g: Graphics, bx: number, by: number, w: number, h: number, sway: number, colour: number, alpha: number): void {
+  if (tongueSink) {
+    tongueSink(bx, by, w, h, sway, colour, alpha);
+    return;
+  }
   const tx = bx + sway;
   const ty = by - h;
   tongue[0] = bx - w; tongue[1] = by;
