@@ -2,6 +2,12 @@
 
 Changes to the codebase, grouped by day (newest first). Recent days are in detail; older days are summarised in "Earlier work". The full pre-2026-10-27 log is in git (commit `b449816`, `git show b449816:PROGRESS.md`).
 
+## 2026-12-25 (Cache busting on a new build)
+Sound and music files keep their names between builds and the server sends `max-age=86400`, so a browser could keep playing last build's audio for a day after a deploy (the page's own scripts are content-hashed already; the manifests and API are `no-store`). Audio URLs now carry `?v=<GAME_VERSION>` (`ASSET_QUERY` in `client/src/version.ts`, used in `sound.ts` and `music.ts`; the server routes on the path so the query is ignored), which busts the cache with no state. `checkBuildChanged()` also compares the stored `wst-build` against the current build at start-up (`main.ts`) and, on a change, best-effort clears Cache Storage and logs it. Limit: a stale `index.html` itself cannot fix itself; it is the page that decides the version. In dev builds the version is the constant `dev`, so no busting there. `npm test` and `npm run typecheck` pass; not tried in a browser.
+
+## 2026-12-25 (Loading screen shows real download progress)
+The Connecting cover counted five stages, and "Sound bank loaded" fired as soon as the sound list arrived, while the audio files kept downloading behind it, so on a slow production deployment the bar sat at 20-40% with made-up lines scrolling. `SoundPlayer.load` now takes a progress callback and resolves only when every sound file has arrived (or failed); `ConnectingScreen.assets(done, total)` feeds the bar fractionally ("Downloading 12 of 80 assets"). The made-up flavour lines are gone; only real steps are listed. Files: `client/src/sound.ts`, `connecting.ts`, `main.ts`. `npm test` and `npm run typecheck` pass. Not looked at in a browser; no dev control (throttle the network in browser dev tools to see it).
+
 ## 2026-12-24 (CI actions on the Node 24 runtime)
 
 - **Workflow actions bumped** (`.github/workflows/publish-images.yml`): the runner warned that `checkout@v4`, `setup-node@v4` and the Docker actions run on the deprecated Node 20 runtime. Now `checkout@v7`, `setup-node@v7`, `setup-buildx-action@v4`, `login-action@v4`, `metadata-action@v6`, `build-push-action@v7`; each one's `action.yml` declares `node24`. The build itself was already on Node 24 (`.nvmrc`, Dockerfile). Not run: needs a push to see the workflow go green; no dev control needed.

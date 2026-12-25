@@ -1,3 +1,4 @@
+import { ASSET_QUERY } from './version';
 import { pick, rollVolume, SoundBank, spatialise, volumeAt, type Pool, type SoundFileInfo, type SoundManifest } from './soundbank';
 
 const STORAGE_KEY = 'wst-sfx';
@@ -79,7 +80,7 @@ export class SoundPlayer {
   }
 
   /** Fetches the manifest and starts fetching its files. Safe to call once; a missing server just means no effects. */
-  async load(apiBase: string): Promise<void> {
+  async load(apiBase: string, onProgress?: (done: number, total: number) => void): Promise<void> {
     this.apiBase = apiBase;
     for (let attempt = 0; attempt < 4 && !this.bank; attempt++) {
       try {
@@ -96,6 +97,11 @@ export class SoundPlayer {
         await new Promise((done) => setTimeout(done, 3000));
       }
     }
+    // Resolve once every file has arrived (or failed), reporting each one as it lands, so a loading screen can show real progress.
+    const pending = [...this.raw.values()];
+    let done = 0;
+    onProgress?.(0, pending.length);
+    await Promise.all(pending.map((p) => p.then(() => onProgress?.(++done, pending.length))));
   }
 
   /** Every event tag the loaded manifest knows, sorted (empty until it loads); for editors' autocompletion. */
@@ -318,7 +324,7 @@ export class SoundPlayer {
   private fetchRaw(file: string): Promise<ArrayBuffer | undefined> {
     let raw = this.raw.get(file);
     if (!raw) {
-      raw = fetch(`${this.apiBase}/sound/${encodeURIComponent(file)}`).then(
+      raw = fetch(`${this.apiBase}/sound/${encodeURIComponent(file)}${ASSET_QUERY}`).then(
         (res) => (res.ok ? res.arrayBuffer() : undefined),
         () => undefined,
       );

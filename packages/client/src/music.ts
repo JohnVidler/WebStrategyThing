@@ -1,3 +1,4 @@
+import { ASSET_QUERY } from './version';
 import { playSound, sound } from './sound';
 import { log } from './consoleLog';
 
@@ -343,7 +344,7 @@ export class MusicPlayer {
     this.showCredit(track);
 
     for (const v of this.voices) v.target = 0;
-    const audio = new Audio(`${this.apiBase}/music/${encodeURIComponent(track.file)}`);
+    const audio = new Audio(`${this.apiBase}/music/${encodeURIComponent(track.file)}${ASSET_QUERY}`);
     if (from > 0) audio.addEventListener('loadedmetadata', () => { if (from < audio.duration - 2) audio.currentTime = from; }, { once: true });
     const voice: Voice = { audio, gain, target: 1, handedOver: false };
     this.voices.push(voice);

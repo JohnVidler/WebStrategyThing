@@ -1,21 +1,5 @@
 import { setShown } from './transition';
 
-/** Flavour text that scrolls past while the real steps are still running. */
-const TECHNOBABBLE = [
-  'Calibrating flux capacitors',
-  'Aligning antenna arrays',
-  'Reticulating power conduits',
-  'Warming up the matter fabricators',
-  'Negotiating handshake with the relay',
-  'Defragmenting the fog of war',
-  'Seeding the terrain generator',
-  'Polishing laser focusing lenses',
-  'Syncing unit firmware',
-  'Charging the capacitor banks',
-  'Bribing the packet goblins',
-  'Compiling idle chatter for the drones',
-];
-
 /** The real stages between opening the page and the first map; the progress bar counts these off. */
 export const STAGE = {
   music: 'Music library indexed',
@@ -27,12 +11,11 @@ export const STAGE = {
 const STAGE_TEXTS: readonly string[] = Object.values(STAGE);
 
 const MIN_SHOWN_MS = 600;
-const BABBLE_MS = 650;
 const MAX_LINES = 6;
 
 /**
  * Full-screen "Connecting…" cover shown while the game's assets load and the server
- * connection comes up. Real steps (`step`) are mixed with made-up ones until `done`.
+ * connection comes up. Real steps (`step`) and the download count (`assets`) fill the bar until `done`.
  */
 export class ConnectingScreen {
   private readonly list: HTMLElement;
@@ -41,9 +24,9 @@ export class ConnectingScreen {
   private readonly label: HTMLElement;
   private readonly fill: HTMLElement;
   private readonly stagesDone = new Set<string>();
-  private timer: number | undefined;
+  private assetsDone = 0;
+  private assetsTotal = 0;
   private shownAt = 0;
-  private babble = [...TECHNOBABBLE].sort(() => Math.random() - 0.5);
   private finished = false;
 
   constructor(private readonly root: HTMLElement) {
@@ -63,10 +46,18 @@ export class ConnectingScreen {
   /** The bar follows the stages that have really finished. */
   private showProgress(complete = false): void {
     const total = STAGE_TEXTS.length;
-    const n = complete ? total : this.stagesDone.size;
-    const pct = Math.round((n / total) * 100);
+    // The sound stage is a download: it counts in proportion to the files that have arrived, not all at once when the list does.
+    const downloading = !this.stagesDone.has(STAGE.sound) && this.assetsTotal > 0;
+    const n = complete ? total : this.stagesDone.size + (downloading ? this.assetsDone / this.assetsTotal : 0);
+    const pct = Math.min(100, Math.round((n / total) * 100));
     this.value.textContent = `${pct}%`;
-    this.label.textContent = complete ? 'Ready' : n === 0 ? 'Starting' : `Step ${n} of ${total}`;
+    this.label.textContent = complete
+      ? 'Ready'
+      : downloading
+        ? `Downloading ${this.assetsDone} of ${this.assetsTotal} assets`
+        : this.stagesDone.size === 0
+          ? 'Starting'
+          : `Step ${this.stagesDone.size} of ${total}`;
     this.fill.style.width = `${pct}%`;
     this.root.querySelector('.connecting-tile')!.setAttribute('aria-valuenow', String(pct));
   }
@@ -74,7 +65,6 @@ export class ConnectingScreen {
   show(): void {
     this.shownAt = performance.now();
     setShown(this.root, true);
-    this.timer = window.setInterval(() => this.addLine(this.babble.pop() ?? this.refill(), false), BABBLE_MS);
   }
 
   /** A real milestone: marked with a tick, so it stands out from the flavour text. */
@@ -87,11 +77,18 @@ export class ConnectingScreen {
     }
   }
 
+  /** Download progress: `done` of `total` asset files have arrived. */
+  assets(done: number, total: number): void {
+    if (this.finished) return;
+    this.assetsDone = done;
+    this.assetsTotal = total;
+    this.showProgress();
+  }
+
   /** The connection is up: fade away (after a short minimum so it never flashes). */
   done(text = 'Link established'): void {
     if (this.finished) return;
     this.finished = true;
-    this.stopTimer();
     this.addLine(text, true);
     this.showProgress(true);
     window.setTimeout(() => setShown(this.root, false), Math.max(250, MIN_SHOWN_MS - (performance.now() - this.shownAt)));
@@ -99,7 +96,6 @@ export class ConnectingScreen {
 
   /** The server said no: stay up with the reason, and stop the made-up chatter. */
   fail(text: string): void {
-    this.stopTimer();
     this.title.textContent = 'Connection failed';
     this.root.classList.add('failed');
     this.label.textContent = 'Failed';
@@ -110,16 +106,6 @@ export class ConnectingScreen {
   retrying(text: string): void {
     if (this.finished) return;
     this.addLine(text, false);
-  }
-
-  private refill(): string {
-    this.babble = [...TECHNOBABBLE].sort(() => Math.random() - 0.5);
-    return this.babble.pop()!;
-  }
-
-  private stopTimer(): void {
-    if (this.timer !== undefined) window.clearInterval(this.timer);
-    this.timer = undefined;
   }
 
   private addLine(text: string, real: boolean): void {

@@ -6,6 +6,7 @@ import { installConsole } from './consoleHost';
 import { net } from './netStats';
 import { exposeGameToConsole } from './consoleGame';
 import { ConnectingScreen, STAGE } from './connecting';
+import { checkBuildChanged } from './version';
 import { DesignStore } from './designs';
 import { campaignStore, LIBRARY_STORE } from './designStores';
 import { GameSounds } from './gameSounds';
@@ -72,9 +73,11 @@ async function main(): Promise<void> {
     return;
   }
   // index.html paints this cover in advance (dark, with the same box), so the page never flashes white; the screen takes it over
-  // here and keeps it going: real steps as they finish, flavour text between them, then it fades once the page is ready.
+  // here and keeps it going: real steps and the asset download count as they finish, then it fades once the page is ready.
   const connecting = new ConnectingScreen(document.getElementById('connecting')!);
   connecting.show();
+  // A new build since this browser last ran: audio is asked for under this build's URLs, and Cache Storage is cleared.
+  if (checkBuildChanged()) log.debug(1, 'page: new build detected, refreshing cached assets');
   // The first time any part of the game loads, nothing flashes until the player has read this (it asks only once). Arriving
   // from "Go to Options Menu" skips it, so the settings can be changed in peace.
   const warned = new URLSearchParams(location.search).has('options') ? Promise.resolve('continue' as const) : showFlashingWarning();
@@ -113,7 +116,7 @@ async function main(): Promise<void> {
   });
   // Sound effects: the manifest loads in the background, and every button on the page gets its click sound.
   installUiSounds();
-  const soundLoaded = sound.load(apiBase);
+  const soundLoaded = sound.load(apiBase, (d, n) => connecting.assets(d, n));
   void musicLoaded.then(() => connecting.step(STAGE.music));
   void soundLoaded.then(() => connecting.step(STAGE.sound));
   if (!room || !getSavedPlayerName()) {
