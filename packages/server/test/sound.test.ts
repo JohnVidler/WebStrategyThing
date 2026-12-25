@@ -83,6 +83,22 @@ describe('sound', () => {
     expect(gone.out.status).toBe(404);
   });
 
+  it('follows manifest edits although the listed names are kept between requests', async () => {
+    const dir = await folder();
+    const get = async (file: string) => {
+      const r = fakeResponse();
+      await sendSound({ method: 'GET', headers: {} } as IncomingMessage, r.res, file, dir);
+      return r.out.status;
+    };
+    expect(await get('a.mp3')).toBe(200);
+    expect(await get('a.mp3')).toBe(200); // the second answer comes from the kept names
+    await writeFile(join(dir, 'b.mp3'), Buffer.from('abc'));
+    expect(await get('b.mp3')).toBe(404); // not listed yet
+    await writeFile(join(dir, 'sound_manifest.json'), JSON.stringify([{ filename: 'sound/b.mp3', name: 'B', tags: ['ui.click'] }]));
+    expect(await get('b.mp3')).toBe(200);
+    expect(await get('a.mp3')).toBe(404); // dropped from the manifest
+  });
+
   it('serves only files named in the manifest', async () => {
     const dir = await folder();
     const bad = fakeResponse();

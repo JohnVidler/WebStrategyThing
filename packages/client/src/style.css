@@ -130,7 +130,7 @@ body {
   background: var(--bg);
 }
 .connecting-box {
-  width: min(420px, calc(100vw - 32px));
+  width: min(640px, calc(100vw - 32px));
   text-align: center;
   /* Glass panel, like the menu screens. */
   background: rgba(22, 27, 34, 0.67);
@@ -143,17 +143,31 @@ body {
 #connecting h2 { margin: 0 0 14px; font-size: 26px; letter-spacing: 0.08em; font-weight: 400; }
 #connecting.failed h2 { color: var(--bad); }
 #connecting ul { margin: 0 0 16px; padding: 0; list-style: none; height: 8.4em; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; color: var(--muted); }
+#connecting .connecting-note { margin: 0 0 12px; font-size: 13px; line-height: 1.4; color: var(--muted); }
+#connecting .connecting-spark { display: block; box-sizing: border-box; width: 100%; height: 28px; margin-top: 6px; border: 1px solid var(--line); border-radius: 6px; background: #12171e; overflow: hidden; --c: var(--accent); }
+#connecting .connecting-spark .area { fill: color-mix(in srgb, var(--c) 34%, transparent); stroke: none; }
+#connecting .connecting-spark .line { fill: none; stroke: var(--c); stroke-width: 2px; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+#connecting.failed .connecting-spark { --c: var(--bad); }
+#connecting .connecting-rate { min-height: 1.3em; margin-top: 6px; font-size: 12px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+#connecting ul { text-align: left; }
 #connecting li { padding: 1px 0; animation: connecting-line 0.25s ease-out; }
 #connecting li.real { color: var(--good); }
 #connecting.failed li:last-child { color: var(--bad); }
 /* The progress tile: the same look as the top-bar meters (icon, value, label; the box fills as the bar). */
-.connecting-tile { position: relative; padding: 6px 10px; background: #12171e; --c: var(--accent); }
+.connecting-tile { position: relative; padding: 2px 10px; background: #12171e; --c: var(--accent); }
 .connecting-tile > .env-bar { position: absolute; inset: 0; grid-area: auto; height: auto; margin: 0; border-radius: inherit; background: transparent; overflow: hidden; z-index: 0; }
 .connecting-tile .env-bar i { background: color-mix(in srgb, var(--c) 34%, transparent); border-right: 2px solid var(--c); box-sizing: border-box; transition: width 0.3s ease-out; }
 .connecting-tile .env-icon, .connecting-tile .env-value, .connecting-tile .env-label { position: relative; z-index: 1; text-shadow: 0 1px 2px #000c; }
-.connecting-tile .env-icon { font-size: 22px; }
-.connecting-tile .env-value { font-size: 16px; color: var(--text); }
+/* State text at the left end of the bar, the percentage at the right end. */
+.connecting-tile { display: flex; }
+.connecting-tile .env-label { order: 1; flex: 1 1 auto; margin: 0; text-align: left; }
+.connecting-tile .env-value { order: 2; margin-left: auto; text-align: right; }
+.connecting-tile .env-icon { font-size: 13px; }
+.connecting-tile .env-value { font-size: 13px; color: var(--text); }
 .connecting-tile .env-label { color: var(--text); opacity: 0.75; }
+/* A fixed height, set above .env-tile's own padding, so the bar stays slim whatever the text says. */
+#connecting .connecting-tile { box-sizing: border-box; display: flex; align-items: center; height: 22px; padding: 0 10px; }
+#connecting .connecting-tile .env-icon, #connecting .connecting-tile .env-value, #connecting .connecting-tile .env-label { align-self: center; line-height: 20px; white-space: nowrap; }
 html[data-reduce-motion] .connecting-tile .env-bar i { transition: none; }
 #connecting.failed .connecting-tile { --c: var(--bad); }
 #connecting.failed .connecting-tile .env-bar i { width: 100% !important; }

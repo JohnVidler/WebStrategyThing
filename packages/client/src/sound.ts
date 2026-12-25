@@ -73,6 +73,8 @@ export class SoundPlayer {
   /** Looping beds by layer (e.g. 'bed', 'combat'): the tag wanted and the sound currently carrying it. */
   private readonly layers = new Map<string, { tag: string; handle?: SoundHandle; level?: number }>();
   private ambientTimer: number | undefined;
+  /** Told how many bytes of sound files just arrived (for a download rate meter). */
+  private onBytes: ((bytes: number) => void) | undefined;
 
   constructor() {
     // Capture phase on the window, so nothing in the page can swallow the gesture that unlocks audio.
@@ -80,8 +82,9 @@ export class SoundPlayer {
   }
 
   /** Fetches the manifest and starts fetching its files. Safe to call once; a missing server just means no effects. */
-  async load(apiBase: string, onProgress?: (done: number, total: number) => void): Promise<void> {
+  async load(apiBase: string, onProgress?: (done: number, total: number) => void, onBytes?: (bytes: number) => void): Promise<void> {
     this.apiBase = apiBase;
+    this.onBytes = onBytes;
     for (let attempt = 0; attempt < 4 && !this.bank; attempt++) {
       try {
         const res = await fetch(`${apiBase}/sound`);
@@ -325,12 +328,39 @@ export class SoundPlayer {
     let raw = this.raw.get(file);
     if (!raw) {
       raw = fetch(`${this.apiBase}/sound/${encodeURIComponent(file)}${ASSET_QUERY}`).then(
-        (res) => (res.ok ? res.arrayBuffer() : undefined),
+        (res) => (res.ok ? this.readBody(res) : undefined),
         () => undefined,
       );
       this.raw.set(file, raw);
     }
     return raw;
+  }
+
+  /** The response's bytes, reported to `onBytes` as they arrive; undefined if the download breaks off. */
+  private async readBody(res: Response): Promise<ArrayBuffer | undefined> {
+    try {
+      if (!res.body) {
+        const all = await res.arrayBuffer();
+        this.onBytes?.(all.byteLength);
+        return all;
+      }
+      const reader = res.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let length = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        chunks.push(value);
+        length += value.length;
+        this.onBytes?.(value.length);
+      }
+      const out = new Uint8Array(length);
+      let at = 0;
+      for (const c of chunks) (out.set(c, at), (at += c.length));
+      return out.buffer;
+    } catch {
+      return undefined;
+    }
   }
 
   /** The decoded file, or undefined if it is not ready yet (decoding is started). */

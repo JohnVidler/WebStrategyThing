@@ -116,7 +116,7 @@ async function main(): Promise<void> {
   });
   // Sound effects: the manifest loads in the background, and every button on the page gets its click sound.
   installUiSounds();
-  const soundLoaded = sound.load(apiBase, (d, n) => connecting.assets(d, n));
+  const soundLoaded = sound.load(apiBase, (d, n) => connecting.assets(d, n), (b) => connecting.bytes(b));
   void musicLoaded.then(() => connecting.step(STAGE.music));
   void soundLoaded.then(() => connecting.step(STAGE.sound));
   if (!room || !getSavedPlayerName()) {

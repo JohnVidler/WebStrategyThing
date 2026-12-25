@@ -146,21 +146,51 @@ async function loadSoundsFrom(dir: string): Promise<SoundBank> {
   return bank;
 }
 
+/** The file names each folder's manifest lists, kept until that manifest changes (see `namedSounds`). */
+const namesCache = new Map<string, { stamp: string; names: Set<string> }>();
+
+/**
+ * The sound file names `dir`'s manifest lists. A browser asks for hundreds of files in a row, so the names are kept and
+ * only rebuilt when the manifest's size or modified time changes (one `stat` per request), instead of parsing the manifest
+ * and checking every listed file on disk for each file served. A listed file that is missing is found when it is read.
+ */
+async function namedSounds(dir: string): Promise<Set<string>> {
+  let stamp = '';
+  try {
+    const m = await stat(resolve(dir, MANIFEST));
+    stamp = `${m.size}:${m.mtimeMs}`;
+  } catch {
+    namesCache.delete(dir);
+    return new Set();
+  }
+  const have = namesCache.get(dir);
+  if (have?.stamp === stamp) return have.names;
+  const names = new Set<string>();
+  for (const item of (await readManifest(dir, MANIFEST)) as Record<string, unknown>[]) {
+    if (typeof item !== 'object' || item === null || typeof item.tag === 'string') continue;
+    const file = basename(text(item.filename).replaceAll('\\', '/'));
+    if (file && tagList(item.tags).length && TYPES[extname(file).toLowerCase()]) names.add(file);
+  }
+  namesCache.set(dir, { stamp, names });
+  return names;
+}
+
 /** Serves one manifest sound. Effects are short, so the whole file is sent and cached. */
 export async function sendSound(req: IncomingMessage, res: ServerResponse, file: string, dirs: string | string[] = SOUND_DIRS): Promise<void> {
   // Only files named in a manifest are served: no path can escape the folder.
   let dir = '';
   for (const d of Array.isArray(dirs) ? dirs : [dirs]) {
-    if ((await loadSoundsFrom(d)).sounds.some((s) => s.file === file)) {
+    if ((await namedSounds(d)).has(file)) {
       dir = d;
       break;
     }
   }
-  if (!dir) {
+  let body: Buffer | undefined;
+  if (dir) body = await readFile(resolve(dir, file)).catch(() => undefined);
+  if (!body) {
     res.writeHead(404).end();
     return;
   }
-  const body = await readFile(resolve(dir, file));
   res.writeHead(200, {
     'content-type': TYPES[extname(file).toLowerCase()],
     'content-length': body.length,
