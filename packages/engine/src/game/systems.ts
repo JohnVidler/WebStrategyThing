@@ -542,7 +542,9 @@ export function movementSystem(sim: Simulation): void {
     }
     if (!sim.spend(e, s.motorUse)) {
       sim.speedNow[e] = 0;
-      continue; // out of energy: stranded until recharged
+      // Out of energy: stranded until recharged. A flyer stranded over ground it could never land on (void, lava, water, rock) crashes and is destroyed.
+      if (s.flying && !sim.terrain.isPassable(sim.tileX(p.x[e]), sim.tileY(p.y[e]))) sim.health.f.hp[e] = 0;
+      continue;
     }
     const path = sim.paths[e];
     if (!path || path.length === 0) {

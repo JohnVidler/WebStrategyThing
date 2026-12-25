@@ -2,6 +2,9 @@
 
 Changes to the codebase, grouped by day (newest first). Recent days are in detail; older days are summarised in "Earlier work". The full pre-2026-10-27 log is in git (commit `b449816`, `git show b449816:PROGRESS.md`).
 
+## 2026-12-25 (Flyers that run dry over impassable ground crash)
+A flying unit stranded with no energy (`movementSystem`, `engine/src/game/systems.ts`) whose tile is not dry open ground (void, lava, water, rock; buildings do not count) now has its hit points set to 0 and dies through the normal `deathSystem` path. Test: `engine/test/flight.test.ts` ("crashes and is destroyed..."). `npm test` and `npm run typecheck` pass. Not looked at in a browser. Dev control: none new; drain a flyer's energy over lava with the existing Dev Options tools (energy / terrain) to see it. Add that browser check to TODO.md if wanted.
+
 ## 2026-12-25 (Player-name prompt centred in the viewport)
 
 The "Choose your player name" form (`lobby.ts`, `.lobby-name-screen`) is now fixed at the centre of the viewport instead of sitting under the title (`style.css`). Not looked at in a browser; no tests or typecheck run (CSS only). No dev control needed: it shows whenever no name is saved (clear the saved player name to see it).

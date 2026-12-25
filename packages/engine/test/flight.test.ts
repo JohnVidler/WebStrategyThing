@@ -42,6 +42,24 @@ describe('flying units', () => {
     expect(loiterTicks).toBeGreaterThanOrEqual(FLY_LOITER_TICKS);
   });
 
+  it('crashes and is destroyed when out of energy over ground it cannot land on', () => {
+    const { sim, e } = fly();
+    sim.setDestination(e, 40 * TILE, 8 * TILE);
+    for (let t = 0; t < 20; t++) sim.step();
+    expect(sim.unit.has(e)).toBe(true);
+    // Open ground below: stranded, but it survives.
+    sim.energy.f.amount[e] = 0;
+    for (let t = 0; t < 5; t++) sim.step();
+    expect(sim.unit.has(e)).toBe(true);
+    // Turn the cell below it into void-like liquid and it falls.
+    const i = sim.tileY(sim.pos.f.y[e]) * sim.terrain.width + sim.tileX(sim.pos.f.x[e]);
+    sim.terrain.passable[i] = 0;
+    sim.terrain.depth[i] = 1;
+    sim.terrain.hasLiquid = true;
+    for (let t = 0; t < 3; t++) sim.step();
+    expect(sim.unit.has(e)).toBe(false);
+  });
+
   it('does not fly the straight line', () => {
     const { sim, e } = fly();
     const gx = 40 * TILE;

@@ -10,6 +10,7 @@
 The left-hand pane now opens with a minimap showing the whole map as you know it, with your view marked as a rectangle, so you can see the shape of the battle and jump anywhere with a click. Charging pads and your other working buildings now get first call on your power, so units refill quickly even when you have built a lot of empty batteries. Long antenna links carry far more energy, which keeps outlying pads and factories running.
 
 Railguns now hold on to their charge when you change their target, swinging slowly round to the new one instead of starting over. Sweep them too far too fast and the shot may fly off-angle, but it still hits whatever is in its path.
+- Flying units that run out of power over void, lava, deep water or rock now crash and are destroyed, so keep your aircraft charged on long hops over hazardous ground
 - New minimap at the top of the left-hand pane: the whole map in a square box, with unexplored ground dark, ground you have seen before dimmed, and every unit and building you know of as a dot in its owner's colour
 - Click or drag on the minimap to move your view; the white rectangle shows what the main screen covers
 - Minimap Sight and Radar buttons: Sight tints the ground you can see right now, and Radar shows where your recent radar pulses swept, fading as their contacts do, plus a dashed ring for the furthest each of your radars can reach
