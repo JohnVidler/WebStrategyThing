@@ -55,6 +55,21 @@ Import from `packages/client/src/gfx/scene`. Example: `gfx/sheets/pod.ts`.
 
 Never edit another area's files: work round it and say so in the report. Each agent adds its own sheets and test files.
 
+## Second review (2026-12-26): step 3b
+
+The user's requests:
+- **Charging pads** charge everything in an area round them, so they should look like a wireless charging antenna, or a set of them.
+- **Vehicle rotors** turn so fast that they should be a see-through circular blur, not blades. (Wind turbines keep their blades.)
+- **Walls**: towers only on corners, ends and junctions, and now and then at random in a long run; clean sections between.
+- **Crystals**: background variants for the spread of crystal ground round each crystal, as the game has now.
+- **Damage** must show on every unit and building: fittings broken or replaced by broken ones, and damaged models. Fire and smoke effects alone are not enough.
+
+How damage works: two things together.
+- *Shape*: `buildUnitModel(parts, wear)`, `Wear { level 0..3, seed }` in `units/kit.ts`, reaching the builders as `ctx.wear`. Level 1 below about 2/3 health, 2 below about 1/3, 3 a dead wreck. A broken module still works in the game, so it is replaced by a broken version of itself, never just left out; the weapon, drive and owner colour stay recognisable up to level 2. Damage only adds up: what is broken at level 1 is still broken at level 2 for the same seed. Seeds are few (4), so models can be cached.
+- *Surface*: `Instance.damage` 0..1, painted by the shader: scorching, lost paint, bare metal, a few hot cracks near 1. Smooth, so it shows between the levels.
+
+Shared stubs are in place: `Wear`, `WHOLE` and the piece kind `blur` in `units/kit.ts`, `ModelOptions.blur` and `Instance.damage` in `scene.ts`. File ownership is as in the table above.
+
 ## Steps
 
 1. **Foundation**: scene renderer, review page, screenshot script.

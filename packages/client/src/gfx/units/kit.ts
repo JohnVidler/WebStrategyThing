@@ -25,7 +25,15 @@ export const C = {
 export const owner = team(1);
 export const ownerDim = team(0.72);
 
-export type PieceKind = 'turret' | 'dish' | 'rotor' | 'arm' | 'leg';
+/** `blur` is the disc a fast rotor makes: drawn see-through (`ModelOptions.blur`) in place of its `rotor` while it turns. */
+export type PieceKind = 'turret' | 'dish' | 'rotor' | 'blur' | 'arm' | 'leg';
+
+/** How battered a model is: 0 whole, 1 damaged, 2 badly damaged, 3 a dead wreck. `seed` picks which parts suffer, so two units differ. */
+export interface Wear {
+  readonly level: 0 | 1 | 2 | 3;
+  readonly seed: number;
+}
+export const WHOLE: Wear = { level: 0, seed: 0 };
 
 /** What a piece needs besides its mesh: a leg's walking phase group, a turret's muzzle points (from its pivot). */
 export interface PieceExtra {
@@ -37,6 +45,8 @@ export interface PieceExtra {
 export interface Ctx {
   readonly m: MeshBuilder;
   readonly glows: GlowSpot[];
+  /** Left out for a whole one. */
+  readonly wear?: Wear;
   piece(kind: PieceKind, pivot: Point, build: (m: MeshBuilder, glows: GlowSpot[]) => void, extra?: PieceExtra): void;
 }
 

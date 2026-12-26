@@ -6,7 +6,7 @@ import { lookOf } from '../../art';
 import { MeshBuilder, type GlowSpot, type Mesh, type Paint, type Point } from '../scene';
 import { addBuilding } from './buildings';
 import { addVehicle } from './vehicle';
-import type { PieceExtra, PieceKind } from './kit';
+import { WHOLE, type PieceExtra, type PieceKind, type Wear } from './kit';
 
 /** A moving part, built around its own pivot: `turret` turns with the aim, `dish` and `rotor` spin, `arm` swings, `leg` steps. */
 export interface UnitPiece extends PieceExtra {
@@ -68,26 +68,27 @@ function topOf(of: Mesh): number {
 /** Most triangles of a vehicle, by size tier. */
 const BUDGET: readonly number[] = [2000, 2000, 3000, 3000, 5000, 5000];
 
-export function buildUnitModel(parts: readonly string[]): UnitModel {
+export function buildUnitModel(parts: readonly string[], wear: Wear = WHOLE): UnitModel {
   const look = lookOf(parts);
   // Rimless below these areas (square model units), in turn, until the design fits its budget.
   const r = look.radius * 100;
-  let model = assemble(parts, look.structure, look.flying, 0);
+  let model = assemble(parts, wear, look.structure, look.flying, 0);
   for (const least of [(r * 0.2) ** 2, (r * 0.4) ** 2, Infinity]) {
     const triangles = model.pieces.reduce((n, p) => n + p.mesh.count, model.hull.count) / 3;
     if (look.structure || triangles <= BUDGET[Math.max(0, Math.min(5, look.size))]) break;
-    model = assemble(parts, look.structure, look.flying, least);
+    model = assemble(parts, wear, look.structure, look.flying, least);
   }
   return model;
 }
 
-function assemble(parts: readonly string[], structure: boolean, flying: boolean, least: number): UnitModel {
+function assemble(parts: readonly string[], wear: Wear, structure: boolean, flying: boolean, least: number): UnitModel {
   const glows: GlowSpot[] = [];
   const pieces: UnitPiece[] = [];
   const hull = build(least, (m) => {
     const ctx = {
       m,
       glows,
+      wear,
       piece: (kind: PieceKind, pivot: Point, of: (p: MeshBuilder, g: GlowSpot[]) => void, extra?: PieceExtra): void => {
         const own: GlowSpot[] = [];
         pieces.push({ ...extra, kind, pivot, glows: own, mesh: build(least, (p) => of(p, own)) });

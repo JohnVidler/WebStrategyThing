@@ -47,6 +47,8 @@ export interface ModelOptions {
   /** Model units per unit of the surface patterns, whose sizes are the mothership's (ribs every 14, plates 46 wide): 1 by default, smaller for finer detail. */
   readonly pattern?: number;
   readonly glows?: readonly GlowSpot[];
+  /** The disc of a fast rotor: drawn after the solid things, see-through, with faint streaks that turn with its heading. */
+  readonly blur?: boolean;
   /** False for flat ground that need not throw a shadow. */
   readonly castShadow?: boolean;
 }
