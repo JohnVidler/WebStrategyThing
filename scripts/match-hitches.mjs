@@ -3,7 +3,7 @@
 // NOUPLOAD=1 leaves out the copy of the 3D picture into Pixi, which is most of a Firefox frame while each has a context of
 // its own: what is left is the rest (and the 3D view stays empty).
 // Phases: a match's first 10 s, a first fight with units not seen before, modules breaking, deaths, zooming out and back,
-// the build list, and painting terrain. For each: frames over 25 and 50 ms, the time each function took in the phase
+// the designer's library of pictures, and painting terrain. For each: frames over 25 and 50 ms, the time each function took in the phase
 // (inclusive, so an outer one holds its inner ones), and the worst frames.
 
 /** What is timed, by file (the end of its path): exported functions, and methods of exported classes. */
@@ -94,6 +94,15 @@ export default async function ({ match, dev, js, look, shot: take, sleep, size, 
   }
   await shot('broken');
 
+  // The designer's class library asks for a picture of every design at once.
+  await mark('designer');
+  const button = (text) => js(`[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === ${JSON.stringify(text)})?.click()`);
+  await button('Designer');
+  await sleep(3000);
+  await shot('designer');
+  await button('✕');
+  await sleep(500);
+
   await mark('deaths');
   for (let i = 0; i < 5; i++) {
     const list = await all();
@@ -109,16 +118,6 @@ export default async function ({ match, dev, js, look, shot: take, sleep, size, 
   }
   await look(x, y, 28);
   await sleep(500);
-
-  await mark('build list');
-  const categories = await js(`document.querySelectorAll('#buildbar button.category').length`);
-  for (let i = 0; i < Math.max(1, categories); i++) {
-    await js(`document.querySelectorAll('#buildbar button.category')[${i}]?.click()`);
-    await sleep(900);
-  }
-  await shot('buildlist');
-  await js(`document.querySelectorAll('#buildbar button.category')[${Math.max(0, categories - 1)}]?.click()`);
-  await sleep(300);
 
   await mark('painting');
   for (let i = 0; i < 12; i++) {

@@ -254,8 +254,7 @@ export class LodUnits {
   /** Call when the frame's units have been added: builds what was asked for ahead, as far as there is time. */
   work(): void {
     let done = 0;
-    // Only so far into the cache: what is built ahead must not push out what is drawn.
-    for (; done < this.jobs.length && this.budget.affords() && this.bytes < (this.options.limit ?? CACHE_BYTES) * 0.6; done++) {
+    for (; done < this.jobs.length && this.budget.affords(); done++) {
       const { entry, level } = this.jobs[done];
       if (level === 'full') {
         if (!entry.full.has(0)) this.budget.run(() => this.buildFull(entry, 0, undefined));
