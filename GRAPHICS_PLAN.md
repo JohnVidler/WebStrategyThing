@@ -149,7 +149,7 @@ The cables come from the `power-cables` branch (another agent's work; bring it i
 - Near: the 3D cables and poles as built there.
 - Where units are icons (below 22 px per tile): **plain straight lines between the buildings** (the user's decision, 2026-12-26), in the owner's colour. No cable or pole models, bends or poles are drawn there. Energy flow and the selected network must still be readable on the straight lines.
 - The glow and moving dots are redrawn as flat graphics every frame for each loaded cable in view: measure in Firefox, and move them into the scene if they cost too much.
-- Building cable models must not cause a long frame when a building is placed.
+- Building cable models must not cause a long frame when a building is placed. Spread the work over several frames, shown as the cable being **laid out** from one building to the other (the user's idea, 2026-12-26): a fixed small budget per frame, finding the route included. Other cables in the same square stay on screen meanwhile. Cables already there at a match's start or after a reconnect appear whole, built behind the loading as 6b does; with Reduce motion a new cable appears whole once it is ready.
 
 ## Steps
 
