@@ -32,7 +32,7 @@ Import from `packages/client/src/gfx/scene`. Example: `gfx/sheets/pod.ts`.
 - `Instance { model, x, y, z, heading, team, scale?, brightness?, lights? }`: x, y, z in tiles; heading 0 is right, clockwise.
 - `placeChild(parent, pivot, child, turn)` mounts a turret; `project(camera, w, h, x, y, z)` gives screen px.
 - A review sheet is `gfx/sheets/NAME.ts`: `export default ((ctx) => { ... }) satisfies Sheet` (type from `../review`). `ctx`: `scene, ppt, tilt, day, width, height, view(l, t, w, h, camera, instances, day?), label(l, t, text), labelAt(camera, x, y, z, text)` (`labelAt` assumes a view that fills the page).
-- Pictures: `node scripts/gfx-shots.mjs OUT_DIR "sheet=NAME&ppt=48&tilt=0.35&day=1&w=960&h=640" ...`. This is the only way to start Chrome; pass several shots per run. Never write in `/Applications` or install software.
+- Pictures: `node scripts/gfx-shots.mjs OUT_DIR "sheet=NAME&ppt=48&tilt=0.35&day=1&w=960&h=640" ...`. A real match: `node scripts/match-shots.mjs OUT [SCENARIO.mjs]`, with `BROWSER=firefox` for Firefox. These are the only ways to start a browser; pass several shots per run. Never write in `/Applications` or install software.
 
 ## Agreed after the first review (2026-12-26)
 
@@ -112,10 +112,40 @@ The user's decisions: charging pads use **coils**; building damage is fine as it
 
 The coordinator merges, runs everything and looks at a real match. Then the old drawing code goes, except what the fallback needs.
 
+## Step 6: speed, first of all in Firefox (2026-12-26)
+
+The user plays in **Firefox**, which is the main browser to support; Chrome second. The first version was unplayable there. Whole frames, graphics card included, on the user's Apple M6 (`BROWSER=firefox node scripts/match-shots.mjs OUT scripts/match-cost.mjs`): start view 22 ms (4 without the upload; old art 3), battle 36 to 40 ms (old art 5 to 6), 2560 px wide 52 ms (old art 4). Copying a WebGL canvas into another context's texture goes through main memory in Firefox. **Targets in Firefox: start view 6 ms, battle 10 ms, 2560 wide 8 ms, and no frame over 25 ms while a match starts, a fight begins or the player zooms.** Always measure in Firefox and in Chrome, one at a time, with nothing else heavy running.
+
+### 6a. One graphics context (`gfx-terrain` worktree: `gfx/scene.ts`, `shaders.ts`, `math.ts`, the drawing half of `gfx/match/view.ts`, `dropPodView.ts`, `mothership/ship.ts`)
+
+- In a match, `GfxScene` draws with **Pixi's own WebGL2 context** (`app.renderer.gl`), into textures of its own that Pixi shows through `ExternalSource` (8.21 has it; update it when the size changes). No canvas, `texImage2D` of a canvas, `readPixels` or `drawImage` in any frame. The review page, pictures and the bench keep a scene on a canvas of its own: the context and target become options of the scene.
+- Two targets (ground and standing), multisampled renderbuffers resolved with `blitFramebuffer`; one shared depth buffer; `invalidateFramebuffer` for what is not needed after. Pictures are upside down in a framebuffer: flip in the projection or the sprite, and mind face winding if culling is on.
+- Leave the context as Pixi expects it: unbind our vertex array and buffers, restore what we touched (pixel store, blending, depth, colour mask, clear colour, viewport), then `app.renderer.resetState()`. Never delete or bind over Pixi's objects. Draw before Pixi renders, never inside its render.
+- Context loss: it is now Pixi's too. Find out what Pixi does on loss and restore, and make the match survive or fall back sensibly.
+- The drop pod in a match is a third context, copied every frame of a match's first seconds. It goes the same way.
+- Fewer calls: per-instance data in one float texture read by `gl_InstanceID` plus a base uniform (or something as good), so that a model needs no attribute pointers set each pass; per-model numbers (pattern, top) with the instance data; no uniform set twice. Profiles show `vertexAttribPointer` as half of the script time.
+- Shadows: a map in steps of 256 px, not the next power of two (4096 is used where 2100 would do), 2048 at the most unless it looks clearly worse; not redrawn when nothing that casts has moved; no work for casters out of reach.
+- Standing picture: skip chunks that have nothing above the ground.
+- Pixels: the ground's pattern is worked out anew for each pixel each frame. If it still counts after the above, bake it (chunk textures, or a small tiling noise texture instead of hashed noise).
+
+### 6b. No hitches, light frames (`gfx-lod` worktree: `gfx/picture.ts`, `ghost.ts`, `gfx/lod/` insides, `gfx/terrain/model.ts`, the entity half of `gfx/match/view.ts`)
+
+- Nothing heavy inside a frame. Building a model: at most about 3 ms of building a frame, the rest wait in a queue; until the full model is there, draw the nearest one that exists (whole for damaged, simple for full, icon for simple). Build the player's own and the visible designs ahead, in idle time. The same for `looseParts` and `anchorsOf` (which builds a whole model again only to measure it: keep the numbers from the first build).
+- Pictures (`iconFor` and the rest) are drawn a few per idle moment, never dozens in a row, and without a synchronous read back or PNG encoding on the main thread where that can be avoided (`toBlob`, or keep the canvas). Callers already wait on a promise.
+- Terrain: building the first map in slices or in a worker while the match loads; painting terrain rebuilds only the chunks touched (and their neighbours), not everything (35 ms now).
+- `MatchView.entities`/`unit` in a battle: no allocation, no repeated store or map lookups for one unit, no work for what is off screen (cull before `LodUnits`, not after), nothing recomputed that has not changed.
+
+### 6c. Icons sooner, and the weak spots (`gfx-units` worktree: thresholds in `gfx/lod/`, `gfx/units/` except `buildings*`, the effects in `renderer.ts`)
+
+- The user finds that icons come only at extreme zooms: `SIMPLE_FROM` 14 becomes 22, `CLUSTER_BELOW` 6 becomes 9. A match starts at about 28 ppt, where models must stay. Check that icons, groups, arrows, bars and labels still look right at 10 to 22 ppt, where they have not been seen.
+- Light damage (level 1) must be seen on Harvester, Hawk and Skimmer at 48 ppt.
+- Rail beams, impact sparks, shield hits, and the factory's door and stack effects meet the models (heights as the other effects do with `lift` and `muzzle`).
+- Badly damaged Laser Turret: its gun must be made out.
+
 ## Steps
 
 1. Foundation: done. 2. Style review: done. 3. All models, levels of detail and icons, and 3b: done.
-4. Clean unit damage, and the match: done 2026-12-26. 5. Pictures: done 2026-12-26. 6. After the user has played with it: remove old drawing code that the fallback does not need.
+4. Clean unit damage, and the match: done 2026-12-26. 5. Pictures: done 2026-12-26. 6. Speed and weak spots: in progress. 7. After that: remove old drawing code that the fallback does not need.
 
 Left over: the badly damaged Laser Turret is too dark to read as a turret; crystal ground has no coarse version.
 

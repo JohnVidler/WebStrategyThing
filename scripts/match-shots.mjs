@@ -1,5 +1,6 @@
 // Screenshots of a real match: node scripts/match-shots.mjs OUT_DIR [SCENARIO.mjs] [--port-less options]
 // Starts its own game server, vite and headless Chrome on free ports with temporary directories, and stops only those.
+// BROWSER=firefox uses the installed Firefox instead (hidden, on a throwaway profile).
 // The scenario module's default export is given the page (see `api` below); without one, a few views of a single-player
 // match set up with the dev tools are taken: a base with walls and a construction site, a fight, night and far out.
 import { spawn } from 'node:child_process';
@@ -10,6 +11,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const FIREFOX = process.env.FIREFOX ?? '/Applications/Firefox.app/Contents/MacOS/firefox';
 const [out, scenario] = process.argv.slice(2);
 if (!out) {
   console.error('usage: node scripts/match-shots.mjs OUT_DIR [SCENARIO.mjs]');
@@ -27,7 +29,8 @@ const freePort = () => new Promise((r) => {
   });
 });
 
-let server, vite, chrome, cdp;
+const BROWSER = process.env.BROWSER ?? 'chrome';
+let server, vite, browser, socket;
 async function gone(child) {
   if (!child || child.exitCode !== null || child.signalCode !== null) return;
   const done = new Promise((r) => child.once('exit', r));
@@ -35,13 +38,118 @@ async function gone(child) {
   await done;
 }
 async function stop() {
-  cdp?.close();
-  await gone(chrome);
+  socket?.close();
+  await gone(browser);
   await vite?.close();
   await gone(server);
   rmSync(temp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 }
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => stop().finally(() => process.exit(1)));
+
+/** Opens a socket that answers numbered requests; `heard` gets everything else. */
+async function talk(url, heard) {
+  socket = new WebSocket(url);
+  await new Promise((r, no) => ((socket.onopen = r), (socket.onerror = no)));
+  let id = 0;
+  const waiting = new Map();
+  socket.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    const done = waiting.get(m.id);
+    waiting.delete(m.id);
+    if (done) done(m);
+    else heard(m);
+  };
+  return (method, params = {}) => new Promise((r) => {
+    waiting.set(++id, r);
+    socket.send(JSON.stringify({ id, method, params }));
+  });
+}
+
+async function chromeOf(errors) {
+  const profile = join(temp, 'chrome');
+  browser = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--hide-scrollbars',
+    // Keep the installed Chrome to itself: no updates, sync, extensions or keychain.
+    '--disable-background-networking', '--disable-component-update', '--disable-sync', '--disable-default-apps', '--disable-extensions', '--no-default-browser-check', '--use-mock-keychain', '--enable-unsafe-swiftshader', '--mute-audio', ...(process.env.CHROME_FLAGS?.split(' ') ?? []), 'about:blank'], { stdio: 'ignore' });
+  let debug;
+  for (let i = 0; i < 100 && !debug; i++) {
+    await sleep(100);
+    try {
+      debug = Number(readFileSync(join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0]);
+    } catch {
+      // Not written yet.
+    }
+  }
+  if (!debug) throw new Error('Chrome did not start');
+  let page;
+  for (let i = 0; i < 50 && !page; i++) {
+    page = (await (await fetch(`http://127.0.0.1:${debug}/json/list`)).json()).find((t) => t.type === 'page');
+    if (!page) await sleep(100);
+  }
+  const ask = await talk(page.webSocketDebuggerUrl, (m) => {
+    if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
+    if (m.method === 'Runtime.consoleAPICalled' && (m.params.type === 'error' || m.params.type === 'warning')) errors.push(m.params.args.map((a) => a.value ?? a.description).join(' '));
+  });
+  const send = async (method, params) => (await ask(method, params)).result;
+  await send('Runtime.enable');
+  await send('Page.enable');
+  return {
+    cdp: send,
+    js: async (expression) => {
+      const got = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+      if (got.exceptionDetails) throw new Error(got.exceptionDetails.exception?.description ?? got.exceptionDetails.text);
+      return got.result?.value;
+    },
+    size: (width, height, scale = 1) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile: false }),
+    preload: (source) => send('Page.addScriptToEvaluateOnNewDocument', { source }),
+    go: (url) => send('Page.navigate', { url }),
+    picture: async () => (await send('Page.captureScreenshot')).data,
+  };
+}
+
+/** The installed Firefox, hidden, on a profile of its own that is thrown away, and with its updater off. */
+async function firefox(errors) {
+  const profile = join(temp, 'firefox');
+  mkdirSync(profile);
+  const prefs = {
+    'app.update.disabledForTesting': true, 'app.update.auto': false, 'app.update.enabled': false, 'app.update.background.enabled': false, 'app.update.service.enabled': false,
+    'browser.shell.checkDefaultBrowser': false, 'browser.startup.page': 0, 'browser.aboutwelcome.enabled': false, 'datareporting.policy.dataSubmissionEnabled': false,
+    'toolkit.telemetry.enabled': false, 'extensions.update.enabled': false, 'app.normandy.enabled': false, 'media.volume_scale': '0.0', 'browser.safebrowsing.update.enabled': false,
+    ...(process.env.UNCAPPED ? { 'layout.frame_rate': 0 } : {}),
+  };
+  writeFileSync(join(profile, 'user.js'), Object.entries(prefs).map(([k, v]) => `user_pref(${JSON.stringify(k)}, ${JSON.stringify(v)});\n`).join(''));
+  browser = spawn(FIREFOX, ['--headless', '--no-remote', '--profile', profile, '--remote-debugging-port=0'], { stdio: ['ignore', 'ignore', 'pipe'] });
+  const url = await new Promise((r, no) => {
+    let said = '';
+    browser.stderr.on('data', (d) => {
+      const found = /WebDriver BiDi listening on (ws:\S+)/.exec((said += d));
+      if (found) r(found[1]);
+    });
+    browser.once('exit', () => no(new Error(`Firefox did not start: ${said}`)));
+    setTimeout(() => no(new Error(`Firefox did not answer: ${said}`)), 30000).unref();
+  });
+  const ask = await talk(`${url}/session`, (m) => {
+    if (m.method === 'log.entryAdded' && (m.params.level === 'error' || m.params.level === 'warn')) errors.push(m.params.text);
+  });
+  const send = async (method, params) => {
+    const got = await ask(method, params);
+    if (got.type === 'error') throw new Error(`${method}: ${got.error} ${got.message}`);
+    return got.result;
+  };
+  await send('session.new', { capabilities: {} });
+  await send('session.subscribe', { events: ['log.entryAdded'] });
+  const context = (await send('browsingContext.getTree')).contexts[0].context;
+  return {
+    js: async (expression) => {
+      const got = await send('script.evaluate', { expression: `(async () => JSON.stringify(await (0, eval)(${JSON.stringify(expression)})))()`, target: { context }, awaitPromise: true });
+      if (got.type === 'exception') throw new Error(got.exceptionDetails.text);
+      return got.result.value === undefined ? undefined : JSON.parse(got.result.value);
+    },
+    size: (width, height, scale = 1) => send('browsingContext.setViewport', { context, viewport: { width, height }, devicePixelRatio: scale }),
+    preload: (source) => send('script.addPreloadScript', { functionDeclaration: `() => { ${source} }` }),
+    go: (url) => send('browsingContext.navigate', { context, url, wait: 'none' }),
+    picture: async () => (await send('browsingContext.captureScreenshot', { context })).data,
+  };
+}
 
 let failed = false;
 try {
@@ -67,60 +175,18 @@ try {
   if (vite.config.server.proxy['/api/v1'].target !== `http://127.0.0.1:${serverPort}`) throw new Error('the proxy points elsewhere');
   await vite.listen();
 
-  const profile = join(temp, 'chrome');
-  chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--hide-scrollbars',
-    // Keep the installed Chrome to itself: no updates, sync, extensions or keychain.
-    '--disable-background-networking', '--disable-component-update', '--disable-sync', '--disable-default-apps', '--disable-extensions', '--no-default-browser-check', '--use-mock-keychain', '--enable-unsafe-swiftshader', '--mute-audio', 'about:blank'], { stdio: 'ignore' });
-  let debug;
-  for (let i = 0; i < 100 && !debug; i++) {
-    await sleep(100);
-    try {
-      debug = Number(readFileSync(join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0]);
-    } catch {
-      // Not written yet.
-    }
-  }
-  if (!debug) throw new Error('Chrome did not start');
-  let page;
-  for (let i = 0; i < 50 && !page; i++) {
-    page = (await (await fetch(`http://127.0.0.1:${debug}/json/list`)).json()).find((t) => t.type === 'page');
-    if (!page) await sleep(100);
-  }
-  cdp = new WebSocket(page.webSocketDebuggerUrl);
-  await new Promise((r) => (cdp.onopen = r));
-  let id = 0;
-  const waiting = new Map();
   const errors = [];
-  cdp.onmessage = (e) => {
-    const m = JSON.parse(e.data);
-    if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
-    if (m.method === 'Runtime.consoleAPICalled' && (m.params.type === 'error' || m.params.type === 'warning')) errors.push(m.params.args.map((a) => a.value ?? a.description).join(' '));
-    waiting.get(m.id)?.(m.result);
-    waiting.delete(m.id);
-  };
-  const send = (method, params = {}) => new Promise((r) => {
-    waiting.set(++id, r);
-    cdp.send(JSON.stringify({ id, method, params }));
-  });
-  /** Runs an expression in the page (awaited) and returns its value. */
-  const js = async (expression) => {
-    const got = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
-    if (got.exceptionDetails) throw new Error(got.exceptionDetails.exception?.description ?? got.exceptionDetails.text);
-    return got.result?.value;
-  };
-  await send('Runtime.enable');
-  await send('Page.enable');
-  await send('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('wst-flashing-warning-accepted','1');localStorage.setItem('wst-data-notice','99');localStorage.setItem('wst-player-name','Tester');localStorage.setItem('wst-name-set','1');` });
-  const size = async (width, height, scale = 1) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile: false });
+  const { js, size, preload, go, picture, cdp } = BROWSER === 'firefox' ? await firefox(errors) : await chromeOf(errors);
+  await preload(`localStorage.setItem('wst-flashing-warning-accepted','1');localStorage.setItem('wst-data-notice','99');localStorage.setItem('wst-player-name','Tester');localStorage.setItem('wst-name-set','1');`);
   await size(1280, 800);
 
   const api = {
-    out, js, sleep, size, errors,
+    out, js, sleep, size, errors, cdp, preload,
     /** A new single-player room on `mapId`, joined, with the game running. `query` is added to the address. */
     async match(mapId = 'crossroads', query = '') {
       const made = await (await fetch(`http://127.0.0.1:${serverPort}/api/v1/rooms`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ mode: 'solo', mapId }) })).json();
       if (!made.room) throw new Error(`no room: ${JSON.stringify(made)}`);
-      await send('Page.navigate', { url: `http://127.0.0.1:${port}/?room=${made.room}${query}` });
+      await go(`http://127.0.0.1:${port}/?room=${made.room}${query}`);
       for (let i = 0; i < 300; i++) {
         await sleep(100);
         if (await js(`(() => { const x = window.__exposed; if (!x?.get('game')?.value.internals) return false; for (const n of ['game', 'units', 'blueprints']) window[n] = x.get(n)?.value; return game.internals.state.myId > 0 && game.internals.state.terrain.width > 1; })()`)) return;
@@ -133,7 +199,7 @@ try {
     look: (x, y, ppt) => js(`(() => { const r = game.internals.renderer; r.takeCamera(); r.zoom = ${ppt} / r.fitScale(); r.camX = ${x}; r.camY = ${y}; r.laidOutFor = ''; })()`),
     async shot(name) {
       const file = join(out, `${name}.png`);
-      writeFileSync(file, Buffer.from((await send('Page.captureScreenshot')).data, 'base64'));
+      writeFileSync(file, Buffer.from(await picture(), 'base64'));
       console.log(file);
       return file;
     },
