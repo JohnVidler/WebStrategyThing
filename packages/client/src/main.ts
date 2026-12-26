@@ -15,6 +15,7 @@ import type { DevTools } from './devTools';
 import { Input } from './input';
 import { showLobby } from './lobby';
 import { MusicPlayer } from './music';
+import { CombatMusic, LINGER_SECONDS } from './combatMusic';
 import { getPlayerKey, takeHandedOverKey } from './playerKey';
 import { noticeSeen } from './dataNotice';
 import { getPlayerName, getSavedPlayerName } from './playerName';
@@ -40,9 +41,6 @@ import { hideDropIntro, setDropCaption, showDropIntro } from './dropIntro';
 import { initSettings } from './settings';
 import { optionsMenuUrl, showFlashingWarning } from './flashingWarning';
 import { installUiSounds } from './uiSounds';
-
-/** Combat music lingers this long (seconds) after the last damage seen. */
-const COMBAT_MUSIC_SECONDS = 15;
 
 async function main(): Promise<void> {
   takeHandedOverKey(); // first, so the key is out of the address before anything reads it
@@ -115,6 +113,7 @@ async function main(): Promise<void> {
   // Background music follows the game: menu tracks in the lobby, idle or combat tracks in a match.
   const music = new MusicPlayer(apiBase, !!room && known);
   const musicLoaded = music.load();
+  const combatMusic = new CombatMusic();
   // A campaign level plays its own music, or its campaign's (existing tracks only; unknown ids are ignored).
   let levelTrack: string | undefined;
   if (mode === 'campaign' && campaignId !== 'test') void musicLoaded.then(() => fetchCampaigns(apiBase)).then((all) => {
@@ -588,8 +587,10 @@ async function main(): Promise<void> {
           hideDropIntro();
         }
       }
-      const inCombat = state.tick - state.lastCombatTick <= COMBAT_MUSIC_SECONDS * state.tickRate;
-      music.setContext(inCombat ? 'combat' : 'idle');
+      const inCombat = state.tick - state.lastCombatTick <= LINGER_SECONDS * state.tickRate;
+      const phase = combatMusic.update(state.tick, state.lastCombatTick, state.tickRate);
+      music.hold(phase === 'waiting');
+      music.setContext(phase === 'fighting' ? 'combat' : 'idle');
       sound.setAmbient('combat', inCombat ? 'ambient.combat' : undefined);
       if (state.fog || state.spectating) state.updateVision();
       renderer.sync(info);

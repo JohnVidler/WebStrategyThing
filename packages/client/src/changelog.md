@@ -13,6 +13,8 @@ Ever wondered where those drop pods come from? The main menu now joins the fleet
 
 You are watching through the cameras of the ships flying alongside. The camera zooms in for a closer look as the mothership passes, sometimes searching along the hull for something interesting first. Look closely and you will spot the patches, scorch marks and welding crews of a ship that has earned its keep. Fighters race by in formation, distant patrols are picked out by name, and now and then a drop pod falls away towards the planet or comes home to dock. That pod is the real thing, too: the one that delivers your HQ at the start of a match is now the very same craft in full 3D. Sit back for a moment and the menu fades out of the way, returning as soon as you move, and listen closely for faint radio chatter, complete with pips and chimes, from flight control, fighter wings, drop pods and deck crews. And the Credits now tip their hat to the open-source projects the game is built on.
 
+Matches sound better under fire, too: the music drops away at the first shot and waits to see whether it is a real fight before the combat track comes in.
+
 A new Player screen is now the home for everything about you, including your name, which used to sit at the top of every menu. There you can also choose to have your stats kept, with no account, email or password. Your player code makes you the same player on another device, and your record comes along when you join a game on another linked server from the list. It is entirely up to you: unless you turn it on, finished matches simply list you as Guest.
 
 Please save your player code somewhere safe and private, because it cannot be recovered if it is lost. The leaderboard now counts only players who turn their stats on, so any earlier totals under a typed name start afresh. Your name, saved designs and settings are still kept separately for each server's address, so they will not come with you when you join a game elsewhere.
@@ -24,6 +26,7 @@ Please save your player code somewhere safe and private, because it cannot be re
 - Power links are now real cables that wind around buildings and rough ground, and are strung on poles where they have to cross water or rock. Pulses of energy run along them, faster and brighter the more power they carry
 - Watch new cables being laid from one building to the next, and zoom out to see your grid as clean straight lines in your colour
 - The designer, the build menu and placement previews show the same new models
+- Match music keeps its cool: the first shot fades the track out, and the combat music only arrives if the fighting carries on. A stray shot brings your calm track straight back
 - Leave the main menu alone for half a minute and it fades to a faint outline so you can enjoy the view; move the mouse and it is straight back
 - Faint radio chatter drifts across the menus and the drop-in: calls, replies, pods leaving and coming home, and the odd grumble from a crew that wants its coffee, with space-age pips, chimes and chirps on some of the traffic. It follows your Unit voices volume, and is off with Reduce motion
 - A new welcome form greets first-time players with everything in one place: pick a name, decide whether to keep stats, and see plainly what the game stores. Existing players will see it once too, with their name already filled in

@@ -51,6 +51,9 @@ On branch `graphics-update`; plan and decisions in `GRAPHICS_PLAN.md`. New `clie
 - `lod/`: simple models, icons (SVG and mesh), the choice of level and grouping of far units.
 Bench in headless Chrome on an Apple M6, 1280x860, about 500 instances (pieces, not units) on a 128x128 map: 1.8 ms mean and 4.0 ms worst per frame with a readback. The match, the designer and the menus still use the old art. All tests, the performance tests and the type check pass. Seen as still pictures only; walking and moving liquids were not watched. Dev control: `packages/client/review.html?sheet=NAME` in `npm run dev`, or `node scripts/gfx-shots.mjs`; neither is part of the build.
 
+## 2026-12-26 (Combat music waits for a real fight)
+The first damage in a match now fades the current track out instead of switching to combat music (new `client/src/combatMusic.ts`, `MusicPlayer.hold`). After 3 s the combat track comes in if there was damage at least 1 s after the first; otherwise the same track fades back up. The 15 s linger and the combat ambient sound are unchanged. A lone weapon that reloads in more than 3 s (rail gun, howitzer) never counts as continuing by itself. Dev control: Dev Options > Combat, damage the selection once (fade and return) or again a second later (combat music). New test `combatMusic.test.ts`; `npm test` and `npm run typecheck` pass. Not heard in a browser.
+
 ## 2026-12-26 (Hide dev buttons)
 New `client/src/devUiToggle.ts` (dev builds only): a tiny "Hide dev buttons" switch at the bottom right of every screen. It hides Dev Options, Dev Rooms, the inline Dev panels, the main menu's Dev buttons and the level editor entry points, and remembers the choice. The switch is itself the dev control. Added `dev-ui-toggle` to the Dockerfile's dev-marker check. Not looked at in a browser (check in `TODO.md`).
 
