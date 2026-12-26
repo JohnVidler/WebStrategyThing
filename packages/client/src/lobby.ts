@@ -9,7 +9,7 @@ import { CHANGELOG } from './changelog';
 import { playSound, sound } from './sound';
 import { fadeOutMusic, musicPlayer, placeMusic } from './music';
 import { fadeIn, growRow, isShown, setShown, shrinkRow, swapContent } from './transition';
-import { glitchMenuBackground, setMenuCentre, setMenuVeil, startMenuBackground } from './menuBackground';
+import { glitchMenuBackground, setMenuCentre, setMenuVeil, startMenuBackground, stepMothership } from './menuBackground';
 import { glitchBuildUp } from './glitch';
 import { crtOff } from './crtOff';
 import { AUTHOR_URL, REPO_URL } from './links';
@@ -576,7 +576,7 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
     root.style.pointerEvents = 'none';
     try {
       if (flashesAllowed()) {
-        await glitchBuildUp([root, ...document.querySelectorAll('#menu-bg .menu-bg-scroll')], 1000);
+        await glitchBuildUp([root, ...document.querySelectorAll('#menu-bg .menu-bg-view')], 1000);
         if (!alive()) return; // left again during the glitch: no white flash
         await crtOff(() => {
           if (!alive()) return;
@@ -653,12 +653,16 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
       glitchBtn.onclick = () => glitchMenuBackground();
       const firstVisit = document.createElement('button');
       firstVisit.textContent = 'Dev: first visit again';
-      firstVisit.style.cssText = 'position:fixed;left:8px;bottom:40px;z-index:5;font-size:11px;opacity:.7';
+      firstVisit.style.cssText = 'position:fixed;left:8px;bottom:64px;z-index:5;font-size:11px;opacity:.7';
       firstVisit.onclick = () => {
         resetNotice();
         welcome();
       };
-      devHost.append(glitchBtn, firstVisit);
+      const shipBtn = document.createElement('button');
+      shipBtn.textContent = 'Dev: next view of the mothership';
+      shipBtn.style.cssText = 'position:fixed;left:8px;bottom:36px;z-index:5;font-size:11px;opacity:.7';
+      shipBtn.onclick = () => stepMothership();
+      devHost.append(glitchBtn, shipBtn, firstVisit);
     }
     const designer = view.querySelector<HTMLButtonElement>('#menu-designer')!;
     designer.onclick = async () => {

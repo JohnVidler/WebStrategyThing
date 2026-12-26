@@ -5,8 +5,8 @@ The look and feel we are aiming for, so screens added by different people (or ag
 ## Overall feel
 
 - A dark, calm, technical interface: a command console over a living map. Nothing bright or noisy except things the player must notice (damage, warnings, wins).
-- The menu sits over an animated grid/spark background (`menuBackground.ts`). Content must stay legible over it and must not hide it entirely.
-- Font: Electrolize, served by us from `packages/client/public/fonts/` with its licence (declared in `index.html`, set on `:root`; keep the file unmodified, its name is reserved). Never load fonts, scripts or styles from another site: it gives players' addresses away and the data notice says we do not, 13px base; menus are scaled up (`#lobby` is 1.5em).
+- The menu sits over a planet seen from orbit (an animated grid/spark background under drifting cloud, `menuBackground.ts`) with the mothership (`mothership/`) in front. We are watching from its escorts: each glitch swaps to another escort's view. The ship is hard sci-fi: functional, armoured, asymmetric in its clutter, blue-grey plates with dark rims and a lit edge as on the units, gold only for straps and hazard marks, warm light only from inside. Both are dimmed so the menu stays the subject. Its beacons flash twice, then pause (`flickerAllowed()`, otherwise steady). The drop pods on it must keep matching `dropPod.ts`. Content must stay legible over it and must not hide it entirely.
+- Font: Electrolize (set on `:root`), 13px base; menus are scaled up (`#lobby` is 1.5em). We serve it from `packages/client/public/fonts/` with its licence; keep the file unmodified, its name is reserved. Never load fonts, scripts or styles from another site: it gives players' addresses away, and the data notice says we do not.
 
 ## Colour
 
