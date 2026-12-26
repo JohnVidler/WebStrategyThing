@@ -494,6 +494,156 @@
     {
       "tier": "core",
       "kind": "sound",
+      "file": "chatter-t-ack.neutral.kokoro.dock.flat.1.mp3",
+      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+      "download": null,
+      "sha256": "73698b92ea78de84cea8a34005140e841750ca4d488226f3493b71519cab2051",
+      "bytes": 10200
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "chatter-t-away.neutral.kokoro.drop.flat.1.mp3",
+      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+      "download": null,
+      "sha256": "a61e478c3830f30adf10599f722784c37decfd6411cbff789ddf5a63dd4cf65b",
+      "bytes": 16896
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "chatter-t-bay-clear.neutral.kokoro.control.flat.1.mp3",
+      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+      "download": null,
+      "sha256": "e6f8419734f9ede7e0e946a1e4bfa0537ac4accfc8d87a7528cfe3df267c73fc",
+      "bytes": 21528
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "chatter-t-copy.neutral.kokoro.wing.flat.1.mp3",
+      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+      "download": null,
+      "sha256": "a0421544d0d510f119deb0e2012a80b5ad295c4e74b521d79c2b659a15f386a6",
+      "bytes": 9096
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "chatter-t-form.neutral.kokoro.lead.flat.1.mp3",
+      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+      "download": null,
+      "sha256": "f3b4b65667f0bce7a6cb6e884c6c3c0691c41bd07ab918b356becb168f1ac755",
+      "bytes": 19776
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "chatter-t-fuel.neutral.kokoro.lead.flat.1.mp3",
+      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+      "download": null,
+      "sha256": "0e9006f650b0b5ab3d368e2caf81bbf2647f755101abfd75ff220bbed1e17123",
+      "bytes": 16464
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "chatter-t-ghost.neutral.kokoro.lead.flat.1.mp3",
+      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+      "download": null,
+      "sha256": "c2f923a5a87814b1649ae496b2d8654718cdb8cfca14ab146f2abbc6d46ca2f3",
+      "bytes": 22872
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "chatter-t-onit.neutral.kokoro.wing.flat.1.mp3",
+      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+      "download": null,
+      "sha256": "b8e0aa792f5584a403531d8326bda9f09051c9f323fc8fed4897f2c4d2a2d693",
+      "bytes": 11544
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "chatter-t-rattle.neutral.kokoro.wing.flat.1.mp3",
+      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+      "download": null,
+      "sha256": "32ef3374c0effc5b151e57982273b20b12ebadbf57c4ef10ede44b4dea32288e",
+      "bytes": 17808
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "chatter-t-retro.neutral.kokoro.drop.flat.1.mp3",
+      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+      "download": null,
+      "sha256": "65234d89f9ff3ac867fe2ef56f3ed2feb1c4f1e58ee52c6ba908762eac2bb465",
+      "bytes": 18360
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "chatter-t-shift.neutral.kokoro.control.flat.1.mp3",
+      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+      "download": null,
+      "sha256": "869e27fbe5bb2374c4f524d3ddc0ede48f9f17e23e37115c230263961a59dc66",
+      "bytes": 32592
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "chatter-t-status.neutral.kokoro.control.flat.1.mp3",
+      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+      "download": null,
+      "sha256": "fac124bcce9ea29471655f0f70234784be0067fd86ff9dfad8d7e09436366744",
+      "bytes": 21768
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "chatter-t-understood.neutral.kokoro.pod.flat.1.mp3",
+      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+      "download": null,
+      "sha256": "869d372a91734d985095f2eef1213e0a3d7fa6aaa9cbaab430194737738e0b4c",
+      "bytes": 11616
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "chatter-t-weather.neutral.kokoro.control.flat.1.mp3",
+      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+      "download": null,
+      "sha256": "bb9870cdd98d417faf1628a4af7674abda5455eaa58fa7cde9884a14e48e9d7d",
+      "bytes": 29712
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "chatter-t-window.neutral.kokoro.control.flat.1.mp3",
+      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+      "download": null,
+      "sha256": "153c724f8f0bed0e70299702b059c3c382d56861a5006cc6cd091fcbc2309fc7",
+      "bytes": 24528
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
       "file": "chatter-y-ack.neutral.kokoro.dock.flat.1.mp3",
       "page": "https://huggingface.co/hexgrad/Kokoro-82M",
       "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
