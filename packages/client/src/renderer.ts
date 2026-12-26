@@ -2206,7 +2206,7 @@ export class Renderer {
       const size = s.structure ? s.footprint : Math.max(1, (s.radius * 2) / TILE);
       const reach = size * this.scale;
       if (p.x < -reach || p.y < -reach * 2 || p.x > w + reach || p.y > h + reach) continue;
-      drawDamage(g, this.softBlob, p.x, p.y, this.scale, size, health.f.hp[e] / s.hp, now, e, still, this.softsUsed > SOFT_CAP / 2 ? 0.5 : 1);
+      drawDamage(g, this.softBlob, p.x, p.y, this.scale, size, health.f.hp[e] / s.hp, now, e, still, this.softsUsed > SOFT_CAP / 2 ? 0.5 : 1, !!this.match);
     }
     this.hideSofts();
   }

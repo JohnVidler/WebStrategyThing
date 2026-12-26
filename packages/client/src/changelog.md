@@ -6,7 +6,9 @@
 # Other lines starting with # and blank lines are ignored.
 
 ## 2026-12-26
-### Meet the mothership, find games on other servers, and build a record that follows you
+### A whole new look in 3D, meet the mothership, and build a record that follows you
+The battlefield has a whole new look! Every unit, building and stretch of ground is now a solid 3D model with real light and shadow, built from the very parts in your design, and damage shows: guns, plates and wheels are blown clean off and tumble across the ground.
+
 Ever wondered where those drop pods come from? The main menu now joins the fleet in orbit, high above the planet. Wait a moment and your mothership glides into view: a vast, slow-moving giant with rows of drop pods slung along its spine, while enormous explosions bloom on the battlefields far below. There is more company out there too: where servers are linked together, the Multiplayer screen shows the games running on all of them in one list, and a new Stats tab has a leaderboard, recent results and the servers that are online.
 
 You are watching through the cameras of the ships flying alongside. The camera zooms in for a closer look as the mothership passes, sometimes searching along the hull for something interesting first. Look closely and you will spot the patches, scorch marks and welding crews of a ship that has earned its keep. Fighters race by in formation, distant patrols are picked out by name, and now and then a drop pod falls away towards the planet or comes home to dock. That pod is the real thing, too: the one that delivers your HQ at the start of a match is now the very same craft in full 3D. Sit back for a moment and the menu fades out of the way, returning as soon as you move, and listen closely for faint radio chatter, complete with pips and chimes, from flight control, fighter wings, drop pods and deck crews. And the Credits now tip their hat to the open-source projects the game is built on.
@@ -14,6 +16,12 @@ You are watching through the cameras of the ships flying alongside. The camera z
 A new Player screen is now the home for everything about you, including your name, which used to sit at the top of every menu. There you can also choose to have your stats kept, with no account, email or password. Your player code makes you the same player on another device, and your record comes along when you join a game on another linked server from the list. It is entirely up to you: unless you turn it on, finished matches simply list you as Guest.
 
 Please save your player code somewhere safe and private, because it cannot be recovered if it is lost. The leaderboard now counts only players who turn their stats on, so any earlier totals under a typed name start afresh. Your name, saved designs and settings are still kept separately for each server's address, so they will not come with you when you join a game elsewhere.
+- Units, buildings and terrain are now 3D models with sunlight, shadows and a proper night, and your own designs change shape with every part you add or remove
+- See the damage: when a module breaks it comes off the unit, so a tank with no turret really has lost its gun, and wrecks keep their shape
+- Zoom right out and units turn into clear icons in their owner's colour, gathering into numbered groups when the map gets busy
+- Crystals now grow from fields of glowing mineral ground, which turns brown where it has been mined out
+- Charging pads are now glowing induction coils, walls run clean between corner towers, and construction sites rise from the ground up
+- The designer, the build menu and placement previews show the same new models
 - Leave the main menu alone for half a minute and it fades to a faint outline so you can enjoy the view; move the mouse and it is straight back
 - Faint radio chatter drifts across the menus and the drop-in: calls, replies, pods leaving and coming home, and the odd grumble from a crew that wants its coffee, with space-age pips, chimes and chirps on some of the traffic. It follows your Unit voices volume, and is off with Reduce motion
 - A new welcome form greets first-time players with everything in one place: pick a name, decide whether to keep stats, and see plainly what the game stores. Existing players will see it once too, with their name already filled in

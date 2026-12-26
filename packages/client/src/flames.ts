@@ -139,12 +139,15 @@ export function damageCounts(frac: number, size: number): { smokes: number; fire
  * Smoke, then fire, on something centred at (cx, cy) that is `size` tiles across. `frac` is its hit points over its
  * maximum. Spots are fixed by `seed`, so the same ones keep burning as it gets worse; `budget` (0..1) thins the effect
  * when many are on screen. Bold on purpose: dense dark smoke, tall flames and a glow, so damage reads from across the map.
+ * With `modest` (the 3D models show their own damage) the flames are few and small, so that they do not hide the model.
  */
-export function drawDamage(g: Graphics, blob: Blob, cx: number, cy: number, scale: number, size: number, frac: number, now: number, seed: number, still: boolean, budget = 1): void {
-  const { smokes, fires } = damageCounts(frac, size);
+export function drawDamage(g: Graphics, blob: Blob, cx: number, cy: number, scale: number, size: number, frac: number, now: number, seed: number, still: boolean, budget = 1, modest = false): void {
+  const counts = damageCounts(frac, size);
+  const smokes = modest ? Math.ceil(counts.smokes / 2) : counts.smokes;
+  const fires = modest ? Math.min(Math.max(1, Math.round(size)), counts.fires) : counts.fires;
   if (smokes === 0) return;
   const span = Math.max(0.6, size) * scale * 0.5;
-  const dense = (1.6 + 1.2 * (1 - frac)) * budget;
+  const dense = (1.6 + 1.2 * (1 - frac)) * budget * (modest ? 0.6 : 1);
   const puff = scale * (1 + 0.25 * Math.min(size, 4));
   for (let i = 0; i < smokes; i++) {
     const x = cx + (hash01(seed, 200 + i) - 0.5) * span;
@@ -154,9 +157,9 @@ export function drawDamage(g: Graphics, blob: Blob, cx: number, cy: number, scal
   for (let i = 0; i < fires; i++) {
     const x = cx + (hash01(seed, 300 + i) - 0.5) * span;
     const y = cy + (hash01(seed, 310 + i) - 0.5) * span;
-    const fs = scale * (0.8 + 0.15 * Math.min(size, 4));
+    const fs = scale * (0.8 + 0.15 * Math.min(size, 4)) * (modest ? 0.5 : 1);
     blob(x, y - fs * 0.2, fs * 0.9, FIRE_LIGHT, 0.3 * budget * flicker(now, seed + i, still));
-    drawFire(g, blob, x, y, fs, 1, now, seed * 5 + i, still, budget < 1 ? 4 : 7, false);
+    drawFire(g, blob, x, y, fs, 1, now, seed * 5 + i, still, modest || budget < 1 ? 4 : 7, false);
   }
 }
 

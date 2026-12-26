@@ -254,12 +254,12 @@ export class MatchView {
     if (s) this.scatter(s, x, y, Math.floor(wreck.born), 0);
   }
 
-  /** Throws `some` pieces of a design (0 for all of them). `broken` narrows them to what a broken module loses. */
-  private scatter(s: Seen, x: number, y: number, seed: number, some: number, broken = 0): void {
-    const key = `${s.blueprint},${seed & 3},${broken}`;
+  /** Throws `some` pieces of a design (0 for all of them). `broken` narrows them to what a broken module loses, `trim` to what is no module. */
+  private scatter(s: Seen, x: number, y: number, seed: number, some: number, broken = 0, trim = false): void {
+    const key = `${s.blueprint},${seed & 3},${broken},${trim}`;
     let ids = this.loose.get(key);
     if (!ids) {
-      this.loose.set(key, (ids = looseParts(s.parts, seed & 3, broken).map((m) => this.scene.add(m))));
+      this.loose.set(key, (ids = looseParts(s.parts, seed & 3, broken, trim).map((m) => this.scene.add(m))));
     }
     const n = some ? Math.min(some, ids.length) : ids.length;
     for (let i = 0; i < n; i++) this.debris.throw(ids[(i + seed) % ids.length], s.team, x, y, s.up + s.height * 0.6, this.now);
@@ -474,7 +474,7 @@ export class MatchView {
     s.up = up;
     s.team = team;
     if (watched && !this.still) {
-      if (wear > s.wear) this.scatter(s, x, y, e, damage > FLYER_HURT ? 2 : 1);
+      if (wear > s.wear) this.scatter(s, x, y, e, damage > FLYER_HURT ? 2 : 1, 0, true);
       if (newly) this.scatter(s, x, y, e, 1, newly);
     }
     s.wear = wear;

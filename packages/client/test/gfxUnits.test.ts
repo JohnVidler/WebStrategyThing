@@ -296,6 +296,8 @@ describe('damaged vehicles', () => {
 
   it('throws off the very modules that broke', () => {
     const parts = ['chassis.medium', 'cpu.basic', 'motor.small', 'gun.cannon', 'radar.pulse'];
+    // Losing health alone throws the same few bits of trim whatever modules there are.
+    expect(looseParts(parts, 1, 0, true).length).toBe(looseParts(parts.slice(0, 2), 1, 0, true).length);
     expect(looseParts(parts, 1, 1 << 3).length).toBe(1);
     expect(looseParts(parts, 1, (1 << 2) | (1 << 3) | (1 << 4)).length).toBe(3);
   });

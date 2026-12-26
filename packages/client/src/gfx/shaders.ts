@@ -273,6 +273,7 @@ void wear(inout vec3 base, inout vec3 shine, inout bool owned, float edge) {
   vec3 p = v_model + fract(v_damage.y * vec3(0.1317, 0.7331, 0.4213)) * 613.0;
   float px = max(length(fwidth(v_model)) * 0.7, 1e-3);  // model units to a pixel
   float fine = 1.0 - smoothstep(2.6, 4.4, px);          // fine marks go when they would only be noise
+  float clean = smoothstep(0.11, 0.17, max(base.r, max(base.g, base.b)));  // none on what is nearly black: an empty mount stays clean
   const vec3 METAL = vec3(0.56, 0.57, 0.58), PRIMER = vec3(0.56, 0.47, 0.33), SOOT = vec3(0.070, 0.060, 0.055);
   float broad = noise3(p / 27.0), mid = noise3(p / 12.0 + 41.0), small = noise3(p / 5.0 + 83.0);
 
@@ -288,7 +289,7 @@ void wear(inout vec3 base, inout vec3 shine, inout bool owned, float edge) {
   float chip = step(edge, 8.0 * smoothstep(0.02, 0.4, d)) * smoothstep(0.47, 0.53, small) * smoothstep(0.05, 0.15, d);
   float along = noise3(vec3((p.x + p.y * 0.6) / 16.0, (p.y - p.x * 0.6) / 2.4, p.z / 2.4));
   float scratch = smoothstep(0.68, 0.73, along) * smoothstep(0.36, 0.52, mid) * smoothstep(0.08, 0.22, d);
-  base = mix(base, METAL, max(chip, scratch * 0.75) * fine);
+  base = mix(base, METAL, max(chip, scratch * 0.75) * fine * clean);
 
   // Soot in patches, more of it and darker with damage; owner colour takes it less.
   float soot = smoothstep(0.0, 0.2, mix(broad, mid, 0.35) + (small - 0.5) * 0.22 - (0.82 - 0.50 * d)) * smoothstep(0.12, 0.35, d);
@@ -299,7 +300,7 @@ void wear(inout vec3 base, inout vec3 shine, inout bool owned, float edge) {
   float scorch = smoothstep(t - 0.09, t, hit) * smoothstep(0.25, 0.45, d);
   float core = smoothstep(t + 0.04, t + 0.075, hit) * smoothstep(0.25, 0.45, d);
   base = mix(base, SOOT * 0.6, scorch * (owned ? 0.5 : 0.9));
-  base = mix(base, vec3(0.74, 0.69, 0.60), core * 0.9);
+  base = mix(base, vec3(0.74, 0.69, 0.60), core * 0.9 * clean);
 
   // Near the end: charred all over, lamps dying, thin hot cracks.
   float burnt = smoothstep(0.68, 1.0, d);

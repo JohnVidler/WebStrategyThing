@@ -115,7 +115,7 @@ The coordinator merges, runs everything and looks at a real match. Then the old 
 ## Steps
 
 1. Foundation: done. 2. Style review: done. 3. All models, levels of detail and icons, and 3b: done.
-4. Clean unit damage, and the match: in progress. 5. Pictures: in progress.
+4. Clean unit damage, and the match: done 2026-12-26. 5. Pictures: done 2026-12-26. 6. After the user has played with it: remove old drawing code that the fallback does not need.
 
 Left over: the badly damaged Laser Turret is too dark to read as a turret; crystal ground has no coarse version.
 

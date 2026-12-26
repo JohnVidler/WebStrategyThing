@@ -192,9 +192,10 @@ function loosened(m: MeshBuilder, id: string, r: number): boolean {
 
 /**
  * Meshes of what comes off this design, each round its own middle and resting on z = 0: with `broken` (bits as in
- * `Wear.broken`), the modules those are; otherwise three to six pieces of its trim and modules, for a unit losing health or dying.
+ * `Wear.broken`), the modules those are; otherwise three to six pieces of its trim and modules, for a dying unit.
+ * `trim`: no modules, for one that only loses health (they are still on it).
  */
-export function looseParts(parts: readonly string[], seed: number, broken = 0): Mesh[] {
+export function looseParts(parts: readonly string[], seed: number, broken = 0, trim = false): Mesh[] {
   const look = lookOf(parts);
   // A good deal over life size for the small ones, which would otherwise be specks.
   const r = Math.max(62, look.radius * 150);
@@ -240,8 +241,8 @@ export function looseParts(parts: readonly string[], seed: number, broken = 0): 
       block(m, 0, 0, 0, r * 0.1, r * 0.46, r * 0.42, { colour: C.white, chamfer: r * 0.04 });
       block(m, 0, 0, r * 0.09, r * 0.13, r * 0.3, r * 0.26, { colour: owner, chamfer: r * 0.02 });
     }),
-    ...(look.motor === 'small' ? [of((m) => wheel(m, 0, 0, r * 0.3, r * 0.28, 1))] : []),
-    ...[...new Set(parts.filter((id) => PARTS[id] && !['chassis', 'motor', 'cpu'].includes(PARTS[id].slot)))].map(module),
+    ...(!trim && look.motor === 'small' ? [of((m) => wheel(m, 0, 0, r * 0.3, r * 0.28, 1))] : []),
+    ...[...new Set(parts.filter((id) => !trim && PARTS[id] && !['chassis', 'motor', 'cpu'].includes(PARTS[id].slot)))].map(module),
   ];
   const keep = 3 + Math.floor(roll(seed, 'count') * 4);
   return [panel, ...others.map((part, i) => ({ part, at: roll(seed, `loose${i}`) })).sort((a, b) => a.at - b.at).map(({ part }) => part)].slice(0, keep);

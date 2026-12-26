@@ -2,6 +2,17 @@
 
 Changes to the codebase, grouped by day (newest first). Recent days are in detail; older days are summarised in "Earlier work". The full pre-2026-10-27 log is in git (commit `b449816`, `git show b449816:PROGRESS.md`).
 
+## 2026-12-26 (Graphics update: the new graphics are in the game)
+Branch `graphics-update`, after the third review (`GRAPHICS_PLAN.md`, steps 4 and 5):
+- **Matches** and the level editor's map are drawn by the 3D scene (`gfx/match/`), as two pictures under and over the flat layers. The sprites in `renderer.ts` stay as hidden state; without WebGL2, or if the graphics context is lost, they and the flat ground are shown again.
+- **Unit damage redone**: nothing bent or torn. Broken modules (`Modules.broken`) are missing and leave a clean dark mount; lost health takes off trim; a wreck is the bare hull. What is gone flies off and lies about for a while. Damage flames are fewer and smaller, so that they do not hide the model.
+- **Pictures** (designer, library, build list, level editor palette, placement previews, menu background) come from the same models (`gfx/picture.ts`, `gfx/ghost.ts`). Charging pads use coils.
+- Fixed on the way: shot-down flyers never fell.
+Measured on an Apple M6, headless, with up to 256 spawned units fighting: 3.8 ms a frame on the main thread, against 4.1 ms before; both 60 fps; graphics card time not measured. Building footprint changes no longer rebuild the ground (that was a 30 ms spike). All tests and the type check pass. Seen in real matches in headless Chrome: day, night, fights by day and night, walls and sites, damage, falling flyers, far zoom, level editor.
+Not seen: drones, a real browser without WebGL2, Windows or a slower graphics card, 2x screens for the pictures.
+Weak: changing terrain in a match rebuilds it all (about 35 ms); factory door effects, rail beams and impact sparks are still drawn at ground height; light damage is hard to spot on Harvester, Hawk and Skimmer; PixiJS logs a BindGroup warning (the old art does too).
+Dev controls: Dev Options (spawn, damage, weather, time) shows all of it; `?oldgfx` compares with the old look (dev builds); `node scripts/match-shots.mjs OUT` takes pictures of a real match.
+
 ## 2026-12-26 (Graphics update: damage, charging antennas, clean walls, crystal ground; not yet in the game)
 Branch `graphics-update`, after the second review (`GRAPHICS_PLAN.md`):
 - Damage: every vehicle and building has damaged, badly damaged and wrecked models in four variations, scorching and paint loss laid over them by the shader (`Instance.damage`), and loose pieces to throw off (`looseParts`, `looseBuildingParts`).
