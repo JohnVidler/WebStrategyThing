@@ -1,6 +1,7 @@
 /* "Your stats" on the Player screen: start keeping them, take them to another machine, or have them deleted. */
 import type { HubGames } from '@wst/hub/protocol';
-import { clearPlayerKey, codeToKey, getPlayerKey, keyToCode, newPlayerKey, savePlayerKey } from './playerKey';
+import { clearPlayerKey, codeToKey, getPlayerKey, keyToCode, newPlayerKey, savePlayerKey, withKey } from './playerKey';
+import { qrSvg } from './qr';
 
 export interface PlayerKeyPanel {
   /** `offered`: this server's hub keeps stats for players who ask. A key already saved here always shows. */
@@ -18,6 +19,15 @@ export async function fetchPlayerKeysOffered(apiBase: string): Promise<boolean> 
 }
 
 const button = (act: string, label: string, sound: string, danger = false) => `<button type="button" data-act="${act}" data-sound="${sound}"${danger ? ' class="danger"' : ''}>${label}</button>`;
+
+/** The code to type, and the same key as a link to this server's menu to scan (see `takeHandedOverKey`). */
+function codeHtml(key: string): string {
+  const menu = location.origin + location.pathname;
+  const qr = qrSvg(withKey(menu, key, menu), 'QR code of a link that carries your player code');
+  return `<div class="player-key-card">${qr ? `<div class="qr-frame"><i class="tl"></i><i class="tr"></i><i class="bl"></i><i class="br"></i>${qr}</div>` : ''}
+    <div><p><code class="player-key-code">${keyToCode(key)}</code></p><p class="muted"><small>To be the same player on another device, enter this code there${qr ? ', or scan the QR code to get a link that does it for you' : ''}.</small></p>
+    <p class="muted"><small>Keep ${qr ? 'both' : 'it'} private and save the code somewhere safe: anyone with it can play as you, and it cannot be recovered if you lose it.</small></p></div></div>`;
+}
 
 export function mountPlayerKeyPanel(box: HTMLElement, apiBase: string): PlayerKeyPanel {
   let offered = false;
@@ -37,7 +47,7 @@ export function mountPlayerKeyPanel(box: HTMLElement, apiBase: string): PlayerKe
       return `<h3>Your stats</h3><p>Stats are not being kept for you: finished matches list you as Guest. If you turn them on, your results are kept under the name you play with. There is no account, email or password.</p>
         <div class="player-key-actions">${button('keep', 'Keep my stats', 'ui.confirm')}${button('enter', 'I have a player code', 'menu.click')}</div>${status}`;
     }
-    const code = view === 'code' ? `<p><code class="player-key-code">${keyToCode(key)}</code></p><p class="muted"><small>Enter this on another device to be the same player there. Keep it private and save it somewhere safe: anyone with it can play as you, and it cannot be recovered if you lose it.</small></p>` : '';
+    const code = view === 'code' ? codeHtml(key) : '';
     return `<h3>Your stats</h3><p>Stats are being kept for you.</p>${code}
       <div class="player-key-actions">${view === 'code' ? `${button('copy', 'Copy code', 'menu.click')}${button('home', 'Hide code', 'menu.back')}` : button('code', 'Show my player code', 'menu.click')}${button('enter', 'Use a different code', 'menu.click')}${button('forget', 'Delete my stats', 'menu.click', true)}</div>${status}`;
   };
