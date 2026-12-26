@@ -690,6 +690,16 @@ export function stepMothership(): void {
   ship?.step();
 }
 
+/** Dev only: send a group of fighters past the mothership now. */
+export function sendFighters(): void {
+  ship?.fighters();
+}
+
+/** Dev only: launch a pod from the mothership, or bring one back. */
+export function sendPod(): void {
+  ship?.pod();
+}
+
 /** Dev only: zoom the camera now, if the mothership is there. */
 export function zoomMothership(): void {
   ship?.zoom();

@@ -35,6 +35,11 @@ const HOLD = 0.3;
 /** Heights (tiles) below which the thrusters scour the ground, and the time (ticks) the landing ring of dust takes. */
 const BLAST_HEIGHT = 12;
 const RING_TICKS = 12;
+/** The pod's lean (radians) over the site and from `LEAN_HEIGHT` tiles up, and how far its nozzles are below its middle, as a share of its length. */
+const LEAN_LOW = 0.1;
+const LEAN_HIGH = 0.5;
+const LEAN_HEIGHT = 20;
+const NOZZLE_DEPTH = 0.28;
 const BOX = 0x44586a;
 const BOX_DARK = 0x2a3846;
 const BOX_LIGHT = 0x6a7f92;
@@ -42,6 +47,8 @@ const STRAP = 0xc9a227;
 const NOZZLE = 0x20262e;
 const FIRE = 0xffa43a;
 const FIRE_CORE = 0xfff1c9;
+/** A thruster's flame from the outside in: half width (nozzle radii), length, colour and strength. */
+const FLAME = [[1.25, 1, 0xff7a2a, 0.22], [1, 0.85, FIRE, 0.4], [0.72, 0.62, 0xffd27a, 0.6], [0.42, 0.42, FIRE_CORE, 0.9]] as const;
 const MARK = 0xffd24a;
 const DUST = 0xa89c88;
 /** The container's colours, for the pods slung under the menu's mothership (`mothership/model.ts`). */
@@ -96,9 +103,16 @@ export interface PodLayout {
   heat: number;
   /** Ticks since the HQ was set down (negative before). */
   sinceLand: number;
+  /** How far it leans back (radians): steep while it is high, showing its side, and nearly flat over the site. */
+  lean: number;
+  /** How far it is turned off its line (radians), as it holds itself steady. */
+  sway: number;
+  /** The nozzles on the screen: half the distance between the two rows, and how far they are below the pod's middle. */
+  nozzleHalf: number;
+  nozzleDown: number;
 }
 
-const layout: PodLayout = { flight: { ticks: 0, height: 0, throttle: 0, leaving: 0 }, cx: 0, cy: 0, r: 0, px: 0, py: 0, len: 0, wid: 0, nr: 0, groundLen: 0, groundWid: 0, alpha: 1, heat: 0, sinceLand: 0 };
+const layout: PodLayout = { flight: { ticks: 0, height: 0, throttle: 0, leaving: 0 }, cx: 0, cy: 0, r: 0, px: 0, py: 0, len: 0, wid: 0, nr: 0, groundLen: 0, groundWid: 0, alpha: 1, heat: 0, sinceLand: 0, lean: 0, sway: 0, nozzleHalf: 0, nozzleDown: 0 };
 
 /** Works out where the pod is. The returned object is shared: use it before the next call. */
 export function podLayout(drop: DropState, nowMs: number, tickMs: number, ox: number, oy: number, scale: number, still: boolean): PodLayout {
@@ -123,15 +137,22 @@ export function podLayout(drop: DropState, nowMs: number, tickMs: number, ox: nu
   L.alpha = still ? Math.min(Math.min(1, f.ticks / down), 1 - Math.max(0, Math.min(1, (f.ticks - down) / Math.max(1, drop.unlock - drop.land)))) : 1;
   L.heat = f.throttle * Math.max(0, Math.min(1, 1 - (height - POD_HOVER_HEIGHT) / BLAST_HEIGHT));
   L.sinceLand = f.ticks - down;
+  const high = Math.min(1, (height - POD_HOVER_HEIGHT) / LEAN_HEIGHT);
+  L.lean = LEAN_LOW + (LEAN_HIGH - LEAN_LOW) * high * (2 - high);
+  L.sway = still ? 0 : Math.sin(nowMs / 310) * 0.012 * (1 + high);
+  if (!still) L.lean += Math.sin(nowMs / 430) * 0.015;
+  L.nozzleHalf = (L.wid / 2) * Math.cos(L.lean);
+  L.nozzleDown = L.len * NOZZLE_DEPTH * Math.sin(L.lean);
   return L;
 }
 
 /**
  * Draws the pod over the HQ's site: the landing mark, dust and shadow on the ground, the corner thrusters' flames and the
  * container with the HQ strapped under it. When `still` (Reduce motion) it does not move: it fades in over the site,
- * stays, and fades out, with no dust and no flicker. Tile coordinates are turned to screen ones with `ox`, `oy` and `scale`.
+ * stays, and fades out, with no dust and no flicker. With `flat` false the container is left out: the 3D one
+ * (`dropPodView.ts`) goes on top. Tile coordinates are turned to screen ones with `ox`, `oy` and `scale`.
  */
-export function drawDropPod(g: Graphics, drop: DropState, nowMs: number, tickMs: number, ox: number, oy: number, scale: number, still: boolean): void {
+export function drawDropPod(g: Graphics, drop: DropState, nowMs: number, tickMs: number, ox: number, oy: number, scale: number, still: boolean, flat = true): void {
   const L = podLayout(drop, nowMs, tickMs, ox, oy, scale, still);
   const f = L.flight;
   const { cx, cy, r, px, py, len, wid, nr, alpha } = L;
@@ -171,15 +192,27 @@ export function drawDropPod(g: Graphics, drop: DropState, nowMs: number, tickMs:
   for (const sy of [-1, 1]) {
     for (const sx of [-1, 1]) {
       const nx = px + sx * len * 0.5;
-      const ny = py + sy * wid * 0.5;
+      const ny = flat ? py + sy * wid * 0.5 : py + sy * L.nozzleHalf + L.nozzleDown;
       const flick = still ? 1 : 0.85 + 0.15 * Math.sin(nowMs / 37 + i * 1.9) + 0.08 * Math.sin(nowMs / 23 + i);
       const plume = nr * (1.2 + 4.5 * f.throttle) * flick * (still ? 0.4 : 1);
+      if (!flat) {
+        // Rounded tongues, one inside the other, from the mouth of the bell.
+        for (const [w, l, color, a] of FLAME) {
+          const half = nr * w, tip = ny + plume * 1.25 * l;
+          g.moveTo(nx - half, ny).bezierCurveTo(nx - half * 1.25, ny + (tip - ny) * 0.45, nx - half * 0.25, ny + (tip - ny) * 0.8, nx, tip);
+          g.bezierCurveTo(nx + half * 0.25, ny + (tip - ny) * 0.8, nx + half * 1.25, ny + (tip - ny) * 0.45, nx + half, ny).fill({ color, alpha: a * alpha });
+        }
+        i++;
+        continue;
+      }
       g.circle(nx, ny, nr * 3.2).fill({ color: FIRE, alpha: 0.1 * f.throttle * alpha });
       g.poly([nx - nr * 0.9, ny, nx + nr * 0.9, ny, nx, ny + plume]).fill({ color: FIRE, alpha: 0.6 * alpha });
       g.poly([nx - nr * 0.45, ny, nx + nr * 0.45, ny, nx, ny + plume * 0.55]).fill({ color: FIRE_CORE, alpha: 0.85 * alpha });
       i++;
     }
   }
+
+  if (!flat) return;
 
   // The container: roof with corrugation, a rim, door end, cargo straps and corner castings.
   const x0 = px - len / 2;

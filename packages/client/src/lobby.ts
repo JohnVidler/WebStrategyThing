@@ -9,7 +9,7 @@ import { CHANGELOG } from './changelog';
 import { playSound, sound } from './sound';
 import { fadeOutMusic, musicPlayer, placeMusic } from './music';
 import { fadeIn, growRow, isShown, setShown, shrinkRow, swapContent } from './transition';
-import { glitchMenuBackground, setMenuCentre, setMenuVeil, startMenuBackground, stepMothership, zoomMothership } from './menuBackground';
+import { glitchMenuBackground, setMenuCentre, setMenuVeil, sendFighters, sendPod, startMenuBackground, stepMothership, zoomMothership } from './menuBackground';
 import { watchMenuIdle, type MenuGhost } from './menuGhost';
 import { glitchBuildUp } from './glitch';
 import { crtOff } from './crtOff';
@@ -661,7 +661,7 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
       glitchBtn.onclick = () => glitchMenuBackground();
       const firstVisit = document.createElement('button');
       firstVisit.textContent = 'Dev: first visit again';
-      firstVisit.style.cssText = 'position:fixed;left:8px;bottom:92px;z-index:5;font-size:11px;opacity:.7';
+      firstVisit.style.cssText = 'position:fixed;left:8px;bottom:204px;z-index:5;font-size:11px;opacity:.7';
       firstVisit.onclick = () => {
         resetNotice();
         welcome();
@@ -682,7 +682,15 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
       ghostBtn.textContent = 'Dev: ghost the menu (hold still 2s)';
       ghostBtn.style.cssText = 'position:fixed;left:8px;bottom:176px;z-index:5;font-size:11px;opacity:.7';
       ghostBtn.onclick = () => menuGhost?.ghostIn(2000);
-      devHost.append(glitchBtn, shipBtn, zoomBtn, firstVisit, chatterBtn, ghostBtn);
+      const wingBtn = document.createElement('button');
+      wingBtn.textContent = 'Dev: fighters past the mothership';
+      wingBtn.style.cssText = 'position:fixed;left:8px;bottom:92px;z-index:5;font-size:11px;opacity:.7';
+      wingBtn.onclick = () => sendFighters();
+      const podBtn = document.createElement('button');
+      podBtn.textContent = 'Dev: pod leaves or returns to the mothership';
+      podBtn.style.cssText = 'position:fixed;left:8px;bottom:120px;z-index:5;font-size:11px;opacity:.7';
+      podBtn.onclick = () => sendPod();
+      devHost.append(glitchBtn, shipBtn, zoomBtn, wingBtn, podBtn, chatterBtn, ghostBtn, firstVisit);
     }
     const designer = view.querySelector<HTMLButtonElement>('#menu-designer')!;
     designer.onclick = async () => {
