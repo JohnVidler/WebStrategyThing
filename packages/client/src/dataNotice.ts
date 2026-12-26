@@ -32,12 +32,11 @@ export function resetNotice(): void {
   }
 }
 
-export const DATA_SUMMARY = 'There is no account, advertising or tracking. Your name, settings, designs and campaign progress are saved in this browser.';
+export const DATA_SUMMARY = 'There is no account, advertising or tracking, and nothing is loaded from other companies. Your name, settings, designs and campaign progress are saved in this browser.';
 
 export const DATA_DETAILS = `<ul class="data-list">
   <li><b>In this browser:</b> your name, settings, saved designs, campaign progress and, if you keep stats, your player code. Clearing this site's data in the browser removes them.</li>
-  <li><b>While you play:</b> the game server gets your name, designs and orders, and other players see your name. It holds them only while the room is open. Like any website, it also sees your network address, which it uses to limit abuse.</li>
+  <li><b>While you play:</b> the game server gets your name, designs and orders, and other players see your name. It holds them only while the room is open. Like any website, it also sees your network address, which it uses to limit abuse and may keep in its logs.</li>
   <li><b>After a match:</b> where servers are linked, the result is kept in the match history. You are listed as Guest unless you choose to keep your stats.</li>
   <li><b>If you keep stats:</b> your name and results are stored under a scrambled form of your player code. You can delete them at any time under Player.</li>
-  <li><b>Google Fonts:</b> the lettering is loaded from Google, which therefore sees your network address.</li>
 </ul>`;

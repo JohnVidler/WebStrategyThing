@@ -9,6 +9,7 @@
     <!-- Painted before any script or stylesheet arrives (in the built page style.css is already loaded; in dev it is not). The
          #connecting cover below is the real Connecting screen's markup; connecting.ts takes it over. -->
     <style>
+      @font-face { font-family: Electrolize; src: url('/fonts/Electrolize-Regular.ttf') format('truetype'); font-display: swap; }
       html, body { background: #0e1116; color: #d6dde6; font-family: Electrolize, system-ui, sans-serif; }
       /* :where() keeps these at the lowest specificity, so style.css always wins once it has loaded. */
       :where(#connecting) { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; background: #0e1116; }
@@ -27,9 +28,7 @@
       :where(#connecting) .env-icon, :where(#connecting) .env-value, :where(#connecting) .env-label { position: relative; z-index: 1; }
       :where(#connecting) .env-bar i { display: block; height: 100%; background: rgba(78, 161, 255, 0.34); border-right: 2px solid #4ea1ff; box-sizing: border-box; }
     </style>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Electrolize&display=swap" rel="stylesheet" />
+    <link rel="preload" href="/fonts/Electrolize-Regular.ttf" as="font" type="font/ttf" crossorigin />
   </head>
   <body>
     <div id="connecting"><div class="connecting-box"><h2>Connecting…</h2><p class="connecting-note">Getting the sounds and other assets ready. How long this takes depends on your connection speed. Once they are saved in your browser, later visits will be much quicker.</p><ul aria-live="polite"></ul><div class="env-tile connecting-tile" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="env-icon" aria-hidden="true">ϟ</span><span class="env-value">0%</span><span class="env-label">Starting</span><span class="env-bar"><i style="width: 0%"></i></span></div><svg class="connecting-spark" viewBox="0 0 120 24" preserveAspectRatio="none" aria-hidden="true"><path class="area"/><path class="line"/></svg><div class="connecting-rate" aria-hidden="true"></div></div></div>

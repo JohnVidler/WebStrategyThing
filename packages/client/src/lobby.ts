@@ -843,6 +843,7 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
       '</div>' +
       '<h3>Made by</h3>' +
       CREDIT_PEOPLE.map((p) => person(p.name, p.role)).join('') +
+      '<h3>Font</h3><div class="credit-group"><div class="credit-head"><b>Electrolize</b>, copyright 2011 <a href="http://www.cyreal.org" target="_blank" rel="noopener">Cyreal</a>, under the <a href="/fonts/Electrolize-OFL.txt" target="_blank" rel="noopener">SIL Open Font License 1.1</a></div></div>' +
       (tracks.length ? '<h3>Music</h3>' + trackGroups() : '') +
       (sounds.length ? '<h3>Sound effects</h3>' + soundGroups() : '');
     // A plea to support the musicians: each composer once, linked to their site.

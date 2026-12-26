@@ -6,7 +6,7 @@ The look and feel we are aiming for, so screens added by different people (or ag
 
 - A dark, calm, technical interface: a command console over a living map. Nothing bright or noisy except things the player must notice (damage, warnings, wins).
 - The menu sits over an animated grid/spark background (`menuBackground.ts`). Content must stay legible over it and must not hide it entirely.
-- Font: Electrolize (set on `:root`), 13px base; menus are scaled up (`#lobby` is 1.5em).
+- Font: Electrolize, served by us from `packages/client/public/fonts/` with its licence (declared in `index.html`, set on `:root`; keep the file unmodified, its name is reserved). Never load fonts, scripts or styles from another site: it gives players' addresses away and the data notice says we do not, 13px base; menus are scaled up (`#lobby` is 1.5em).
 
 ## Colour
 
