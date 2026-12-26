@@ -9,10 +9,12 @@
 ### Find games on other servers, and build a record that follows you
 Where servers are linked together, the Multiplayer screen now shows the games running on all of them in one list, and a new Stats tab has a leaderboard, recent results and the servers that are online.
 
-You can also choose to have your stats kept, with no account, email or password. Your player code makes you the same player on another device, and your record comes along when you join a game on another linked server from the list. It is entirely up to you: unless you turn it on, finished matches simply list you as Guest.
+A new Player screen is now the home for everything about you, including your name, which used to sit at the top of every menu. There you can also choose to have your stats kept, with no account, email or password. Your player code makes you the same player on another device, and your record comes along when you join a game on another linked server from the list. It is entirely up to you: unless you turn it on, finished matches simply list you as Guest.
 
 Please save your player code somewhere safe and private, because it cannot be recovered if it is lost. The leaderboard now counts only players who turn their stats on, so any earlier totals under a typed name start afresh. Your name, saved designs and settings are still kept separately for each server's address, so they will not come with you when you join a game elsewhere.
-- New "Keep my stats" choice on the Stats tab: your wins, matches and time played add up under one record, even if you change your name
+- A new welcome form greets first-time players with everything in one place: pick a name, decide whether to keep stats, and see plainly what the game stores. Existing players will see it once too, with their name already filled in
+- New Player screen, from the main menu or Multiplayer: your name, your stats, your player code and what is stored about you. Your name is changed here now, which leaves more room on every other menu screen
+- New "Keep my stats" choice on the Player screen: your wins, matches and time played add up under one record, even if you change your name
 - Your player code brings your record to another device: show it on one, enter it on the other
 - Joining a game on another linked server from the list takes your record with you
 - "Delete my stats" removes your record and takes your name off past matches whenever you like

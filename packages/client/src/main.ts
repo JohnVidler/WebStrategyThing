@@ -16,6 +16,7 @@ import { Input } from './input';
 import { showLobby } from './lobby';
 import { MusicPlayer } from './music';
 import { getPlayerKey, takeHandedOverKey } from './playerKey';
+import { noticeSeen } from './dataNotice';
 import { getPlayerName, getSavedPlayerName } from './playerName';
 import { randomHex } from './random';
 import { Minimap } from './minimap';
@@ -108,8 +109,10 @@ async function main(): Promise<void> {
   const campaignId = info?.campaign?.id ?? '';
   const levelId = info?.campaign?.level ?? '';
   const levelIndex = info?.campaign?.index ?? 0;
+  // A newcomer following a room link meets the welcome form first; someone with a name goes straight in and sees it on their next menu visit.
+  const known = noticeSeen() || !!getSavedPlayerName();
   // Background music follows the game: menu tracks in the lobby, idle or combat tracks in a match.
-  const music = new MusicPlayer(apiBase, !!room && !!getSavedPlayerName());
+  const music = new MusicPlayer(apiBase, !!room && known);
   const musicLoaded = music.load();
   // A campaign level plays its own music, or its campaign's (existing tracks only; unknown ids are ignored).
   let levelTrack: string | undefined;
@@ -122,13 +125,13 @@ async function main(): Promise<void> {
   const soundLoaded = sound.load(apiBase, (d, n) => connecting.assets(d, n), (b) => connecting.bytes(b));
   void musicLoaded.then(() => connecting.step(STAGE.music));
   void soundLoaded.then(() => connecting.step(STAGE.sound));
-  if (!room || !getSavedPlayerName()) {
+  if (!room || !known) {
     log.debug(1, 'page: showing the menu');
     // The menu has no server link to wait for: the cover finishes (at 100%) once the music and sounds are in, or have failed.
     void Promise.allSettled([musicLoaded, soundLoaded]).then(() => connecting.done('Menu ready'));
     sound.setAmbient('bed', 'ambient.menu');
     playSound('menu.enter');
-    showLobby(apiBase, room || undefined, mapId, mode, lobbyNotice);
+    showLobby(apiBase, room || undefined, mapId, mode, lobbyNotice, warned.then((choice) => (choice === 'options' ? new Promise(() => {}) : undefined)));
     void warned.then((choice) => choice === 'options' && toOptions());
     return;
   }

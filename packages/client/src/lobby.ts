@@ -1,7 +1,9 @@
 /** Room list shown when the page is opened without ?room=: pick a match or create one. */
 import { GAME_BRANCH, GAME_VERSION } from './version';
 import { checkSavedDesignsOnMenu } from './designs';
-import { getPlayerName,getSavedPlayerName, NAME_MAX, setPlayerName } from './playerName';
+import { getPlayerName } from './playerName';
+import { onboard } from './onboarding';
+import { renderPlayer } from './playerView';
 import { showNews } from './newsMenu';
 import { CHANGELOG } from './changelog';
 import { playSound, sound } from './sound';
@@ -14,9 +16,9 @@ import { AUTHOR_URL, REPO_URL } from './links';
 import { mountControlsEditor } from './controlsMenu';
 import { flashesAllowed, fullScreenFlashes, lightFlicker, reduceMotion, setFullScreenFlashes, setLightFlicker, setReduceMotion, setShowAlphaMaps, setWeatherDetail, showAlphaMaps, weatherDetail } from './settings';
 import type { HubGames, HubRecords, RemoteGame } from '@wst/hub/protocol';
+import { noticeSeen, resetNotice } from './dataNotice';
 import { recordsHtml, remoteRooms } from './hubView';
 import { getPlayerKey, withKey } from './playerKey';
-import { mountPlayerKeyPanel } from './playerKeyPanel';
 import { devMode, fetchCampaigns, showCampaigns, startCampaignLevel } from './campaignMenu';
 import { createRoom, roomUrl, type RoomSpec } from './roomApi';
 import { BOT_SKILLS, createMapTerrain, MAP_SIZES, mapSizeOf, DEFAULT_BOT_LEVEL, DEFAULT_MAP_ID, GAME_MODES, MAPS, parseGameMode, pickBotName, parseScenario, SCENARIOS, type GameMode, type MapDefinition, type Scenario } from '@wst/engine';
@@ -202,9 +204,8 @@ const watchOnline = (apiBase: string, box: HTMLElement) => {
 };
 
 /** Goes to an existing room; the page address carries only its id. */
-const join = (room: string, name: string) => {
+const join = (room: string) => {
   log.debug(1, () => `menu: joining room ${room}`);
-  setPlayerName(name);
   void fadeOutMusic().then(() => (location.href = roomUrl(room)));
 };
 
@@ -220,7 +221,7 @@ const campaignTarget = (): { campaign: string; level: number; end?: boolean } | 
   return campaign ? { campaign, level: Number(params.get('level') ?? 0) || 0, ...(params.get('end') === '1' && { end: true }) } : undefined;
 };
 
-type View = 'main' | 'multi' | 'solo' | 'credits' | 'options' | 'campaigns' | 'news';
+type View = 'main' | 'multi' | 'solo' | 'credits' | 'options' | 'campaigns' | 'news' | 'player';
 /** The views that are a room list / map picker. */
 type RoomView = 'multi' | 'solo';
 
@@ -401,8 +402,8 @@ const lobbyState = (): LobbyState | undefined => {
   return st?.lobby ? (st as LobbyState) : undefined;
 };
 
-/** `apiBase` is the same-origin API root, e.g. /api/v1. */
-export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = DEFAULT_MAP_ID, preferredMode: GameMode = 'versus', notice = ''): void {
+/** `apiBase` is the same-origin API root, e.g. /api/v1. `ready` is when the first-visit form may open (after the flashing-lights warning). */
+export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = DEFAULT_MAP_ID, preferredMode: GameMode = 'versus', notice = '', ready: Promise<unknown> = Promise.resolve()): void {
   const root = document.getElementById('lobby')!;
   const VERSION_TAG = `<div class="lobby-version">Version: ${esc(GAME_BRANCH)} / ${esc(GAME_VERSION)}</div>`;
   /** Shown at the top of the menu, e.g. when a link led to a room that no longer exists. */
@@ -415,29 +416,6 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
   rememberedMap = preferredMapId;
   rememberedType = preferredMode === 'coop' ? 'coop' : 'versus';
 
-  if (!getSavedPlayerName()) {
-    root.innerHTML = `
-      <h1>Digital Chaos</h1>
-      ${VERSION_TAG}${noticeHtml}
-      <form id="lobby-name-form" class="lobby-name-screen">
-        <h2>Choose your player name</h2>
-        ${joinRoom ? `<p>Joining <strong>${esc(joinRoom)}</strong></p>` : ''}
-        <label>Your name <input id="lobby-name-input" maxlength="${NAME_MAX}" autocomplete="nickname" required /></label>
-        <button type="submit" data-sound="ui.confirm">Continue</button>
-      </form>`;
-    const nameInput = root.querySelector<HTMLInputElement>('#lobby-name-input')!;
-    root.querySelector<HTMLFormElement>('#lobby-name-form')!.onsubmit = (ev) => {
-      ev.preventDefault();
-      const name = nameInput.value.trim();
-      if (!name) return;
-      setPlayerName(name);
-      if (joinRoom) join(joinRoom, name);
-      else showLobby(apiBase);
-    };
-    nameInput.focus();
-    return;
-  }
-
   if (!savedDesignsChecked) {
     savedDesignsChecked = true; // the menu re-renders often; ask once per page load
     void checkSavedDesignsOnMenu();
@@ -446,7 +424,6 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
   root.innerHTML = `
     <h1>Digital Chaos</h1>
     ${VERSION_TAG}${noticeHtml}
-    <label class="lobby-player">Your name <input id="lobby-player" maxlength="${NAME_MAX}" autocomplete="off" /></label>
     <div id="lobby-view" class="lobby-view"></div>
     <div id="lobby-docs" hidden>
       <div class="docs-bar">
@@ -461,10 +438,6 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
       <iframe id="lobby-docs-frame" title="Script API documentation"></iframe>
     </div>`;
   const view = root.querySelector<HTMLDivElement>('#lobby-view')!;
-  const player = root.querySelector<HTMLInputElement>('#lobby-player')!;
-  player.value = getSavedPlayerName() ?? getPlayerName();
-  // An emptied box falls back to the saved name.
-  const myName = () => player.value.trim() || getPlayerName();
   const docs = root.querySelector<HTMLDivElement>('#lobby-docs')!;
   let current: View = 'main';
   let lobbyDev: LobbyDevTools | undefined;
@@ -532,6 +505,20 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
       stopCursorHiding = () => undefined;
     };
   };
+  /** First visit only: the welcome form, then on to the room a link pointed at, or whatever the screen itself has to say. */
+  const welcome = () => {
+    void ready
+      .then(() => (current === 'options' ? undefined : onboard(apiBase, !!joinRoom).then(() => {
+        if (joinRoom) return join(joinRoom);
+        view.querySelectorAll('.player-button-name').forEach((el) => (el.textContent = getPlayerName()));
+        if (current === 'main') showMenuWarnings();
+      })));
+  };
+  const showMenuWarnings = () => {
+    if (touchDevice()) {
+      if (!touchWarningDismissed) showTouchWarning();
+    } else if (smallScreen() && !smallScreenWarningDismissed) showSmallScreenWarning();
+  };
   /** Newest navigation; an older one still playing its intro gives up when it sees this has moved on. */
   let navTicket = 0;
   /** The backdrop is blacked out for the credits and must fade back when they are left. */
@@ -562,6 +549,7 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
       if (to === 'main') renderMain();
       else if (to === 'credits') void renderCredits(ready);
       else if (to === 'options') renderOptions();
+      else if (to === 'player') renderPlayer({ view, apiBase, back: () => up(() => go('main', false)) });
       else if (to === 'news') showNews({ view, back: () => up(() => go('main', false)) });
       else if (to === 'campaigns') void showCampaigns({ view, apiBase, back: () => up(() => go('main', false)), play: (campaign, level, index) => joinCampaign(apiBase, campaign, level, index) }, campaignTarget());
       else renderSection(to);
@@ -571,6 +559,8 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
       return;
     }
     void swapContent(view, render, to === 'main' ? -1 : 1);
+    // Not over Options: a player sent there by the flashing-lights warning gets to change those first.
+    if (to !== 'options') welcome();
   };
 
   /**
@@ -624,7 +614,9 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
           <aside class="menu-online" aria-live="polite" hidden><span class="menu-online-dot" aria-hidden="true"></span><span><b class="menu-online-playing"></b><small class="menu-online-total"></small></span></aside></div>
           <button id="menu-designer" data-sound="menu.click"><b>Designer</b><small>Design units and buildings and write their programs</small></button>
         </nav></section>
-        <section class="menu-panel"><nav class="menu-buttons menu-links" aria-label="Options, manual and credits">
+        <section class="menu-panel"><nav class="menu-buttons menu-links" aria-label="Player">
+          <button data-go="player" data-sound="menu.click"><b>Player</b><small class="player-button-name">${esc(noticeSeen() ? getPlayerName() : '')}</small></button>
+        </nav><nav class="menu-buttons menu-links" aria-label="Options, manual and credits">
           <button data-go="options" data-sound="menu.click"><b>Options</b></button>
           <button id="menu-docs" data-sound="menu.click"><b>Manual</b></button>
           <button data-go="credits" data-sound="menu.click"><b>Credits</b></button>
@@ -659,11 +651,15 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
       glitchBtn.textContent = 'Dev: glitch the background now';
       glitchBtn.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:5;font-size:11px;opacity:.7';
       glitchBtn.onclick = () => glitchMenuBackground();
-      devHost.append(glitchBtn);
+      const firstVisit = document.createElement('button');
+      firstVisit.textContent = 'Dev: first visit again';
+      firstVisit.style.cssText = 'position:fixed;left:8px;bottom:40px;z-index:5;font-size:11px;opacity:.7';
+      firstVisit.onclick = () => {
+        resetNotice();
+        welcome();
+      };
+      devHost.append(glitchBtn, firstVisit);
     }
-    if (touchDevice()) {
-      if (!touchWarningDismissed) showTouchWarning();
-    } else if (smallScreen() && !smallScreenWarningDismissed) showSmallScreenWarning();
     const designer = view.querySelector<HTMLButtonElement>('#menu-designer')!;
     designer.onclick = async () => {
       designer.disabled = true;
@@ -925,7 +921,7 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
       </form>
       <div id="lobby-error" class="muted"></div>`;
     view.innerHTML = `
-      <div class="section-head"><button id="lobby-back" data-sound="menu.back">← Main menu</button><h2>${esc(section.title)}</h2></div>
+      <div class="section-head"><button id="lobby-back" data-sound="menu.back">← Main menu</button><h2>${esc(section.title)}</h2>${which === 'multi' ? `<button id="lobby-player-button" data-sound="menu.click">Player: <b class="player-button-name">${esc(getPlayerName())}</b></button>` : ''}</div>
       <p class="muted section-blurb">${esc(section.blurb)}</p>
       ${
         which === 'solo'
@@ -937,9 +933,10 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
         </div>
         <div id="panel-games" class="glass-tab-panel lobby-panel" role="tabpanel" aria-labelledby="tab-games"><p id="lobby-online" class="lobby-online muted">Counting players…</p><div class="lobby-games"><p id="lobby-rooms-note" class="muted">Looking for rooms…</p><div id="lobby-rooms"></div></div></div>
         <div id="panel-create" class="glass-tab-panel lobby-panel" role="tabpanel" aria-labelledby="tab-create" hidden>${form}</div>
-        <div id="panel-records" class="glass-tab-panel lobby-panel" role="tabpanel" aria-labelledby="tab-records" hidden><div id="lobby-player-key" class="player-key" hidden></div><div id="lobby-records" class="lobby-games"><p class="muted">Loading stats…</p></div></div></div>`
+        <div id="panel-records" class="glass-tab-panel lobby-panel" role="tabpanel" aria-labelledby="tab-records" hidden><div id="lobby-records" class="lobby-games"><p class="muted">Loading stats…</p></div></div></div>`
       }`;
     view.querySelector<HTMLButtonElement>('#lobby-back')!.onclick = () => up(() => go('main', false));
+    view.querySelector<HTMLButtonElement>('#lobby-player-button')?.addEventListener('click', () => go('player'));
     const tabs = [...view.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
     const panels = [...view.querySelectorAll<HTMLElement>('.lobby-panel')];
     const pick = (id: string, focus = false) => {
@@ -988,7 +985,7 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
       const submit = createForm.querySelector<HTMLButtonElement>('button[type="submit"]');
       if (submit) submit.disabled = true;
       createRoom(apiBase, spec)
-        .then((id) => join(id, myName()))
+        .then((id) => join(id))
         .catch((err: Error) => {
           error.textContent = err.message;
           if (submit) submit.disabled = false;
@@ -1175,8 +1172,7 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
       const b = (ev.target as Element).closest<HTMLButtonElement>('button[data-room]');
       if (!b || b.disabled) return;
       const href = b.dataset.href;
-      if (!href) return join(b.dataset.room!, myName());
-      setPlayerName(myName());
+      if (!href) return join(b.dataset.room!);
       void fadeOutMusic().then(() => (location.href = b.dataset.trusted === undefined ? href : withKey(href, getPlayerKey(), location.href)));
     };
     let devRooms: () => RoomInfo[] = () => [];
@@ -1184,17 +1180,14 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
     let lastInMenu = 0;
     let hubGames: RemoteGame[] = [];
     let hubConfigured = false;
-    let playerKeys = false;
     let devHub: () => { games: RemoteGame[]; records: HubRecords } | undefined = () => undefined;
     const recordsTab = view.querySelector<HTMLButtonElement>('#tab-records')!;
     const recordsBox = view.querySelector<HTMLElement>('#lobby-records')!;
     let records: HubRecords | undefined;
     let recordsShown = '';
-    const keyPanel = mountPlayerKeyPanel(view.querySelector<HTMLElement>('#lobby-player-key')!, apiBase);
     const renderRecords = () => {
       const sample = devHub();
       recordsTab.hidden = !hubConfigured && !sample;
-      keyPanel.update(playerKeys || !!sample);
       const data = sample?.records ?? records;
       const html = data ? recordsHtml(data) : '<p class="muted">Loading stats…</p>';
       if (html !== recordsShown) recordsBox.innerHTML = recordsShown = html;
@@ -1230,7 +1223,6 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
         const answer = (await (await fetch(`${apiBase}/hub/games`)).json()) as HubGames;
         hubConfigured = answer.configured;
         hubGames = answer.games;
-        playerKeys = answer.playerKeys;
         if (hubConfigured && !view.querySelector<HTMLElement>('#panel-records')?.hidden) records = (await (await fetch(`${apiBase}/hub/records`)).json()) as HubRecords;
       } catch {
         hubGames = [];
@@ -1261,10 +1253,6 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
     }, REFRESH_MS);
   };
 
-  // A name typed here is remembered straight away, so every section joins under it.
-  player.onchange = () => {
-    if (player.value.trim()) setPlayerName(player.value.trim());
-  };
   if (popHandler) window.removeEventListener('popstate', popHandler);
   popHandler = () => {
     const st = lobbyState();

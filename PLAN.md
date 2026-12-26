@@ -211,7 +211,7 @@ Tier is `size` 0 Micro, 1 Light, 2 Medium, 3 Heavy, 4 Super-heavy, 5 Colossus. `
 
 # Hub: next steps (first cut 2026-12-26, see `docs/hub.md`)
 
-1. Carry a player's name and designs to another server when they join a game there (today browser storage is per address).
+1. Carry a player's name and designs to another server when they join a game there (today browser storage is per address). Syncing designs or settings needs its own opt-in, in the first-visit form (`onboarding.ts`) and on the Player screen, and new lines in the data notice (`dataNotice.ts`).
 2. Player identity: **player keys, built 2026-12-26** (`docs/hub.md`, "Player keys"; design and what comes next below).
 3. Record abandoned single-player and campaign games, if wanted.
 4. Keep the unsent queue on disk, and trim old match history (idea: drop matches after 90 days and keep running totals).
@@ -224,7 +224,7 @@ Goal: the same player on any server or device, holding as little about them as p
 
 Built so that it can grow: the player id is separate from the credential, each server can have its own token, `identify` names its kind, and the hub (not the server itself) says which servers are ours.
 
-Small follow-ups: a QR code beside the player code; replacing a leaked key without losing totals; showing a player their own line on the Stats tab; a short privacy note (a lasting hash tied to play history is probably personal data under UK GDPR).
+Small follow-ups: a QR code beside the player code on the Player screen; replacing a leaked key without losing totals; showing a player their own totals on the Player screen; serving the Electrolize font ourselves, so that visitors' addresses no longer go to Google. A lasting hash tied to play history is probably personal data under UK GDPR: the data notice (`dataNotice.ts`) has to stay accurate.
 
 **Before anyone else hosts a server** (not needed until then):
 

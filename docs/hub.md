@@ -65,7 +65,7 @@ Shapes are in `packages/hub/src/protocol.ts`. Add `?dev=1` to the match and play
 
 ## Player keys
 
-How a player is the same player on every server and device, with no account. **Keep my stats** on the Stats tab makes a random 128-bit key in the browser (`client/src/playerKey.ts`). Nothing is made or stored before that, and the hub creates the player only when their first match is recorded.
+How a player is the same player on every server and device, with no account. **Keep my stats** (in the first-visit form, or on the Player screen) makes a random 128-bit key in the browser (`client/src/playerKey.ts`). Nothing is made or stored before that, and the hub creates the player only when their first match is recorded.
 
 - **Joining a match**: the browser sends the key in an `identify` message. The game server hashes it at once (SHA-256) and only the hash goes to the hub.
 - **Another device**: the player copies the key as a 28-character code, which has a check for typing mistakes.

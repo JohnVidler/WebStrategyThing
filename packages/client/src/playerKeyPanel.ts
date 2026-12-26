@@ -1,9 +1,20 @@
-/* "Your stats" at the top of the Stats tab: start keeping them, take them to another machine, or have them deleted. */
+/* "Your stats" on the Player screen: start keeping them, take them to another machine, or have them deleted. */
+import type { HubGames } from '@wst/hub/protocol';
 import { clearPlayerKey, codeToKey, getPlayerKey, keyToCode, newPlayerKey, savePlayerKey } from './playerKey';
 
 export interface PlayerKeyPanel {
   /** `offered`: this server's hub keeps stats for players who ask. A key already saved here always shows. */
   update(offered: boolean): void;
+}
+
+/** Whether stats can be kept on this server; false when it does not answer. */
+export async function fetchPlayerKeysOffered(apiBase: string): Promise<boolean> {
+  try {
+    const res = await fetch(`${apiBase}/hub/games`, { signal: AbortSignal.timeout(5000) });
+    return res.ok && ((await res.json()) as HubGames).playerKeys === true;
+  } catch {
+    return false;
+  }
 }
 
 const button = (act: string, label: string, sound: string, danger = false) => `<button type="button" data-act="${act}" data-sound="${sound}"${danger ? ' class="danger"' : ''}>${label}</button>`;

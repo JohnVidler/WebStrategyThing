@@ -93,7 +93,8 @@ Also done and folded into this note on 2026-12-25 (wording in `git show 6079985:
 
 ## Look at in a browser
 
-- [ ] **Player keys (2026-12-26)**: restart `npm run dev` (hub and server both changed; the dev hub database is converted on first start). The main path was run in headless Chromium. Left to check: Multiplayer > Stats on a real second device (Copy code there and back, over https), "Your stats" at a narrow width, and that a player with stats off shows as Guest in Recent matches.
+- [ ] **First visit and Player screen (2026-12-26)**: main menu > "Dev: first visit again". Read the wording of "What is stored and sent" as the person answerable for it, including anything your hosting or proxy logs.
+- [ ] **Player keys (2026-12-26)**: restart `npm run dev` (hub and server both changed; the dev hub database is converted on first start). The main path was run in headless Chromium. Left to check: the Player screen on a real second device (Copy code there and back, over https) and at a narrow width, and that a player with stats off shows as Guest in Recent matches.
 
 - [ ] **Hub (2026-12-26)**: restart `npm run dev`. On Multiplayer: the Stats tab appears, and Dev Rooms > Hub shows sample games on other servers and sample stats. With a second real server (same `WST_HUB_URL` and token, its own `WST_PUBLIC_URL`), join one of its games from the list. Build the Docker images once (`docker compose --profile hub build`); they have not been built.
 

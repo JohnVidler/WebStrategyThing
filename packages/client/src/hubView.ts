@@ -91,8 +91,8 @@ export function recordsHtml(records: HubRecords): string {
     `${esc(serverName(s.url, s.dev))}${s.current ? ' <span class="mode-tag">this server</span>' : ''}${s.dev && !s.current ? ' <span class="mode-tag unstable">may be unavailable</span>' : ''}`,
     `${s.players}`,
   ]);
-  return `<h3>Leaderboard</h3>${table(['#', 'Player', 'Wins', 'Matches', 'Time played', 'Units destroyed', 'Buildings destroyed'], leaders, 'Nobody on the board yet: turn on your stats and finish a match to appear here.')}
+  return `<h3>Leaderboard</h3>${table(['#', 'Player', 'Wins', 'Matches', 'Time played', 'Units destroyed', 'Buildings destroyed'], leaders, 'Nobody on the board yet: turn on Keep my stats under Player and finish a match to appear here.')}
     <h3>Recent matches</h3>${table(['Date', 'Type', 'Map', 'Players', 'Winner', 'Length'], matches, 'No finished matches yet.')}
     <h3>Servers online</h3>${table(['Server', 'Players'], servers, 'No servers are reporting.')}
-    <p class="muted"><small>Only players who chose to keep their stats are counted. Everyone else is listed as Guest.</small></p>`;
+    <p class="muted"><small>Only players who chose to keep their stats (under Player) are counted. Everyone else is listed as Guest.</small></p>`;
 }
