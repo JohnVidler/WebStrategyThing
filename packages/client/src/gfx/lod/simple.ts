@@ -545,7 +545,7 @@ function topOf(of: Mesh): number {
 }
 
 /** `wreck` gives the cheap dead version: no lights, nothing that spins, and charred plates across it. */
-export function buildSimpleModel(parts: readonly string[], wreck = false): UnitModel {
+export function buildSimpleModel(parts: readonly string[], wreck = false, broken = 0): UnitModel {
   const look = lookOf(parts);
   const glows: GlowSpot[] = [];
   const pieces: UnitPiece[] = [];

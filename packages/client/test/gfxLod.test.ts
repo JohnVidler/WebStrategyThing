@@ -248,11 +248,41 @@ describe('placing pieces', () => {
     const units = new LodUnits(fake(), { full: (_, wear) => (asked.push(wear ? `${wear.level}.${wear.seed}` : '0'), model([])) });
     units.begin(48, 0.35);
     for (const [damage, seed] of [[0, 1], [0.2, 2], [0.5, 1], [0.5, 5], [0.9, 2], [1, 3]]) units.unit(['a'], 0, 0, 0, 1, 'full', 0, 0, { damage, seed });
-    expect(asked).toEqual(['0', '1.1', '2.2', '3.3']);
-    expect(units.instances[2].damage).toBe(0.5);
+    // Every wreck of a design is the same bare hull, whatever its seed; a vehicle is marked half as much as it is hurt.
+    expect(asked).toEqual(['0', '1.1', '2.2', '3.0']);
+    expect(units.instances[2].damage).toBe(0.25);
     units.begin(48, 0.35);
     units.unit(['a'], 0, 0, 0, 1, 'full');
     expect(units.instances[0].damage).toBe(0);
+  });
+
+  it('caches by what is broken and puts a building on every instance', () => {
+    const asked: (number | undefined)[] = [];
+    const units = new LodUnits(fake(), { full: (_, wear) => (asked.push(wear?.broken), model(['turret'])) });
+    units.begin(48, 0.35);
+    for (const broken of [0, 4, 4, 8, 0]) units.unit(['a', 'b', 'c', 'd'], 0, 0, 0, 1, 'full', 0, 0, { broken, built: 0.5 });
+    expect(asked).toEqual([undefined, 4, 8]);
+    expect(units.instances.slice(0, units.count).every((i) => i.built === 0.5)).toBe(true);
+    units.begin(48, 0.35);
+    units.unit(['a', 'b', 'c', 'd'], 0, 0, 0, 1, 'full');
+    expect(units.instances.slice(0, units.count).every((i) => i.built === undefined && i.damage === 0)).toBe(true);
+  });
+
+  it('draws walls with their turrets and sites, and forgets them', () => {
+    const scene = fake();
+    const units = new LodUnits(scene);
+    const parts = ['frame.small', 'gun.light'];
+    units.begin(48, 0.35);
+    units.wall(parts, 2, true, 0, 1, 1, 1, 'full');
+    const armed = units.count;
+    units.wall(parts, 2, true, 0, 2, 1, 1, 'full');
+    units.site(parts, 3, 1, 1, 'full');
+    expect(armed).toBeGreaterThan(1);
+    expect(units.count).toBe(armed * 2 + 1);
+    expect(scene.live.size).toBe(armed + 1);
+    units.begin(48, 0.35);
+    units.forget(parts);
+    expect([scene.live.size, units.bytes]).toEqual([0, 0]);
   });
 
   it('frees models past the limit, but not those just drawn, and on forget', () => {

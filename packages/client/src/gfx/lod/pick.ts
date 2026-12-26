@@ -2,9 +2,12 @@
  * Which level of detail to draw, and the models for it: added to the scene the first time a design is seen at that level,
  * and drawn from a pool of instances that is reused frame after frame.
  */
-import { placeChild, type GfxScene, type Instance, type Mesh, type Point } from '../scene';
-import { buildUnitModel, type UnitModel } from '../units/index';
-import type { PieceKind, Wear } from '../units/kit';
+import { mesh, placeChild, type GfxScene, type GlowSpot, type Instance, type Mesh, type Point } from '../scene';
+import { siteModel, addWall } from '../units/buildings';
+import { buildUnitModel, type UnitModel, type UnitPiece } from '../units/index';
+import { WHOLE, type PieceExtra, type PieceKind, type Wear } from '../units/kit';
+import { PARTS } from '@wst/engine';
+import { lookOf } from '../../art';
 import { badgeMesh, badgeText, CLUSTER_BELOW } from './cluster';
 import { iconMesh, iconOf, mixedIconMesh, notchMesh, pointerMesh, WRECK_DIM } from './icon';
 import { buildSimpleModel } from './simple';
@@ -45,6 +48,24 @@ export function wearOf(damage: number): Wear['level'] {
   return damage >= 1 ? 3 : damage > 2 / 3 ? 2 : damage > 1 / 3 ? 1 : 0;
 }
 
+/** How much of a vehicle's damage its surface shows. */
+export const VEHICLE_WEAR = 0.5;
+
+const wearFor = (level: Wear['level'], seed: number, broken: number): Wear | undefined =>
+  broken ? { level, seed: level ? seed : 0, broken } : level ? { level, seed } : undefined;
+
+/** `wallModel`, with the turrets it leaves out kept as pieces. */
+function wallOf(parts: readonly string[], joined: number, tower: boolean | undefined, variant: number, wear: Wear): UnitModel {
+  const glows: GlowSpot[] = [];
+  const pieces: UnitPiece[] = [];
+  const piece = (kind: PieceKind, pivot: Point, build: (m: Parameters<Parameters<typeof mesh>[0]>[0], g: GlowSpot[]) => void, extra?: PieceExtra): void => {
+    const own: GlowSpot[] = [];
+    pieces.push({ ...extra, kind, pivot, glows: own, mesh: mesh((m) => build(m, own)) });
+  };
+  const hull = mesh((m) => addWall({ m, glows, wear, piece }, parts, joined, tower, variant));
+  return { hull, glows, pieces, height: 0, pattern: 0.6, structure: true, flying: false };
+}
+
 /** How much bigger than a single icon a group's is: clearly, and a little more with the count. */
 export function groupScale(count: number): number {
   return count < 2 ? 1 : Math.min(2, 1.35 + 0.13 * Math.log2(count));
@@ -60,6 +81,10 @@ export interface UnitState {
   seed?: number;
   /** Its rotors are not turning: blades, not a blur. */
   stopped?: boolean;
+  /** Bit `i` set: `parts[i]` is broken (`Modules.broken`). Vehicles only: buildings show their damage by `damage`. */
+  broken?: number;
+  /** The share of a building's height that is built, 0 to 1; left out when it is finished. */
+  built?: number;
 }
 const STILL: UnitState = {};
 
@@ -80,17 +105,24 @@ interface Built {
   readonly bytes: number;
   /** The last frame it was drawn in. */
   used: number;
-  /** The list that holds it, and where. */
-  readonly slots: (Built | undefined)[];
+  /** The map that holds it, and under which number. */
+  readonly slots: Map<number, Built>;
   readonly slot: number;
 }
 
 interface Entry {
   readonly parts: readonly string[];
-  /** By wear: 0 whole, otherwise level * 4 + seed. */
-  readonly full: (Built | undefined)[];
-  /** Whole and wreck. */
-  readonly simple: (Built | undefined)[];
+  readonly structure: boolean;
+  /** The bits of `broken` that are weapons: all the simple level shows of it. */
+  readonly guns: number;
+  /** By `broken * 16 + level * 4 + seed`. */
+  readonly full: Map<number, Built>;
+  /** By `guns broken * 2 + wreck`. */
+  readonly simple: Map<number, Built>;
+  /** By joins, tower, variant and wear (`wall`). */
+  readonly walls: Map<number, Built>;
+  /** The construction site, under 0. */
+  readonly sites: Map<number, Built>;
   icon?: { id: number; structure: boolean; footprint: number; size: number };
 }
 
@@ -99,7 +131,7 @@ export interface LodOptions {
   readonly limit?: number;
   /** The model builders, for tests. */
   readonly full?: (parts: readonly string[], wear?: Wear) => UnitModel;
-  readonly simple?: (parts: readonly string[], wreck?: boolean) => UnitModel;
+  readonly simple?: (parts: readonly string[], wreck?: boolean, broken?: number) => UnitModel;
 }
 
 export class LodUnits {
@@ -146,7 +178,7 @@ export class LodUnits {
   forget(parts: readonly string[]): void {
     const entry = this.byKey.get(parts.join(','));
     if (!entry) return;
-    for (const list of [entry.full, entry.simple]) for (const b of list) if (b) this.free(b);
+    for (const map of [entry.full, entry.simple, entry.walls, entry.sites]) for (const b of map.values()) this.free(b);
     if (entry.icon) this.scene.remove(entry.icon.id);
     entry.icon = undefined;
   }
@@ -154,7 +186,7 @@ export class LodUnits {
   private free(b: Built): void {
     this.scene.remove(b.hull);
     for (const p of b.pieces) this.scene.remove(p.id);
-    b.slots[b.slot] = undefined;
+    b.slots.delete(b.slot);
     this.built.delete(b);
     this.bytes -= b.bytes;
   }
@@ -168,12 +200,17 @@ export class LodUnits {
     if (entry) return entry;
     const key = parts.join(',');
     entry = this.byKey.get(key);
-    if (!entry) this.byKey.set(key, (entry = { parts: [...parts], full: [], simple: [] }));
+    if (!entry) {
+      let guns = 0;
+      for (let i = 0; i < parts.length && i < 32; i++) if (PARTS[parts[i]]?.slot === 'weapon') guns |= 1 << i;
+      entry = { parts: [...parts], structure: lookOf(parts).structure, guns, full: new Map(), simple: new Map(), walls: new Map(), sites: new Map() };
+      this.byKey.set(key, entry);
+    }
     this.byList.set(parts, entry);
     return entry;
   }
 
-  private add(model: UnitModel, slots: (Built | undefined)[], slot: number): Built {
+  private add(model: UnitModel, slots: Map<number, Built>, slot: number): Built {
     const pattern = model.pattern;
     let bytes = model.hull.vertices.byteLength;
     const pieces = model.pieces.map((p) => {
@@ -192,7 +229,7 @@ export class LodUnits {
       slots,
       slot,
     };
-    slots[slot] = built;
+    slots.set(slot, built);
     this.built.add(built);
     this.bytes += bytes;
     return built;
@@ -212,6 +249,7 @@ export class LodUnits {
     it.brightness = 1;
     it.lights = 1;
     it.damage = 0;
+    it.built = undefined;
     return it;
   }
 
@@ -227,21 +265,32 @@ export class LodUnits {
     const wear = wearOf(damage);
     if (level === 'icon') return this.icon(entry, x, y, heading, team, wear, 1);
     const dead = wear === 3;
+    // A wreck has nothing left to be broken; a building shows its damage in its own way.
+    const broken = entry.structure || dead ? 0 : (state.broken ?? 0) >>> 0;
     let built: Built;
     if (level === 'full') {
-      const seed = (state.seed ?? 0) & 3;
-      const slot = wear ? wear * 4 + seed : 0;
-      built = entry.full[slot] ?? this.add((this.options.full ?? buildUnitModel)(entry.parts, wear ? { level: wear, seed } : undefined), entry.full, slot);
+      // Every wrecked vehicle of a design is the same bare hull.
+      const seed = dead && !entry.structure ? 0 : (state.seed ?? 0) & 3;
+      const slot = broken * 16 + (wear ? wear * 4 + seed : 0);
+      built = entry.full.get(slot) ?? this.add((this.options.full ?? buildUnitModel)(entry.parts, wearFor(wear, seed, broken)), entry.full, slot);
     } else {
-      const slot = dead ? 1 : 0;
-      built = entry.simple[slot] ?? this.add((this.options.simple ?? buildSimpleModel)(entry.parts, dead), entry.simple, slot);
+      const guns = (broken & entry.guns) >>> 0;
+      const slot = guns * 2 + (dead ? 1 : 0);
+      built = entry.simple.get(slot) ?? this.add((this.options.simple ?? buildSimpleModel)(entry.parts, dead, guns), entry.simple, slot);
     }
+    // Vehicles are marked more lightly than buildings, so that the owner's colour stays clean; a wreck is darker besides.
+    const marks = entry.structure ? damage : damage * VEHICLE_WEAR;
+    const dull = dead && (level === 'simple' || !entry.structure);
+    this.stand(built, x, y, heading, team, marks, dull ? WRECK_DIM + 0.2 : 1, state, dead, aim, spin);
+  }
+
+  /** The instances of a cached model: its hull and, unless it is dead, its pieces as they are this frame. */
+  private stand(built: Built, x: number, y: number, heading: number, team: number, damage: number, brightness: number, state: UnitState, dead: boolean, aim: number, spin: number): void {
     built.used = this.frame;
     const base = this.next(built.hull, x, y, 0, heading, team, 1);
     base.damage = damage;
-    // The full wreck is its own model; the simple one only has its gun knocked round and is dulled.
-    const dull = dead && level === 'simple';
-    if (dull) base.brightness = WRECK_DIM + 0.2;
+    base.brightness = brightness;
+    base.built = state.built;
     const turning = !dead && !state.stopped;
     for (let i = 0; i < built.pieces.length; i++) {
       const p = built.pieces[i];
@@ -258,14 +307,39 @@ export class LodUnits {
           pivot = this.hip;
         }
       } else {
-        const at = dead ? (dull ? 1.9 : 0) : aim;
+        // A dead building's gun, at the simple level, is knocked round.
+        const at = dead ? (brightness < 1 ? 1.9 : 0) : aim;
         turn = p.kind === 'turret' ? at : p.kind === 'arm' ? at * 0.4 : (dead ? 0.5 : spin) + i * 0.8;
       }
       placeChild(base, pivot, this.child, turn);
       const it = this.next(p.id, this.child.x, this.child.y, this.child.z, this.child.heading, team, 1);
       it.damage = damage;
-      it.brightness = base.brightness;
+      it.brightness = brightness;
+      it.built = state.built;
     }
+  }
+
+  /**
+   * One tile of wall, drawn as `wallModel` has it (`joined` is its neighbour mask; `tower` and `variant` come from
+   * `wallTower` and `wallVariant`), with whatever turrets it carries turned by `aim`.
+   */
+  wall(parts: readonly string[], joined: number, tower: boolean | undefined, variant: number, x: number, y: number, team: number, level: Level, state: UnitState = STILL, aim = 0): void {
+    const entry = this.entry(parts);
+    const damage = state.damage ?? 0;
+    const wear = wearOf(damage);
+    if (level === 'icon') return this.icon(entry, x, y, 0, team, wear, 1);
+    const seed = wear ? (state.seed ?? 0) & 3 : 0;
+    const slot = (joined & 255) + 256 * ((tower === undefined ? 0 : tower ? 1 : 2) + 3 * ((wear * 4 + seed) + 16 * (variant & 255)));
+    const built = entry.walls.get(slot) ?? this.add(wallOf(entry.parts, joined, tower, variant, wear ? { level: wear, seed } : WHOLE), entry.walls, slot);
+    this.stand(built, x, y, 0, team, damage, 1, state, wear === 3, aim, 0);
+  }
+
+  /** The building site that goes under a building still going up (`siteModel`). */
+  site(parts: readonly string[], x: number, y: number, team: number, level: Level): void {
+    const entry = this.entry(parts);
+    if (level === 'icon') return this.icon(entry, x, y, 0, team, 0, 1);
+    const built = entry.sites.get(0) ?? this.add({ hull: siteModel(entry.parts), glows: [], pieces: [], height: 0, pattern: 0.6, structure: true, flying: false }, entry.sites, 0);
+    this.stand(built, x, y, 0, team, 0, 1, STILL, false, 0, 0);
   }
 
   /**
