@@ -317,7 +317,7 @@ function job(ctx: Ctx, b: Body, { r }: Size, look: Look, parts: readonly string[
   if (!armed) box(m, 0.55 * b.halfL, 0, b.halfL * 0.4, w * 1.1, d, d + r * 0.3, C.white);
 }
 
-function vehicle(ctx: Ctx, parts: readonly string[], look: Look): void {
+function vehicle(ctx: Ctx, parts: readonly string[], look: Look, broken: number): void {
   const drive = driveOf(parts, look);
   const { size, body: b } = frameOf(look, drive);
   const { r, tier } = size;
@@ -334,7 +334,10 @@ function vehicle(ctx: Ctx, parts: readonly string[], look: Look): void {
   const main = look.cargo > 0 ? 0.22 : tier === 4 ? 0.1 : -0.05;
   const z = drive === 'rotor' && look.drone ? b.floor + r * 0.4 : b.deck + (tier >= 4 ? r * 0.18 : 0);
   const glows: GlowSpot[] = [];
-  ctx.piece('turret', [main * b.halfL, 0, z], (p) => gun(p, glows, look, parts, s), glows);
+  // The gun shown is one of those still working; with none, only its ring is left.
+  const working = broken ? parts.filter((_, i) => !(i < 32 && (broken >>> i) & 1)) : parts;
+  const shown = broken ? lookOf(working) : look;
+  ctx.piece('turret', [main * b.halfL, 0, z], (p) => (shown.weapon === 'none' ? slab(p, ring(0, 0, s * 0.95, 8), 0, s * 0.3, C.dark) : gun(p, glows, shown, working, s)), glows);
 }
 
 // --- Buildings ----------------------------------------------------------------------------------
@@ -544,7 +547,10 @@ function topOf(of: Mesh): number {
   return top;
 }
 
-/** `wreck` gives the cheap dead version: no lights, nothing that spins, and charred plates across it. */
+/**
+ * `wreck` gives the cheap dead version: no lights and nothing that spins; a vehicle loses its gun, a building gets charred
+ * plates across it. `broken` (bits as in `Wear.broken`) leaves off broken guns.
+ */
 export function buildSimpleModel(parts: readonly string[], wreck = false, broken = 0): UnitModel {
   const look = lookOf(parts);
   const glows: GlowSpot[] = [];
@@ -554,16 +560,18 @@ export function buildSimpleModel(parts: readonly string[], wreck = false, broken
       m,
       glows,
       piece: (kind, pivot, build, own = []) => {
-        if (wreck && (kind === 'rotor' || kind === 'blur' || kind === 'dish')) return;
+        if (wreck && (kind === 'rotor' || kind === 'blur' || kind === 'dish' || (!look.structure && (kind === 'turret' || kind === 'arm')))) return;
         pieces.push({ kind, pivot, glows: wreck ? [] : own, mesh: packed(mesh(build)) });
       },
     };
     if (look.structure) building(ctx, parts, look);
-    else vehicle(ctx, parts, look);
+    else vehicle(ctx, parts, look, broken);
     if (!wreck) return;
     glows.length = 0;
-    const r = look.structure ? Math.max(1, look.size) * 42 : look.radius * 100;
-    const top = look.structure ? 42 : frameOf(look, driveOf(parts, look)).body.deck + r * 0.1;
+    // A dead vehicle is only its bare self.
+    if (!look.structure) return;
+    const r = Math.max(1, look.size) * 42;
+    const top = 42;
     plate(m, r * 0.2, -r * 0.18, r * 0.7, r * 0.5, top, C.tyre);
     plate(m, -r * 0.34, r * 0.24, r * 0.5, r * 0.4, top + 1, C.dark);
     bar(m, [-r * 0.6, -r * 0.5, top * 0.6], [r * 0.3, r * 0.55, top + r * 0.3], r * 0.14, C.tyre);

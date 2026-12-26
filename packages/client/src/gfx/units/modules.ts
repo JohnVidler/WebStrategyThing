@@ -1,6 +1,7 @@
 /** Modules that are not weapons or drives: each one shows as its own piece of hardware standing on something. */
 import { Surface } from '../scene';
 import { C, block, glow, owner, tube, type Ctx } from './kit';
+import { mount } from './damage';
 
 /** A sensor on a mast. The long one is taller, with a wide array that turns. */
 export function sensorMast(ctx: Ctx, x: number, y: number, base: number, r: number, long: boolean, width = 0.9): void {
@@ -61,24 +62,32 @@ export function workArm(ctx: Ctx, x: number, y: number, base: number, r: number,
 }
 
 /** A row of upright cells on a shelf, centred on (x, y), with lit caps. */
-export function cells(ctx: Ctx, x: number, y: number, z0: number, z1: number, count: number, width: number, radius: number): void {
+export function cells(ctx: Ctx, x: number, y: number, z0: number, z1: number, count: number, width: number, radius: number, gone?: (i: number, n: number) => boolean): void {
   const { m } = ctx;
   const n = Math.min(count, Math.max(1, Math.floor(width / (radius * 2.1))));
   block(m, x, y, z0 - radius * 0.4, z0 + 1, radius * 2.3, n * radius * 2.2 + 2, { colour: C.dark, rim: false });
   for (let i = 0; i < n; i++) {
     const cy = y + (i - (n - 1) / 2) * radius * 2.2;
+    if (gone?.(i, n)) {
+      mount(m, x, cy, z0, radius * 2, radius * 2);
+      continue;
+    }
     m.drum(x, cy, radius, z0, z1, { colour: C.gold, chamfer: radius * 0.25 }, 8);
     m.drum(x, cy, radius * 0.45, z1 - 1, z1 + radius * 0.4, { colour: C.green, glow: 0.35, rim: false }, 6);
   }
 }
 
 /** A large battery: banded blocks with two terminals and a charge strip each, side by side. */
-export function packs(ctx: Ctx, x: number, y: number, z0: number, z1: number, count: number, width: number, length: number): void {
+export function packs(ctx: Ctx, x: number, y: number, z0: number, z1: number, count: number, width: number, length: number, gone?: (i: number, n: number) => boolean): void {
   const { m } = ctx;
   const each = width / count;
   block(m, x, y, z0 - length * 0.14, z0 + 1, length * 1.1, width + 2, { colour: C.dark, rim: false });
   for (let i = 0; i < count; i++) {
     const cy = y + (i - (count - 1) / 2) * each;
+    if (gone?.(i, count)) {
+      mount(m, x, cy, z0, length * 0.86, each * 0.8);
+      continue;
+    }
     block(m, x, cy, z0, z1, length, each * 0.88, { colour: C.steel, chamfer: Math.min(length, each) * 0.1 });
     block(m, x, cy, z1 - 1, z1 + 1.5, length * 0.34, each * 0.92, { colour: C.gold, surface: Surface.Hazard, rim: false });
     block(m, x - length * 0.34, cy, z1 - 1, z1 + 2, length * 0.14, each * 0.55, { colour: C.green, glow: 0.6, rim: false });

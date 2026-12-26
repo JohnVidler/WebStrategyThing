@@ -1,6 +1,7 @@
 /** Turrets: one look for each weapon, all facing +x from a mount at the origin. */
 import { Surface, type GlowSpot, type MeshBuilder, type Point } from '../scene';
 import { C, beam, block, glow, owner, ownerDim, tube, wedge } from './kit';
+import { mount } from './damage';
 
 /** The part ids that are weapons, and how big their mounting is against the chassis radius. */
 export const WEAPON_SCALE: Readonly<Record<string, number>> = {
@@ -33,6 +34,12 @@ const MUZZLES: Readonly<Record<string, readonly Point[]>> = {
 /** The muzzle points of `id` in turret space, model units, for the half-size `s` given to `addTurret` or `addLauncher`. */
 export function muzzleOf(id: string, s: number): Point[] {
   return (MUZZLES[id] ?? [[2.4, 0, 0.6]]).map(([x, y, z]): Point => [x * s, y * s, z * s]);
+}
+
+/** A turret's low ring: all that is left of one whose gun is broken. The same faces as the whole turret starts with. */
+export function turretRing(m: MeshBuilder, s: number, missile: boolean): void {
+  m.drum(0, 0, s * (missile ? 0.9 : 0.95), 0, s * 0.3, { colour: C.dark }, 10);
+  mount(m, 0, 0, s * 0.3, s * 1.3, s * 1.3);
 }
 
 /** Builds the turret for `id` with half-size `s`. */

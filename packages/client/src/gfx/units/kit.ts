@@ -126,15 +126,15 @@ export function wheel(m: MeshBuilder, x: number, y: number, r: number, width: nu
 }
 
 /** A closed, ribbed cargo container strapped down in the owner's colour: how a fighting unit carries its load. */
-export function crate(m: MeshBuilder, x0: number, x1: number, halfW: number, z0: number, height: number): void {
+export function crate(m: MeshBuilder, x0: number, x1: number, halfW: number, z0: number, height: number, gone: (i: number) => boolean = () => false): void {
   const l = x1 - x0;
   m.box(x0, -halfW, x1, halfW, z0, z0 + height, { colour: C.white, surface: Surface.Ribs, chamfer: Math.min(4, l * 0.1) });
-  for (const f of [0.22, 0.78]) block(m, x0 + l * f, 0, z0 + height - 1, z0 + height + 3, l * 0.2, halfW * 2.04, { colour: owner, chamfer: 1.5 });
-  block(m, x0 + l * 0.5, 0, z0 + height - 1, z0 + height + 2, l * 0.18, halfW * 0.6, { colour: C.gold, surface: Surface.Hazard });
+  for (const [i, f] of [0.22, 0.78].entries()) if (!gone(i)) block(m, x0 + l * f, 0, z0 + height - 1, z0 + height + 3, l * 0.2, halfW * 2.04, { colour: owner, chamfer: 1.5 });
+  if (!gone(2)) block(m, x0 + l * 0.5, 0, z0 + height - 1, z0 + height + 2, l * 0.18, halfW * 0.6, { colour: C.gold, surface: Surface.Hazard });
 }
 
 /** A ribbed, open-topped bin with loose ore in it. */
-export function bin(m: MeshBuilder, x0: number, x1: number, halfW: number, z0: number, height: number): void {
+export function bin(m: MeshBuilder, x0: number, x1: number, halfW: number, z0: number, height: number, gone: (i: number) => boolean = () => false): void {
   const t = Math.max(3, halfW * 0.14);
   const wall: BlockPaint = { colour: C.white, surface: Surface.Ribs, chamfer: 1.5 };
   m.box(x0, -halfW, x1, halfW, z0, z0 + 3, { colour: C.tyre, rim: false });
@@ -143,7 +143,8 @@ export function bin(m: MeshBuilder, x0: number, x1: number, halfW: number, z0: n
   m.box(x1 - t, -halfW + t, x1, halfW - t, z0, z0 + height, wall);
   const l = x1 - x0 - 2 * t, w = 2 * (halfW - t);
   const heap: readonly (readonly [number, number, number, number])[] = [[0.28, 0.3, 0.44, 0.7], [0.68, 0.62, 0.4, 0.85], [0.7, 0.2, 0.34, 0.5], [0.3, 0.75, 0.32, 0.55]];
-  for (const [fx, fy, size, high] of heap) {
+  for (const [i, [fx, fy, size, high]] of heap.entries()) {
+    if (gone(i)) continue;
     block(m, x0 + t + l * fx, -halfW + t + w * fy, z0 + 2, z0 + height * high, l * size, w * size, { colour: fx > 0.5 ? C.ore : C.gold, chamfer: Math.min(l, w) * 0.08 });
   }
 }
