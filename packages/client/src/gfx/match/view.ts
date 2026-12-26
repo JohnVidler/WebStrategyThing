@@ -14,9 +14,9 @@ import { wreckGround, wreckHeight, wreckProgress, wreckRotation, type Wreck } fr
 import { Clusters, CLUSTER_BELOW } from '../lod/cluster';
 import { LodUnits, pickLevel, type Level, type UnitState } from '../lod/pick';
 import { buildSimpleModel } from '../lod/simple';
-import { GfxScene, type Instance, type Mesh } from '../scene';
+import { GfxScene, type GlowSpot, type Instance, type Mesh } from '../scene';
 import { addCrystalLayer, addTerrain, buildTerrainModel, crystals, hall, ruin, shack, steamVent, tank, terrainDetail, type CrystalLayer, type TerrainDetail, type TerrainInstances } from '../terrain';
-import { isStraight, wallTower, wallVariant } from '../units/buildings';
+import { wallTower, wallVariant } from '../units/buildings';
 import { looseParts } from '../units/damage';
 import { buildUnitModel, type UnitModel } from '../units/index';
 import type { Wear } from '../units/kit';
@@ -46,13 +46,6 @@ export interface MatchSource {
   airLift(e: number): number;
 }
 
-/** Ways in that `LodUnits` may or may not offer yet. */
-interface LodExtras {
-  wall?(parts: readonly string[], joined: number, tower: boolean, variant: number, x: number, y: number, team: number, level: Level, state?: UnitState): void;
-  site?(parts: readonly string[], x: number, y: number, team: number, level: Level): void;
-}
-type State = UnitState & { broken?: number; built?: number };
-
 /** What is remembered of a unit or building from frame to frame. */
 interface Seen {
   blueprint: number;
@@ -81,6 +74,8 @@ const RESOURCE_STAGES = 8;
 const FLYER_HURT = 0.6;
 
 export class MatchView {
+  /** Set by the renderer: with Reduce motion nothing is thrown. */
+  still = false;
   readonly ground: Sprite;
   readonly standing: Sprite;
   /** Set when the graphics context is gone: the renderer goes back to its sprites. */
@@ -124,7 +119,7 @@ export class MatchView {
   private frameNo = 0;
   private lastNow = 0;
   private now = 0;
-  private readonly unitState: State = {};
+  private readonly pose: UnitState = {};
   private readonly point = { x: 0, y: 0 };
 
   /** A view for `app`'s screen, or undefined where the scene cannot be made. `onLost` is called if it is taken away. */
@@ -171,7 +166,7 @@ export class MatchView {
       },
       {
         full: (parts: readonly string[], wear?: Wear) => marked(buildUnitModel(parts, wear)),
-        simple: (parts: readonly string[], wreck?: boolean) => marked(buildSimpleModel(parts, wreck)),
+        simple: (parts: readonly string[], wreck?: boolean, broken?: number) => marked(buildSimpleModel(parts, wreck, broken)),
       },
     );
   }
@@ -271,7 +266,7 @@ export class MatchView {
 
   // --- the frame ----------------------------------------------------------------
 
-  private prop(key: number, make: () => { mesh: Mesh; glows?: Parameters<GfxScene['add']>[1] extends infer O ? (O extends { glows?: infer G } ? G : never) : never }): number {
+  private prop(key: number, make: () => { mesh: Mesh; glows?: GlowSpot[] }): number {
     let id = this.props.get(key);
     if (id === undefined) {
       const of = make();
@@ -482,24 +477,23 @@ export class MatchView {
     s.broken = broken;
     s.frame = this.frameNo;
 
-    const state_ = this.unitState;
-    state_.damage = damage;
-    state_.seed = e;
-    state_.broken = broken;
-    state_.built = site ? builtOf(sites.f.progress[e]) : undefined;
-    state_.stopped = !powered;
+    const pose = this.pose;
+    pose.damage = damage;
+    pose.seed = e;
+    pose.broken = broken;
+    pose.built = site ? builtOf(sites.f.progress[e]) : undefined;
+    pose.stopped = !powered;
     const gait = this.source.gaits.get(e);
-    state_.walk = gait && this.now - gait.movedAt <= 150 ? gait.phase * Math.PI * 2 : undefined;
+    pose.walk = gait && this.now - gait.movedAt <= 150 ? gait.phase * Math.PI * 2 : undefined;
     const aim = this.aim(e, sprite, structure);
     const spin = this.source.rotors.get(e)?.rotation ?? this.source.dishes.get(e)?.rotation ?? 0.5;
     const from = this.lod.count;
-    const extra = this.lod as unknown as LodExtras;
-    if (site && level !== 'icon') extra.site?.(bp.parts, x, y, team, level);
+    if (site && level !== 'icon') this.lod.site(bp.parts, x, y, team, level);
     const siteEnd = this.lod.count;
     const mask = this.source.wallMasks.get(e);
-    if (mask !== undefined && extra.wall && level !== 'icon') {
-      extra.wall(bp.parts, mask, !isStraight(mask) || wallTower(mask, s.wallX, s.wallY), wallVariant(s.wallX, s.wallY), x, y, team, level, state_);
-    } else this.lod.unit(bp.parts, x, y, structure ? 0 : headingOf(sprite.rotation), team, level, aim, spin, state_);
+    if (mask !== undefined && level !== 'icon') {
+      this.lod.wall(bp.parts, mask, wallTower(mask, s.wallX, s.wallY), wallVariant(s.wallX, s.wallY), x, y, team, level, pose, aim);
+    } else this.lod.unit(bp.parts, x, y, structure ? 0 : headingOf(sprite.rotation), team, level, aim, spin, pose);
     this.finish(from);
     if (level === 'icon') return;
 
@@ -536,8 +530,9 @@ export class MatchView {
       it.brightness = (it.brightness ?? 1) * brightness;
       it.lights = lights;
       if (site) {
-        it.built = state_.built;
-        it.top = s.height;
+        it.built = pose.built;
+        // A building is cut at a share of its whole height, turret and all; each piece of a wall by its own.
+        it.top = mask === undefined ? s.height : undefined;
       } else it.built = undefined;
     }
     const heap = this.source.heaps.get(e);
@@ -548,9 +543,6 @@ export class MatchView {
     }
   }
 
-  /** Set by the renderer: with Reduce motion nothing is thrown. */
-  still = false;
-
   /** Fliers shot down and still falling. */
   private falling(): void {
     for (let i = 0; i < this.source.wrecks.length; i++) {
@@ -560,15 +552,15 @@ export class MatchView {
       const t = wreckProgress(w, this.now);
       const ground = wreckGround(w, this.now);
       const from = this.lod.count;
-      const state_ = this.unitState;
-      state_.damage = 0.85;
-      state_.seed = 0;
-      state_.broken = s.broken;
-      state_.built = undefined;
-      state_.walk = undefined;
-      state_.stopped = true;
-      const level = this.level === 'icon' ? 'icon' : this.level!;
-      this.lod.unit(s.parts, ground.x, ground.y, headingOf(wreckRotation(w, t)), s.team, level, 0, 0, state_);
+      const pose = this.pose;
+      pose.damage = 0.85;
+      pose.seed = 0;
+      pose.broken = s.broken;
+      pose.built = undefined;
+      pose.walk = undefined;
+      pose.stopped = true;
+      const level = this.level!;
+      this.lod.unit(s.parts, ground.x, ground.y, headingOf(wreckRotation(w, t)), s.team, level, 0, 0, pose);
       this.finish(from);
       if (level === 'icon') continue;
       const up = wreckHeight(t) * (1 + AIR);
