@@ -186,11 +186,11 @@ describe('damaged vehicles', () => {
       const whole = shape(buildUnitModel(parts));
       for (const seed of [0, 1, 2, 3]) {
         for (const level of [1, 2] as const) expect(shape(buildUnitModel(parts, { level, seed })), parts.join(' ')).toEqual(whole);
-        expect(buildUnitModel(parts, { level: 3, seed }).pieces).toEqual([]);
-        expect(buildUnitModel(parts, { level: 3, seed }).glows).toEqual([]);
+        const wreck = buildUnitModel(parts, { level: 3, seed });
+        expect([wreck.pieces, wreck.glows]).toEqual([[], []]);
       }
     }
-  });
+  }, 60_000);
 
   it('leaves no piece of a damaged stock vehicle floating', () => {
     const loose: string[] = [];

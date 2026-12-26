@@ -1,6 +1,7 @@
 /**
  * How long a frame takes: 500 instances of unit models (hulls and turrets) moving on a generated 128 x 128 map, first all
- * in view at `ppt`, then the whole map far out on the coarse terrain. `?seconds=` is the time given to each.
+ * in view at `ppt`, then the whole map far out on the coarse terrain. `?seconds=` is the time given to each. `?units=` asks for
+ * so many whole units instead, and `?battle=1` damages them all, a quarter each at 0.35, 0.55, 0.75 and 1 with matching models.
  */
 import { HARVESTER_CLASS, HAWK_CLASS, Rng, SCOUT_CLASS, SKIMMER_CLASS, TANK_CLASS, WALKER_CLASS, generateTerrain } from '@wst/engine';
 import type { Sheet } from '../review';
@@ -16,17 +17,20 @@ const sheet: Sheet = ({ scene, ppt, tilt, day, width, height, view, label }) => 
   const terrain = generateTerrain(128, 128, new Rng(11), [{ x: 64, y: 64, r: 8 }], 'standard', 2.5, false, { lakes: 2, lava: 1, chasms: 1 });
   const full = addTerrain(scene, buildTerrainModel(terrain, 11));
   const coarse = addTerrain(scene, buildTerrainModel(terrain, 11, { detail: 'coarse' }));
-  const designs: Placed[] = [SCOUT_CLASS, TANK_CLASS, HARVESTER_CLASS, WALKER_CLASS, HAWK_CLASS, SKIMMER_CLASS].map((c) => addUnit(scene, c.parts));
+  const query = new URLSearchParams(location.search);
+  const wanted = Number(query.get('units') ?? 0), battle = query.get('battle') === '1';
+  const wears = battle ? ([[1, 0.35], [2, 0.55], [2, 0.75], [3, 1]] as const) : ([[0, 0]] as const);
+  const designs = [SCOUT_CLASS, TANK_CLASS, HARVESTER_CLASS, WALKER_CLASS, HAWK_CLASS, SKIMMER_CLASS].flatMap((c) => wears.map(([level, damage], seed) => ({ damage, placed: addUnit(scene, c.parts, { level, seed }) })));
 
   const rng = new Rng(5);
   const random = (): number => rng.int(10_000) / 10_000;
   const units: { pieces: Instance[]; design: Placed; x: number; y: number; turn: number }[] = [];
   const near: Camera = { x: 64, y: 64, ppt, tilt };
   let total = 0;
-  while (total < INSTANCES) {
-    const design = designs[units.length % designs.length];
+  while (wanted ? units.length < wanted : total < INSTANCES) {
+    const { damage, placed: design } = designs[units.length % designs.length];
     const x = near.x + (random() - 0.5) * (width / ppt - 3), y = near.y + (random() - 0.5) * (height / ppt - 3);
-    const pieces = design.at(x, y, random() * 6.28, units.length % 2 ? RED : BLUE).slice(0, INSTANCES - total);
+    const pieces = design.at(x, y, random() * 6.28, units.length % 2 ? RED : BLUE, 0, 0.5, undefined, { damage, seed: units.length }).slice(0, wanted ? undefined : INSTANCES - total);
     total += pieces.length;
     units.push({ pieces, design, x, y, turn: random() - 0.5 });
   }
@@ -65,7 +69,7 @@ const sheet: Sheet = ({ scene, ppt, tilt, day, width, height, view, label }) => 
       worstWhole = Math.max(worstWhole, c - a);
     }
     const n = frames - warm;
-    return `${n} frames; draw() ${(draws / n).toFixed(2)} ms mean, ${worstDraw.toFixed(1)} worst; with readPixels ${(whole / n).toFixed(1)} ms mean, ${worstWhole.toFixed(1)} worst; ${scene.stats.instances} instances, ${Math.round(scene.stats.triangles / 1000)}k triangles`;
+    return `${units.length} units; ${n} frames; draw() ${(draws / n).toFixed(2)} ms mean, ${worstDraw.toFixed(1)} worst; with readPixels ${(whole / n).toFixed(1)} ms mean, ${worstWhole.toFixed(1)} worst; ${scene.stats.instances} instances, ${Math.round(scene.stats.triangles / 1000)}k triangles`;
   };
 
   const close = run(near);

@@ -74,7 +74,7 @@ Shared stubs are in place: `Wear`, `WHOLE` and the piece kind `blur` in `units/k
 
 1. **Foundation**: scene renderer, review page, screenshot script.
 2. **Style review**: done, agreed 2026-12-26.
-3. All modules, chassis and buildings, levels of detail and icons: built 2026-12-26, under review. Left over: separate icons for solar, wind and steam, and for smoke and point defence; a mixed group must not look like one kind of unit; the bumps on generated outcrops come from the map generator.
+3. All modules, chassis and buildings, levels of detail and icons: built 2026-12-26, under review. Step 3b (second review) built 2026-12-26, under review. Left over: the badly damaged Laser Turret is too dark to read as a turret; loose pieces of small units are tiny; the bumps on generated outcrops come from the map generator; crystal ground has no coarse version.
 4. In the match: replace the unit sprites and the terrain backdrop in `renderer.ts`; measure the frame time; keep a fallback without WebGL2.
 5. Designer previews, build menu icons and the manual's pictures.
 

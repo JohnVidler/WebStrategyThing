@@ -2,6 +2,13 @@
 
 Changes to the codebase, grouped by day (newest first). Recent days are in detail; older days are summarised in "Earlier work". The full pre-2026-10-27 log is in git (commit `b449816`, `git show b449816:PROGRESS.md`).
 
+## 2026-12-26 (Graphics update: damage, charging antennas, clean walls, crystal ground; not yet in the game)
+Branch `graphics-update`, after the second review (`GRAPHICS_PLAN.md`):
+- Damage: every vehicle and building has damaged, badly damaged and wrecked models in four variations, scorching and paint loss laid over them by the shader (`Instance.damage`), and loose pieces to throw off (`looseParts`, `looseBuildingParts`).
+- Charging pads are induction coils ringed by antenna masts; walls have towers only on corners, junctions and ends and now and then in long runs; vehicle rotors turn as see-through discs; crystals stand on a joined field of mineral ground.
+- Icons: own symbols for solar, wind, steam, smoke, point defence, silo and charging; a marker for damage; mixed groups.
+Bench, headless Chrome on an Apple M6, 1280x860, 300 whole units on a 128x128 map: 2.2 ms mean and 4.0 worst per frame undamaged, 3.3 mean and 4.2 worst with all of them damaged (`sheet=bench&units=300&battle=1`). All tests, the performance tests and the type check pass. Seen as still pictures only. Dev control: the review sheets `damage`, `damageseeds`, `looseparts`, `buildingdamage`, `chargers`, `walls`, `crystals`, `wear`, `lodwear`.
+
 ## 2026-12-26 (Graphics update: 3D models, terrain and icons, not yet in the game)
 On branch `graphics-update`; plan and decisions in `GRAPHICS_PLAN.md`. New `client/src/gfx/`, in the mothership's style, seen from above with a tilt of 0.35:
 - `scene.ts`: a WebGL2 renderer (instanced, one sun shadow map, owner colours, glows, night, culling).
