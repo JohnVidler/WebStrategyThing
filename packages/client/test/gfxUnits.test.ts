@@ -5,7 +5,9 @@ import { MeshBuilder, mesh, type Point } from '../src/gfx/scene';
 import { buildUnitModel, type UnitModel } from '../src/gfx/units';
 import { addBuilding } from '../src/gfx/units/buildings';
 import { addVehicle } from '../src/gfx/units/vehicle';
+import type { Wear } from '../src/gfx/units/kit';
 import { muzzleOf } from '../src/gfx/units/weapons';
+import { damageOf, looseParts } from '../src/gfx/units/damage';
 import { groupsOf, piecesOf, type Piece } from './shipPieces';
 
 /** The designs the style review covers. */
@@ -23,9 +25,9 @@ function points(model: UnitModel): Point[] {
 const triangles = (model: UnitModel): number => model.pieces.reduce((n, p) => n + p.mesh.count, model.hull.count) / 3;
 
 /** The groups that hang together, with the moving pieces put on their pivots. */
-function groups(parts: readonly string[], structure: boolean): number {
+function groups(parts: readonly string[], structure: boolean, wear?: Wear): number {
   const moved: { pivot: Point; build: (m: MeshBuilder) => void }[] = [];
-  const all: Piece[] = piecesOf(() => mesh((m) => (structure ? addBuilding : addVehicle)({ m, glows: [], piece: (_, pivot, build) => moved.push({ pivot, build: (p) => build(p, []) }) }, parts)));
+  const all: Piece[] = piecesOf(() => mesh((m) => (structure ? addBuilding : addVehicle)({ m, glows: [], wear, piece: (_, pivot, build) => moved.push({ pivot, build: (p) => build(p, []) }) }, parts)));
   for (const { pivot, build } of moved) {
     for (const p of piecesOf(() => mesh(build))) {
       const shift = (v: readonly number[]): number[] => v.map((x, i) => x + pivot[i]);
@@ -126,5 +128,108 @@ describe('unit models', () => {
 
   it('does not fail on parts it does not know', () => {
     expect(() => buildUnitModel(['nothing.at.all'])).not.toThrow();
+  });
+});
+
+describe('damaged vehicles', () => {
+  const LEVELS = [0, 1, 2, 3] as const;
+  const budget = (parts: readonly string[]): number => [2000, 2000, 3000, 3000, 5000, 5000][PARTS[parts[0]].size!];
+  const designs = ((): string[][] => {
+    let seed = 7;
+    const random = (n: number): number => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return Math.floor((seed / 0x100000000) * n);
+    };
+    const all = Object.values(PARTS);
+    const chassis = all.filter((p) => p.slot === 'chassis' && !p.structure);
+    return [...Array(60).keys()].map((n) => {
+      const frame = chassis[n % chassis.length];
+      const fits = all.filter((p) => !p.structureOnly && (frame.size ?? 0) >= (p.minSize ?? 0));
+      const pick = (of: typeof fits): string => of[random(of.length)].id;
+      const parts = [frame.id, pick(fits.filter((p) => p.slot === 'motor'))];
+      const slots = n % 2 ? frame.slots! - 1 : 1 + random(frame.slots! - 1);
+      const guns = random(Math.min(maxWeapons(frame), slots) + 1);
+      for (let i = 0; i < guns; i++) parts.push(pick(fits.filter((p) => p.slot === 'weapon')));
+      while (parts.length - 2 < slots) parts.push(pick(fits.filter((p) => !['chassis', 'motor', 'weapon'].includes(p.slot))));
+      return parts;
+    });
+  })();
+
+  it('builds any design at every level and seed, finite, within budget and above the ground', () => {
+    for (const parts of designs) {
+      for (const level of [1, 2, 3] as const) {
+        for (const seed of [0, 1, 2, 3]) {
+          const model = buildUnitModel(parts, { level, seed });
+          const at = points(model);
+          const name = `${parts.join(' ')} level ${level} seed ${seed}`;
+          expect(at.every((p) => p.every(Number.isFinite)), name).toBe(true);
+          expect(at.reduce((low, p) => Math.min(low, p[2]), 0), name).toBeGreaterThanOrEqual(-1);
+          expect(triangles(model), name).toBeLessThanOrEqual(budget(parts));
+        }
+      }
+    }
+  }, 60_000);
+
+  it('gives the same mesh for the same seed, and a different one for another level', () => {
+    for (const parts of designs.slice(0, 12)) {
+      for (const level of LEVELS) {
+        const [a, b] = [0, 1].map(() => buildUnitModel(parts, { level, seed: 2 }));
+        expect(Buffer.compare(a.hull.vertices, b.hull.vertices), `${parts.join(' ')} ${level}`).toBe(0);
+      }
+      expect(Buffer.compare(buildUnitModel(parts, { level: 1, seed: 2 }).hull.vertices, buildUnitModel(parts).hull.vertices)).not.toBe(0);
+    }
+  });
+
+  it('keeps the pieces and pivots from whole to badly damaged, and has none on a wreck', () => {
+    const shape = (model: UnitModel): unknown => model.pieces.map((p) => [p.kind, p.pivot, p.group, p.muzzles]);
+    for (const parts of designs) {
+      const whole = shape(buildUnitModel(parts));
+      for (const seed of [0, 1, 2, 3]) {
+        for (const level of [1, 2] as const) expect(shape(buildUnitModel(parts, { level, seed })), parts.join(' ')).toEqual(whole);
+        expect(buildUnitModel(parts, { level: 3, seed }).pieces).toEqual([]);
+        expect(buildUnitModel(parts, { level: 3, seed }).glows).toEqual([]);
+      }
+    }
+  });
+
+  it('leaves no piece of a damaged stock vehicle floating', () => {
+    const loose: string[] = [];
+    for (const cls of STARTER_CLASSES.filter((c) => !PARTS[c.parts[0]].structure)) {
+      for (const level of [1, 2, 3] as const) {
+        for (const seed of [0, 1, 2, 3]) {
+          const n = groups(cls.parts, false, { level, seed });
+          if (n !== 1) loose.push(`${cls.name} level ${level} seed ${seed}: ${n}`);
+        }
+      }
+    }
+    expect(loose).toEqual([]);
+  }, 120_000);
+
+  it('breaks the same fittings and more as the level rises', () => {
+    for (let seed = 0; seed < 4; seed++) {
+      const names = ['gun0', 'mod0', 'mod1', 'mast', 'battery', 'plate1', 'cargo'];
+      const [one, two] = ([1, 2] as const).map((level) => names.filter((n) => damageOf({ level, seed }, names).hit(n)));
+      expect(one.length).toBeGreaterThanOrEqual(1);
+      expect(one.length).toBeLessThanOrEqual(2);
+      expect(two.length).toBeGreaterThan(names.length / 2);
+      expect(two).toEqual(expect.arrayContaining(one));
+    }
+  });
+
+  it('gives every vehicle rotor a blur disc on its own pivot', () => {
+    const pieces = buildUnitModel(STARTER_CLASSES.find((c) => c.name === 'Hawk')!.parts).pieces;
+    const rotors = pieces.filter((p) => p.kind === 'rotor');
+    expect(rotors.length).toBe(4);
+    expect(pieces.filter((p) => p.kind === 'blur').map((p) => p.pivot)).toEqual(rotors.map((p) => p.pivot));
+  });
+
+  it('throws off three to six finite pieces', () => {
+    for (const parts of designs) {
+      const loose = looseParts(parts, 3);
+      expect(loose.length, parts.join(' ')).toBeGreaterThanOrEqual(3);
+      expect(loose.length).toBeLessThanOrEqual(6);
+      expect(loose.every((m) => m.count > 0 && m.count <= 600), parts.join(' ')).toBe(true);
+      expect(looseParts(parts, 3).map((m) => m.count)).toEqual(loose.map((m) => m.count));
+    }
   });
 });
