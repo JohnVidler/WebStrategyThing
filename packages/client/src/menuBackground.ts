@@ -2,7 +2,7 @@
  * Main-menu backdrop: a fake map painted in the game's own style (ground, grid and contour lines, water, lava
  * and tiered rock with outlined edges), drifting slowly, with the edges darkened. At rare random moments it
  * glitches and cuts to a new camera position and heading. It stands for a planet seen from orbit, under drifting cloud,
- * with the mothership (`mothership/`) in front of it: each cut is a swap to another escort's view of the ship.
+ * with the mothership (`mothership/`) sliding across in front of it now and then.
  *
  * It is deliberately cheap: one seamless texture is painted once, then the browser's compositor
  * scrolls it (a transform animation). The ground needs no per-frame JavaScript or canvas drawing (the ship does, while it
@@ -431,7 +431,8 @@ const between = (lo: number, hi: number): number => lo + Math.random() * (hi - l
 
 /**
  * Camera cuts: we look down from one of the escorts flying with the mothership, and at random intervals the picture glitches
- * and swaps to another escort's: a new place over the planet, a new heading and a new look at the ship (`nextView`).
+ * and swaps to another escort's: a new place over the planet and a new heading. A cut never shows the ship: after some of
+ * them it slides in by itself, and the cuts wait until it has passed (`mothership/menuShip.ts`).
  * Every layer is one compositor-animated straight slide at a time; a cut replaces it. A layer's picture tiles, so any offset
  * looks like a new place, and a slide that ends before the next cut carries on from the same spot, whole tiles back.
  * Layers extend PAD past the screen on every side: a slide starts within half a tile and covers at most speed x SEGMENT_S.
@@ -440,8 +441,8 @@ const SEGMENT_S = 32;
 const SPEED: [number, number] = [11, 19];
 /** Cuts are rare: a glitch repaints most of the screen at once, so never closer than 10 s, often much longer. */
 const JUMP_GAP_S: [number, number] = [12, 30];
-/** The opening view of the ship coming in is left alone for longer. */
-const FIRST_GAP_S: [number, number] = [24, 34];
+/** The first cut after the ship has gone comes sooner. */
+const CLEAR_GAP_S: [number, number] = [5, 10];
 /** How far the scrolling layers reach past the screen on every side, in px. */
 const PAD = SIZE * 2;
 /** The cut happens this far into the glitch, while the picture is scrambled. */
@@ -505,10 +506,14 @@ interface Drift {
   wake(): void;
   /** Glitches and cuts right now (used by the dev button). */
   cut(): void;
+  /** The ship has passed: cuts go on. */
+  resume(): void;
 }
 
-/** `nextView` switches the ship to another view and returns its heading, or undefined when it is not in the picture. */
-function startDrift(host: HTMLElement, view: HTMLElement, scroll: HTMLElement, clouds: readonly HTMLElement[], nextView: () => number | undefined): Drift {
+/** What the drift asks of the ship. `nextView` picks what the next view shows and returns the ship's heading if it will come by. */
+type Visitor = Pick<MenuShip, 'nextView' | 'crossing'>;
+
+function startDrift(host: HTMLElement, view: HTMLElement, scroll: HTMLElement, clouds: readonly HTMLElement[], visitor: Visitor | undefined): Drift {
   const running = (): boolean => !host.hidden && !document.hidden && !reduceMotion();
   const ground = makeLayer(scroll, SIZE, running);
   const decks = clouds.map((el, i) => makeLayer(el, CLOUD_DECKS[i].tile, running));
@@ -516,7 +521,7 @@ function startDrift(host: HTMLElement, view: HTMLElement, scroll: HTMLElement, c
   let timer: number | undefined;
   let started = false;
   const change = (): void => {
-    const heading = nextView();
+    const heading = visitor?.nextView();
     // The planet slides back the way the ship is heading; with no ship, at least 60 degrees round from before.
     angle = heading === undefined ? angle + between(1.05, 5.2) : heading + Math.PI;
     const speed = between(...SPEED);
@@ -538,7 +543,7 @@ function startDrift(host: HTMLElement, view: HTMLElement, scroll: HTMLElement, c
   const schedule = (gap: [number, number]): void => {
     timer = window.setTimeout(() => {
       timer = undefined;
-      if (!running()) return; // wake() restarts it when the menu shows again
+      if (!running() || visitor?.crossing()) return; // wake() or resume() restarts it
       cut();
       schedule(JUMP_GAP_S);
     }, between(...gap) * 1000);
@@ -552,14 +557,19 @@ function startDrift(host: HTMLElement, view: HTMLElement, scroll: HTMLElement, c
       started = false;
     }
     if (timer !== undefined || !running()) return;
+    if (started && visitor?.crossing()) return; // the ship carries on where it was
     change(); // coming back from hidden is a quiet cut
-    schedule(started ? JUMP_GAP_S : FIRST_GAP_S);
+    schedule(JUMP_GAP_S);
     started = true;
   };
   document.addEventListener('visibilitychange', wake);
   onReduceMotionChange(wake);
   wake();
-  return { offset: ground.offset, wake, cut };
+  const resume = (): void => {
+    window.clearTimeout(timer);
+    schedule(CLEAR_GAP_S);
+  };
+  return { offset: ground.offset, wake, cut, resume };
 }
 
 /** Side of the cloud picture in px; it is soft, so it is painted small and shown larger. */
@@ -675,9 +685,14 @@ export function glitchMenuBackground(): void {
   drift?.cut();
 }
 
-/** Dev only: look at the next part of the mothership (fore section, pods, drive section, the bow coming in). */
+/** Dev only: look at the next part of the mothership (fore section, pods, drive section). */
 export function stepMothership(): void {
   ship?.step();
+}
+
+/** Dev only: zoom the camera now, if the mothership is there. */
+export function zoomMothership(): void {
+  ship?.zoom();
 }
 
 /**
@@ -745,7 +760,7 @@ async function begin(root: HTMLElement): Promise<void> {
   el.setAttribute('aria-hidden', 'true');
   el.style.setProperty('--menu-bg-tile', `${SIZE}px`);
   el.style.setProperty('--menu-bg-pad', `${PAD}px`);
-  el.innerHTML = '<div class="menu-bg-view"><div class="menu-bg-scroll menu-bg-ground"></div><div class="menu-bg-haze"></div><div class="menu-bg-scroll menu-bg-cloud low"></div><div class="menu-bg-scroll menu-bg-cloud high"></div></div><div class="menu-bg-crt"></div><div class="menu-bg-centre"></div><div class="menu-bg-veil"></div>';
+  el.innerHTML = '<div class="menu-bg-view"><div class="menu-bg-planet"><div class="menu-bg-scroll menu-bg-ground"></div><div class="menu-bg-haze"></div><div class="menu-bg-scroll menu-bg-cloud low"></div><div class="menu-bg-scroll menu-bg-cloud high"></div></div></div><div class="menu-bg-crt"></div><div class="menu-bg-centre"></div><div class="menu-bg-veil"></div>';
   const scroll = el.querySelector<HTMLElement>('.menu-bg-ground')!;
   scroll.style.backgroundImage = `url(${url})`;
   el.hidden = root.hidden;
@@ -764,8 +779,8 @@ async function begin(root: HTMLElement): Promise<void> {
     // Only the lower deck is near enough to the ground to shade it.
     if (sky) deck.style.backgroundImage = i === 0 ? `url(${sky.cloud}), url(${sky.shadow})` : `url(${sky.cloud})`;
   });
-  ship = startMenuShip(el, view);
-  drift = startDrift(el, view, scroll, clouds, () => ship?.nextView());
+  ship = startMenuShip({ host: el, view, planet: el.querySelector<HTMLElement>('.menu-bg-planet')!, onClear: () => drift?.resume() });
+  drift = startDrift(el, view, scroll, clouds, ship);
   wakeSparks = startSparks(el, scroll, drift.offset);
   // The game takes over by hiding the lobby; follow that without polling.
   new MutationObserver(() => {

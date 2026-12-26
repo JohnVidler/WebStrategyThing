@@ -2,6 +2,14 @@
 
 Changes to the codebase, grouped by day (newest first). Recent days are in detail; older days are summarised in "Earlier work". The full pre-2026-10-27 log is in git (commit `b449816`, `git show b449816:PROGRESS.md`).
 
+## 2026-12-26 (Menu camera: the ship slides in, and the camera zooms)
+Glitching straight into a close-up of the ship was jarring. This replaces the "Escort views" behaviour described in the entry below; `Mothership` (`ship.ts`) is unchanged.
+- **Never cuts to the ship**: the menu opens on the planet alone and the ship slides in after about 9 s. There are no scheduled glitches while it crosses (`crossing()`); they resume 5 to 10 s after it has gone. Then 2 to 4 views of the planet alone, and the ship slides in again on a new heading, 3 to 7 s after a cut.
+- **Zoom instead of cuts**: during a crossing the camera now and then steps between three zooms (`ZOOM_STOPS`, `zoomAt` in `flight.ts`, pure). New `mothership/zoomHud.ts` draws the camera look: corner brackets marking what will fill the screen, magnification and range, a side scale, and focus hunting (a blur on `.menu-bg-view`). The planet scales less than the ship (`PLANET_SHARE`), which keeps it far below. The zoom returns to normal at the next glitch, unseen.
+- Reduce motion: no crossing, zoom or blur; the still picture is as before.
+- Dev controls on the main menu, bottom left: new "Dev: zoom on the mothership", beside "next view of the mothership" (brings the ship in at once) and "glitch the background now". Tests: `client/test/mothership.test.ts`.
+- Measured in headless Chromium at 1920x1080: no frame over 25 ms in four zooms. Seen in screenshots; continuous motion not watched by a person.
+
 ## 2026-12-26 (Hub service: games across servers, match history, Stats tab)
 New package `packages/hub` (`@wst/hub`, `docs/hub.md`; first built as `stats`, renamed the same day): an HTTP service with SQLite history (built-in `node:sqlite`, no new third-party dependencies) for match results, player totals and an index of public rooms across server instances. Game servers push to it in the background (`server/src/hub.ts`, off unless `WST_HUB_URL` and `WST_HUB_TOKEN` are set): a heartbeat every 10 s and one report per decided match (`Match` `onOver`). Players who leave for good part way are recorded as not winning. Browsers read through their own server (`/api/v1/hub/games`, `/api/v1/hub/records`, cached, rate limited). The Multiplayer list shows other servers' games (joining navigates to that server; dev servers are tagged "may be unavailable") and has a new Stats tab (`client/src/hubView.ts`). `npm run dev` starts the hub on port 8090; Docker has a `hub` target and compose profile; CI publishes its image. Dev control: Dev Rooms > Hub shows sample remote games and stats; ending a match from Dev Options records a `dev` match that a dev server's Stats tab shows. Checked once in headless Chromium with two servers: the remote row and its link, and the Stats tab.
 

@@ -1,24 +1,21 @@
 /** Where the mothership is on its way across the menu, and when its beacons flash. Plain sums, no drawing. */
 import { SHIP_BOW, SHIP_HALF_BEAM, SHIP_STERN } from './model';
 
-/** One escort's view of the ship. */
+/** One escort's view of the ship going by, in screen px at zoom 1. */
 export interface Pass {
   /** Direction of travel on the screen, radians (0 is to the right, positive turns clockwise as y points down). */
   readonly heading: number;
   /** How far off the middle of the screen the ship's centre line runs, as a share of the screen's height. */
   readonly offset: number;
-  /** How close the escort flies: 1 is right above the hull, less is higher up. */
-  readonly zoom: number;
-  /** How the ship moves through the view, screen px per second along its heading; negative when the escort is overtaking it. */
+  /** How the ship moves through the view, px per second along its heading; negative when the escort is overtaking it (it comes in stern first). */
   readonly speed: number;
 }
 
-/** Slowest and fastest the ship moves through the view, screen px per second at zoom 1: slow enough to feel enormous. */
-export const SHIP_SPEED: readonly [number, number] = [36, 58];
-/** Closest and furthest views. */
-const ZOOM: readonly [number, number] = [0.62, 1.05];
-/** The part a view opens on is at the middle of the screen this many seconds in. */
-const CENTRED_S = 9;
+/** Slowest and fastest the ship moves through the view, px per second at zoom 1: slow enough to feel enormous (about two minutes to pass). */
+export const SHIP_SPEED: readonly [number, number] = [66, 88];
+/** The camera's zoom when nothing is being looked at, and the stops it moves between while the ship is there (wide, usual, close). */
+export const BASE_ZOOM = 0.8;
+export const ZOOM_STOPS: readonly number[] = [0.56, BASE_ZOOM, 1.3];
 /** Height of the camera above the middle of the ship, px: lower means more perspective. */
 export const CAMERA = 1700;
 /** The ship's ends look at most this much further out than they are, being nearer the camera; allowed for when judging what is in view. */
@@ -33,13 +30,9 @@ const lerp = ([lo, hi]: readonly [number, number], t: number): number => lo + (h
 export function choosePass(random: () => number): Pass {
   const side = random() < 0.5 ? 0 : Math.PI;
   const tilt = lerp([0.1, 0.5], random()) * (random() < 0.5 ? -1 : 1);
-  const zoom = lerp(ZOOM, random());
   const overtaking = random() < 0.35;
-  return { heading: side + tilt, offset: (random() - 0.5) * 0.24, zoom, speed: lerp(SHIP_SPEED, random()) * zoom * (overtaking ? -1 : 1) };
+  return { heading: side + tilt, offset: (random() - 0.5) * 0.24, speed: lerp(SHIP_SPEED, random()) * (overtaking ? -1 : 1) };
 }
-
-/** How far along its way the ship is when a view opens on `sight` (ship px along it). */
-export const openOn = (pass: Pass, sight: number, width: number, height: number): number => -sight * shipScale(width, height) * pass.zoom - pass.speed * CENTRED_S;
 
 /** Half the screen's extent along a heading: beyond it, plus the ship's own overhang, nothing shows. */
 const reach = (pass: Pass, width: number, height: number): number => {
@@ -48,17 +41,55 @@ const reach = (pass: Pass, width: number, height: number): number => {
 };
 
 /** Travel distances (px, along the heading; 0 puts the ship's middle at the middle of the screen) between which the ship is in view. */
-export function passSpan(pass: Pass, width: number, height: number): { from: number; to: number } {
-  const s = shipScale(width, height) * pass.zoom;
-  const edge = reach(pass, width, height) + SHIP_HALF_BEAM * s * 0.1;
+export function passSpan(pass: Pass, width: number, height: number, zoom: number): { from: number; to: number } {
+  const s = shipScale(width, height);
+  const edge = reach(pass, width, height) / zoom + SHIP_HALF_BEAM * s * 0.1;
   return { from: -edge - SHIP_BOW * s * NEAR, to: edge - SHIP_STERN * s * NEAR };
 }
 
 /** The ship's middle on the screen, px from the screen's middle, after travelling to `along`. */
-export function placeShip(pass: Pass, along: number, height: number): { x: number; y: number } {
+export function placeShip(pass: Pass, along: number, height: number, zoom: number): { x: number; y: number } {
   const c = Math.cos(pass.heading), s = Math.sin(pass.heading);
   const aside = pass.offset * height;
-  return { x: c * along - s * aside, y: s * along + c * aside };
+  return { x: (c * along - s * aside) * zoom, y: (s * along + c * aside) * zoom };
+}
+
+/** Where to start a pass so that the ship comes into view `seconds` from now. */
+export function approach(pass: Pass, width: number, height: number, zoom: number, seconds: number): number {
+  const { from, to } = passSpan(pass, width, height, zoom);
+  return (pass.speed > 0 ? from : to) - pass.speed * seconds;
+}
+
+/** Whether the ship lies under the middle of the screen, and still will in `seconds`: there is something to zoom in on. */
+export function centred(pass: Pass, along: number, width: number, height: number, seconds: number): boolean {
+  const s = shipScale(width, height);
+  const over = (at: number): boolean => -at / s > SHIP_STERN + 700 && -at / s < SHIP_BOW - 500;
+  return over(along) && over(along + pass.speed * seconds);
+}
+
+/**
+ * The camera's zoom, in the manner of a long lens on a warship: the frame locks on, the lens drives in quick steps with a
+ * short stop after each, then the picture is brought back into focus (the frame and the focus are `zoomHud.ts`).
+ */
+export const ZOOM_LOCK_S = 0.7;
+export const ZOOM_STEPS = 3;
+export const ZOOM_STEP_S = 0.55;
+const ZOOM_MOVE_S = 0.4;
+export const ZOOM_SETTLE_S = 0.7;
+export const ZOOM_TOTAL_S = ZOOM_LOCK_S + ZOOM_STEPS * ZOOM_STEP_S + ZOOM_SETTLE_S;
+
+/** The zoom `t` seconds into a move between two stops: every step multiplies by the same amount, so it looks even. */
+export function zoomAt(t: number, from: number, to: number): number {
+  const into = Math.max(0, Math.min(ZOOM_STEPS * ZOOM_STEP_S, t - ZOOM_LOCK_S));
+  const step = Math.min(ZOOM_STEPS - 1, Math.floor(into / ZOOM_STEP_S));
+  const p = Math.min(1, (into - step * ZOOM_STEP_S) / ZOOM_MOVE_S);
+  return from * (to / from) ** ((step + p * p * (3 - 2 * p)) / ZOOM_STEPS);
+}
+
+/** Another stop than the one the camera is at. */
+export function nextZoom(zoom: number, random: () => number): number {
+  const others = ZOOM_STOPS.filter((stop) => Math.abs(stop - zoom) > 0.01);
+  return others[Math.floor(random() * others.length)];
 }
 
 /** A beacon's cycle: two quick flashes, then a long dark pause (seconds). */

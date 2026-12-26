@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { STRIDE, MeshBuilder, inset } from '../src/mothership/builder';
-import { BEACON_CYCLE_S, beaconLevel, choosePass, openOn, passSpan, placeShip, shipScale } from '../src/mothership/flight';
-import { SHIP_BOW, SHIP_HALF_BEAM, SHIP_PARTS, SHIP_STERN, buildMothership } from '../src/mothership/model';
+import { BASE_ZOOM, BEACON_CYCLE_S, ZOOM_LOCK_S, ZOOM_STOPS, ZOOM_TOTAL_S, approach, beaconLevel, centred, choosePass, nextZoom, passSpan, placeShip, shipScale, zoomAt } from '../src/mothership/flight';
+import { SHIP_BOW, SHIP_HALF_BEAM, SHIP_STERN, buildMothership } from '../src/mothership/model';
 
 /** Counts separate flashes over some seconds of a beacon. */
 function flashes(delay: number, seconds: number): number[] {
@@ -46,12 +46,13 @@ describe('mothership views', () => {
       for (const a of [0, 0.3, 0.6, 0.99]) {
         for (const b of [0, 0.4, 0.6, 0.99]) {
           const pass = choosePass(fixed(a, b, 0.7, 0.2));
-          const { from, to } = passSpan(pass, w, h);
-          const s = shipScale(w, h) * pass.zoom;
+          const zoom = ZOOM_STOPS[Math.floor(b * ZOOM_STOPS.length)];
+          const { from, to } = passSpan(pass, w, h, zoom);
+          const s = shipScale(w, h) * zoom;
           const c = Math.cos(pass.heading), d = Math.sin(pass.heading);
           // Sample the outline of the ship's box; none of it may lie inside the screen.
           const showing = (along: number): boolean => {
-            const at = placeShip(pass, along, h);
+            const at = placeShip(pass, along, h, zoom);
             for (let i = 0; i <= 60; i++) {
               for (let j = -4; j <= 4; j++) {
                 const x = (SHIP_STERN + ((SHIP_BOW - SHIP_STERN) * i) / 60) * s, y = ((SHIP_HALF_BEAM * j) / 4) * s;
@@ -69,22 +70,39 @@ describe('mothership views', () => {
   });
 });
 
-describe('an escort view', () => {
-  it('opens with the ship in the picture and keeps it there for a while, overtaking or not', () => {
+describe('a crossing', () => {
+  it('starts with the ship out of sight and brings it in on time, bow or stern first', () => {
     for (const overtaking of [0, 0.9]) {
-      for (const a of [0, 0.5, 0.99]) {
-        const pass = choosePass(fixed(a, a, a, a, overtaking, a, 1 - a));
-        expect(pass.speed < 0).toBe(overtaking < 0.35);
-        for (const sight of Object.values(SHIP_PARTS)) {
-          const { from, to } = passSpan(pass, 1920, 1080);
-          const at = openOn(pass, sight, 1920, 1080);
-          for (const t of [0, 9, 15]) {
-            expect(at + pass.speed * t).toBeGreaterThan(from);
-            expect(at + pass.speed * t).toBeLessThan(to);
-          }
-        }
-      }
+      const pass = choosePass(fixed(0.2, 0.5, 0.7, overtaking, 0.5, 0.5));
+      expect(pass.speed < 0).toBe(overtaking < 0.35);
+      const { from, to } = passSpan(pass, 1920, 1080, BASE_ZOOM);
+      const inside = (at: number): boolean => at > from && at < to;
+      const at = approach(pass, 1920, 1080, BASE_ZOOM, 5);
+      expect(inside(at)).toBe(false);
+      expect(inside(at + pass.speed * 4.9)).toBe(false);
+      expect(inside(at + pass.speed * 5.1)).toBe(true);
+      expect(centred(pass, at, 1920, 1080, 5)).toBe(false);
+      expect(centred(pass, 0, 1920, 1080, 5)).toBe(true);
     }
+  });
+});
+
+describe('the camera zoom', () => {
+  it('holds while the frame locks on, then moves one way only and ends exactly on the new stop', () => {
+    for (const [from, to] of [[0.8, 1.3], [1.3, 0.56]]) {
+      expect(zoomAt(ZOOM_LOCK_S, from, to)).toBeCloseTo(from, 9);
+      let before = from;
+      for (let t = 0; t <= ZOOM_TOTAL_S; t += 0.02) {
+        const z = zoomAt(t, from, to);
+        expect((z - before) * Math.sign(to - from)).toBeGreaterThanOrEqual(-1e-9);
+        before = z;
+      }
+      expect(zoomAt(ZOOM_TOTAL_S, from, to)).toBeCloseTo(to, 9);
+    }
+  });
+
+  it('always goes to another stop', () => {
+    for (const stop of ZOOM_STOPS) for (const r of [0, 0.5, 0.99]) expect(nextZoom(stop, () => r)).not.toBe(stop);
   });
 });
 

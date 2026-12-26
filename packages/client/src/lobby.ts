@@ -7,7 +7,7 @@ import { CHANGELOG } from './changelog';
 import { playSound, sound } from './sound';
 import { fadeOutMusic, musicPlayer, placeMusic } from './music';
 import { fadeIn, growRow, isShown, setShown, shrinkRow, swapContent } from './transition';
-import { glitchMenuBackground, setMenuCentre, setMenuVeil, startMenuBackground, stepMothership } from './menuBackground';
+import { glitchMenuBackground, setMenuCentre, setMenuVeil, startMenuBackground, stepMothership, zoomMothership } from './menuBackground';
 import { glitchBuildUp } from './glitch';
 import { crtOff } from './crtOff';
 import { AUTHOR_URL, REPO_URL } from './links';
@@ -661,7 +661,11 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
       shipBtn.textContent = 'Dev: next view of the mothership';
       shipBtn.style.cssText = 'position:fixed;left:8px;bottom:36px;z-index:5;font-size:11px;opacity:.7';
       shipBtn.onclick = () => stepMothership();
-      devHost.append(glitchBtn, shipBtn);
+      const zoomBtn = document.createElement('button');
+      zoomBtn.textContent = 'Dev: zoom on the mothership';
+      zoomBtn.style.cssText = 'position:fixed;left:8px;bottom:64px;z-index:5;font-size:11px;opacity:.7';
+      zoomBtn.onclick = () => zoomMothership();
+      devHost.append(glitchBtn, shipBtn, zoomBtn);
     }
     if (touchDevice()) {
       if (!touchWarningDismissed) showTouchWarning();

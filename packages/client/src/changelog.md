@@ -7,9 +7,9 @@
 
 ## 2026-12-26
 ### Meet the mothership, and find games on other servers
-Ever wondered where those drop pods come from? The main menu now joins the fleet in orbit, looking down on your mothership from the ships flying alongside: a vast, slow-moving giant with rows of drop pods slung along its spine. And there is more company out there too: where servers are linked together, the Multiplayer screen shows the games running on all of them in one list, and a new Stats tab has a leaderboard, recent results and the servers that are online.
+Ever wondered where those drop pods come from? The main menu now joins the fleet in orbit, high above the planet. Wait a moment and your mothership glides into view: a vast, slow-moving giant with rows of drop pods slung along its spine. And there is more company out there too: where servers are linked together, the Multiplayer screen shows the games running on all of them in one list, and a new Stats tab has a leaderboard, recent results and the servers that are online.
 
-Every so often the menu's picture glitches and swaps to another ship's camera, with clouds drifting over the planet far below, so keep an eye out for the shuttles parked in the mothership's hangars.
+You are watching through the cameras of the ships flying alongside. As the mothership passes, the camera zooms in for a closer look or pulls back to take in more of it, so keep an eye out for the shuttles parked in its hangars. Once it has gone by, the picture glitches from one escort's view to the next, with clouds drifting over the planet far below, until the mothership comes round again.
 
 One thing to know before you join a game elsewhere: your name, saved designs and settings are kept separately for each server's address, so they will not come with you.
 - Games on other linked servers now appear in the Multiplayer list beside this server's games
@@ -18,13 +18,14 @@ One thing to know before you join a game elsewhere: your name, saved designs and
 - New Stats tab under Multiplayer with a leaderboard of wins, matches, time played and destruction (totals go by the name you play under)
 - The Stats tab lists recent matches: the map, who played, who won and how long it took
 - The Stats tab also shows which servers are online and how many players each has
-- The mothership now flies behind the main menu, seen from a new part, angle and distance each time the camera glitches over to another escort
+- The mothership now flies by behind the main menu, sliding into view on a new course each time
+- The camera zooms in and out on it as it passes, complete with targeting brackets, a magnification readout and a lens hunting for focus
 - Rows of drop pods hang from gantries along its spine, the same pods that deliver your HQ, and a few cradles are already empty
 - Look into the lit hangars near the bow to see shuttles parked on the deck, with the bridge and crew decks alongside
 - At the rear is the drive section: propellant tanks, glowing reactors, hot radiators and three huge engines
 - The planet is now seen from orbit, with clouds drifting over it and casting shadows on the ground
 - Beacons at the tips of the ship double-flash; they stay steadily lit with Reduce motion on or light flicker turned off
-- With Reduce motion on, the ship holds still over the planet instead of flying past
+- With Reduce motion on, the ship holds still over the planet instead of flying past, and the camera does not zoom
 
 ## 2026-12-25
 ### A minimap, power that flows where it is needed, and railguns that track their targets
