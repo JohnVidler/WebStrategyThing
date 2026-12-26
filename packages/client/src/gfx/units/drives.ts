@@ -57,6 +57,10 @@ function wheels(m: MeshBuilder, b: Body, size: Size, turbo: boolean, d: Damage):
   const xs = axles(size.tier, size.long);
   const spacing = xs.length > 1 ? (xs[1] - xs[0]) * b.halfL : b.halfL;
   const missing = d.drive(xs.length * 2);
+  // A small car's covers come off an axle at a time: one of them alone would hardly be missed.
+  const paired = size.tier <= 1;
+  /** The mudguard: an arched plate over the wheel, inboard half only so that the tyre still shows. */
+  const guard = (x: number, side: number, wr: number): void => block(m, x, side * r * 0.76, wr * 2 - 1, wr * 2 + r * 0.1, wr * 1.7, r * 0.3, { colour: owner, chamfer: 2 });
   for (const side of [-1, 1]) {
     for (const [i, fx] of xs.entries()) {
       const rear = turbo && i === 0;
@@ -65,10 +69,17 @@ function wheels(m: MeshBuilder, b: Body, size: Size, turbo: boolean, d: Damage):
       const off = missing === i * 2 + (side > 0 ? 1 : 0);
       if (off) mount(m, x, side * r * 0.93, Math.min(wr * 2, b.floor), wr * 1.6, r * 0.3);
       else wheel(m, x, side * r * 0.9, wr, r * 0.34, side);
-      // The mudguard: an arched plate over the wheel, inboard half only so that the tyre still shows.
-      d.trim(m, `guard${i}${side}`, () => block(m, x, side * r * 0.76, wr * 2 - 1, wr * 2 + r * 0.1, wr * 1.7, r * 0.3, { colour: owner, chamfer: 2 }));
+      if (!paired) d.trim(m, `guard${i}${side}`, () => guard(x, side, wr));
       // The stub axle and its strut, from the hull to the wheel.
       block(m, x, side * r * 0.6, Math.min(wr * 0.8, b.floor), wr * 2, wr * 0.7, r * 0.36, { colour: C.dark, rim: false });
+    }
+  }
+  if (paired) {
+    for (const [i, fx] of xs.entries()) {
+      const wr = Math.min(r * (turbo && i === 0 ? 0.46 : 0.36), spacing * 0.47);
+      d.trim(m, `guard${i}`, () => {
+        for (const side of [-1, 1]) guard(fx * b.halfL, side, wr);
+      }, undefined, true);
     }
   }
   if (turbo) {
@@ -139,7 +150,6 @@ function hover(ctx: Ctx, b: Body, { r }: Size, d: Damage): void {
     const x = -l * 0.74, y = s * r * 0.55, z = b.deck + r * 0.2, outer = r * 0.45;
     block(m, x, y, r * 0.4, z - r * 0.1, r * 0.2, r * 0.2, { colour: C.mid, rim: false });
     m.drum(x, y, outer * 0.8, z - r * 0.14, z - r * 0.08, { colour: C.tyre, rim: false }, 8);
-    d.trim(m, `skirt${s}`, () => block(m, -l * 0.1, s * r * 0.85, r * 0.44, r * 0.56, l * 0.6, r * 0.22, { colour: C.pale, chamfer: 2 }), [-l * 0.1, s * r * 0.85, r * 0.45, l * 0.6, r * 0.22]);
     if (missing === (s > 0 ? 1 : 0)) {
       mount(m, x, y, z - r * 0.08, outer * 1.2, outer * 1.2);
     } else {
@@ -154,6 +164,10 @@ function hover(ctx: Ctx, b: Body, { r }: Size, d: Damage): void {
     }
     glow(ctx.glows, l * 0.7, s * w * 0.8, r * 0.08, C.lens, r * 0.4, 0.7);
   }
+  // The side skirts go as a pair.
+  const skirt = (s: number): void => block(m, l * 0.06, s * r * 0.9, r * 0.44, r * 0.6, l * 0.95, r * 0.28, { colour: C.pale, chamfer: 2 });
+  d.trim(m, 'skirts', () => [-1, 1].forEach(skirt), undefined, true);
+  if (d.lost('skirts') && !d.wreck) for (const s of [-1, 1]) mount(m, l * 0.06, s * r * 0.86, r * 0.45, l * 0.9, r * 0.18);
 }
 
 function amphibious(m: MeshBuilder, b: Body, { r }: Size, d: Damage): void {
@@ -227,7 +241,6 @@ function rotor(ctx: Ctx, b: Body, { r, tier }: Size, d: Damage): void {
   for (const [n, [sx, sy]] of [[1, 1], [1, -1], [-1, 1], [-1, -1]].entries()) {
     const x = sx * reach, y = sy * reach;
     m.bar([sx * b.halfL * 0.5, sy * b.halfW * 0.6, z - r * 0.1], [x, y, z], r * 0.17, { colour: C.steel });
-    d.trim(m, `cowl${n}`, () => beam(m, [x * 0.55, y * 0.55, z - r * 0.02], [x * 0.85, y * 0.85, z + r * 0.02], r * 0.28, r * 0.24, { colour: owner }));
     m.drum(x, y, r * 0.19, z - r * 0.16, z + r * 0.14, { colour: owner, chamfer: 2 }, 8);
     // The hub stays put whether the blades are drawn or their blur.
     m.drum(x, y, r * 0.08, z + r * 0.13, z + r * 0.27, { colour: C.pale, rim: false }, 6);
@@ -246,6 +259,10 @@ function rotor(ctx: Ctx, b: Body, { r, tier }: Size, d: Damage): void {
     });
     ctx.piece('blur', [x, y, z + r * 0.17], (p) => p.drum(0, 0, r * 0.58, r * 0.05, r * 0.07, { colour: C.pale, rim: false }, 16));
   }
+  // The arm cowls come off all together: any one of them is too small to be missed.
+  d.trim(m, 'cowls', () => {
+    for (const sx of [-reach, reach]) for (const sy of [-reach, reach]) beam(m, [sx * 0.55, sy * 0.55, z - r * 0.02], [sx * 0.85, sy * 0.85, z + r * 0.02], r * 0.28, r * 0.24, { colour: owner });
+  }, undefined, true);
   for (const s of [-1, 1]) {
     for (const x of [-0.45, 0.45]) m.bar([x * b.halfL, s * b.halfW * 0.7, b.floor], [x * b.halfL, s * b.halfW * 1.25, b.floor - r * 0.45], r * 0.07, { colour: C.dark });
     block(m, 0, s * b.halfW * 1.25, b.floor - r * 0.52, b.floor - r * 0.42, b.halfL * 1.4, r * 0.1, { colour: C.dark, rim: false });

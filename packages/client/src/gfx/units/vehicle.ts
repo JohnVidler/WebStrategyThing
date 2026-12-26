@@ -236,7 +236,7 @@ function assemble(ctx: Ctx, parts: readonly string[], drive: Drive, size: Size, 
   }
   if (flying) d.trim(m, 'nose', () => block(m, b.halfL * 0.72, 0, deck - 1, deck + r * 0.12, r * 0.3, b.halfW, { colour: C.lens, glow: 0.4, chamfer: 3 }), [b.halfL * 0.72, 0, deck, r * 0.3, b.halfW]);
   // A stripe of the owner's colour down the spine, where nothing else sits on it.
-  if (!cargo) d.trim(m, 'stripe', () => block(m, -b.halfL * 0.62, 0, deck - 1, deck + r * 0.06, b.halfL * 0.42, b.halfW * 0.8, { colour: owner, chamfer: 2 }), [-b.halfL * 0.62, 0, deck, b.halfL * 0.42, b.halfW * 0.8]);
+  if (!cargo) d.trim(m, 'stripe', () => block(m, -b.halfL * 0.62, 0, deck - 1, deck + r * 0.06, b.halfL * 0.42, b.halfW * 0.8, { colour: owner, chamfer: 2 }), [-b.halfL * 0.62, 0, deck, b.halfL * 0.42, b.halfW * 0.8], drive === 'hover');
   if (flying) d.trim(m, 'cover', () => block(m, b.halfL * 0.2, 0, deck - 1, deck + r * 0.07, b.halfL * 0.7, b.halfW * 1.2, { colour: owner, chamfer: 2 }), [b.halfL * 0.2, 0, deck, b.halfL * 0.7, b.halfW * 1.2]);
 
   // Exhaust stacks on the big hulls.

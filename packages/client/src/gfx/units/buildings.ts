@@ -320,7 +320,10 @@ function harm(item: Item, at: Rect, top: number, wear: Wear, n: number, holed: b
 }
 
 /** Damage to a moving part, in its own space: a blade, the edge of a dish or the back of a turret goes. */
-function pieceHarm(kind: PieceKind, whole: (p: MeshBuilder, g: GlowSpot[]) => void, wear: Wear, n: number): { rules: Omit<Breakage, 'thrift'>; after: (m: MeshBuilder) => void } {
+function pieceHarm(kind: PieceKind, whole: (p: MeshBuilder, g: GlowSpot[]) => void, wear: Wear, n: number, laser: boolean): { rules: Omit<Breakage, 'thrift'>; after: (m: MeshBuilder) => void } {
+  // A laser is all thin forks and a lit lens: cut about, nothing is left to say it is a gun. It stays whole and lit, and
+  // the bunker under it (and the scorching) shows the damage.
+  if (laser && kind === 'turret') return { rules: { regions: [], seed: wear.seed * 17 + n, dead: 0 }, after: () => {} };
   const probe = new MeshBuilder();
   whole(probe, []);
   const made = probe.finish();
@@ -378,7 +381,7 @@ function compose(ctx: Ctx, parts: readonly string[], plan: Plan | null, thrift: 
     piece(kind, pivot, build, extra): void {
       let drawn = build;
       if (wear.level) {
-        const { rules, after } = pieceHarm(kind, (p, g) => build(p, g), wear, pieceNumber++);
+        const { rules, after } = pieceHarm(kind, (p, g) => build(p, g), wear, pieceNumber++, parts.includes('laser.beam'));
         drawn = (p, g) => {
           breaking(p, g, { ...rules, thrift }, () => build(p, g));
           after(p);

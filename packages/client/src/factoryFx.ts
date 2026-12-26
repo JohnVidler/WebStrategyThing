@@ -5,6 +5,11 @@
  * on, only a steady outline is drawn.
  */
 import type { Graphics } from 'pixi.js';
+import { TILT } from './gfx/match/pure';
+import type { GlowSpot } from './gfx/scene';
+import { buildUnitModel } from './gfx/units/index';
+import { BASE } from './gfx/units/buildings/works';
+import { C } from './gfx/units/kit';
 
 const AMBER = 0xf5c542;
 
@@ -19,6 +24,36 @@ export interface FactoryParts {
   stacks: readonly { x: number; y: number }[];
   /** Pixels per tile of the anchors above, to size the effects. */
   unit: number;
+  /** The lit opening of the door, px, where the model tells it; left out, a fixed share of a tile. */
+  width?: number;
+  height?: number;
+}
+
+/** A model's glows, built once per design: the doors and stacks are found by them. */
+const modelGlows = new Map<string, readonly GlowSpot[]>();
+
+/**
+ * The door and stacks of the 3D model, in screen pixels from the building's middle; null if it has neither. A bay lights its
+ * doorway with an amber glow just over the pad, and only the biggest works has stacks (`units/buildings/works.ts`).
+ */
+export function modelFactoryParts(parts: readonly string[], scale: number): FactoryParts | null {
+  const key = parts.join();
+  let glows = modelGlows.get(key);
+  if (!glows) modelGlows.set(key, (glows = buildUnitModel(parts).glows));
+  const k = scale / 100;
+  let door: GlowSpot | undefined;
+  const stacks: { x: number; y: number }[] = [];
+  for (const g of glows) {
+    if (g.colour !== C.amber || g.power !== 0.7) continue;
+    const [x, y, z] = g.at;
+    if (z === BASE + 10) {
+      if (!door || g.radius > door.radius) door = g;
+    } else if (g.radius === 18) stacks.push({ x: x * k, y: (y - z * TILT) * k });
+  }
+  if (!door) return null;
+  // The glow floats a little before the doorway, which is as wide as it says and about half as high.
+  const width = door.radius / 0.45;
+  return { door: { x: door.at[0] * k, y: (door.at[1] - 5 - BASE * TILT) * k }, stacks, unit: scale, width: width * 0.82 * k, height: Math.max(0.1 * scale, (width * 0.6 - BASE) * TILT * k) };
 }
 
 export function drawFactoryFx(g: Graphics, cx: number, cy: number, size: number, progress: number, now: number, colour: number, seed: number, reduced: boolean, parts?: FactoryParts): void {
@@ -27,7 +62,7 @@ export function drawFactoryFx(g: Graphics, cx: number, cy: number, size: number,
   g.rect(cx - half, cy - half, size, size).stroke({ width: Math.max(1.5, size * 0.04), color: colour, alpha: reduced ? 0.6 : 0.35 + 0.35 * pulse });
   if (parts) {
     // The door glows from inside while a unit is built (steady with Reduce motion), brighter as it nears completion.
-    const dw = parts.unit * 0.5, dh = parts.unit * 0.3;
+    const dw = parts.width ?? parts.unit * 0.5, dh = parts.height ?? parts.unit * 0.3;
     g.rect(cx + parts.door.x - dw / 2, cy + parts.door.y - dh, dw, dh).fill({ color: AMBER, alpha: reduced ? 0.4 : 0.25 + 0.25 * pulse + progress / 400 });
   }
   if (reduced) return;
