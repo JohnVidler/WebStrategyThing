@@ -1311,7 +1311,7 @@ export class Renderer {
 
   /** Small image of a class, `size` CSS px across, for the build bar. */
   async iconFor(bp: Blueprint, size = 36): Promise<string> {
-    const made = pictureUrl(bp.parts, ownerColour(bp.owner), { fit: size });
+    const made = await pictureUrl(bp.parts, ownerColour(bp.owner), { fit: size });
     if (made !== undefined) return made;
     // Without WebGL2: the sprite's art.
     const sprite = new Sprite(this.unitTexture(bp, bp.owner));
@@ -5111,7 +5111,7 @@ export class Renderer {
    */
   async previewImage(parts: readonly string[], pxPerTile: number, owner = this.state.myId, fit?: number): Promise<string> {
     // A small one is the flat icon; without WebGL2 this is undefined and the art below is drawn.
-    const made = fit === undefined ? undefined : pictureUrl(parts, ownerColour(owner), { fit });
+    const made = fit === undefined ? undefined : await pictureUrl(parts, ownerColour(owner), { fit });
     if (made !== undefined) return made;
     return renderClassImage(this.app.renderer, parts, ownerColour(owner), fit ? (w, h) => fit / Math.max(w, h, 1) : () => pxPerTile / TEX);
   }

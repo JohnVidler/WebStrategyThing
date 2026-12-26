@@ -4,6 +4,7 @@
  * it, cropped to itself and its shadow, on a transparent background. Small ones are the flat icon of `lod/icon.ts` instead.
  * Everything here returns undefined without WebGL2, and the caller draws the old art.
  */
+import { IdleQueue, whenIdle } from './idle';
 import { iconSvg } from './lod/icon';
 import { SIMPLE_FROM } from './lod/pick';
 import { GfxScene, SUN, UNITS_PER_TILE, type GlowSpot, type Instance, type Mesh } from './scene';
@@ -184,7 +185,7 @@ export interface Picture extends Frame {
  * Draws the design's model. `pptFor` gets the box's size in tiles and returns CSS px to a tile; the picture has `density` px
  * to each. Vehicles face up the screen, buildings stand as they do on the map with their guns up, as the old art had them.
  */
-export function drawPicture(parts: readonly string[], colour: number, pptFor: (width: number, height: number) => number, density = DENSITY): Picture | undefined {
+export function drawPicture(parts: readonly string[], colour: number, pptFor: PptFor, density = DENSITY): Picture | undefined {
   const s = parts.length ? scene() : undefined;
   if (!s) return undefined;
   const ids = new Set<number>();
@@ -257,24 +258,59 @@ export function iconUrl(parts: readonly string[], colour: number, size: number):
 
 const urls = new Lru<string>(200, 16_000_000, (v) => v.length);
 
-/**
- * A design's picture as a data URL: the icon if it is to be small, else the model, cached. `natural` (CSS px of the longest
- * side for a box of `width` x `height` tiles) is how a caller says the size in its own terms. Undefined without WebGL2.
- */
-export function pictureUrl(parts: readonly string[], colour: number, size: PictureSize | ((width: number, height: number) => number), key?: string): string | undefined {
-  if (!parts.length || typeof document === 'undefined') return undefined;
+/** How a caller says a size in its own terms: CSS px to a tile for a box of `width` x `height` tiles. */
+type PptFor = (width: number, height: number) => number;
+
+const idFor = (parts: readonly string[], colour: number, size: PictureSize | PptFor, key?: string): string | undefined => {
   const sizeKey = typeof size === 'function' ? key : 'fit' in size ? `f${size.fit}` : `p${size.ppt}`;
-  const id = sizeKey === undefined ? undefined : `${parts.join(',')}|${colour}|${sizeKey}`;
-  const hit = id === undefined ? undefined : urls.get(id);
-  if (hit !== undefined) return hit;
-  // Without the scene every picture is the old art, icons too: one style at a time.
-  if (!scene()) return undefined;
-  let url: string | undefined;
-  if (typeof size !== 'function' && useIcon(size)) url = iconUrl(parts, colour, 'fit' in size ? size.fit : size.ppt * 1.5);
-  else {
-    const pptFor = typeof size === 'function' ? size : 'ppt' in size ? () => size.ppt : (w: number, h: number) => size.fit / Math.max(w, h, 1e-3);
-    url = drawPicture(parts, colour, pptFor)?.canvas.toDataURL('image/png');
-  }
-  if (url !== undefined && id !== undefined) urls.set(id, url);
-  return url;
+  return sizeKey === undefined ? undefined : `${parts.join(',')}|${colour}|${sizeKey}`;
+};
+
+const pptOf = (size: PictureSize | PptFor): PptFor => (typeof size === 'function' ? size : 'ppt' in size ? () => size.ppt : (w, h) => size.fit / Math.max(w, h, 1e-3));
+
+/** A canvas as a PNG data URL, encoded off the main thread. */
+function encode(canvas: HTMLCanvasElement): Promise<string | undefined> {
+  return new Promise((done) => {
+    canvas.toBlob((blob) => {
+      if (!blob) return done(undefined);
+      const reader = new FileReader();
+      reader.onload = () => done(reader.result as string);
+      reader.onerror = () => done(undefined);
+      reader.readAsDataURL(blob);
+    }, 'image/png');
+  });
+}
+
+const queue = new IdleQueue();
+// Making the scene compiles its shaders, tens of ms in Firefox: done while the page loads, not at the first picture.
+if (typeof document !== 'undefined') whenIdle(() => void scene());
+/** Pictures being drawn, so that one asked for twice is drawn once. */
+const coming = new Map<string, Promise<string | undefined>>();
+
+/**
+ * A design's picture as a data URL, drawn when there is a quiet moment: the icon if it is to be small, else the model, cached.
+ * `key` names the size where `size` is a function. Undefined without WebGL2.
+ */
+export function pictureUrl(parts: readonly string[], colour: number, size: PictureSize | PptFor, key?: string): Promise<string | undefined> {
+  if (!parts.length || typeof document === 'undefined') return Promise.resolve(undefined);
+  const id = idFor(parts, colour, size, key);
+  const known = id === undefined ? undefined : (urls.get(id) ?? coming.get(id));
+  if (known !== undefined) return Promise.resolve(known);
+  const made = queue
+    .add(() => {
+      // Without the scene every picture is the old art, icons too: one style at a time.
+      if (!scene()) return undefined;
+      if (typeof size !== 'function' && useIcon(size)) return iconUrl(parts, colour, 'fit' in size ? size.fit : size.ppt * 1.5);
+      const picture = drawPicture(parts, colour, pptOf(size));
+      return picture && encode(picture.canvas);
+    })
+    .then((url) => {
+      if (url !== undefined && id !== undefined) urls.set(id, url);
+      return url;
+    })
+    .finally(() => {
+      if (id !== undefined) coming.delete(id);
+    });
+  if (id !== undefined) coming.set(id, made);
+  return made;
 }

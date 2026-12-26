@@ -77,8 +77,8 @@ describe('pictures of designs', () => {
     expect(decodeURIComponent(iconUrl(HQ_CLASS.parts, 0x3399ff, 22))).toContain('width="44" height="44"');
   });
 
-  it('leaves the old art to a caller with no page or WebGL2', () => {
-    expect(pictureUrl(HQ_CLASS.parts, 0, { fit: 36 })).toBeUndefined();
+  it('leaves the old art to a caller with no page or WebGL2', async () => {
+    await expect(pictureUrl(HQ_CLASS.parts, 0, { fit: 36 })).resolves.toBeUndefined();
   });
 
   it('draws ghosts at the step at or above the zoom', () => {

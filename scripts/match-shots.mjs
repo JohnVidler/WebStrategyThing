@@ -169,15 +169,18 @@ try {
   const { createServer } = await import('vite');
   // The console's own objects (`game`, `units`, `blueprints`), put where the script can reach them.
   const reach = { name: 'wst-reach', transform: (code, file) => (file.endsWith('/src/consoleEval.ts') ? `${code}\nglobalThis.__exposed = exposed;\n` : undefined) };
+  // A scenario may add vite plugins of its own (`export const plugins`), to instrument the client.
+  const scene = scenario ? await import(pathToFileURL(resolve(scenario)).href) : undefined;
   const port = await freePort();
-  vite = await createServer({ root: client, configFile: join(client, 'vite.config.ts'), logLevel: 'error', cacheDir: join(temp, 'vite'), plugins: [reach], server: { port, strictPort: true, host: '127.0.0.1', hmr: false, watch: null, proxy: { '/api/v1': { target: `http://127.0.0.1:${serverPort}`, changeOrigin: true, ws: true } } } });
+  vite = await createServer({ root: client, configFile: join(client, 'vite.config.ts'), logLevel: 'error', cacheDir: join(temp, 'vite'), plugins: [reach, ...(scene?.plugins ?? [])], server: { port, strictPort: true, host: '127.0.0.1', hmr: false, watch: null, proxy: { '/api/v1': { target: `http://127.0.0.1:${serverPort}`, changeOrigin: true, ws: true } } } });
   // The file's own proxy is merged over; make sure ours is the one that stands.
   if (vite.config.server.proxy['/api/v1'].target !== `http://127.0.0.1:${serverPort}`) throw new Error('the proxy points elsewhere');
   await vite.listen();
 
   const errors = [];
   const { js, size, preload, go, picture, cdp } = BROWSER === 'firefox' ? await firefox(errors) : await chromeOf(errors);
-  await preload(`localStorage.setItem('wst-flashing-warning-accepted','1');localStorage.setItem('wst-data-notice','99');localStorage.setItem('wst-player-name','Tester');localStorage.setItem('wst-name-set','1');`);
+  // The first document, about:blank, has no storage to write to.
+  await preload(`try{localStorage.setItem('wst-flashing-warning-accepted','1');localStorage.setItem('wst-data-notice','99');localStorage.setItem('wst-player-name','Tester');localStorage.setItem('wst-name-set','1');}catch{}`);
   await size(1280, 800);
 
   const api = {
@@ -205,7 +208,7 @@ try {
     },
   };
 
-  const run = scenario ? (await import(pathToFileURL(resolve(scenario)).href)).default : demo;
+  const run = scene ? scene.default : demo;
   await run(api);
   for (const error of errors) console.error(error);
 } catch (err) {

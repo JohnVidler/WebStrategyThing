@@ -17,7 +17,7 @@ export async function renderClassImage(
   colour: number,
   scaleFor: (width: number, height: number) => number,
 ): Promise<string> {
-  const made = pictureUrl(parts, colour, (w, h) => scaleFor(w * TEX, h * TEX) * TEX, `s${scaleFor(TEX, TEX)},${scaleFor(TEX * 4, TEX * 4)}`);
+  const made = await pictureUrl(parts, colour, (w, h) => scaleFor(w * TEX, h * TEX) * TEX, `s${scaleFor(TEX, TEX)},${scaleFor(TEX * 4, TEX * 4)}`);
   if (made !== undefined) return made;
   const g = new Graphics();
   drawLook(g, lookOf(parts), colour, TEX, true);

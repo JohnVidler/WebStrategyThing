@@ -8,6 +8,7 @@
  * there is no seam. What lies on it is ordinary solid mesh, nowhere above 12 model units.
  */
 import { FIELD_CORE, FIELD_SKIRT, buildField, scatterShards, type CrystalField } from '../../crystalField';
+import type { Budget } from '../lod/budget';
 import { mesh, type Flat, type GlowSpot, type Mesh, type MeshBuilder, type Point } from '../scene';
 import { TerrainSurface, Writer, type Vertex } from './model';
 
@@ -30,6 +31,8 @@ export interface CrystalChunk {
 
 export interface CrystalGround {
   readonly chunks: CrystalChunk[];
+  /** The budget ran out: some chunks are as they were, or not there yet. */
+  readonly pending: boolean;
 }
 
 export interface CrystalGroundOptions {
@@ -37,6 +40,8 @@ export interface CrystalGroundOptions {
   readonly open?: (x: number, y: number) => boolean;
   /** An earlier result for the same seed and ground: chunks that have not changed are taken from it, the same objects. */
   readonly previous?: CrystalGround;
+  /** Builds chunks only as far as this goes. */
+  readonly budget?: Budget;
 }
 
 /** Outlines a patch can have: (waves round it, their height, where they start), two or three each. */
@@ -83,7 +88,8 @@ const BRIDGE: CrystalField = { links: Int32Array.of(0, 1), member: Uint8Array.of
 
 /** `fill` is 0 to 1 for each crystal: what is left of it (0 leaves dead, dusty ground). */
 export function buildCrystalField(xs: ArrayLike<number>, ys: ArrayLike<number>, fill: ArrayLike<number>, seed: number, options: CrystalGroundOptions = {}): CrystalGround {
-  const { open, previous } = options;
+  const { open, previous, budget } = options;
+  let pending = false;
   const field = buildField(xs, ys);
   const nodes: Node[] = [];
   for (let i = 0; i < xs.length; i++) nodes.push({ x: xs[i], y: ys[i], fill: Math.min(1, Math.max(0, fill[i])), lone: !field.member[i] });
@@ -114,9 +120,15 @@ export function buildCrystalField(xs: ArrayLike<number>, ys: ArrayLike<number>, 
     const name = (n: Node): string => `${n.x},${n.y},${n.fill.toFixed(3)},${n.lone ? 1 : 0}`;
     const key = `${seed}|${part.nodes.map(name).join(';')}|${part.links.map(([a, b]) => `${name(a)}-${name(b)}`).join(';')}`;
     const was = old.get(at);
-    chunks.push(was?.key === key ? was : build(part.x, part.y, key, part.nodes, part.links));
+    if (was?.key === key) chunks.push(was);
+    else if (!budget) chunks.push(build(part.x, part.y, key, part.nodes, part.links));
+    else if (budget.affords()) chunks.push(budget.run(() => build(part.x, part.y, key, part.nodes, part.links)));
+    else {
+      pending = true;
+      if (was) chunks.push(was);
+    }
   }
-  return { chunks };
+  return { chunks, pending };
 
   function build(cx: number, cy: number, key: string, near: Node[], links: [Node, Node][]): CrystalChunk {
     const side = CRYSTAL_CHUNK / STEP + 1;

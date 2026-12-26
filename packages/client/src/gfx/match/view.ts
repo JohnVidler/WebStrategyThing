@@ -11,17 +11,18 @@ import { debrisStage, DEBRIS_VARIANTS } from '../../debris';
 import { SCENERY_VARIANTS } from '../../features';
 import type { ClientState } from '../../state';
 import { wreckGround, wreckHeight, wreckProgress, wreckRotation, type Wreck } from '../../wrecks';
-import { Clusters, CLUSTER_BELOW } from '../lod/cluster';
+import { Budget } from '../lod/budget';
+import { Clusters, CLUSTER_BELOW, CLUSTER_PX } from '../lod/cluster';
 import { LodUnits, pickLevel, type Level, type UnitState } from '../lod/pick';
 import { buildSimpleModel } from '../lod/simple';
 import { GfxScene, type GlowSpot, type Instance, type Mesh } from '../scene';
 import { pixiHost } from '../shared';
-import { addCrystalLayer, addTerrain, buildTerrainModel, crystals, hall, ruin, shack, steamVent, tank, terrainDetail, type CrystalLayer, type TerrainDetail, type TerrainInstances } from '../terrain';
+import { addCrystalLayer, crystals, hall, ruin, shack, steamVent, tank, terrainDetail, TerrainLayer, type CrystalLayer, type TerrainDetail } from '../terrain';
 import { wallTower, wallVariant } from '../units/buildings';
 import { looseParts } from '../units/damage';
 import { buildUnitModel, type UnitModel } from '../units/index';
 import type { Wear } from '../units/kit';
-import { anchorsOf, builtOf, damageOf, Debris, headingOf, muzzleAt, TILT, type Anchors } from './pure';
+import { builtOf, damageOf, Debris, headingOf, muzzleAt, TILT } from './pure';
 import { oreHeap, scrapHeap } from './props';
 
 /** What of the renderer's state the view reads. */
@@ -73,6 +74,15 @@ const DRONE = 0.7;
 const GROUND_SKIN = 0.02;
 /** The least time between rebuilds of the ground, ms. */
 const REBUILD_MS = 150;
+/** The time a frame may spend building models, and terrain, ms. */
+const MODEL_MS = 3;
+const TERRAIN_MS = 6;
+/** How far past the screen's edge something may stand and still show (height, shadow, glow), tiles. */
+const MARGIN = 4;
+/** The most throws that wait for their pieces to be built. */
+const WAITING_THROWS = 24;
+/** How often the player's designs are looked over for any to build ahead, ms. */
+const PREPARE_MS = 1000;
 const RESOURCE_STAGES = 8;
 const FLYER_HURT = 0.6;
 
@@ -104,11 +114,19 @@ export class MatchView {
   private readonly clustered: number[] = [];
 
   private terrain: Terrain | undefined;
-  private terrainShape = -1;
-  private terrainBuilt = 0;
   private seed = -1;
-  private full: TerrainInstances | undefined;
-  private coarse: TerrainInstances | undefined;
+  private full: TerrainLayer | undefined;
+  private coarse: TerrainLayer | undefined;
+  private readonly terrainTime = new Budget(TERRAIN_MS);
+  /** What the screen shows, with `MARGIN` round it, tiles. */
+  private left = 0;
+  private top = 0;
+  private right = 0;
+  private bottom = 0;
+  /** When the player's own designs were last asked for ahead, ms. */
+  private prepared = -Infinity;
+  /** Throws whose pieces there was no time to build. */
+  private readonly throws: { s: Seen; x: number; y: number; seed: number; some: number; broken: number; trim: boolean }[] = [];
   private crystalLayer: CrystalLayer | undefined;
   private field: { x: number[]; y: number[]; fill: number[] } | undefined;
   private fieldStale = false;
@@ -117,7 +135,6 @@ export class MatchView {
   private readonly props = new Map<number, number>();
   private readonly loose = new Map<string, number[]>();
   private readonly debris = new Debris();
-  private readonly anchors = new WeakMap<readonly string[], Anchors>();
   private readonly seen = new Map<number, Seen>();
   private readonly crashes = new WeakMap<Wreck, Seen>();
   private frameNo = 0;
@@ -171,6 +188,7 @@ export class MatchView {
       {
         full: (parts: readonly string[], wear?: Wear) => marked(buildUnitModel(parts, wear)),
         simple: (parts: readonly string[], wreck?: boolean, broken?: number) => marked(buildSimpleModel(parts, wreck, broken)),
+        budget: new Budget(MODEL_MS),
       },
     );
   }
@@ -187,6 +205,8 @@ export class MatchView {
     for (const ids of this.loose.values()) for (const id of ids) this.scene.remove(id);
     this.loose.clear();
     this.debris.clear();
+    this.throws.length = 0;
+    this.prepared = -Infinity;
     this.seen.clear();
     this.field = undefined;
     this.level = undefined;
@@ -222,20 +242,14 @@ export class MatchView {
     if (!s || this.level === 'icon' || s.frame !== this.frameNo) return false;
     const sprite = this.source.sprites.get(e);
     if (!sprite) return false;
-    const anchors = this.anchorsFor(s.parts);
+    const anchors = this.lod.anchors(s.parts);
     const structure = this.source.state.isStructure(e);
     const heading = structure ? 0 : headingOf(sprite.rotation);
     const small = this.source.state.isDrone(e) ? DRONE : 1;
-    muzzleAt(anchors, 0, 0, heading, this.aim(e, sprite, structure), this.point);
+    muzzleAt(anchors, 0, 0, heading, this.aim(sprite, this.source.turrets.get(e)?.[0], structure), this.point);
     out.x = this.offX + (s.x + this.point.x * small) * this.scale;
     out.y = this.offY + (s.y + this.point.y * small - (anchors.muzzle * small + s.up) * TILT) * this.scale;
     return true;
-  }
-
-  private anchorsFor(parts: readonly string[]): Anchors {
-    let a = this.anchors.get(parts);
-    if (!a) this.anchors.set(parts, (a = anchorsOf(buildUnitModel(parts))));
-    return a;
   }
 
   /** A unit or building is gone for good, seen dying: its pieces fly. */
@@ -261,7 +275,12 @@ export class MatchView {
     const key = `${s.blueprint},${seed & 3},${broken},${trim}`;
     let ids = this.loose.get(key);
     if (!ids) {
-      this.loose.set(key, (ids = looseParts(s.parts, seed & 3, broken, trim).map((m) => this.scene.add(m))));
+      const { budget } = this.lod;
+      if (!budget.affords()) {
+        if (this.throws.length < WAITING_THROWS) this.throws.push({ s, x, y, seed, some, broken, trim });
+        return;
+      }
+      this.loose.set(key, (ids = budget.run(() => looseParts(s.parts, seed & 3, broken, trim).map((m) => this.scene.add(m)))));
     }
     const n = some ? Math.min(some, ids.length) : ids.length;
     for (let i = 0; i < n; i++) this.debris.throw(ids[(i + seed) % ids.length], s.team, x, y, s.up + s.height * 0.6, this.now);
@@ -287,28 +306,30 @@ export class MatchView {
     return it;
   }
 
-  private ensureTerrain(): void {
+  /** The layer to draw: the one for this zoom, or while that one is still being built the other, if it is whole. */
+  private ensureTerrain(): TerrainLayer {
     const { terrain, seed } = this.source.state;
-    // By `shape`, not `version`: that also moves with every building footprint, many times a second in a fight. While the
-    // ground is being painted the old picture stands for a moment between rebuilds.
-    const painted = terrain.shape !== this.terrainShape && this.now - this.terrainBuilt >= REBUILD_MS;
-    if (terrain !== this.terrain || painted || seed !== this.seed) {
+    if (terrain !== this.terrain || seed !== this.seed) {
       // A new map is a new match as far as anything remembered goes.
       if (this.terrain && (seed !== this.seed || terrain.width !== this.terrain.width || terrain.height !== this.terrain.height)) this.reset();
       else this.dropTerrain();
       this.terrain = terrain;
-      this.terrainShape = terrain.shape;
-      this.terrainBuilt = this.now;
       this.seed = seed;
       this.fieldStale = !!this.field;
     }
-    if (this.detail === 'coarse') this.coarse ??= addTerrain(this.scene, buildTerrainModel(terrain, seed, { detail: 'coarse' }));
-    else this.full ??= addTerrain(this.scene, buildTerrainModel(terrain, seed));
+    const coarse = this.detail === 'coarse';
+    const layer = coarse ? (this.coarse ??= new TerrainLayer(this.scene, terrain, seed, 'coarse')) : (this.full ??= new TerrainLayer(this.scene, terrain, seed, 'full'));
+    this.terrainTime.begin();
+    // By `shape`, not `version`: that also moves with every building footprint, many times a second in a fight. While the
+    // ground is being painted the old picture stands for a moment between rebuilds.
+    if (terrain.shape !== layer.shape && (layer.shape < 0 || this.now - layer.read >= REBUILD_MS)) this.terrainTime.run(() => layer.refresh(this.now));
+    layer.work(this.camera.x, this.camera.y, this.terrainTime);
     if (this.fieldStale && this.field) {
-      this.fieldStale = false;
       this.crystalLayer ??= addCrystalLayer(this.scene, seed, (x, y) => terrain.isPassable(x, y));
-      this.crystalLayer.update(this.field.x, this.field.y, this.field.fill);
+      this.fieldStale = this.crystalLayer.update(this.field.x, this.field.y, this.field.fill, this.terrainTime);
     }
+    const other = coarse ? this.full : this.coarse;
+    return !layer.complete && other?.complete ? other : layer;
   }
 
   /**
@@ -333,16 +354,17 @@ export class MatchView {
     camera.ppt = scale;
     this.level = pickLevel(scale, this.level);
     this.detail = terrainDetail(scale, this.detail);
-    this.ensureTerrain();
+    const ground = this.ensureTerrain();
 
     this.frameNo++;
     this.lod.begin(scale, TILT);
-    const land = (this.detail === 'coarse' ? this.coarse : this.full)!.all;
+    const land = ground.instances;
     for (let i = 0; i < land.length; i++) this.put(land[i].model, land[i].x, land[i].y, 0, 0, 0, 1);
     const ore = this.crystalLayer?.instances;
     if (ore) for (let i = 0; i < ore.length; i++) this.put(ore[i].model, ore[i].x, ore[i].y, 0, 0, 0, 1);
     this.entities();
     this.falling();
+    this.buildAhead();
     this.debris.update(now, dt);
     for (let i = 0; i < this.debris.count; i++) {
       const p = this.debris.pieces[i];
@@ -376,6 +398,21 @@ export class MatchView {
     sprite.visible = true;
   }
 
+  /** What there is time for once the frame's own models are built: pieces still to be thrown, then designs not yet seen. */
+  private buildAhead(): void {
+    while (this.throws.length && this.lod.budget.affords()) {
+      const t = this.throws.shift()!;
+      this.scatter(t.s, t.x, t.y, t.seed, t.some, t.broken, t.trim);
+    }
+    const { blueprints, myId } = this.source.state;
+    // Looked over now and then: a design asked for before is not asked for again.
+    if (this.now - this.prepared >= PREPARE_MS) {
+      this.prepared = this.now;
+      for (const bp of blueprints.ownedBy(myId)) this.lod.prepare(bp.parts);
+    }
+    this.lod.work();
+  }
+
   private entities(): void {
     const { state, sprites } = this.source;
     const { world } = state;
@@ -389,9 +426,21 @@ export class MatchView {
       this.clusters.begin(this.scale);
       this.clustered.length = 0;
     }
+    const { width, height } = this.app.screen;
+    // Groups take in their whole square, so the edge is further out where there are any.
+    const margin = grouping ? Math.max(MARGIN, (2 * CLUSTER_PX) / this.scale) : MARGIN;
+    this.left = -this.offX / this.scale - margin;
+    this.top = -this.offY / this.scale - margin;
+    this.right = (width - this.offX) / this.scale + margin;
+    this.bottom = (height - this.offY) / this.scale + margin;
     for (const [e, sprite] of sprites) {
       if (!sprite.visible) continue;
       const x = this.source.tileX(e), y = this.source.tileY(e);
+      if (x < this.left || x > this.right || y < this.top || y > this.bottom) {
+        // A flier out of sight may be shot down and fall into it: what it looked like is kept.
+        if (!this.seen.has(e) && unit.has(e) && state.blueprints.get(unit.f.blueprint[e])?.stats.flying) this.remember(e, x, y);
+        continue;
+      }
       if (unit.has(e)) {
         if (grouping && !state.isStructure(e)) {
           const id = unit.f.blueprint[e];
@@ -404,16 +453,19 @@ export class MatchView {
         const stage = debrisStage(resource.f.amount[e], scrap.f.maximum[e]);
         if (stage < 0) continue;
         const variant = e % DEBRIS_VARIANTS;
-        this.put(this.prop(1000 + stage * 8 + variant, () => ({ mesh: scrapHeap(stage, variant) })), x, y, 0, 0, 0, 1);
+        const key = 1000 + stage * 8 + variant;
+        this.put(this.props.get(key) ?? this.prop(key, () => ({ mesh: scrapHeap(stage, variant) })), x, y, 0, 0, 0, 1);
       } else if (resource.has(e)) {
         const stage = this.source.fieldStage.get(e) ?? RESOURCE_STAGES - 1;
         if (stage < 0) continue;
         const variant = e % 6;
-        this.put(this.prop(2000 + stage * 8 + variant, () => crystals((stage + 1) / RESOURCE_STAGES, variant)), x, y, 0, 0, 0, 1);
+        const key = 2000 + stage * 8 + variant;
+        this.put(this.props.get(key) ?? this.prop(key, () => crystals((stage + 1) / RESOURCE_STAGES, variant)), x, y, 0, 0, 0, 1);
       } else if (feature.has(e)) {
         const kind = feature.f.kind[e];
         const variant = kind === FeatureKind.Vent ? 0 : e % SCENERY_VARIANTS;
-        const model = this.prop(3000 + kind * 8 + variant, () =>
+        const key = 3000 + kind * 8 + variant;
+        const model = this.props.get(key) ?? this.prop(key, () =>
           kind === FeatureKind.Vent ? steamVent() : kind === FeatureKind.Shack ? shack(variant) : kind === FeatureKind.Tank ? tank(variant) : kind === FeatureKind.Hall ? hall(variant) : ruin(variant));
         this.put(model, x, y, 0, 0, 0, 1);
       }
@@ -443,9 +495,22 @@ export class MatchView {
     }
   }
 
+  /** Starts the record of a unit, undefined until its class is known. */
+  private remember(e: number, x: number, y: number): Seen | undefined {
+    const { state } = this.source;
+    const unit = state.world.store(Unit);
+    const blueprint = unit.f.blueprint[e];
+    const bp = state.blueprints.get(blueprint);
+    if (!bp) return undefined;
+    const f = state.isStructure(e) ? state.footprint(e) : undefined;
+    const modules = state.world.store(Modules);
+    const s: Seen = { blueprint, parts: bp.parts, team: this.source.ownerColour(unit.f.owner[e]), wear: 0, broken: modules.has(e) ? modules.f.broken[e] : 0, x, y, up: bp.stats.flying ? this.source.airLift(e) * AIR : 0, height: this.lod.anchors(bp.parts).height, frame: -1, wallX: f?.x ?? 0, wallY: f?.y ?? 0 };
+    this.seen.set(e, s);
+    return s;
+  }
+
   /** A turret's turn from its hull's heading. */
-  private aim(e: number, sprite: Sprite, structure: boolean): number {
-    const turret = this.source.turrets.get(e)?.[0];
+  private aim(sprite: Sprite, turret: Sprite | undefined, structure: boolean): number {
     // A building's model faces right, its sprite up.
     if (!turret) return 0;
     return structure ? headingOf(sprite.rotation + turret.rotation) : turret.rotation;
@@ -470,11 +535,9 @@ export class MatchView {
     const powered = this.source.powered(e);
 
     let s = this.seen.get(e);
-    if (!s || s.blueprint !== blueprint) {
-      const f = structure ? state.footprint(e) : undefined;
-      s = { blueprint, parts: bp.parts, team, wear: 0, broken, x, y, up, height: this.anchorsFor(bp.parts).height, frame: -1, wallX: f?.x ?? 0, wallY: f?.y ?? 0 };
-      this.seen.set(e, s);
-    }
+    if (!s || s.blueprint !== blueprint) s = this.remember(e, x, y)!;
+    // Asked each time: the first answer is rough while the model waits to be built. Icons have no height.
+    if (level !== 'icon') s.height = this.lod.anchors(bp.parts).height;
     const wear = damage > 2 / 3 ? 2 : damage > 1 / 3 ? 1 : 0;
     // Only what happens while it is watched throws pieces.
     const watched = s.frame === this.frameNo - 1;
@@ -499,7 +562,8 @@ export class MatchView {
     pose.stopped = !powered;
     const gait = this.source.gaits.get(e);
     pose.walk = gait && this.now - gait.movedAt <= 150 ? gait.phase * Math.PI * 2 : undefined;
-    const aim = this.aim(e, sprite, structure);
+    const turret = this.source.turrets.get(e)?.[0];
+    const aim = this.aim(sprite, turret, structure);
     const spin = this.source.rotors.get(e)?.rotation ?? this.source.dishes.get(e)?.rotation ?? 0.5;
     const from = this.lod.count;
     if (site && level !== 'icon') this.lod.site(bp.parts, x, y, team, level);
@@ -518,7 +582,7 @@ export class MatchView {
     const brightness = fault ? 0.7 : stunned ? 1.3 : powered || site ? 1 : 0.6;
     const lights = site ? 0 : powered ? (stunned ? 0.3 : 1) : 0;
     const small = state.isDrone(e) ? DRONE : 1;
-    const kick = this.source.turrets.get(e)?.[0];
+    const kick = turret;
     const mount = kick && this.source.turretMount.get(kick);
     // The barrel's recoil: the turret sprite's offset from its mount, turned with the hull.
     let kx = 0, ky = 0;
@@ -552,7 +616,7 @@ export class MatchView {
     const heap = this.source.heaps.get(e);
     if (heap && heap.level > 0 && world.store(Cargo).has(e)) {
       const h = headingOf(sprite.rotation), back = bp.stats.radius ? 0.22 : 0.2;
-      const load = this.prop(4000 + heap.level, () => ({ mesh: oreHeap(heap.level) }));
+      const load = this.props.get(4000 + heap.level) ?? this.prop(4000 + heap.level, () => ({ mesh: oreHeap(heap.level) }));
       this.put(load, x - Math.cos(h) * back, y - Math.sin(h) * back, s.height * 0.55 + up, h, team, 1);
     }
   }
