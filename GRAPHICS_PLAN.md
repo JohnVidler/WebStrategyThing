@@ -58,8 +58,8 @@ Never edit another area's files: work round it and say so in the report. Each ag
 ## Steps
 
 1. **Foundation**: scene renderer, review page, screenshot script.
-2. **Style review**: a few units, a few buildings and one piece of terrain, as review images. **Stop for the user's comments.**
-3. All modules, chassis and buildings.
+2. **Style review**: done, agreed 2026-12-26.
+3. All modules, chassis and buildings, levels of detail and icons: built 2026-12-26, under review. Left over: separate icons for solar, wind and steam, and for smoke and point defence; a mixed group must not look like one kind of unit; the bumps on generated outcrops come from the map generator.
 4. In the match: replace the unit sprites and the terrain backdrop in `renderer.ts`; measure the frame time; keep a fallback without WebGL2.
 5. Designer previews, build menu icons and the manual's pictures.
 
