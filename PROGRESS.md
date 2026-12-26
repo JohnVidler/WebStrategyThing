@@ -8,6 +8,15 @@ Changes to the codebase, grouped by day (newest first). Recent days are in detai
 - Measured in headless Firefox (1512x860 at 2x): frames while 6 linked pylons were placed at once, longest 7 to 8 ms; glow and dots with about 110 loaded links, about 0.5 ms a frame (0.5 or less as icons), so they stay Pixi Graphics.
 - Dev control: Dev Options, Terrain, "Power cable test".
 
+## 2026-12-26 (Graphics step 6: speed, first of all in Firefox)
+- The 3D match view and the drop pod draw in Pixi's own graphics context (`gfx/shared.ts`): no picture is copied between contexts each frame, which was most of a Firefox frame. Fewer GL calls (instances in a float texture); the shadow map is smaller and redrawn only when something that casts moves.
+- Models, ground and pictures are built a little at a time (`gfx/lod/budget.ts`, `gfx/idle.ts`); what is off the screen is skipped. `pictureUrl` is now async.
+- Icons from 22 px per tile, number groups below 9; light damage easier to see on small hulls; more effects meet the models.
+Measured on an Apple M6, headless Firefox 162, 1512x860 at 2x, graphics card included, median ms a frame, before / now / old art: start 22 / 3 / 3, zoom 64 25 / 3 / 3, zoom 24 20 / 4 / 3, zoom 8 23 / 3 / 3, 2560 px wide 52 / 5 / 4, battle zoom 24 36 / 5 / 5, battle zoom 40 40 / 7 / 5. Chrome battles: 5.0 and 7.1 (4.5 to 4.8 before).
+Longest frame, Firefox: 65 ms in a match's first 10 s (5 frames over 25 ms, all in the first 0.6 s), 63 ms in the designer (1 frame), 16 ms or less in fights, zooming and painting. Chrome: 77 ms at the start (3 over 25 ms), else 21 ms or less. These were taken before the cables were merged.
+Not met: "no frame over 25 ms" at a match's start and in the designer. Not checked: a normal browser window, slower computers. PixiJS still logs its BindGroup warning.
+Scripts: `BROWSER=firefox node scripts/match-shots.mjs OUT scripts/match-cost.mjs` (frame cost) and `scripts/match-hitches.mjs` (long frames). No new dev control: `?oldgfx` compares in dev builds.
+
 ## 2026-12-26 (Power links are cables)
 Branch `power-cables`, from `graphics-update`. Drawing only: which buildings link and what the links carry is unchanged.
 - `client/src/cables.ts` (pure): a link's cable is routed with the units' `findPath` over dry ground, in a copy of the map round the two buildings (3 tiles of margin) with their own footprints taken out, then given loose bends as wide as the free ground beside it allows. With no dry way, or one more than about twice the straight distance, it is strung taut on poles (in water and on rock, never in lava, over a void or on a building). A one-tile building with an antenna holds a raised cable at its top.
