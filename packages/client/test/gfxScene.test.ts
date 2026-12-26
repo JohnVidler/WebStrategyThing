@@ -41,6 +41,16 @@ describe('gfx instance packing', () => {
   });
 });
 
+describe('gfx damage', () => {
+  it('is packed with its seed (the model id by default) and carried to pieces', () => {
+    const data = new Float32Array(2 * INSTANCE_FLOATS), counts = new Int32Array(4), starts = new Int32Array(4);
+    packInstances([{ ...at(2, 0), damage: 0.5, seed: 9 }, at(3, 0)], 2, data, counts, starts);
+    expect([data[11], data[12], data[INSTANCE_FLOATS + 11], data[INSTANCE_FLOATS + 12]]).toEqual([0.5, 9, 0, 3]);
+    const child = placeChild({ ...at(0, 0), damage: 0.75, seed: 4 }, [0, 0, 0], at(1, 0));
+    expect([child.damage, child.seed]).toEqual([0.75, 4]);
+  });
+});
+
 describe('gfx shadow fit', () => {
   it('holds the whole visible area, and puts what is nearer the sun nearer in depth', () => {
     const area = shadowArea({ x: 10, y: 10, ppt: 48, tilt: 0.5 }, 960, 640, 2, { x0: 0, y0: 0, x1: 0, y1: 0, top: 0 });
@@ -147,6 +157,19 @@ describe('gfx scene', () => {
     expect(drawn.every((n) => n === 1)).toBe(true);
     scene.draw(200, 100, camera, items, { count: 0, clear: 0x101010 });
     expect(scene.stats.instances).toBe(0);
+  });
+
+  it('draws a rotor disc after the solid things, with a shadow only if it casts one', () => {
+    const run = (castShadow: boolean): number[] => {
+      const { canvas, drawn } = fakeCanvas();
+      const scene = GfxScene.create(canvas)!;
+      const disc = scene.add(square, { blur: true, castShadow }), solid = scene.add(square);
+      scene.draw(200, 100, camera, [at(disc, 0), at(disc, 1), at(solid, 2)]);
+      return drawn;
+    };
+    // Shadow map and colour for the solid one; then the ground shadow and the disc itself.
+    expect(run(true)).toEqual([1, 1, 2, 2]);
+    expect(run(false)).toEqual([1, 1, 2]);
   });
 
   it('says once when the context is lost, and not when disposed of', () => {
