@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { STRIDE, MeshBuilder, inset } from '../src/mothership/builder';
 import { BASE_ZOOM, BEACON_CYCLE_S, ZOOM_LOCK_S, ZOOM_STOPS, ZOOM_TOTAL_S, approach, beaconLevel, centred, choosePass, nextZoom, passSpan, placeShip, shipScale, zoomAt } from '../src/mothership/flight';
-import { SHIP_BOW, SHIP_HALF_BEAM, SHIP_STERN, buildMothership } from '../src/mothership/model';
+import { POD_BAYS, SHIP_BOW, SHIP_HALF_BEAM, SHIP_STERN, buildMothership } from '../src/mothership/model';
+import { POD_TALL, buildDropPod } from '../src/mothership/pod';
+import { POD_FLIGHT_S, podAt, seenAt } from '../src/mothership/podFlight';
+import { MOST_CRAFT } from '../src/mothership/shaders';
+import { chooseWing, nearness, placeWing, viewCentre, wingReach } from '../src/mothership/wing';
 
 /** Counts separate flashes over some seconds of a beacon. */
 function flashes(delay: number, seconds: number): number[] {
@@ -103,6 +107,97 @@ describe('the camera zoom', () => {
 
   it('always goes to another stop', () => {
     for (const stop of ZOOM_STOPS) for (const r of [0, 0.5, 0.99]) expect(nextZoom(stop, () => r)).not.toBe(stop);
+  });
+});
+
+describe('fighters going by', () => {
+  const pass = choosePass(fixed(0.2, 0.5, 0.7, 0.9, 0.5, 0.5));
+  it('fly clear of the ship, above it or below it, and look larger the higher they are', () => {
+    for (const above of [true, false]) {
+      for (const r of [0, 0.3, 0.7, 0.99]) {
+        const wing = chooseWing(() => r, above, 1);
+        expect(wing.slots.length).toBeLessThanOrEqual(MOST_CRAFT);
+        for (const craft of placeWing(wing, [0, 0], 0, 1080, 0.8, r * 50, [])) {
+          expect(above ? craft.z > 330 : craft.z < -300).toBe(true);
+          expect(Math.abs(craft.z)).toBeLessThan(1500);
+        }
+        expect(nearness(wing.height) > 1.25).toBe(above);
+        expect(nearness(wing.height) < 0.85).toBe(!above);
+      }
+    }
+  });
+
+  it('start and end off the screen', () => {
+    for (const above of [true, false]) {
+      for (const r of [0, 0.3, 0.7, 0.99]) {
+        const wing = chooseWing(() => r, above, -1);
+        const scale = shipScale(1920, 1080) * BASE_ZOOM;
+        const at = placeShip(pass, 200, 1080, BASE_ZOOM);
+        const from = viewCentre(at, pass.heading, scale);
+        const far = wingReach(wing, pass, 1920, 1080, scale);
+        const showing = (along: number): boolean => placeWing(wing, from, along, 1080, scale, 3, []).some(({ x, y, z }) => {
+          const c = Math.cos(pass.heading), s = Math.sin(pass.heading), near = nearness(z);
+          const sx = ((x * c - y * s) * scale + at.x) * near, sy = ((x * s + y * c) * scale + at.y) * near;
+          return Math.abs(sx) < 960 + 40 && Math.abs(sy) < 540 + 40;
+        });
+        expect(showing(-far)).toBe(false);
+        expect(showing(far)).toBe(false);
+        expect(showing(0)).toBe(true);
+      }
+    }
+  });
+});
+
+describe('a pod leaving the mothership', () => {
+  it('starts clamped in its cradle and drops clear below the ship before it moves sideways, then goes far out and down', () => {
+    expect(POD_BAYS.length).toBeGreaterThan(2);
+    for (const bay of POD_BAYS) {
+      const rest = podAt(bay, 0);
+      expect([rest.x, rest.y, rest.z]).toEqual([...bay.at]);
+      expect(rest.engines).toBe(0);
+      expect(rest.jets!.slice(1).every((j) => j === 0)).toBe(true);
+      let z = rest.z;
+      for (let t = 0; t <= POD_FLIGHT_S; t += 0.05) {
+        const pod = podAt(bay, t);
+        expect(pod.z).toBeLessThanOrEqual(z);
+        z = pod.z;
+        // Still level with the cradle: it may not have moved towards its neighbours yet.
+        if (pod.z > bay.at[2] - POD_TALL) expect(Math.hypot(pod.x - bay.at[0], pod.y - bay.at[1])).toBeLessThan(1);
+        expect((pod.y - bay.at[1]) * bay.side).toBeGreaterThanOrEqual(0);
+      }
+    }
+  });
+
+  it('is off the screen by the end of its flight at every zoom, and small by then', () => {
+    for (const [w, h] of [[1920, 1080], [1280, 800], [3440, 1440]]) {
+      for (const a of [0, 0.3, 0.6, 0.99]) {
+        const pass = choosePass(fixed(a, 0.9, 0.7, 0.2, 0.9));
+        for (const zoom of ZOOM_STOPS) {
+          for (const bay of POD_BAYS) {
+            const scale = shipScale(w, h) * zoom;
+            // The cradle in the middle of the screen: the longest way out.
+            const at = placeShip(pass, -bay.at[0] * shipScale(w, h), h, zoom);
+            const seen = seenAt(podAt(bay, POD_FLIGHT_S), at, pass.heading, scale);
+            const room = 200 * scale * seen.near;
+            expect(Math.abs(seen.x) > w / 2 + room || Math.abs(seen.y) > h / 2 + room).toBe(true);
+            expect(seen.near).toBeLessThan(0.4);
+          }
+        }
+      }
+    }
+  });
+});
+
+describe('the drop pod', () => {
+  it('is a small mesh of its own, no bigger than its shadow picture covers, with a thruster and a lamp on each corner', () => {
+    const pod = buildDropPod();
+    expect(pod.count / 3).toBeLessThan(5000);
+    expect(pod.beacons).toHaveLength(4);
+    expect(pod.glows.filter((g) => g.engine)).toHaveLength(4);
+    const view = new DataView(pod.vertices.buffer, pod.vertices.byteOffset);
+    let far = 0;
+    for (let i = 0; i < pod.count; i++) far = Math.max(far, Math.hypot(...[0, 4, 8].map((o) => view.getFloat32(i * STRIDE + o, true))));
+    expect(far).toBeLessThan(200);
   });
 });
 

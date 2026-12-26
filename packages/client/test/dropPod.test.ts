@@ -39,4 +39,15 @@ describe('cargo pod flight', () => {
     expect(podLayout(drop, 31 * tickMs, tickMs, 0, 0, 20, false).heat).toBeGreaterThan(0.5);
     expect(podLayout(drop, 58 * tickMs, tickMs, 0, 0, 20, false).heat).toBe(0);
   });
+
+  it('leans back while it is high, comes nearly level over the site, and holds still under Reduce motion', () => {
+    const high = podLayout(drop, tickMs, tickMs, 0, 0, 20, false).lean;
+    const low = podLayout(drop, 31 * tickMs, tickMs, 0, 0, 20, false).lean;
+    expect(high).toBeGreaterThan(0.4);
+    expect(low).toBeLessThan(0.15);
+    const still = [5, 31, 55].map((t) => podLayout(drop, t * tickMs, tickMs, 0, 0, 20, true)).map((L) => [L.lean, L.sway]);
+    expect(podLayout(drop, 5 * tickMs, tickMs, 0, 0, 20, true).sway).toBe(0);
+    expect(still[1]).toEqual(still[0]);
+    expect(still[2]).toEqual(still[0]);
+  });
 });
