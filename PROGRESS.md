@@ -2,6 +2,9 @@
 
 Changes to the codebase, grouped by day (newest first). Recent days are in detail; older days are summarised in "Earlier work". The full pre-2026-10-27 log is in git (commit `b449816`, `git show b449816:PROGRESS.md`).
 
+## 2026-12-26 (Tests skip other worktrees)
+`npm test` and `npm run test:perf` now exclude `.claude/**`. Run from the main folder, they also picked up the copies in `.claude/worktrees`, so a problem in another agent's worktree failed the run and the performance tests never started.
+
 ## 2026-12-26 (Explosions on the planet and distant patrols behind the menu)
 Explosions: new `client/src/surfaceBlasts.ts` sets off a huge, slow blast on the planet every 6 to 18 s (at most two at once, to the left or right of the menu). Five kinds (fireball, chain, strike, plasma, inferno), each planned at random and never the same kind twice running. The fire and shockwave rings are on a canvas under the haze; the flash is on a second canvas in the lower cloud deck, masked to the cloud picture, so it lights the clouds from below. Glows use the match's light sprite (`makeGlowTexture`). At most three flashes a second.
 Patrols: new `mothership/patrol.ts` and `contactHud.ts`. Every 22 to 55 s two to five fighters cross far below, with or without the mothership in view, and three times in four the camera's brackets pick them out with a wing name (20 of them), the number of ships and the range. Automatic zooms wait while a contact is shown. The ship renderer can now draw craft without the ship (`ShipLook.ship`).

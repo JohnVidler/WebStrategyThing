@@ -7,8 +7,8 @@
   ],
   "scripts": {
     "dev": "node scripts/dev.mjs",
-    "test": "vitest run --exclude \"**/perf*.test.ts\" && vitest run --no-file-parallelism packages/engine/test/perf",
-    "test:perf": "vitest run packages/engine/test/perf.test.ts",
+    "test": "vitest run --exclude \".claude/**\" --exclude \"**/perf*.test.ts\" && vitest run --no-file-parallelism --exclude \".claude/**\" packages/engine/test/perf",
+    "test:perf": "vitest run --exclude \".claude/**\" packages/engine/test/perf.test.ts",
     "typecheck": "npm run typecheck --workspaces",
     "assets:check": "node scripts/assets.mjs check",
     "assets:fetch": "node scripts/assets.mjs fetch",
