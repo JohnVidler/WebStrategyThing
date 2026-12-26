@@ -2,6 +2,22 @@
 
 Changes to the codebase, grouped by day (newest first). Recent days are in detail; older days are summarised in "Earlier work". The full pre-2026-10-27 log is in git (commit `b449816`, `git show b449816:PROGRESS.md`).
 
+## 2026-12-26 (Dome Projector: a full-circle shield building)
+Branch `graphics-update`. A power stress test asked for by John.
+- New part `shield.dome` (buildings only): 360 degrees, 12 tiles, 60 energy a tick. 12 keeps it inside a long sensor's 14.
+- New starter building Dome Projector and block `RaiseShield`: down until `scan()` or `incomingBearing()` finds something, held 5 s after.
+- Crossing arcs are now found between emitters of different sizes. The client draws a full circle with no seam or end dots.
+- With John's agreement: two entries added to the protected `flow-host-golden` fixture (existing ones unchanged), the unit editor snapshot updated (one palette entry, five page hashes), and `design-stores` now expects a saved set to gain the new starter. All tests and the type check pass. Not looked at in a browser.
+- Dev control: Dev Options, Spawn lists the Dome Projector.
+
+## 2026-12-26 (Shots glance off shields)
+Branch `graphics-update`. Gun, laser and ion shots stopped by a shield covering someone other than the target (Shield Tower, Aegis) were drawn through to the target: the client only matched a shield hit to a shot when the target owned the shield.
+- New event `SimEvent.ShieldStopped` (shooter, shield), sent just before that hit's `ShieldHit`. Damage and shield rules are unchanged.
+- A stopped shot ends on the arc and glances off (`drawDeflection` in `beams.ts`). Shells and missiles already stopped at the arc; flak, tesla and lobbed shells pass shields by design.
+- Tests and type check pass, performance tests included. Not looked at in a browser.
+- Checked, no change needed: a side's own fire (same player or team mate) passes its shields. `shield.test.ts` now covers this for every direct weapon, with an enemy shot as the control.
+- Dev control: Effects panel, "Laser, deflected" and "Gun, deflected"; in a match, Dev Options, Spawn a Shield Tower and attackers.
+
 ## 2026-12-26 (Graphics 6d: cables laid out, plain lines where units are icons)
 - Where units are icons (`pickLevel`), each link is a straight line between the buildings' centres in the owner's colour; no cable or pole models, and the flow is dots only.
 - `client/src/cableWorks.ts` (new, pure): new cables are routed under a 1 ms a frame budget and laid out 0.3 tiles a frame, four at a time; meshes (`gfx/match/cables.ts`) have a 2 ms budget. Whole at a match's start, after a reconnect and with Reduce motion. A re-routed cable is swapped whole. A raised cable is laid once more when its mast's true height is known.

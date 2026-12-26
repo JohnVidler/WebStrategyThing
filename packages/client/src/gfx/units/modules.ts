@@ -99,7 +99,7 @@ export function packs(ctx: Ctx, x: number, y: number, z0: number, z1: number, co
 export function fitting(ctx: Ctx, id: string, x: number, y: number, base: number, r: number): void {
   const { m } = ctx;
   const s = r * 0.17;
-  if (id === 'shield.emitter') {
+  if (id === 'shield.emitter' || id === 'shield.dome') {
     // Three lit panels in an arc round a core.
     block(m, x, y, base - 1, base + s, s * 2.4, s * 3.6, { colour: C.dark, chamfer: 2 });
     m.drum(x - s * 0.4, y, s * 0.8, base + s * 0.8, base + s * 2.2, { colour: C.white, chamfer: s * 0.4 }, 8);

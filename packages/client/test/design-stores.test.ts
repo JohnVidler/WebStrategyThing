@@ -81,7 +81,9 @@ describe('library and deck', () => {
     await vi.advanceTimersByTimeAsync(2000);
     const after = readStoreFile(LIBRARY_STORE)!;
     expect(after.version).toBe(3);
-    expect(after.classes.map((c) => [c.name, c.program, c.deck])).toEqual(before.classes.map((c) => [c.name, c.program, true]));
+    // A starter newer than the saved set is added to the library by the save, after what was there.
+    expect(after.classes.map((c) => c.name)).toEqual([...before.classes.map((c) => c.name), 'Dome Projector']);
+    expect(after.classes.slice(0, before.classes.length).map((c) => [c.name, c.program, c.deck])).toEqual(before.classes.map((c) => [c.name, c.program, true]));
   });
 
   it('a design out of the deck is not sent, a starter out of it is sent as left out, and both survive the match', async () => {

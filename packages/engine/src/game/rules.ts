@@ -725,6 +725,9 @@ export const PART_TUNING: Readonly<Record<string, PartTuning>> = {
   'repair.beam': { mass: 3, repairRate: 4, use: 8 },
   // The shield is the most power-hungry module: `use` is per tick, for the starting arc and radius; a wider or longer shield costs in proportion.
   'shield.emitter': { mass: 4, use: 5, shield: { arc: 120, maxArc: 240, range: 3, maxRange: 6 } },
+  // Buildings only: a full circle far out, at a fixed reach (inside a long sensor's 14 tiles, so it can come up in time). Its `use` is
+  // the emitter's rate scaled to that size (5 x 360/120 x 12/3).
+  'shield.dome': { mass: 16, use: 60, shield: { arc: 360, maxArc: 360, range: 12, maxRange: 12 } },
   // The spotlight draws its power every tick: 5 energy lights a 20-tile beam (further than any sensor sees), 10 a 40-tile one.
   'light.spot': { mass: 3, light: { power: 5, maxPower: 10 } },
   // Smoke: `use` is per volley. Point defence: `use` is per shot. The drone bay costs nothing itself; its drones pay.

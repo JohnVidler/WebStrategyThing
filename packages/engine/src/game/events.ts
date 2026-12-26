@@ -40,4 +40,6 @@ export const SimEvent = {
   DroneDock: 21,
   /** A railgun's charge was spoiled and its energy let go: the carrier (twice). */
   RailSpoil: 22,
+  /** An instant shot (gun, laser, ion) was stopped by a shield: the shooter and the shield's owner. The `ShieldHit` of the same hit comes next. */
+  ShieldStopped: 23,
 } as const;

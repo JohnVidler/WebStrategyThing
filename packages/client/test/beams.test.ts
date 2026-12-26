@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { drawShot, paler, SHOT_LIFE_MS, shotKindOf, shotPower, type ShotKind } from '../src/beams';
+import { deflectHeading, drawShot, paler, SHOT_LIFE_MS, shotKindOf, shotPower, type ShotKind } from '../src/beams';
 
 /** A Graphics stand-in that counts what is drawn and how wide the widest stroke is. */
 function recorder() {
@@ -67,5 +67,24 @@ describe('hit-scan shot effects', () => {
     expect(paler(0x000000, 1)).toBe(0xffffff);
     expect(paler(0x4ea1ff, 0)).toBe(0x4ea1ff);
     expect(paler(0x4ea1ff, 0.5)).toBeGreaterThan(0x4ea1ff);
+  });
+});
+
+describe('a shot glancing off a shield', () => {
+  // The shot travels east and strikes an arc that faces west (its outward normal).
+  const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+
+  it('leaves on the outside of the arc, never straight back up the beam', () => {
+    for (const seed of [0, 1]) {
+      const off = wrap(deflectHeading(10, 0, Math.PI, seed) - Math.PI);
+      expect(Math.abs(off)).toBeGreaterThanOrEqual(0.6 - 1e-9);
+      expect(Math.abs(off)).toBeLessThan(Math.PI / 2);
+    }
+  });
+
+  it('mirrors a slanting hit to the other side of the normal', () => {
+    // Travelling east and south, it comes from the north-west and leaves to the south-west.
+    expect(Math.sin(deflectHeading(10, 10, Math.PI, 0))).toBeGreaterThan(0);
+    expect(Math.sin(deflectHeading(10, -10, Math.PI, 0))).toBeLessThan(0);
   });
 });
