@@ -6,6 +6,7 @@ import { DropPodView } from './dropPodView';
 import { drawBlast, energyRadius, hasBatteryPart, makeBlast, setBlastSink, SHIELD_IMPLODE, shieldRadius, type Blast, type BlastKind } from './blasts';
 import { buildSparksDone, drawBuildSparks, makeBuildSparks, type BuildSparks } from './buildSparks';
 import {
+  BASE_LINK_RANGE,
   Cargo,
   Construction,
   CpuState,
@@ -68,6 +69,8 @@ import { arcIntersections, drawBloom, drawShield, easeAngle, easeBy, FLASH_MS, M
 import { burstSparks, drawSparks, expireSparks, type Spark } from './sparks';
 import { drawIonHold, drawRailBeam, drawRailCharge, drawSmokeCloud, RAIL_BEAM_MS, SMOKE_SWELL_MS } from './weaponFx';
 import type { Hotspot } from './combatFocus';
+import { cableKey, layCable, pointAt, POLE_HEIGHT, type Cable, type CableEnd } from './cables';
+import { TILT } from './gfx/match/pure';
 import { MatchView, type MatchSource } from './gfx/match/view';
 import { MUD_COLOUR, MUD_PER_TILE, MudTracks, TRACK_MIN_WET } from './mudTracks';
 import { Footsteps, impactChance } from './footsteps';
@@ -406,6 +409,8 @@ export const flowSpeed = (amount: number | null): number =>
 const FLOW_HOT = 24;
 /** How hot a link looks, 0 (cold: nothing drawn) to 1 (white-hot) for `amount` energy per tick; an unknown load shows as a middling glow. */
 export const flowHeat = (amount: number | null): number => (amount === null ? 0.35 : Math.min(1, Math.sqrt(Math.max(0, amount) / FLOW_HOT)));
+/** One number for a link, whichever way round it is given. */
+const linkId = (a: number, b: number): number => Math.min(a, b) * 0x200000 + Math.max(a, b);
 const PING_MS = 500;
 
 /** A level's own faction colours by owner id (campaign missions and the level editor); owners not listed keep the default palette. */
@@ -913,6 +918,10 @@ export class Renderer {
   private offY = 0;
   private laidOutFor = '';
   private linksDrawnFor = '';
+  /** The cables of the power links, by `linkId`, and what they were laid for. */
+  private cables = new Map<number, { readonly key: number; readonly owner: number; readonly cable: Cable }>();
+  private cablesFor: { structures: number; shape: number; terrain?: Terrain } = { structures: -1, shape: -1 };
+  private readonly cableSpot = { x: 0, y: 0, z: 0 };
   /** Where the dots on each flowing link are (0..1, by "from-to"), advanced each frame at that link's speed. */
   private readonly flowPhase = new Map<string, number>();
   /** Each link's displayed load, easing towards the latest report so bursty top-ups don't make dots stutter. */
@@ -1001,6 +1010,10 @@ export class Renderer {
       this.nightTint(0xffffff);
     }
     for (const c of flat) c.visible = !on;
+    // The new view has no cables yet, and masts may stand at another height.
+    this.cables.clear();
+    this.cablesFor = { structures: -1, shape: -1 };
+    this.linksDrawnFor = '';
   }
 
   /** How far up the screen (px) to draw something that belongs `share` of the way up a unit: 0 without the 3D view. */
@@ -3902,25 +3915,102 @@ export class Renderer {
     this.linksDrawnFor = '';
   }
 
-  /** Power links; the network of a selected own building is drawn brighter. */
+  /** Lays the cables of the power links again where a link, a building near one or the ground has changed. */
+  private layCables(): void {
+    const { state } = this;
+    const { terrain } = state;
+    if (this.cablesFor.structures === state.structureVersion && this.cablesFor.shape === terrain.shape && this.cablesFor.terrain === terrain) return;
+    this.cablesFor = { structures: state.structureVersion, shape: terrain.shape, terrain };
+    const unit = state.world.store(Unit);
+    const before = this.cables;
+    this.cables = new Map();
+    let changed = before.size !== state.links.length;
+    const list: { cable: Cable; owner: number }[] = [];
+    for (const [a, b] of state.links) {
+      const id = linkId(a, b);
+      const ends = [this.cableEnd(Math.min(a, b)), this.cableEnd(Math.max(a, b))] as const;
+      const key = cableKey(terrain, ...ends);
+      const owner = unit.f.owner[a];
+      let laid = before.get(id);
+      if (!laid || laid.key !== key || laid.owner !== owner) {
+        laid = { key, owner, cable: layCable(terrain, ...ends) };
+        changed = true;
+      }
+      this.cables.set(id, laid);
+      list.push(laid);
+    }
+    if (!changed) return;
+    this.linksDrawnFor = '';
+    this.match?.cables(list);
+  }
+
+  /** A building as the end of a cable; one that is all antenna holds a raised cable up at its top. */
+  private cableEnd(e: number): CableEnd {
+    const f = this.state.footprint(e);
+    const s = this.state.stats(e);
+    const parts = this.state.blueprints.get(this.state.world.store(Unit).f.blueprint[e])?.parts;
+    const mast = f.size === 1 && (s?.linkRange ?? 0) > BASE_LINK_RANGE && parts && !this.state.isSite(e) ? (this.match?.heightOf(parts) ?? 1.2) * 0.92 : undefined;
+    return { x: f.x, y: f.y, size: f.size, shape: s?.shape, mast };
+  }
+
+  /** Whether any of a cable can be on the screen: it strays little from the box round its ends. */
+  private cableInView(c: Cable): boolean {
+    const { points } = c;
+    const n = points.length - 3, m = c.length * 0.5 + 1;
+    const x0 = Math.min(points[0], points[n]) - m, x1 = Math.max(points[0], points[n]) + m, y0 = Math.min(points[1], points[n + 1]) - m, y1 = Math.max(points[1], points[n + 1]) + m;
+    return this.offX + x1 * this.scale > 0 && this.offX + x0 * this.scale < this.app.screen.width && this.offY + y1 * this.scale > 0 && this.offY + y0 * this.scale < this.app.screen.height;
+  }
+
+  /** Adds a cable's course on the screen to `g`, ready to stroke; `lifted` false follows the ground under it. */
+  private traceCable(g: Graphics, c: Cable, lifted = true): void {
+    const { points } = c;
+    // Far out the bends are smaller than a pixel.
+    const step = this.scale < 14 ? 9 : 3;
+    const up = lifted ? TILT * this.scale : 0;
+    g.moveTo(this.offX + points[0] * this.scale, this.offY + points[1] * this.scale - points[2] * up);
+    for (let i = step; i < points.length - 3; i += step) g.lineTo(this.offX + points[i] * this.scale, this.offY + points[i + 1] * this.scale - points[i + 2] * up);
+    const i = points.length - 3;
+    g.lineTo(this.offX + points[i] * this.scale, this.offY + points[i + 1] * this.scale - points[i + 2] * up);
+  }
+
+  /** The flat side of the power links: a light under the network of a selected own building and, without the 3D view, the cables themselves. */
   private drawLinks(): void {
-    const sel = [...this.view.selection].find((e) => this.state.isMine(e) && this.state.isStructure(e));
-    const net = sel === undefined ? undefined : this.state.networkOf(sel);
+    this.layCables();
+    let sel = -1;
+    for (const e of this.view.selection) {
+      if (!this.state.isMine(e) || !this.state.isStructure(e)) continue;
+      sel = e;
+      break;
+    }
+    const net = sel < 0 ? undefined : this.state.networkOf(sel);
     const key = `${this.laidOutFor}|${this.state.structureVersion}|${net?.members.join(',') ?? ''}`;
     if (key === this.linksDrawnFor) return;
     this.linksDrawnFor = key;
     const g = this.linkLayer.clear();
-    const unit = this.state.world.store(Unit);
     const members = new Set(net?.members);
+    const thick = Math.max(1.5, this.scale * 0.09);
     for (const [a, b] of this.state.links) {
-      const pa = this.screenOf(a);
-      const pb = this.screenOf(b);
-      const lit = members.has(a);
-      // Width follows zoom so links stay readable zoomed out and don't turn into bars zoomed in.
-      const width = Math.min(4, Math.max(1.5, this.scale * 0.1)) * (lit ? 1.5 : 1);
-      g.moveTo(pa.x, pa.y)
-        .lineTo(pb.x, pb.y)
-        .stroke({ width, color: lit ? 0xcfe8ff : ownerColour(unit.f.owner[a]), alpha: lit ? 0.8 : 0.12, cap: 'round' });
+      const laid = this.cables.get(linkId(a, b));
+      if (!laid) continue;
+      const { cable } = laid;
+      if (members.has(a)) {
+        this.traceCable(g, cable);
+        g.stroke({ width: thick * 2.6, color: 0xcfe8ff, alpha: 0.45, cap: 'round', join: 'round' });
+      }
+      if (this.match) continue;
+      if (cable.raised) {
+        this.traceCable(g, cable, false);
+        g.stroke({ width: thick, color: 0x000000, alpha: 0.3 });
+      }
+      this.traceCable(g, cable);
+      g.stroke({ width: thick, color: 0x10151b, alpha: 0.95, cap: 'round', join: 'round' });
+      this.traceCable(g, cable);
+      g.stroke({ width: thick * 0.45, color: ownerColour(laid.owner), alpha: 0.55, cap: 'round', join: 'round' });
+      for (const p of cable.poles) {
+        const x = this.offX + p.x * this.scale, y = this.offY + (p.y - p.z * TILT) * this.scale, top = y - POLE_HEIGHT * TILT * this.scale;
+        g.moveTo(x, y).lineTo(x, top).stroke({ width: thick * 0.9, color: 0x8b95a5 });
+        g.circle(x, top, thick * 0.9).fill(0xc6ced9);
+      }
     }
   }
 
@@ -4019,7 +4109,6 @@ export class Renderer {
     const energy = world.store(EnergyView);
 
     // Power flowing along links, away from the network's sources; the more energy, the faster.
-    const dotR = Math.max(1.5, this.scale * 0.09);
     const dt = Math.min(0.25, (now - this.lastFlowFrame) / 1000);
     this.lastFlowFrame = now;
     const still = reduceMotion();
@@ -4035,29 +4124,29 @@ export class Renderer {
         if (load < 0.05 && amount <= 0) continue; // nothing moving
         loads.set(id, load);
       }
-      const a = this.screenOf(from);
-      const b = this.screenOf(to);
-      const lengthTiles = Math.hypot(b.x - a.x, b.y - a.y) / this.scale;
-      const dots = Math.max(1, Math.round(lengthTiles / FLOW_SPACING));
-      const phase = ((this.flowPhase.get(id) ?? 0) + (dt * flowSpeed(load)) / Math.max(lengthTiles, 0.5)) % 1;
+      const cable = this.cables.get(linkId(from, to))?.cable;
+      if (!cable) continue;
+      const dots = Math.max(1, Math.round(cable.length / FLOW_SPACING));
+      const phase = ((this.flowPhase.get(id) ?? 0) + (dt * flowSpeed(load)) / Math.max(cable.length, 0.5)) % 1;
       phases.set(id, phase);
-      // Plasma: a wide dim halo, a hot band and a white core along the whole link, all growing with the load.
-      // A trickle is a faint thread; full load is a thick, white-hot beam. The glow shimmers unless Reduce motion is on.
+      if (!this.cableInView(cable)) continue;
+      // The dots carry the load; under them the cable itself only glows, softly, the more the harder it works.
       const heat = flowHeat(load);
       const shimmer = still ? 1 : 0.85 + 0.15 * Math.sin(now * 0.017 + (from * 7 + to * 3));
       const lit = heat * shimmer;
-      // Core width in pixels: about 1 px for a trickle up to about 3 px at full load (a little less zoomed out); halo and band are multiples of it.
       const w = Math.min(1, 0.5 + this.scale * 0.015) * (1 + 2 * heat);
       const hot = mixColour(0x3a86ff, 0xeaf6ff, heat);
-      g.moveTo(a.x, a.y).lineTo(b.x, b.y).stroke({ width: w * 3.5, color: 0x2a5cff, alpha: 0.04 + 0.2 * lit * lit, cap: 'round' });
-      g.moveTo(a.x, a.y).lineTo(b.x, b.y).stroke({ width: w * 1.9, color: hot, alpha: 0.06 + 0.4 * lit, cap: 'round' });
-      g.moveTo(a.x, a.y).lineTo(b.x, b.y).stroke({ width: w, color: mixColour(0x8fd0ff, 0xffffff, heat), alpha: 0.15 + 0.8 * lit, cap: 'round' });
+      this.traceCable(g, cable);
+      g.stroke({ width: w * 2 + this.scale * 0.06, color: 0x3a78ff, alpha: 0.05 + 0.27 * lit });
+      const back = from > to; // cables run from the lower id to the higher
+      const spot = this.cableSpot;
       for (let k = 0; k < dots; k++) {
         const t = (phase + k / dots) % 1;
-        const x = a.x + (b.x - a.x) * t;
-        const y = a.y + (b.y - a.y) * t;
-        g.circle(x, y, w * (1.2 + 1.2 * heat)).fill({ color: hot, alpha: 0.1 + 0.3 * lit });
-        g.circle(x, y, w * 0.6).fill({ color: 0xffffff, alpha: 0.5 + 0.5 * heat });
+        pointAt(cable, (back ? 1 - t : t) * cable.length, spot);
+        const x = this.offX + spot.x * this.scale;
+        const y = this.offY + (spot.y - spot.z * TILT) * this.scale;
+        g.circle(x, y, w * (1.5 + 1.2 * heat)).fill({ color: hot, alpha: 0.25 + 0.3 * lit });
+        g.circle(x, y, w * 0.75).fill({ color: 0xffffff, alpha: 0.6 + 0.4 * heat });
       }
     }
 

@@ -2,6 +2,14 @@
 
 Changes to the codebase, grouped by day (newest first). Recent days are in detail; older days are summarised in "Earlier work". The full pre-2026-10-27 log is in git (commit `b449816`, `git show b449816:PROGRESS.md`).
 
+## 2026-12-26 (Power links are cables)
+Branch `power-cables`, from `graphics-update`. Drawing only: which buildings link and what the links carry is unchanged.
+- `client/src/cables.ts` (pure): a link's cable is routed with the units' `findPath` over dry ground, in a copy of the map round the two buildings (3 tiles of margin) with their own footprints taken out, then given loose bends as wide as the free ground beside it allows. With no dry way, or one more than about twice the straight distance, it is strung taut on poles (in water and on rock, never in lava, over a void or on a building). A one-tile building with an antenna holds a raised cable at its top.
+- `client/src/gfx/match/cables.ts`: the cables as meshes, one per owner and 16-tile square, and one instanced pole model. `MatchView.cables` takes them.
+- `renderer.ts`: cables are laid again only where the ground or a building near them changes. The dots follow the cable; the straight plasma beam is now a soft glow along it. A selected network is lit from beneath. Without WebGL2 the cables and poles are drawn flat.
+Measured in headless Chrome on the Apple M6 with 78 links, all loaded: 0.43 ms to lay every cable, 0.06 ms when nothing near them has changed, about 0.09 ms a frame for the overlay with dots (0.02 without). Mesh building and graphics card time not measured. All tests, the performance tests and the type check pass. Seen as stills in headless Chrome (day, night, near, far, selected, flat art) and Firefox; the loads in those pictures were made up, and the dots were not watched moving.
+Dev control: Dev Options, Terrain, "Power cable test".
+
 ## 2026-12-26 (Graphics update: the new graphics are in the game)
 Branch `graphics-update`, after the third review (`GRAPHICS_PLAN.md`, steps 4 and 5):
 - **Matches** and the level editor's map are drawn by the 3D scene (`gfx/match/`), as two pictures under and over the flat layers. The sprites in `renderer.ts` stay as hidden state; without WebGL2, or if the graphics context is lost, they and the flat ground are shown again.

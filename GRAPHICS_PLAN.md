@@ -144,7 +144,9 @@ The user plays in **Firefox**, which is the main browser to support; Chrome seco
 
 ### 6d. Power cables (after 6a and 6b are merged)
 
-The cables come from the `power-cables` branch (another agent's work; bring it in only once the user agrees).
+The cables come from the `power-cables` branch, merged 2026-12-26. Files: `client/src/cables.ts`, `gfx/match/cables.ts`, `drawLinks` and the flow in `renderer.ts`.
+
+- A mast's height comes from `LodUnits.anchors`, which may be a rough figure until the full model is built: lay the cable again (or wait) when the true height arrives, or its end hangs off the mast.
 
 - Near: the 3D cables and poles as built there.
 - Where units are icons (below 22 px per tile): **plain straight lines between the buildings** (the user's decision, 2026-12-26), in the owner's colour. No cable or pole models, bends or poles are drawn there. Energy flow and the selected network must still be readable on the straight lines.
