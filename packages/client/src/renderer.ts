@@ -973,7 +973,11 @@ export class Renderer {
     if (on === !!this.match) return;
     const flat = [this.mapGeo, this.liquidFx, this.shadowLayer, this.fieldGlow, this.fieldShards, this.groundLayer, this.layer];
     if (on) {
-      this.match = MatchView.create(this.app, this.matchSource(), () => this.setScene(false));
+      this.match = MatchView.create(this.app, this.matchSource(), () => {
+        this.setScene(false);
+        // The context is Pixi's, and Pixi asks for it back: once it is there again, so is the 3D view (Pixi's own listener runs first).
+        this.app.canvas.addEventListener('webglcontextrestored', () => this.setScene(true), { once: true });
+      });
       if (!this.match) return;
       this.app.stage.addChildAt(this.match.ground, 0);
       this.app.stage.addChildAt(this.match.standing, this.app.stage.getChildIndex(this.steamLayer));
@@ -984,9 +988,7 @@ export class Renderer {
     } else {
       const gone = this.match!;
       this.match = undefined;
-      gone.ground.destroy();
-      gone.standing.destroy();
-      if (!gone.lost) gone.reset();
+      gone.dispose();
       this.zoneLayer.setMask({ mask: this.rockMask, inverse: true });
       this.rippleLayer.setMask({ mask: this.rockMask, inverse: true });
       this.laidOutFor = '';
@@ -1022,7 +1024,7 @@ export class Renderer {
 
   static async create(host: HTMLElement, state: ClientState, view: ViewState): Promise<Renderer> {
     const app = new Application();
-    // WebGL: the 3D view's canvas is uploaded to a texture the moment it is drawn, which is what has been tried.
+    // WebGL: the 3D view draws in this context.
     await app.init({ resizeTo: host, background: '#05070a', antialias: true, preference: 'webgl' });
     host.prepend(app.canvas); // first child: overlays inside #map stack above it
     // resizeTo only follows window resizes; the map area also changes size when the

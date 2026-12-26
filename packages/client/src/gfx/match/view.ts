@@ -1,12 +1,12 @@
 /**
- * The match drawn with the 3D models: ground, crystals, scenery, wreckage, units and buildings, on one off-screen
- * `GfxScene` whose picture is uploaded to two Pixi textures. `ground` is everything; `standing` is only what is above the
+ * The match drawn with the 3D models: ground, crystals, scenery, wreckage, units and buildings, by one `GfxScene` in
+ * Pixi's own graphics context, into two textures that two Pixi sprites show. `ground` is everything; `standing` is only what is above the
  * ground, so that the renderer's flat layers (charge zones, tracks, links, headlights) can lie between the two.
  *
  * The renderer keeps its sprites as the state (position, rotation, visibility, turrets, gait); this reads them each frame.
  */
 import { Cargo, Construction, CpuState, CpuStatus, Debris as DebrisComponent, Feature, FeatureKind, Health, Modules, Resource, Unit, type Terrain } from '@wst/engine';
-import { CanvasSource, Sprite, Texture, type Application } from 'pixi.js';
+import { ExternalSource, Sprite, Texture, type Application, type WebGLRenderer } from 'pixi.js';
 import { debrisStage, DEBRIS_VARIANTS } from '../../debris';
 import { SCENERY_VARIANTS } from '../../features';
 import type { ClientState } from '../../state';
@@ -85,7 +85,8 @@ export class MatchView {
     return this.scene.lost;
   }
 
-  private readonly sources: [CanvasSource, CanvasSource];
+  /** The scene's two textures as Pixi sees them; made with the first frame. */
+  private readonly sources: (ExternalSource | undefined)[] = [undefined, undefined];
   private readonly camera = { x: 0, y: 0, ppt: 48, tilt: TILT };
   private level: Level | undefined;
   private detail: TerrainDetail = 'full';
@@ -126,24 +127,26 @@ export class MatchView {
 
   /** A view for `app`'s screen, or undefined where the scene cannot be made. `onLost` is called if it is taken away. */
   static create(app: Application, source: MatchSource, onLost: () => void): MatchView | undefined {
-    const canvas = document.createElement('canvas');
-    const scene = GfxScene.create(canvas, { onLost, maxDensity: app.renderer.resolution });
+    const renderer = app.renderer as WebGLRenderer;
+    if (renderer.name !== 'webgl' || renderer.context.webGLVersion !== 2) return undefined;
+    const host = { gl: renderer.gl as WebGL2RenderingContext, resetState: () => renderer.resetState() };
+    const scene = GfxScene.shared(host, { onLost, maxDensity: renderer.resolution });
     return scene ? new MatchView(app, source, scene) : undefined;
   }
 
   private constructor(private readonly app: Application, private readonly source: MatchSource, private readonly scene: GfxScene) {
-    const picture = (): [CanvasSource, Sprite] => {
-      // The canvas holds premultiplied colour: uploaded as such it is copied as it is, glows that add light included.
-      const texture = new CanvasSource({ resource: scene.canvas, resolution: app.renderer.resolution, alphaMode: 'premultiply-alpha-on-upload', transparent: true });
-      const sprite = new Sprite(new Texture({ source: texture, dynamic: true }));
-      sprite.visible = false;
-      return [texture, sprite];
-    };
-    const [a, ground] = picture(), [b, standing] = picture();
-    this.sources = [a, b];
-    this.ground = ground;
-    this.standing = standing;
+    this.ground = new Sprite();
+    this.standing = new Sprite();
+    this.ground.visible = this.standing.visible = false;
     this.lod = this.newLod();
+  }
+
+  /** Takes the sprites down and gives all the graphics memory back. */
+  dispose(): void {
+    for (const sprite of [this.ground, this.standing]) sprite.destroy();
+    for (const source of this.sources) source?.destroy();
+    this.sources.fill(undefined);
+    this.scene.dispose();
   }
 
   private newLod(): LodUnits {
@@ -348,22 +351,30 @@ export class MatchView {
     }
 
     const { instances, count } = this.lod;
-    const [below, above] = this.sources;
     this.scene.draw(width, height, camera, instances, { count, day, time, additive: true, glows: !flat });
-    this.upload(below);
-    this.ground.visible = true;
-    this.standing.visible = flat;
+    this.show(this.ground, 0);
+    this.standing.visible = false;
     if (flat) {
-      this.scene.repaint({ day, time, additive: true, above: GROUND_SKIN });
-      this.upload(above);
+      this.scene.repaint({ day, time, additive: true, above: GROUND_SKIN, into: 1 });
+      this.show(this.standing, 1);
     }
   }
 
-  /** Now, not at Pixi's next render: the canvas's picture is gone as soon as it is drawn over or the task ends. */
-  private upload(source: CanvasSource): void {
-    // Makes the texture if Pixi has not, or has thrown it away.
-    (this.app.renderer as unknown as { texture: { initSource(s: CanvasSource): void } }).texture.initSource(source);
-    source.update();
+  /** Puts the scene's picture `i` on `sprite`, over the whole screen. */
+  private show(sprite: Sprite, i: number): void {
+    const texture = this.scene.picture(i);
+    if (!texture) return;
+    const { pictureWidth: width, pictureHeight: height } = this.scene;
+    let source = this.sources[i];
+    if (!source) {
+      source = this.sources[i] = new ExternalSource({ resource: texture, renderer: this.app.renderer as WebGLRenderer, width, height });
+      sprite.texture = new Texture({ source, dynamic: true });
+    } else if (source.resource !== texture) source.updateGPUTexture(texture, width, height);
+    const screen = this.app.screen;
+    // Row 0 of a framebuffer's texture is the bottom of the picture.
+    sprite.scale.set(screen.width / width, -screen.height / height);
+    sprite.position.set(0, screen.height);
+    sprite.visible = true;
   }
 
   private entities(): void {
