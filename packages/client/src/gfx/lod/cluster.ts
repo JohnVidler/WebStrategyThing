@@ -3,7 +3,6 @@
  * the same square of a grid become one icon with a count. Linear in the number of units, and the result depends only on
  * the order they are given in.
  */
-import { lookOf } from '../../art';
 import { mesh, type Flat, type Mesh, type Point } from '../scene';
 
 /** Zoom (px per tile) below which units are grouped. */
@@ -14,12 +13,6 @@ export const CLUSTER_PX = 36;
 /** The part of a group that must be of one kind for it to be shown by a unit's icon. */
 export const ONE_KIND = 2 / 3;
 
-/** How strong a fighter a design is, to pick whose icon a group shows: 0 if it has no weapon. */
-export function strengthOf(parts: readonly string[]): number {
-  const look = lookOf(parts);
-  return look.weapon === 'none' ? 0 : 1 + look.size * 100 + look.weaponMass;
-}
-
 /** The key of a group that stays on its own. Squares left of or above the origin have negative keys. */
 const ALONE = Infinity;
 
@@ -29,7 +22,7 @@ export interface Cluster {
   y: number;
   team: number;
   count: number;
-  /** The index (as passed to `add`) of the unit whose icon and heading to show: its strongest fighter, else one of the commonest kind. */
+  /** The index (as passed to `add`) of the unit whose icon and heading to show: one of the commonest kind. */
   lead: number;
   /** After `finish`: too varied to be shown as one kind (`ONE_KIND`). */
   mixed: boolean;
@@ -37,8 +30,6 @@ export interface Cluster {
   kind: number;
   votes: number;
   matches: number;
-  strength: number;
-  strongest: number;
   /** Its grid square, or `ALONE` for a building, which is never grouped. */
   key: number;
   /** The group it was joined to, once empty. */
@@ -64,8 +55,8 @@ export class Clusters {
     this.at.clear();
   }
 
-  private open(index: number, x: number, y: number, team: number, kind: number, strength: number, key: number): Cluster {
-    const c = (this.list[this.count] ??= { x: 0, y: 0, team: 0, count: 0, lead: 0, mixed: false, kind: 0, votes: 0, matches: 0, strength: 0, strongest: 0, key: 0, into: undefined });
+  private open(index: number, x: number, y: number, team: number, kind: number, key: number): Cluster {
+    const c = (this.list[this.count] ??= { x: 0, y: 0, team: 0, count: 0, lead: 0, mixed: false, kind: 0, votes: 0, matches: 0, key: 0, into: undefined });
     this.count++;
     c.x = x;
     c.y = y;
@@ -76,33 +67,27 @@ export class Clusters {
     c.kind = kind;
     c.votes = 1;
     c.matches = 0;
-    c.strength = strength;
-    c.strongest = index;
     c.key = key;
     c.into = undefined;
     return c;
   }
 
   /**
-   * `kind` is any small number that is the same for units that look the same; `strength` is `strengthOf` its parts. A
+   * `kind` is any small number that is the same for units that look the same. A
    * building is always left on its own. Maps up to 4096 cells a side.
    */
-  add(index: number, x: number, y: number, team: number, kind: number, strength = 0, building = false): void {
+  add(index: number, x: number, y: number, team: number, kind: number, building = false): void {
     let t = this.teams.indexOf(team);
     if (t < 0) t = this.teams.push(team) - 1;
     const key = building ? ALONE : (t * 4096 + Math.floor(y / this.cell)) * 4096 + Math.floor(x / this.cell);
     let c = building ? undefined : this.at.get(key);
     if (!c) {
-      c = this.open(index, x, y, team, kind, strength, key);
+      c = this.open(index, x, y, team, kind, key);
       if (!building) this.at.set(key, c);
     } else {
       c.count++;
       c.x += (x - c.x) / c.count;
       c.y += (y - c.y) / c.count;
-      if (strength > c.strength) {
-        c.strength = strength;
-        c.strongest = index;
-      }
       if (c.kind === kind) c.votes++;
       else if (--c.votes < 0) {
         c.kind = kind;
@@ -133,10 +118,6 @@ export class Clusters {
           c.lead = other.lead;
           c.votes = other.votes - c.votes;
         } else c.votes -= other.votes;
-        if (other.strength > c.strength) {
-          c.strength = other.strength;
-          c.strongest = other.strongest;
-        }
         const total = c.count + other.count;
         c.x += ((other.x - c.x) * other.count) / total;
         c.y += ((other.y - c.y) * other.count) / total;
@@ -156,7 +137,6 @@ export class Clusters {
       const c = this.list[i];
       if (!c.count) continue;
       c.mixed = c.matches < c.count * ONE_KIND - 1e-9;
-      if (c.strength > 0) c.lead = c.strongest;
       this.list[i] = this.list[kept];
       this.list[kept++] = c;
     }

@@ -1,6 +1,6 @@
 import * as engine from '@wst/engine';
 import { describe, expect, it } from 'vitest';
-import { Clusters, CLUSTER_BELOW, strengthOf } from '../src/gfx/lod/cluster';
+import { Clusters, CLUSTER_BELOW } from '../src/gfx/lod/cluster';
 import { iconMesh, iconOf, iconSvg, type IconJob } from '../src/gfx/lod/icon';
 import { FULL_FROM, groupScale, LodUnits, pickLevel, SIMPLE_FROM, type Level } from '../src/gfx/lod/pick';
 import { buildSimpleModel } from '../src/gfx/lod/simple';
@@ -148,28 +148,26 @@ describe('stock icons that must not look alike', () => {
 });
 
 describe('group rules', () => {
-  const group = (members: readonly [kind: number, strength: number, building?: boolean][]) => {
+  const group = (members: readonly [kind: number, building?: boolean][]) => {
     const groups = new Clusters();
     groups.begin(4);
-    members.forEach(([kind, strength, building], i) => groups.add(i, 1 + i * 0.01, 1, 7, kind, strength, building));
+    members.forEach(([kind, building], i) => groups.add(i, 1 + i * 0.01, 1, 7, kind, building));
     groups.finish();
     return groups.list.slice(0, groups.count);
   };
 
-  it('shows the strongest fighter when most are of one kind', () => {
-    const [g] = group([[1, 5], [1, 5], [2, 50], [1, 5]]);
-    expect([g.count, g.mixed, g.lead]).toEqual([4, false, 2]);
-    const [unarmed] = group([[3, 0], [1, 0], [1, 0]]);
-    expect([unarmed.mixed, unarmed.lead === 0]).toEqual([false, false]);
+  it('shows the commonest kind when most are of it, however strong the rest', () => {
+    const [g] = group([[2], [1], [1], [1]]);
+    expect([g.count, g.mixed, g.kind, g.lead > 0]).toEqual([4, false, 1, true]);
   });
 
   it('is mixed otherwise', () => {
-    expect(group([[1, 5], [2, 5], [1, 5], [2, 5]])[0].mixed).toBe(true);
-    expect(group([[1, 5], [2, 5], [3, 5]])[0].mixed).toBe(true);
+    expect(group([[1], [2], [1], [2]])[0].mixed).toBe(true);
+    expect(group([[1], [2], [3]])[0].mixed).toBe(true);
   });
 
   it('never takes in a building', () => {
-    const list = group([[1, 5], [9, 0, true], [1, 5], [9, 0, true]]);
+    const list = group([[1], [9, true], [1], [9, true]]);
     expect(list.map((g) => g.count)).toEqual([2, 1, 1]);
   });
 
@@ -195,8 +193,6 @@ describe('group rules', () => {
     expect(groupScale(2)).toBeGreaterThan(1.3);
     expect(groupScale(20)).toBeGreaterThan(groupScale(5));
     expect(groupScale(500)).toBeLessThanOrEqual(2);
-    expect(strengthOf(partsOf('TANK_CLASS'))).toBeGreaterThan(strengthOf(partsOf('SCOUT_CLASS')));
-    expect(strengthOf(partsOf('HARVESTER_CLASS'))).toBe(0);
   });
 });
 

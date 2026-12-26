@@ -1,6 +1,6 @@
 /** An army from far off: simple models (ppt 24), icons (12) and grouped icons (4). Picture at w=900&h=780. */
 import { HQ_CLASS } from '@wst/engine';
-import { Clusters, strengthOf } from '../lod/cluster';
+import { Clusters } from '../lod/cluster';
 import { LodUnits, type Level } from '../lod/pick';
 import type { Sheet } from '../review';
 import { BLUE, HARVESTER_CLASS, HAWK_CLASS, RED, SCOUT_CLASS, SKIMMER_CLASS, TANK_CLASS, WALKER_CLASS, ground } from '../units/ground';
@@ -49,9 +49,9 @@ const sheet: Sheet = ({ scene, tilt, width, view, label }) => {
   const ppt = 4;
   const groups = new Clusters();
   groups.begin(ppt);
-  crowd.forEach((u, i) => groups.add(i, u.x, u.y, u.team, u.kind, strengthOf(kinds[u.kind].parts)));
+  crowd.forEach((u, i) => groups.add(i, u.x, u.y, u.team, u.kind));
   // Buildings stay on their own.
-  [TANK_CLASS, TANK_CLASS].forEach((_, i) => groups.add(crowd.length + i, -28 + i * 3, 0, BLUE, 99, 0, true));
+  [TANK_CLASS, TANK_CLASS].forEach((_, i) => groups.add(crowd.length + i, -28 + i * 3, 0, BLUE, 99, true));
   groups.finish();
   units.begin(ppt, tilt);
   units.place(floor.model, 0, 0, 0, 0, 0);
