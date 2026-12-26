@@ -69,6 +69,9 @@ flat in int v_surface;
 uniform vec3 u_sun;     // towards the sun, ship space
 uniform sampler2DShadow u_shade;
 uniform float u_dim;    // brightness of the whole ship
+uniform float u_worn;   // 1: grime, scorch marks and odd plates
+uniform float u_clear;  // 0..1: how far a craft has got out of the ship's own shadow
+uniform float u_berth;  // added to a craft's own height when judging how deep in the gloom it sits
 uniform int u_overs;    // small craft that may throw a shadow on this: where they are (ship space) and their course
 uniform vec4 u_over[${MOST_CRAFT}];
 out vec4 o_colour;
@@ -80,6 +83,11 @@ float hash(vec2 p) {
   p = fract(p * vec2(0.1031, 0.1030));
   p += dot(p, p.yx + 33.33);
   return fract((p.x + p.y) * p.x);
+}
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f *= f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + 1.0), f.x), f.y);
 }
 /** 1 on a line of half-width w where d is 0, softened over a screen pixel. */
 float line(float d, float w) {
@@ -105,6 +113,12 @@ void main() {
     float seam = min(cellEdge(uv.x + shift, wide), cellEdge(uv.y, 46.0));
     ink = line(seam, 0.7) * 0.6;
     if (hash(cell + 5.0) > 0.8) ink = max(ink, line(cellEdge(uv.x, 7.0), 1.3) * step(9.0, seam) * 0.5);
+    // Plates that have been replaced (bare metal, primer) or are off for good, with the frames showing.
+    float odd = hash(cell + 41.0) * u_worn;
+    if (odd > 0.985) {
+      base = mix(INK * 0.7, base * 0.8, line(min(cellEdge(uv.x, 24.0), cellEdge(uv.y, 23.0)), 2.2));
+    } else if (odd > 0.96) base = mix(base, vec3(0.40, 0.25, 0.19), 0.6);
+    else if (odd > 0.925) base = mix(base, vec3(0.60, 0.64, 0.68), 0.45);
   } else if (v_surface == 2) {
     // Corrugation: alternate dark and light ribs, as on the cargo pods.
     float s = cellEdge(uv.x, 14.0);
@@ -147,6 +161,23 @@ void main() {
     ink = line(cellEdge(uv.x, 42.0), 0.8) * 0.45;
   }
 
+  if (u_worn > 0.5 && (v_surface == 1 || v_surface == 3 || v_surface == 5 || v_surface == 7 || v_surface == 8)) {
+    // Grime in broad patches, streaks along the hull, soot towards the engines, and paint rubbed off along the edges.
+    base *= mix(1.08, 0.70, smoothstep(0.35, 0.8, noise(uv / 170.0) * 0.6 + noise(uv / 43.0) * 0.4));
+    base *= 1.0 - 0.28 * smoothstep(0.6, 0.9, noise(vec2(uv.x / 150.0, uv.y / 8.0)));
+    base *= 1.0 - 0.35 * smoothstep(-2700.0, -3190.0, v_pos.x);
+    base = mix(base, vec3(0.52, 0.55, 0.59), 0.6 * line(v_dist, 5.0) * smoothstep(0.6, 0.72, noise(uv / 10.0)));
+    // Scorch marks: at most one to a square, so only one has to be looked at.
+    vec2 id = floor(uv / 300.0);
+    if (hash(id + 3.7) > 0.62) {
+      vec2 d = uv - (id + 0.3 + 0.4 * vec2(hash(id + 11.0), hash(id + 23.0))) * 300.0;
+      float r = length(d) / (16.0 + 62.0 * hash(id + 37.0) * hash(id + 53.0)) * (0.7 + 0.6 * noise(d / 9.0 + id));
+      base = mix(base, INK * 0.9, 0.85 * (1.0 - smoothstep(0.25, 1.0, r)));
+      base = mix(base, vec3(0.50, 0.50, 0.50), 0.7 * line(abs(r - 0.24), 0.05));
+      shine *= smoothstep(0.3, 0.8, r);
+    }
+  }
+
   // The rim, and the plate's edge lit or shaded by which way it faces: the units' own look.
   vec3 edge = normalize(v_edge);
   float facing = dot(edge, u_sun);
@@ -161,6 +192,7 @@ void main() {
     vec2 o = vec2(float(i & 1) - 0.5, float(i >> 1) - 0.5) * 1.6;
     sun += texture(u_shade, vec3(v_shadow.xy + o * px, v_shadow.z - 0.0012)) * 0.25;
   }
+  sun = mix(sun, 1.0, u_clear);
   // Craft overhead: follow the sunlight up to each one's height and see whether it passes through its outline (a delta).
   for (int i = 0; i < u_overs; i++) {
     float up = (u_over[i].z - v_at.z) / u_sun.z;
@@ -174,7 +206,7 @@ void main() {
     sun *= 1.0 - 0.9 * smoothstep(-soft, soft, inside);
   }
   // Fill light: dim from above, with a little blue bounced up off the planet onto the sides; lower parts sit in more gloom.
-  float height_ = smoothstep(-190.0, 160.0, v_pos.z);
+  float height_ = smoothstep(-190.0, 160.0, v_pos.z + u_berth);
   vec3 fill = mix(vec3(0.20, 0.25, 0.32), vec3(0.38, 0.41, 0.46), height_) * (0.75 + 0.25 * n.z);
   vec3 light = fill + vec3(0.92, 0.88, 0.80) * direct * sun;
   vec3 c = mix(base, INK, ink) * light + shine;

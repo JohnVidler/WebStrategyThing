@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { STRIDE, MeshBuilder, inset } from '../src/mothership/builder';
-import { BASE_ZOOM, BEACON_CYCLE_S, ZOOM_LOCK_S, ZOOM_STOPS, ZOOM_TOTAL_S, approach, beaconLevel, centred, choosePass, nextZoom, panAt, passSpan, placeShip, shipScale, zoomAt } from '../src/mothership/flight';
+import { BASE_ZOOM, BEACON_CYCLE_S, ZOOM_LOCK_S, ZOOM_STOPS, ZOOM_TOTAL_S, approach, beaconLevel, centred, choosePass, nextZoom, panAt, passSpan, placeShip, shipScale, weldLevel, zoomAt } from '../src/mothership/flight';
 import { POD_BAYS, SHIP_BOW, SHIP_HALF_BEAM, SHIP_STERN, buildMothership } from '../src/mothership/model';
 import { POD_TALL, buildDropPod } from '../src/mothership/pod';
+import { groupsOf, piecesOf } from './shipPieces';
 import { POD_FLIGHT_S, podAt, seenAt } from '../src/mothership/podFlight';
 import { SEARCH_FRAME, SIGHTS, planSearch, searchAt } from '../src/mothership/search';
 import { MOST_CRAFT } from '../src/mothership/shaders';
@@ -76,10 +77,10 @@ describe('mothership views', () => {
 });
 
 describe('a crossing', () => {
-  it('starts with the ship out of sight and brings it in on time, bow or stern first', () => {
-    for (const overtaking of [0, 0.9]) {
-      const pass = choosePass(fixed(0.2, 0.5, 0.7, overtaking, 0.5, 0.5));
-      expect(pass.speed < 0).toBe(overtaking < 0.35);
+  it('starts with the ship out of sight and brings it in on time, always bow first', () => {
+    for (const r of [0, 0.3, 0.6, 0.9]) {
+      const pass = choosePass(fixed(r, 0.5, 0.7, 0.5, r));
+      expect(pass.speed).toBeGreaterThan(0);
       const { from, to } = passSpan(pass, 1920, 1080, BASE_ZOOM);
       const inside = (at: number): boolean => at > from && at < to;
       const at = approach(pass, 1920, 1080, BASE_ZOOM, 5);
@@ -176,6 +177,20 @@ describe('the search before a zoom', () => {
   });
 });
 
+describe('a welder', () => {
+  it('works in spells with pauses between, and never shines brighter than its full power', () => {
+    let on = 0;
+    for (let t = 0; t < 80; t += 0.05) {
+      const level = weldLevel(t, 1.3);
+      expect(level).toBeGreaterThanOrEqual(0);
+      expect(level).toBeLessThanOrEqual(1);
+      if (level > 0) on++;
+    }
+    expect(on / 1600).toBeGreaterThan(0.3);
+    expect(on / 1600).toBeLessThan(0.7);
+  });
+});
+
 describe('fighters going by', () => {
   const pass = choosePass(fixed(0.2, 0.5, 0.7, 0.9, 0.5, 0.5));
   it('fly clear of the ship, above it or below it, and look larger the higher they are', () => {
@@ -255,6 +270,18 @@ describe('a pod leaving the mothership', () => {
 });
 
 describe('the drop pod', () => {
+  it('is the same mesh clamped to the ship as in flight, and rests there unlit', () => {
+    const one = piecesOf(buildDropPod), ship = piecesOf(buildMothership);
+    const key = (kind: string, p: readonly (readonly number[])[], x: number, y: number, z: number): string => `${kind} ${p.map((q) => [q[0] - x, q[1] - y, q[2] - z].map((v) => Math.round(v * 5)).join()).join(' ')}`;
+    const all = new Set(ship.map((p) => key(p.kind, p.points, 0, 0, 0)));
+    // The neighbour of the first empty cradle, one station forward.
+    const [x, y, z] = POD_BAYS[0].at;
+    const missing = one.filter((p) => !all.has(key(p.kind, p.points, -(x + 320), -y, -z)));
+    expect(missing).toEqual([]);
+    const { brightness, lamps, clear, engines } = podAt(POD_BAYS[0], 0);
+    expect([brightness, lamps, clear, engines]).toEqual([1, 0, 0, 0]);
+  });
+
   it('is a small mesh of its own, no bigger than its shadow picture covers, with a thruster and a lamp on each corner', () => {
     const pod = buildDropPod();
     expect(pod.count / 3).toBeLessThan(5000);
@@ -280,6 +307,14 @@ describe('mothership mesh', () => {
       if (!(x >= SHIP_STERN && x <= SHIP_BOW && Math.abs(y) <= SHIP_HALF_BEAM && Math.abs(z) < 600)) bad++;
     }
     expect(bad).toBe(0);
+  });
+
+  it('is all in one piece: nothing floats beside the hull', () => {
+    for (const build of [buildMothership, buildDropPod]) {
+      const [, ...loose] = groupsOf(piecesOf(build));
+      const where = loose.map((g) => `${g.length} ${g[0].kind} at ${[0, 1, 2].map((i) => `${Math.round(Math.min(...g.map((p) => p.min[i])))}..${Math.round(Math.max(...g.map((p) => p.max[i])))}`).join(' ')}`);
+      expect(where).toEqual([]);
+    }
   });
 
   it('faces every wall of a block outwards, whichever way round its outline runs', () => {

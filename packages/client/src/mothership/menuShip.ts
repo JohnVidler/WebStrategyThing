@@ -287,7 +287,7 @@ export function startMenuShip({ host, view, planet, onClear }: MenuShipParts): M
     runWing(pass, w, h, dt, here);
     runPods(pass, w, h, dt, here);
     // The last fighters and pods are let through before the cuts go on.
-    if (!wing && !moving && (pass.speed > 0 ? seen > to : seen < from)) {
+    if (!wing && !moving && seen > to) {
       clear();
       onClear();
       return;

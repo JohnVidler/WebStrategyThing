@@ -46,8 +46,10 @@ export function podAt({ at, side }: PodBay, t: number): Craft {
     heading: side * 0.3 * ease((t - OUT_END_S) / 6) + free * Math.sin(t * 0.8) * 0.012,
     // Its top leans outboard, so the engines underneath push it away from the ship.
     roll: -side * 0.5 * ease((t - OUT_END_S) / 3) + free * Math.sin(t * 1.1) * 0.02,
-    // It falls through the ship's own shadow: lit up a little, or it would be lost against the planet.
-    brightness: 1 + 0.8 * ease((t - 0.5) / 3),
+    // Lit just like the pods still clamped to the ship. The ship's shadow lets go of it on the way down, or it would be lost against the planet.
+    brightness: 1 + 0.12 * ease((t - 2) / 4),
+    clear: ease((t - 1.5) / 4),
+    lamps: ease(t / 0.8),
     engines: ease((t - BURN_S) / 0.8),
     jets: [Math.max(puff(t, 0, 0.55), puff(t, 0.4, 0.5), trim), side > 0 ? push : steady, side > 0 ? steady : push],
   };

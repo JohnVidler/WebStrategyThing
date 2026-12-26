@@ -7,7 +7,7 @@ export interface Pass {
   readonly heading: number;
   /** How far off the middle of the screen the ship's centre line runs, as a share of the screen's height. */
   readonly offset: number;
-  /** How the ship moves through the view, px per second along its heading; negative when the escort is overtaking it (it comes in stern first). */
+  /** How the ship moves through the view, px per second along its heading: it always comes in bow first, and the view runs back along it to the stern. */
   readonly speed: number;
 }
 
@@ -30,8 +30,7 @@ const lerp = ([lo, hi]: readonly [number, number], t: number): number => lo + (h
 export function choosePass(random: () => number): Pass {
   const side = random() < 0.5 ? 0 : Math.PI;
   const tilt = lerp([0.1, 0.5], random()) * (random() < 0.5 ? -1 : 1);
-  const overtaking = random() < 0.35;
-  return { heading: side + tilt, offset: (random() - 0.5) * 0.24, speed: lerp(SHIP_SPEED, random()) * (overtaking ? -1 : 1) };
+  return { heading: side + tilt, offset: (random() - 0.5) * 0.24, speed: lerp(SHIP_SPEED, random()) };
 }
 
 /** Half the screen's extent along a heading: beyond it, plus the ship's own overhang, nothing shows. */
@@ -56,8 +55,7 @@ export function placeShip(pass: Pass, along: number, height: number, zoom: numbe
 
 /** Where to start a pass so that the ship comes into view `seconds` from now. */
 export function approach(pass: Pass, width: number, height: number, zoom: number, seconds: number): number {
-  const { from, to } = passSpan(pass, width, height, zoom);
-  return (pass.speed > 0 ? from : to) - pass.speed * seconds;
+  return passSpan(pass, width, height, zoom).from - pass.speed * seconds;
 }
 
 /** Whether the ship lies under the middle of the screen, and still will in `seconds`: there is something to zoom in on. */
@@ -109,5 +107,14 @@ export function beaconLevel(t: number, delay: number): number {
   const flash = (since: number): number => (since < 0 || since >= FLASH_S ? 0 : since < 0.02 ? since / 0.02 : 1 - (since - 0.02) / (FLASH_S - 0.02));
   return Math.max(flash(p), flash(p - SECOND_FLASH_S));
 }
+/** Brightness of a welder's arc, 0..1: a few seconds of uneven flicker, then a pause to look at the work. */
+export function weldLevel(t: number, delay: number): number {
+  const p = (((t - delay) % 8) + 8) % 8;
+  if (p > 4.6 || (p > 2 && p < 2.5)) return 0;
+  return 0.62 + 0.2 * Math.sin(p * 31) + 0.18 * Math.sin(p * 47 + 1);
+}
+/** How bright an arc stays when flicker is not wanted. */
+export const WELD_STEADY = 0.35;
+
 /** How bright a beacon stays when flashing is not wanted (Reduce motion): a steady lamp. */
 export const BEACON_STEADY = 0.45;
