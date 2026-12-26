@@ -1,6 +1,6 @@
 /** The pieces that make and store things: factory bays, the command tower, silos, batteries and gun bunkers. */
 import { Surface } from '../../scene';
-import { C, block, glow, owner, ownerDim, slabY, tube, type Ctx } from '../kit';
+import { C, beam, block, glow, owner, ownerDim, slabY, tube, type Ctx } from '../kit';
 import { sensorMast } from '../modules';
 import { WEAPON_SCALE, addLauncher, addTurret } from '../weapons';
 import type { Rect } from './layout';
@@ -22,11 +22,18 @@ export function factory(ctx: Ctx, at: Rect, tier: number): void {
   // The door: taller and wider the bigger what comes out of it.
   const dw = Math.max(w * (0.38 + tier * 0.08), Math.min(w * 0.62, 24)), dh = Math.min(h - 8, 16 + tier * 11);
   block(m, x, front + 1, BASE, dh, dw, 3, { colour: C.tyre, rim: false });
-  block(m, x, front + 2, BASE, BASE + (dh - BASE) * 0.4, dw * 0.82, 2, { colour: C.amber, glow: 0.55, rim: false });
+  const jammed = (ctx.wear?.level ?? 0) >= 2;
+  if (!jammed) block(m, x, front + 2, BASE, BASE + (dh - BASE) * 0.4, dw * 0.82, 2, { colour: C.amber, glow: 0.55, rim: false });
   for (const s of [-1, 1]) block(m, x + s * (dw / 2 + w * 0.04), front + 1.5, BASE - 1, dh + 3, w * 0.08, 6, { colour: C.gold, surface: Surface.Hazard });
   block(m, x, front + 1.5, dh, dh + 6, dw + w * 0.18, 7, { colour: C.white, chamfer: 1.5 });
   block(m, x, (front + at.y + d / 2) / 2 + 1, BASE - 1, BASE + 2, dw, at.y + d / 2 - front, { colour: C.gold, surface: Surface.Hazard, rim: false });
-  glow(ctx.glows, x, front + 6, BASE + 10, C.amber, dw * 0.45, 0.7);
+  if (!jammed) glow(ctx.glows, x, front + 6, BASE + 10, C.amber, dw * 0.45, 0.7);
+  else {
+    // The shutter has come half down, crooked, and one post has given way.
+    m.face([[x - dw / 2, front + 4, dh], [x + dw / 2, front + 4, dh], [x + dw / 2, front + 7, dh * 0.62], [x - dw / 2, front + 9, dh * 0.3]], [0, 1, 0], { colour: C.pale, surface: Surface.Ribs });
+    beam(m, [x - dw / 2, front + 9, dh * 0.3], [x + dw / 2, front + 7, dh * 0.62], 4, 4, { colour: C.gold });
+    beam(m, [x + dw * 0.1, front + 9, BASE + 3], [x - dw * 0.45, front + Math.min(12, d * 0.14), BASE + 6], 6, 6, { colour: C.gold });
+  }
 
   const roof = h - 1;
   if (tier === 0) {
