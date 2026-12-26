@@ -68,6 +68,12 @@ export interface DrawOptions {
   readonly time?: number;
   /** An opaque 0xrrggbb to clear to; left out, the picture is transparent where nothing is drawn. */
   readonly clear?: number;
+  /** Only what is higher than this is drawn (tiles): for a picture of what stands, without the ground. */
+  readonly above?: number;
+  /** False leaves the glows out. */
+  readonly glows?: boolean;
+  /** Glows add light to the picture without making it any more solid. */
+  readonly additive?: boolean;
 }
 
 export interface SceneOptions {
@@ -92,6 +98,8 @@ interface Model {
   readonly pattern: number;
   readonly casts: boolean;
   readonly decal: boolean;
+  /** The highest vertex, model units. */
+  readonly top: number;
   /** For a blur disc: its radius in model units. */
   readonly blur?: number;
   readonly bounds: Bounds;
@@ -148,6 +156,9 @@ export class GfxScene {
   private readonly area: ShadowArea = { x0: 0, y0: 0, x1: 0, y1: 0, top: 0 };
   private readonly fit = { texel: 0, depth: 0 };
   private lastCount = -1;
+  private width = 0;
+  private height = 0;
+  private camera: Camera | undefined;
   private stale = true;
 
   /** A scene on `canvas` (a new one if none), or undefined where WebGL2 is missing. */
@@ -164,8 +175,9 @@ export class GfxScene {
   private constructor(readonly canvas: HTMLCanvasElement, private readonly gl: WebGL2RenderingContext, private readonly options: SceneOptions) {
     canvas.addEventListener('webglcontextlost', this.lose);
     this.programs = { mesh: compile(gl, MESH_VERTEX, MESH_FRAGMENT), shadow: compile(gl, SHADOW_VERTEX, SHADOW_FRAGMENT), glow: compile(gl, GLOW_VERTEX, GLOW_FRAGMENT), blur: compile(gl, BLUR_VERTEX, BLUR_FRAGMENT) };
-    for (const name of ['camera', 'screen', 'shadow', 'offset', 'pattern', 'sun', 'bias', 'day', 'time']) this.at[name] = gl.getUniformLocation(this.programs.mesh, `u_${name}`);
+    for (const name of ['camera', 'screen', 'shadow', 'offset', 'pattern', 'sun', 'bias', 'day', 'time', 'top', 'above']) this.at[name] = gl.getUniformLocation(this.programs.mesh, `u_${name}`);
     this.at.cast = gl.getUniformLocation(this.programs.shadow, 'u_shadow');
+    this.at.cast_top = gl.getUniformLocation(this.programs.shadow, 'u_top');
     for (const name of ['camera', 'screen', 'day']) this.at[`glow_${name}`] = gl.getUniformLocation(this.programs.glow, `u_${name}`);
     for (const name of ['camera', 'screen', 'day', 'sun', 'ground', 'radius']) this.at[`blur_${name}`] = gl.getUniformLocation(this.programs.blur, `u_${name}`);
     this.instanceBuffer = gl.createBuffer();
@@ -189,10 +201,11 @@ export class GfxScene {
 
     const view = new DataView(of.vertices.buffer, of.vertices.byteOffset);
     const bounds = emptyBounds();
-    let radius = 0;
+    let radius = 0, top = 0;
     for (let i = 0; i < of.count; i++) {
       const o = i * STRIDE;
       radius = Math.max(radius, Math.hypot(view.getFloat32(o, true), view.getFloat32(o + 4, true)));
+      top = Math.max(top, view.getFloat32(o + 8, true));
       growBounds(bounds, view.getFloat32(o, true) / UNITS_PER_TILE, view.getFloat32(o + 4, true) / UNITS_PER_TILE, view.getFloat32(o + 8, true) / UNITS_PER_TILE);
     }
 
@@ -221,7 +234,7 @@ export class GfxScene {
     }
     gl.bindVertexArray(null);
     const id = this.free.pop() ?? this.models.length;
-    this.models[id] = { mesh: vao, vertices: of.count, glow, glows: spots.length, pattern: options.pattern ?? 1, casts: options.castShadow !== false && !options.decal, decal: !!options.decal, blur: options.blur ? radius : undefined, bounds, buffers };
+    this.models[id] = { mesh: vao, vertices: of.count, glow, glows: spots.length, pattern: options.pattern ?? 1, casts: options.castShadow !== false && !options.decal, decal: !!options.decal, blur: options.blur ? radius : undefined, bounds, buffers, top };
     // Room for twice as many, so adding one does not reallocate every time.
     if (this.models.length > this.counts.length) {
       this.counts = new Int32Array(this.models.length * 2);
@@ -245,7 +258,7 @@ export class GfxScene {
   }
 
   private instanced(): void {
-    for (let i = 6; i <= 9; i++) {
+    for (let i = 6; i <= 10; i++) {
       this.gl.enableVertexAttribArray(i);
       this.gl.vertexAttribDivisor(i, 1);
     }
@@ -260,6 +273,7 @@ export class GfxScene {
     gl.vertexAttribPointer(7, 3, gl.FLOAT, false, stride, o + 12);
     gl.vertexAttribPointer(8, 4, gl.FLOAT, false, stride, o + 24);
     gl.vertexAttribPointer(9, 3, gl.FLOAT, false, stride, o + 40);
+    gl.vertexAttribPointer(10, 2, gl.FLOAT, false, stride, o + 52);
   }
 
   private drawShadows(): void {
@@ -272,6 +286,7 @@ export class GfxScene {
     for (let i = 0; i < this.models.length; i++) {
       const m = this.models[i];
       if (!this.counts[i] || !m?.casts || m.blur !== undefined) continue;
+      gl.uniform1f(this.at.cast_top, m.top);
       gl.bindVertexArray(m.mesh);
       this.instancesAt(this.starts[i]);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, m.vertices, this.counts[i]);
@@ -362,7 +377,27 @@ export class GfxScene {
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
     if (moved) this.drawShadows();
+    this.width = width;
+    this.height = height;
+    this.camera = camera;
+    this.paint(options);
+  }
 
+  /**
+   * Draws the last `draw`'s picture again with other options: the same instances, camera and shadows. For a second picture
+   * of one frame; call it after `draw`, once the first has been copied off the canvas.
+   */
+  repaint(options: DrawOptions = NO_OPTIONS): void {
+    if (!this.lost && this.camera) this.paint(options);
+  }
+
+  private paint(options: DrawOptions): void {
+    const { gl, at, width, height } = this;
+    const camera = this.camera!;
+    const day = options.day ?? 1;
+    const above = options.above ?? -1e4;
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
     const clear = options.clear;
     if (clear === undefined) gl.clearColor(0, 0, 0, 0);
@@ -377,6 +412,7 @@ export class GfxScene {
     gl.uniform3f(at.sun, SUN[0], SUN[1], SUN[2]);
     gl.uniform1f(at.day, day);
     gl.uniform1f(at.time, options.time ?? 0);
+    gl.uniform1f(at.above, above);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.shadowMap);
     let blurred = false, decals = false;
@@ -392,19 +428,26 @@ export class GfxScene {
         continue;
       }
       gl.uniform1f(at.pattern, m.pattern);
+      gl.uniform1f(at.top, m.top);
       gl.bindVertexArray(m.mesh);
       this.instancesAt(this.starts[i]);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, m.vertices, this.counts[i]);
     }
     if (decals) this.drawDecals();
-    if (blurred) this.drawBlurs(width, height, camera, day);
+    if (blurred) this.drawBlurs(width, height, camera, day, above > -1e3);
+    if (options.glows === false) {
+      gl.bindVertexArray(null);
+      return;
+    }
 
     gl.useProgram(this.programs.glow);
     gl.uniform4f(at.glow_camera, camera.x, camera.y, camera.ppt, camera.tilt);
     gl.uniform2f(at.glow_screen, width, height);
     gl.uniform1f(at.glow_day, day);
     gl.enable(gl.BLEND);
-    gl.blendFunc(gl.ONE, gl.ONE);
+    // Added light only, where asked: a picture laid over others then brightens them without hiding them.
+    if (options.additive) gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE);
+    else gl.blendFunc(gl.ONE, gl.ONE);
     gl.depthMask(false);
     for (let i = 0; i < this.models.length; i++) {
       const m = this.models[i];
@@ -428,6 +471,7 @@ export class GfxScene {
       const m = this.models[i];
       if (!this.counts[i] || !m?.decal) continue;
       gl.uniform1f(at.pattern, m.pattern);
+      gl.uniform1f(at.top, m.top);
       gl.bindVertexArray(m.mesh);
       this.instancesAt(this.starts[i]);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, m.vertices, this.counts[i]);
@@ -437,7 +481,7 @@ export class GfxScene {
   }
 
   /** Rotor discs, over the solid things: first their faint shadows on the ground, then the discs. No depth written. */
-  private drawBlurs(width: number, height: number, camera: Camera, day: number): void {
+  private drawBlurs(width: number, height: number, camera: Camera, day: number, noShadows: boolean): void {
     const { gl, at } = this;
     gl.useProgram(this.programs.blur);
     gl.uniform4f(at.blur_camera, camera.x, camera.y, camera.ppt, camera.tilt);
@@ -447,7 +491,7 @@ export class GfxScene {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(false);
-    for (let ground = 1; ground >= 0; ground--) {
+    for (let ground = noShadows ? 0 : 1; ground >= 0; ground--) {
       gl.uniform1f(at.blur_ground, ground);
       for (let i = 0; i < this.models.length; i++) {
         const m = this.models[i];

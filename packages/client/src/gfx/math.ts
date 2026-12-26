@@ -37,10 +37,12 @@ export interface Instance {
   lights?: number;
   /** 0 (whole, the default) to 1 (burnt out): scorching, lost paint, bare metal and hot cracks laid over the model by the shader. */
   damage?: number;
-  /** Share of a building's height built, 0..1: what is above is cut off. Undefined: finished. */
-  built?: number;
   /** Which wear pattern `damage` shows, so that two units of one design differ: the unit's id will do. The model's id when left out. */
   seed?: number;
+  /** 0 to 1: how much of it is built. Nothing above that share of its height is drawn; 1 or left out draws all of it. */
+  built?: number;
+  /** For `built`: the height the share is of, tiles above the ground. Left out, the model's own height. */
+  top?: number;
 }
 
 /** Where a world point (tiles) lands, in CSS px from the top left of a `width` x `height` picture. */
@@ -66,7 +68,7 @@ export function placeChild(parent: Instance, pivot: readonly [number, number, nu
 }
 
 /** Floats per instance: position (3), cos, sin, scale, team rgb, brightness, lights, damage, seed. */
-export const INSTANCE_FLOATS = 13;
+export const INSTANCE_FLOATS = 15;
 
 /**
  * Writes the first `count` instances into `out`, grouped by model. `counts` and `starts` (one per model) receive how many
@@ -102,6 +104,11 @@ export function packInstances(instances: readonly Instance[], count: number, out
     out[o + 10] = it.lights ?? 1;
     out[o + 11] = it.damage ?? 0;
     out[o + 12] = it.seed ?? it.model;
+    const built = Math.fround(it.built ?? 1), top = Math.fround(it.top ?? 0);
+    // The cut moves the shadow too.
+    if (out[o + 13] !== built || out[o + 14] !== top) moved = true;
+    out[o + 13] = built;
+    out[o + 14] = top;
   }
   return moved;
 }

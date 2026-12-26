@@ -12,6 +12,10 @@ layout(location = 6) in vec3 i_at;     // tiles
 layout(location = 7) in vec3 i_turn;   // cos, sin of the heading; scale
 layout(location = 8) in vec4 i_team;   // owner colour, brightness
 layout(location = 9) in vec3 i_wear;   // how strongly its glows burn, damage, seed
+layout(location = 10) in vec2 i_built; // share built (1 all), the height it is a share of (tiles; 0 the model's own)
+uniform float u_top;                   // the model's own height, model units
+/** Nothing above this height (tiles) is there yet. */
+float cut() { return i_built.x >= 1.0 ? 1e4 : i_built.y > 0.0 ? i_built.x * i_built.y : i_at.z + i_built.x * u_top * i_turn.z / ${UNITS_PER_TILE.toFixed(1)}; }
 vec3 turned(vec3 p) { return vec3(p.x * i_turn.x - p.y * i_turn.y, p.x * i_turn.y + p.y * i_turn.x, p.z); }
 vec3 world(vec3 p) { return i_at + turned(p) * (i_turn.z / ${UNITS_PER_TILE.toFixed(1)}); }`;
 
@@ -47,6 +51,7 @@ flat out vec4 v_team;
 flat out int v_surface;
 out vec3 v_model;          // model units: wear stays put on the model
 flat out vec2 v_damage;    // damage, seed
+flat out float v_cut;
 void main() {
   vec3 at = world(a_pos);
   vec3 normal = turned(a_normal.xyz);
@@ -60,6 +65,7 @@ void main() {
   v_team = i_team;
   v_model = a_pos;
   v_damage = i_wear.yz;
+  v_cut = cut();
   v_surface = int(a_normal.w * 127.0 + 0.5);
   v_shadow = (u_shadow * vec4(at + normal * u_offset, 1.0)).xyz * 0.5 + 0.5;
 }`;
@@ -78,6 +84,8 @@ flat in vec4 v_team;
 flat in int v_surface;
 in vec3 v_model;
 flat in vec2 v_damage;
+flat in float v_cut;
+uniform float u_above;    // only what is higher than this is drawn, tiles
 uniform vec3 u_sun;
 uniform sampler2DShadow u_shade;
 uniform float u_bias;
@@ -305,6 +313,7 @@ void wear(inout vec3 base, inout vec3 shine, inout bool owned, float edge) {
 }
 
 void main() {
+  if (v_world.z <= u_above || v_world.z > v_cut) discard;
   vec3 n = normalize(v_normal);
   vec3 base = v_colour.rgb;
   // Magenta of any strength marks an owner-coloured face; the strength is its shade.
@@ -396,6 +405,8 @@ void main() {
   vec3 night = mix(vec3(0.50, 0.63, 0.98), vec3(1.0), u_day);
   if (owned) night = mix(night, vec3(1.0), 0.5 * (1.0 - u_day));
   vec3 c = mix(base, INK, ink) * light * night + shine * (1.0 - 0.5 * ink);
+  // The bright edge where it is still being built.
+  if (v_cut < 1e3) c = mix(c, vec3(0.62, 0.92, 1.0), clamp(1.0 - (v_cut - v_world.z) / max(fwidth(v_world.z) * 2.2, 0.025), 0.0, 1.0));
   o_colour = vec4(c * v_team.a * alpha, alpha);
 }`;
 
@@ -404,7 +415,11 @@ precision highp float;
 layout(location = 0) in vec3 a_pos;
 ${PLACE}
 uniform mat4 u_shadow;
-void main() { gl_Position = u_shadow * vec4(world(a_pos), 1.0); }`;
+void main() {
+  vec3 at = world(a_pos);
+  at.z = min(at.z, cut());
+  gl_Position = u_shadow * vec4(at, 1.0);
+}`;
 
 export const SHADOW_FRAGMENT = `#version 300 es
 precision mediump float;
