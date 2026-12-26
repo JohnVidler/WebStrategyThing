@@ -53,6 +53,8 @@ export interface ModelOptions {
    * faint even shadow on ground at height 0.
    */
   readonly blur?: boolean;
+  /** A see-through layer on the ground (crystal crust): blended over the solid things, casting no shadow. */
+  readonly decal?: boolean;
   /** False for flat ground that need not throw a shadow. */
   readonly castShadow?: boolean;
 }
@@ -89,6 +91,7 @@ interface Model {
   readonly glows: number;
   readonly pattern: number;
   readonly casts: boolean;
+  readonly decal: boolean;
   /** For a blur disc: its radius in model units. */
   readonly blur?: number;
   readonly bounds: Bounds;
@@ -218,7 +221,7 @@ export class GfxScene {
     }
     gl.bindVertexArray(null);
     const id = this.free.pop() ?? this.models.length;
-    this.models[id] = { mesh: vao, vertices: of.count, glow, glows: spots.length, pattern: options.pattern ?? 1, casts: options.castShadow !== false, blur: options.blur ? radius : undefined, bounds, buffers };
+    this.models[id] = { mesh: vao, vertices: of.count, glow, glows: spots.length, pattern: options.pattern ?? 1, casts: options.castShadow !== false && !options.decal, decal: !!options.decal, blur: options.blur ? radius : undefined, bounds, buffers };
     // Room for twice as many, so adding one does not reallocate every time.
     if (this.models.length > this.counts.length) {
       this.counts = new Int32Array(this.models.length * 2);
@@ -376,7 +379,7 @@ export class GfxScene {
     gl.uniform1f(at.time, options.time ?? 0);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.shadowMap);
-    let blurred = false;
+    let blurred = false, decals = false;
     for (let i = 0; i < this.models.length; i++) {
       const m = this.models[i];
       if (!this.counts[i] || !m) continue;
@@ -384,11 +387,16 @@ export class GfxScene {
         blurred = true;
         continue;
       }
+      if (m.decal) {
+        decals = true;
+        continue;
+      }
       gl.uniform1f(at.pattern, m.pattern);
       gl.bindVertexArray(m.mesh);
       this.instancesAt(this.starts[i]);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, m.vertices, this.counts[i]);
     }
+    if (decals) this.drawDecals();
     if (blurred) this.drawBlurs(width, height, camera, day);
 
     gl.useProgram(this.programs.glow);
@@ -408,6 +416,24 @@ export class GfxScene {
     gl.depthMask(true);
     gl.disable(gl.BLEND);
     gl.bindVertexArray(null);
+  }
+
+  /** See-through ground layers, with the mesh program still bound. No depth written, so units stand over them. */
+  private drawDecals(): void {
+    const { gl, at } = this;
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
+    for (let i = 0; i < this.models.length; i++) {
+      const m = this.models[i];
+      if (!this.counts[i] || !m?.decal) continue;
+      gl.uniform1f(at.pattern, m.pattern);
+      gl.bindVertexArray(m.mesh);
+      this.instancesAt(this.starts[i]);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, m.vertices, this.counts[i]);
+    }
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
   }
 
   /** Rotor discs, over the solid things: first their faint shadows on the ground, then the discs. No depth written. */

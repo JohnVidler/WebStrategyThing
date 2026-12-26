@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { INSTANCE_FLOATS, SUN, emptyBounds, fitShadow, growBounds, inView, packInstances, placeChild, project, shadowArea, type Instance } from '../src/gfx/math';
 import { GfxScene, mesh } from '../src/gfx/scene';
+import { addCrystalLayer } from '../src/gfx/terrain';
 
 const at = (model: number, x: number): Instance => ({ model, x, y: 0, z: 0, heading: 0, team: 0xff8000 });
 
@@ -186,5 +187,24 @@ describe('gfx scene', () => {
     other.dispose();
     late();
     expect(lost).toBe(1);
+  });
+});
+
+describe('gfx crystal layer', () => {
+  it('uploads again only what changed, and gives everything back', () => {
+    const { canvas, live } = fakeCanvas();
+    const scene = GfxScene.create(canvas)!;
+    const before = { ...live };
+    const layer = addCrystalLayer(scene, 3);
+    layer.update([8, 40], [8, 40], [1, 1]);
+    const first = [...layer.instances];
+    layer.update([8, 40], [8, 40], [1, 1]);
+    expect(layer.instances).toEqual(first);
+    layer.update([8, 40], [8, 40], [1, 0.5]);
+    expect(layer.instances.length).toBe(first.length);
+    expect(layer.instances.filter((i) => i.x === 0 && i.y === 0).every((i) => first.includes(i))).toBe(true);
+    layer.remove();
+    expect(layer.instances).toHaveLength(0);
+    for (const k of ['VertexArray', 'Buffer']) expect(live[k]).toBe(before[k] ?? 0);
   });
 });

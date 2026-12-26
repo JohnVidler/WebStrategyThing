@@ -14,7 +14,7 @@ const MATTER = 0x7ee0b5;
 // Neutral greys: scenery belongs to nobody.
 const ROOF = 0x747b86, ROOF_DARK = 0x4f555e, ROOF_LIGHT = 0x929aa5, WALL = 0x5d636d, DARK = 0x20262e, STONE = 0x4a525f;
 
-export const CRYSTAL_VARIANTS = 3;
+export const CRYSTAL_VARIANTS = 6;
 
 /** A six-sided shard leaning from (x, y) by (lx, ly), with a pointed tip. */
 function shard(m: MeshBuilder, x: number, y: number, r: number, tall: number, lx: number, ly: number): void {
@@ -32,39 +32,50 @@ function shard(m: MeshBuilder, x: number, y: number, r: number, tall: number, lx
 }
 
 /** x, y, radius, height, lean; in the order they are lost last to first as the cluster is mined. */
-const SHARDS: readonly (readonly [number, number, number, number, number, number])[] = [
-  [-2, -4, 12, 44, -8, -10],
-  [18, 6, 9, 30, 14, 2],
-  [-20, 8, 9, 26, -14, 6],
-  [4, 20, 7, 19, 2, 14],
-  [13, -20, 6, 17, 8, -10],
-  [-17, -18, 5, 13, -9, -7],
+type ShardSpot = readonly [number, number, number, number, number, number];
+/** Each variant's shards, how big it is as a whole, and which way it is turned. */
+const CLUSTERS: readonly { readonly size: number; readonly turn: number; readonly shards: readonly ShardSpot[] }[] = [
+  // A leading shard with smaller ones round it.
+  { size: 1, turn: 0, shards: [[-2, -4, 12, 44, -8, -10], [18, 6, 9, 30, 14, 2], [-20, 8, 9, 26, -14, 6], [4, 20, 7, 19, 2, 14], [13, -20, 6, 17, 8, -10], [-17, -18, 5, 13, -9, -7]] },
+  // A tall spire.
+  { size: 1.25, turn: 1.1, shards: [[0, -2, 13, 66, -5, -7], [15, 9, 7, 24, 11, 6], [-14, 10, 7, 20, -10, 8], [-11, -15, 5, 15, -8, -9], [14, -13, 4, 11, 8, -6]] },
+  // Small and tight.
+  { size: 0.7, turn: 2.6, shards: [[-6, -4, 11, 30, -6, -6], [10, 4, 10, 26, 9, 3], [-4, 14, 8, 18, -3, 10], [9, -13, 6, 14, 6, -8]] },
+  // Twins, leaning apart.
+  { size: 1.2, turn: 0.6, shards: [[-14, -3, 11, 40, -16, -5], [13, 3, 11, 36, 17, 4], [-1, 18, 8, 20, 0, 13], [1, -18, 7, 18, 1, -12], [-23, 16, 5, 13, -11, 8], [23, -13, 5, 12, 10, -7], [2, 1, 6, 22, 0, -2]] },
+  // A broad bed of short, thick ones.
+  { size: 1.5, turn: 3.8, shards: [[-4, -5, 11, 22, -5, -6], [15, -10, 9, 22, 10, -7], [-19, 2, 10, 21, -11, 1], [7, 14, 10, 24, 5, 9], [-10, 18, 7, 15, -6, 10], [22, 9, 7, 16, 12, 5], [-13, -19, 6, 14, -7, -9], [4, -23, 5, 11, 2, -10]] },
+  // A crescent fanned to one side.
+  { size: 1.05, turn: 5.2, shards: [[-15, -8, 10, 38, -16, -9], [0, -17, 10, 42, -1, -18], [15, -8, 9, 33, 17, -8], [-20, 9, 7, 20, -16, 4], [20, 9, 7, 18, 15, 5], [1, 8, 5, 12, 2, 7]] },
 ];
 
 /**
  * A crystal cluster, `fill` of its matter left (0 to 1): fewer and smaller shards as it is mined, on a patch that keeps
- * its place. Draw a few steps of `fill` (say quarters) and pick between them rather than building one for every value.
+ * its place; grey stumps and no glow when there is none. The variants differ in shape and size. Draw a few steps of
+ * `fill` (say quarters) and pick between them rather than building one for every value.
  */
 export function crystals(fill = 1, variant = 0): Scenery {
   const left = Math.max(0, Math.min(1, fill));
-  const count = 1 + Math.round(left * (SHARDS.length - 1)), size = 0.55 + 0.45 * left;
-  // Each variant turns the cluster and the middle one is mirrored.
-  const turn = variant * 2.2, c = Math.cos(turn), s = Math.sin(turn), flip = variant % 2 ? -1 : 1;
-  const at = (x: number, y: number): [number, number] => [x * c - y * flip * s, x * s + y * flip * c];
+  const cluster = CLUSTERS[((variant % CRYSTAL_VARIANTS) + CRYSTAL_VARIANTS) % CRYSTAL_VARIANTS];
+  const spots = cluster.shards, whole = cluster.size;
+  const count = left > 0 ? 1 + Math.round(left * (spots.length - 1)) : 0, size = (0.55 + 0.45 * left) * whole;
+  const c = Math.cos(cluster.turn), s = Math.sin(cluster.turn);
+  const at = (x: number, y: number): [number, number] => [x * c - y * s, x * s + y * c];
+  const dead = left <= 0;
   return {
     mesh: mesh((m) => {
-      m.drum(0, 0, 36, 0, 3, { colour: 0x24433d, rim: false }, 9);
+      m.drum(0, 0, 30 * whole, 0, 3, { colour: dead ? 0x35373a : 0x24433d, rim: false }, 9);
       // Stumps of what has been mined.
-      for (let i = count; i < SHARDS.length; i++) {
-        const [x, y, r] = SHARDS[i];
-        m.drum(...at(x, y), r * 0.7, 3, 6, { colour: 0x3f7565, chamfer: 2 }, 6);
+      for (let i = count; i < spots.length; i++) {
+        const [x, y, r] = spots[i];
+        m.drum(...at(x * whole, y * whole), r * 0.7 * whole, 3, 6, { colour: dead ? 0x55585a : 0x3f7565, chamfer: 2 }, 6);
       }
       for (let i = 0; i < count; i++) {
-        const [x, y, r, tall, lx, ly] = SHARDS[i];
+        const [x, y, r, tall, lx, ly] = spots[i];
         shard(m, ...at(x * size, y * size), r * size, tall * size, ...at(lx * size, ly * size));
       }
     }),
-    glows: [{ at: [0, 0, 34 * size], colour: MATTER, radius: 40 + 35 * left, power: 0.15 + 0.27 * left }],
+    glows: dead ? [] : [{ at: [0, 0, 34 * size], colour: MATTER, radius: (40 + 35 * left) * whole, power: 0.15 + 0.27 * left }],
   };
 }
 

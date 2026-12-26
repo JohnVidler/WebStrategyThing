@@ -31,15 +31,15 @@ const sheet: Sheet = ({ scene, ppt, tilt, width, height, view, labelAt }) => {
     name(x + apart, y + (x > 3 ? 1.25 : 0.7), label);
   }
   [1, 0.7, 0.4, 0].forEach((fill, i) => {
-    for (let v = 0; v < CRYSTAL_VARIANTS; v++) put(crystals(fill, v), 14.8 + i * 1.3, 1.2 + v * 1.2);
-    name(14.8 + i * 1.3, 4.5, `fill ${fill}`);
+    for (let v = 0; v < CRYSTAL_VARIANTS; v++) put(crystals(fill, v), 14.8 + i * 1.3, 1.2 + v * 1.3);
+    name(14.8 + i * 1.3, 0.35, `fill ${fill}`);
   });
   put(steamVent(), 1.6, 6.2);
   put(steamVent(), 3.4, 6.2);
   put(steamVent(), 5.2, 6.2);
   put(steamVent(), 7, 6.2);
   name(4.3, 7.2, 'steam vent: open, driven over, beside a building');
-  const cast = [[SCOUT_CLASS, 3.4, 6.2, -0.3, BLUE], [TANK_CLASS, 5.9, 6.4, 3.4, RED], [LIGHT_FACTORY_CLASS, 7, 6.2, 0, BLUE], [HARVESTER_CLASS, 14.8, 5.6, -1.2, BLUE]] as const;
+  const cast = [[SCOUT_CLASS, 3.4, 6.2, -0.3, BLUE], [TANK_CLASS, 5.9, 6.4, 3.4, RED], [LIGHT_FACTORY_CLASS, 7, 6.2, 0, BLUE], [HARVESTER_CLASS, 13.4, 5.6, -1.2, BLUE]] as const;
   for (const [c, x, y, heading, team] of cast) items.push(...addUnit(scene, c.parts).at(left + x, top + y, heading, team));
   view(0, 0, width, height, camera, items);
 };

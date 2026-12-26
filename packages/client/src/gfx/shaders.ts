@@ -129,8 +129,55 @@ float grit(vec2 p, float per, float px) {
   return (h > 0.5 ? 1.0 : -1.0) * clamp((r - d) / px + 0.5, 0.0, 1.0) * fade(2.0 * r, px * 0.5);
 }
 
+/** Where raised slabs of crust lie, 0 or 1 with a narrow edge. */
+float slabs(vec2 p) {
+  vec2 c = cells(p * 2.3 + noise(p * 3.1) * 0.35);
+  return smoothstep(0.525, 0.55, noise(p * 1.05 + 60.0) * 0.6 + c.y * 0.4) * smoothstep(0.015, 0.11, c.x);
+}
+
+/**
+ * The crust round matter crystals: 'u' is how thick it is (0 to 1), 'v' how much life is left in it. Raised slabs, lit on the
+ * side towards the sun, lie in a thinner bed of grit that lets the ground through here and there.
+ */
+void mineral(vec2 p, float px, inout vec3 base, inout vec3 shine, out float alpha) {
+  float thick = v_uv.x, life = v_uv.y;
+  vec2 q = p + vec2(noise(p * 1.7), noise(p * 1.7 + 23.0)) * 0.55;
+  vec2 plate = cells(q * 2.1);
+  float some = smoothstep(0.0, 0.2, thick);
+  // Ragged edges: the noise counts for nothing where there is nothing.
+  float cover = thick + ((noise(p * 1.4 + 9.0) - 0.5) * 0.6 + (noise(p * 4.5) - 0.5) * 0.3 + (plate.y - 0.5) * 0.2) * some;
+  float bed = smoothstep(0.3, 0.66, cover);
+  float patchy = noise(p * 0.75 + 17.0) * 0.65 + noise(p * 2.0) * 0.35;
+  float here = smoothstep(0.42, 0.75, cover);
+  float slab = slabs(p) * here;
+  vec2 to = u_sun.xy * 0.085;
+  float sunward = slabs(p + to), away = slabs(p - to);
+  float vital = smoothstep(0.0, 0.55, life);
+  vec3 bedColour = mix(vec3(0.175, 0.170, 0.165), vec3(0.095, 0.185, 0.185), vital) * (0.75 + 0.5 * patchy);
+  vec3 slabColour = mix(vec3(0.245, 0.235, 0.220) * (0.85 + 0.3 * plate.y), mix(vec3(0.125, 0.255, 0.235), vec3(0.180, 0.335, 0.290), plate.y), vital);
+  slabColour *= 0.86 + 0.28 * noise(p * 0.55 + 3.0);
+  base = mix(bedColour, slabColour, slab);
+  // Relief: a pale lip towards the sun, a dark face away from it, and its shadow on the bed beyond.
+  float lip = slab * (1.0 - sunward), face = slab * (1.0 - away), drop = (1.0 - slab) * sunward * here;
+  base *= 1.0 + 0.34 * lip - 0.24 * face - 0.26 * drop;
+  base *= 1.0 - 0.3 * line(plate.x / 4.2, 0.013, px) * bed;
+  float speck = grit(p, 7.0, px);
+  base *= 1.0 + speck * 0.3 * mix(0.4, 1.0, vital);
+  vec3 green = vec3(0.30, 0.86, 0.64);
+  // A few seams, lips and specks are lit from within.
+  float veins = line(plate.x / 4.2, 0.014, px) * (1.0 - slab) * smoothstep(0.55, 0.8, noise(p * 1.1 + 4.0));
+  float lit = veins * 0.34 + lip * 0.07 + max(speck, 0.0) * 0.22 + 0.02 * bed;
+  shine = green * lit * vital * smoothstep(0.2, 0.8, thick);
+  // Loose flecks beyond the edge of the crust.
+  float fleck = max(grit(p + 0.37, 4.5, px), 0.0) * smoothstep(0.08, 0.3, thick);
+  alpha = bed * (0.55 + 0.33 * smoothstep(0.3, 0.7, patchy));
+  alpha = max(max(alpha, slab * 0.95), max(0.45 * smoothstep(0.04, 0.55, cover), fleck * 0.75));
+  alpha = max(alpha, drop * 0.8);
+  base = mix(base, mix(vec3(0.34, 0.33, 0.32), vec3(0.24, 0.52, 0.42), vital), fleck * (1.0 - bed));
+}
+
 /** Ground, stone and liquids, drawn from the world position (tiles) so nothing repeats per cell or breaks between chunks. */
-void terrain(inout vec3 base, inout vec3 shine) {
+void terrain(inout vec3 base, inout vec3 shine, inout float alpha) {
   vec2 p = v_world.xy;
   float px = max(length(fwidth(v_world)) * 0.7, 1e-3);  // tiles to a pixel
   if (v_surface == 9) {
@@ -191,6 +238,8 @@ void terrain(inout vec3 base, inout vec3 shine) {
     heat = max(heat, smoothstep(0.86, 0.95, v_uv.y + (noise(p * 7.0) - 0.5) * 0.3) * 0.7);
     base = crust * (1.0 - heat);
     shine = hot * heat;
+  } else if (v_surface == 15) {
+    mineral(p, px, base, shine, alpha);
   } else {
     // The bottom of a chasm: nothing but a few faint ledges far down.
     base *= 0.6 + 0.5 * step(0.75, noise(p * 2.3));
@@ -263,6 +312,7 @@ void main() {
   if (owned) base = v_team.rgb * base.r;
   vec3 shine = base * v_colour.a;
   float ink = 0.0;
+  float alpha = 1.0;        // below 1 only for decals
   vec2 uv = v_uv;
   vec2 per = max(vec2(length(vec2(dFdx(uv.x), dFdy(uv.x))), length(vec2(dFdx(uv.y), dFdy(uv.y)))), vec2(1e-4));
 
@@ -311,7 +361,7 @@ void main() {
     // Hoops on tanks and tubes.
     ink = line(cellEdge(uv.x, 42.0), 1.0, per.x) * 0.45 * fade(42.0, per.x);
   } else if (v_surface >= 9) {
-    terrain(base, shine);
+    terrain(base, shine, alpha);
   }
 
   // The rim, and the edge lit or shaded by which way it faces. 'dp' is model units per pixel; faces without a rim have a
@@ -346,7 +396,7 @@ void main() {
   vec3 night = mix(vec3(0.50, 0.63, 0.98), vec3(1.0), u_day);
   if (owned) night = mix(night, vec3(1.0), 0.5 * (1.0 - u_day));
   vec3 c = mix(base, INK, ink) * light * night + shine * (1.0 - 0.5 * ink);
-  o_colour = vec4(c * v_team.a, 1.0);
+  o_colour = vec4(c * v_team.a * alpha, alpha);
 }`;
 
 export const SHADOW_VERTEX = `#version 300 es
