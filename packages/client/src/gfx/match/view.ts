@@ -15,6 +15,7 @@ import { Clusters, CLUSTER_BELOW } from '../lod/cluster';
 import { LodUnits, pickLevel, type Level, type UnitState } from '../lod/pick';
 import { buildSimpleModel } from '../lod/simple';
 import { GfxScene, type GlowSpot, type Instance, type Mesh } from '../scene';
+import { pixiHost } from '../shared';
 import { addCrystalLayer, addTerrain, buildTerrainModel, crystals, hall, ruin, shack, steamVent, tank, terrainDetail, type CrystalLayer, type TerrainDetail, type TerrainInstances } from '../terrain';
 import { wallTower, wallVariant } from '../units/buildings';
 import { looseParts } from '../units/damage';
@@ -127,10 +128,8 @@ export class MatchView {
 
   /** A view for `app`'s screen, or undefined where the scene cannot be made. `onLost` is called if it is taken away. */
   static create(app: Application, source: MatchSource, onLost: () => void): MatchView | undefined {
-    const renderer = app.renderer as WebGLRenderer;
-    if (renderer.name !== 'webgl' || renderer.context.webGLVersion !== 2) return undefined;
-    const host = { gl: renderer.gl as WebGL2RenderingContext, resetState: () => renderer.resetState() };
-    const scene = GfxScene.shared(host, { onLost, maxDensity: renderer.resolution });
+    const host = pixiHost(app.renderer);
+    const scene = host && GfxScene.shared(host, { onLost, maxDensity: app.renderer.resolution });
     return scene ? new MatchView(app, source, scene) : undefined;
   }
 

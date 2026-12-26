@@ -47,7 +47,7 @@ import {
   type Terrain,
   type TickInfo,
 } from '@wst/engine';
-import { AlphaFilter, Application, Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
+import { AlphaFilter, Application, Container, Graphics, Sprite, Text, Texture, type WebGLRenderer } from 'pixi.js';
 import { DRONE_NOZZLE, cargoFillLevel, drawTruckHeap, isTruck, buildingHalf, dishAnchor, drawDish, drawLook, drawRotor, drawTurretSprite, drawWall, factoryAnchor, FOOTFALL_AT, GAIT_FRAMES, gaitLength, legFeet, headlampsOf, isWall, lookOf, turretAnchors, WALL_E, WALL_N, WALL_NE, WALL_NW, WALL_S, WALL_SE, WALL_SW, WALL_W, windAnchor, type Lamp, type Look } from './art';
 import { contourSegments } from './contours';
 import { buildLiquids, type Liquids, type Loop } from './liquids';
@@ -1215,8 +1215,13 @@ export class Renderer {
       this.dropPod = undefined;
       return;
     }
+    // Lost with the context, and made anew once that is back.
+    if (this.dropPod && !this.dropPod.ok && !(this.app.renderer as WebGLRenderer).gl.isContextLost()) {
+      this.dropPod.dispose();
+      this.dropPod = undefined;
+    }
     if (this.dropPod === undefined) {
-      this.dropPod = DropPodView.create() ?? null;
+      this.dropPod = DropPodView.create(this.app.renderer) ?? null;
       if (this.dropPod) this.dropLayer.addChild(this.dropPod.sprite);
     }
     const pod = this.dropPod?.ok ? this.dropPod : undefined;

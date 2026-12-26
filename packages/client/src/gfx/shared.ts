@@ -2,12 +2,20 @@
  * Drawing inside another renderer's WebGL2 context (Pixi's): pictures go into textures of our own, which it shows with no
  * copy between contexts. All our GL work there lies between `begin` and `release`, outside the other renderer's own render.
  */
+import type { Renderer, WebGLRenderer } from 'pixi.js';
 
 /** Whose context it is. */
 export interface GlHost {
   readonly gl: WebGL2RenderingContext;
   /** Makes it forget what it believes is bound and set (Pixi's `renderer.resetState`). */
   resetState(): void;
+}
+
+/** A Pixi WebGL2 renderer as a host; undefined for any other. */
+export function pixiHost(renderer: Renderer): GlHost | undefined {
+  const r = renderer as WebGLRenderer;
+  if (r.name !== 'webgl' || r.context.webGLVersion !== 2) return undefined;
+  return { gl: r.gl as WebGL2RenderingContext, resetState: () => r.resetState() };
 }
 
 /** The texture units our shaders read: nothing else of the other renderer's may be left on them while we draw. */
