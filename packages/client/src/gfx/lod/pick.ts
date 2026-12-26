@@ -282,6 +282,11 @@ export class LodUnits {
     return entry.rough ?? UNMEASURED;
   }
 
+  /** Whether `anchors` now answers for this design, and not with a rough figure. */
+  measured(parts: readonly string[]): boolean {
+    return !!this.entry(parts).anchors;
+  }
+
   private buildFull(entry: Entry, slot: number, wear: Wear | undefined): Built {
     const model = (this.options.full ?? buildUnitModel)(entry.parts, wear);
     if (slot === 0) entry.anchors = anchorsOf(model);

@@ -7,7 +7,7 @@
 
 ## 2026-12-26
 ### A whole new look in 3D, meet the mothership, and build a record that follows you
-The battlefield has a whole new look! Every unit, building and stretch of ground is now a solid 3D model with real light and shadow, built from the very parts in your design, and damage shows: guns, plates and wheels are blown clean off and tumble across the ground. Your bases are properly wired up, too: power now runs through cables that snake between your buildings and stride over water and rock on poles.
+The battlefield has a whole new look! Every unit, building and stretch of ground is now a solid 3D model with real light and shadow, built from the very parts in your design, and damage shows: guns, plates and wheels are blown clean off and tumble across the ground. Your bases are properly wired up, too: power now runs through cables that are laid out from one building to the next, snaking round obstacles and striding over water and rock on poles.
 
 Ever wondered where those drop pods come from? The main menu now joins the fleet in orbit, high above the planet. Wait a moment and your mothership glides into view: a vast, slow-moving giant with rows of drop pods slung along its spine, while enormous explosions bloom on the battlefields far below. There is more company out there too: where servers are linked together, the Multiplayer screen shows the games running on all of them in one list, and a new Stats tab has a leaderboard, recent results and the servers that are online.
 
@@ -22,6 +22,7 @@ Please save your player code somewhere safe and private, because it cannot be re
 - Crystals now grow from fields of glowing mineral ground, which turns brown where it has been mined out
 - Charging pads are now glowing induction coils, walls run clean between corner towers, and construction sites rise from the ground up
 - Power links are now real cables that wind around buildings and rough ground, and are strung on poles where they have to cross water or rock. Pulses of energy run along them, faster and brighter the more power they carry
+- Watch new cables being laid from one building to the next, and zoom out to see your grid as clean straight lines in your colour
 - The designer, the build menu and placement previews show the same new models
 - Leave the main menu alone for half a minute and it fades to a faint outline so you can enjoy the view; move the mouse and it is straight back
 - Faint radio chatter drifts across the menus and the drop-in: calls, replies, pods leaving and coming home, and the odd grumble from a crew that wants its coffee, with space-age pips, chimes and chirps on some of the traffic. It follows your Unit voices volume, and is off with Reduce motion

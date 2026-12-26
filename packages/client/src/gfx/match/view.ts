@@ -9,7 +9,7 @@ import { Cargo, Construction, CpuState, CpuStatus, Debris as DebrisComponent, Fe
 import { ExternalSource, Sprite, Texture, type Application, type WebGLRenderer } from 'pixi.js';
 import { debrisStage, DEBRIS_VARIANTS } from '../../debris';
 import { SCENERY_VARIANTS } from '../../features';
-import type { Cable } from '../../cables';
+import type { CableWorks } from '../../cableWorks';
 import type { ClientState } from '../../state';
 import { wreckGround, wreckHeight, wreckProgress, wreckRotation, type Wreck } from '../../wrecks';
 import { Budget } from '../lod/budget';
@@ -133,8 +133,7 @@ export class MatchView {
   private field: { x: number[]; y: number[]; fill: number[] } | undefined;
   private fieldStale = false;
   private cableLayer: CableLayer | undefined;
-  private cableList: readonly { readonly cable: Cable; readonly owner: number }[] = [];
-  private cablesStale = false;
+  private cableWorks: CableWorks | undefined;
 
   /** Crystal, debris, scenery, loose piece and ore models, by a small key. */
   private readonly props = new Map<number, number>();
@@ -214,7 +213,6 @@ export class MatchView {
     this.prepared = -Infinity;
     this.cableLayer?.remove();
     this.cableLayer = undefined;
-    this.cablesStale = true;
     this.seen.clear();
     this.field = undefined;
     this.level = undefined;
@@ -235,10 +233,20 @@ export class MatchView {
     this.fieldStale = true;
   }
 
-  /** The power links' cables have changed. */
-  cables(list: readonly { readonly cable: Cable; readonly owner: number }[]): void {
-    this.cableList = list;
-    this.cablesStale = true;
+  /** The power links' cables, as far as they are laid: looked at each frame. */
+  cables(works: CableWorks): void {
+    this.cableWorks = works;
+  }
+
+  /** Whether units are icons at this zoom. Asking before `draw` gives what that frame will use. */
+  iconic(scale: number): boolean {
+    this.level = pickLevel(scale, this.level);
+    return this.level === 'icon';
+  }
+
+  /** Whether `heightOf` is the true height yet. */
+  heightKnown(parts: readonly string[]): boolean {
+    return this.lod.measured(parts);
   }
 
   /** How high a design's model stands, tiles. */
@@ -381,11 +389,9 @@ export class MatchView {
     for (let i = 0; i < land.length; i++) this.put(land[i].model, land[i].x, land[i].y, 0, 0, 0, 1);
     const ore = this.crystalLayer?.instances;
     if (ore) for (let i = 0; i < ore.length; i++) this.put(ore[i].model, ore[i].x, ore[i].y, 0, 0, 0, 1);
-    if (this.cablesStale) {
-      this.cablesStale = false;
-      (this.cableLayer ??= new CableLayer(this.scene)).update(this.cableList);
-    }
-    const laid = this.cableLayer?.items;
+    if (this.cableWorks) (this.cableLayer ??= new CableLayer(this.scene)).update(this.cableWorks);
+    // Where units are icons the links are plain lines (`Renderer.drawLinks`): no cables or poles.
+    const laid = this.level === 'icon' ? undefined : this.cableLayer?.items;
     if (laid) {
       for (let i = 0; i < laid.length; i++) {
         const { instance: c, owner } = laid[i];

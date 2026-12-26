@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { Terrain } from '@wst/engine';
 import { cableKey, layCable, pointAt, type Cable, type CableEnd } from '../src/cables';
-import { cableMesh, poleMesh } from '../src/gfx/match/cables';
+import { CableWorks, LAY_PER_FRAME, straightAt, straightLength, type LinkWish } from '../src/cableWorks';
+import { Budget } from '../src/gfx/lod/budget';
+import { CableLayer, cableMesh, poleMesh } from '../src/gfx/match/cables';
+import { pickLevel, SIMPLE_FROM } from '../src/gfx/lod/pick';
 
 const end = (x: number, y: number, size = 1, mast?: number): CableEnd => ({ x, y, size, mast });
 /** Open ground with the buildings given on it. */
@@ -122,5 +125,121 @@ describe('power cables', () => {
     expect(made.count / 3).toBeGreaterThan(50);
     expect(made.count / 3).toBeLessThan(500);
     expect(poleMesh().count / 3).toBeLessThan(500);
+  });
+});
+
+/** Three links between four buildings, and a stand-in for the scene that knows what it holds. */
+function net() {
+  const ends = [end(5, 10), end(12, 10), end(5, 18), end(12, 18)];
+  const t = ground(ends);
+  const wish = (id: number, a: number, b: number): LinkWish => ({ id, owner: 1, key: cableKey(t, ends[a], ends[b]), a: ends[a], b: ends[b] });
+  const wishes = [wish(1, 0, 1), wish(2, 2, 3), wish(3, 0, 2)];
+  const models = new Map<number, number>();
+  let next = 0;
+  const scene = {
+    add: (m: { count: number }) => (models.set(++next, m.count), next),
+    remove: (id: number) => void models.delete(id),
+  };
+  const works = new CableWorks(new Budget());
+  const layer = new CableLayer(scene, new Budget());
+  const frame = (still = false) => {
+    works.work(t, still);
+    layer.update(works);
+  };
+  /** Triangles' corners on show, cables only. */
+  const shown = () => layer.items.reduce((sum, i) => sum + models.get(i.instance.model)!, 0);
+  const whole = () => wishes.reduce((sum, w) => sum + cableMesh([layCable(t, w.a, w.b)], 8, 8).count, 0);
+  return { t, works, layer, frame, wishes, models, shown, whole };
+}
+
+describe('laying cables', () => {
+  it('lays a new cable over several frames and leaves the others as they are', () => {
+    const { works, layer, frame, wishes, shown, models, whole } = net();
+    works.set(wishes.slice(0, 2), true);
+    frame();
+    const there = layer.items.map((i) => i.instance.model);
+    const before = shown();
+    works.set(wishes, false);
+    const seen: number[] = [];
+    for (let i = 0; i < 200 && !works.links.get(3)!.complete; i++) {
+      frame();
+      seen.push(shown());
+      if (!works.links.get(3)!.complete) expect(layer.items.map((it) => it.instance.model)).toEqual(expect.arrayContaining(there));
+    }
+    expect(seen.length).toBeGreaterThan(works.links.get(3)!.cable!.length / LAY_PER_FRAME - 2);
+    expect(seen.length).toBeGreaterThan(10);
+    for (let i = 1; i < seen.length; i++) expect(seen[i]).toBeGreaterThanOrEqual(seen[i - 1]);
+    expect(seen[1]).toBeGreaterThan(before);
+    expect(shown()).toBe(whole());
+    // Nothing is left of the meshes it grew by.
+    expect(models.size).toBe(layer.items.length);
+  });
+
+  it('finds only as many ways a frame as there is time for', () => {
+    const { t, wishes } = net();
+    let ms = 0, found = 0;
+    const works = new CableWorks(new Budget(1, () => ms), (...args) => (found++, (ms += 2), layCable(...args)));
+    works.set(wishes, false);
+    for (let i = 1; i <= 3; i++) {
+      works.work(t, false);
+      expect(found).toBe(i);
+    }
+  });
+
+  it('shows what was there already whole, and a new one whole with reduced motion', () => {
+    const a = net();
+    a.works.set(a.wishes, true);
+    a.frame();
+    expect([...a.works.links.values()].every((l) => l.complete)).toBe(true);
+    expect(a.shown()).toBe(a.whole());
+    const b = net();
+    b.works.set(b.wishes, false);
+    b.frame(true);
+    expect(b.shown()).toBe(b.whole());
+  });
+
+  it('takes a removed link away at once, whole or half laid', () => {
+    const { works, frame, wishes, shown, layer, models } = net();
+    works.set(wishes.slice(0, 2), true);
+    frame();
+    works.set(wishes, false);
+    for (let i = 0; i < 5; i++) frame();
+    works.set([], false);
+    frame();
+    expect(shown()).toBe(0);
+    expect(models.size).toBe(0);
+    expect(layer.items).toEqual([]);
+    expect(works.waiting).toBe(0);
+  });
+
+  it('keeps the old course on show until the new one is found, and does not lay it out again', () => {
+    const { t, works, frame, wishes, shown } = net();
+    works.set(wishes.slice(0, 1), true);
+    frame();
+    const old = works.links.get(1)!.cable;
+    const count = shown();
+    works.set([{ ...wishes[0], key: wishes[0].key + 1 }], false);
+    expect(works.links.get(1)!.cable).toBe(old);
+    expect(shown()).toBe(count);
+    works.work(t, false);
+    expect(works.links.get(1)!.complete).toBe(true);
+    expect(works.links.get(1)!.cable).not.toBe(old);
+  });
+
+  it('is one straight line between the middles of the buildings where units are icons', () => {
+    expect(pickLevel(SIMPLE_FROM * 0.8, 'simple')).toBe('icon');
+    expect(pickLevel(SIMPLE_FROM * 1.2, 'icon')).not.toBe('icon');
+    // Asking twice in a frame gives the same, so the links and the units agree.
+    for (let ppt = SIMPLE_FROM * 0.85; ppt < SIMPLE_FROM * 1.15; ppt += 0.2) {
+      for (const was of ['icon', 'simple'] as const) expect(pickLevel(ppt, pickLevel(ppt, was))).toBe(pickLevel(ppt, was));
+    }
+    const { works, wishes } = net();
+    works.set(wishes, false);
+    const link = works.links.get(1)!, at = { x: 0, y: 0, z: 9 };
+    straightAt(link, 0, at);
+    expect(at).toEqual({ x: 5.5, y: 10.5, z: 0 });
+    straightAt(link, 1, at);
+    expect(at).toEqual({ x: 12.5, y: 10.5, z: 0 });
+    expect(straightLength(link)).toBe(7);
   });
 });

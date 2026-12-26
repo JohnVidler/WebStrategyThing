@@ -2,6 +2,12 @@
 
 Changes to the codebase, grouped by day (newest first). Recent days are in detail; older days are summarised in "Earlier work". The full pre-2026-10-27 log is in git (commit `b449816`, `git show b449816:PROGRESS.md`).
 
+## 2026-12-26 (Graphics 6d: cables laid out, plain lines where units are icons)
+- Where units are icons (`pickLevel`), each link is a straight line between the buildings' centres in the owner's colour; no cable or pole models, and the flow is dots only.
+- `client/src/cableWorks.ts` (new, pure): new cables are routed under a 1 ms a frame budget and laid out 0.3 tiles a frame, four at a time; meshes (`gfx/match/cables.ts`) have a 2 ms budget. Whole at a match's start, after a reconnect and with Reduce motion. A re-routed cable is swapped whole. A raised cable is laid once more when its mast's true height is known.
+- Measured in headless Firefox (1512x860 at 2x): frames while 6 linked pylons were placed at once, longest 7 to 8 ms; glow and dots with about 110 loaded links, about 0.5 ms a frame (0.5 or less as icons), so they stay Pixi Graphics.
+- Dev control: Dev Options, Terrain, "Power cable test".
+
 ## 2026-12-26 (Power links are cables)
 Branch `power-cables`, from `graphics-update`. Drawing only: which buildings link and what the links carry is unchanged.
 - `client/src/cables.ts` (pure): a link's cable is routed with the units' `findPath` over dry ground, in a copy of the map round the two buildings (3 tiles of margin) with their own footprints taken out, then given loose bends as wide as the free ground beside it allows. With no dry way, or one more than about twice the straight distance, it is strung taut on poles (in water and on rock, never in lava, over a void or on a building). A one-tile building with an antenna holds a raised cable at its top.
