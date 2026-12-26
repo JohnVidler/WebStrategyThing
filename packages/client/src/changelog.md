@@ -10,6 +10,10 @@
 The left-hand pane now opens with a minimap showing the whole map as you know it, with your view marked as a rectangle, so you can see the shape of the battle and jump anywhere with a click. Charging pads and your other working buildings now get first call on your power, so units refill quickly even when you have built a lot of empty batteries. Long antenna links carry far more energy, which keeps outlying pads and factories running.
 
 Railguns now hold on to their charge when you change their target, swinging slowly round to the new one instead of starting over. Sweep them too far too fast and the shot may fly off-angle, but it still hits whatever is in its path.
+
+The fog of war has a gentler edge too: ground that slips out of your units' sight now fades back into the fog over about a second, so the border of your vision glides along with your units instead of dancing about.
+- The edge of your vision now fades out smoothly over about a second as units move on, instead of snapping back (ground coming into view still clears at once; with Reduce motion on, it still snaps)
+- Power links now glow like plasma: idle links fade to almost nothing, while links carrying heavy loads blaze as thick, white-hot beams, so you can see where your energy is going at a glance
 - Flying units that run out of power over void, lava, deep water or rock now crash and are destroyed, so keep your aircraft charged on long hops over hazardous ground
 - New minimap at the top of the left-hand pane: the whole map in a square box, with unexplored ground dark, ground you have seen before dimmed, and every unit and building you know of as a dot in its owner's colour
 - Click or drag on the minimap to move your view; the white rectangle shows what the main screen covers

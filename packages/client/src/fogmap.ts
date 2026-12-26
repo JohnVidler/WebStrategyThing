@@ -40,6 +40,39 @@ export function fogScale(width: number, height: number): number {
   return Math.max(2, Math.min(4, Math.floor(Math.sqrt(262144 / Math.max(1, width * height)))));
 }
 
+/** Seconds for a tile that drops out of view to fade fully back into the fog (tiles coming into view clear at once). */
+export const FOG_FADE_SECONDS = 1.2;
+
+let viewMask = new Float32Array(0); // how much each tile counts as "in view" now (0..1): rises at once, drains over FOG_FADE_SECONDS
+let viewMaskFor = -1; // tile count the mask is valid for
+
+/**
+ * Moves the per-tile "in view" level towards the current vision: up at once, down at `1 / FOG_FADE_SECONDS` per second,
+ * so the edge of your sight trails behind moving units instead of flickering. `instant` (Reduce motion, or a new map)
+ * snaps it. Returns true while any tile is still part way, so the caller knows to keep redrawing.
+ */
+export function fogFade(vision: Uint8Array, width: number, height: number, dt: number, instant: boolean): boolean {
+  const n = width * height;
+  if (viewMaskFor !== n || viewMask.length < n) {
+    viewMask = new Float32Array(n);
+    viewMaskFor = n;
+    instant = true;
+  }
+  const step = instant ? 1 : Math.min(1, Math.max(0, dt) / FOG_FADE_SECONDS);
+  let active = false;
+  for (let i = 0; i < n; i++) {
+    const m = viewMask[i];
+    if (vision[i] === 2) {
+      if (m !== 1) viewMask[i] = 1;
+    } else if (m > 0) {
+      const next = m - step;
+      viewMask[i] = next > 0.002 ? next : 0;
+      if (next > 0.002) active = true;
+    }
+  }
+  return active;
+}
+
 let fieldV = new Float32Array(0); // in view, blurred
 let fieldK = new Float32Array(0); // seen at some time (in view included), blurred
 let fieldD = new Float32Array(0); // darkness of never-seen ground (deepens with distance)
@@ -126,9 +159,10 @@ function buildFields(vision: Uint8Array, width: number, height: number, blurs: n
   }
   distanceFromKnown(vision, width, height, tmpA);
   const deepen = Math.max(0, FOG_DEEP_ALPHA - FOG_UNSEEN_ALPHA);
+  const faded = viewMaskFor === n; // `fogFade` has been run for this map: use its smoothed level
   for (let i = 0; i < n; i++) {
     const level = vision[i];
-    tmpB[i] = level === 2 ? 1 : 0;
+    tmpB[i] = faded ? Math.max(viewMask[i], level === 2 ? 1 : 0) : level === 2 ? 1 : 0;
     fieldK[i] = level === 1 || level === 2 ? 1 : 0;
     let a = FOG_UNSEEN_ALPHA;
     if (deepen > 0) {

@@ -55,7 +55,7 @@ import { drawFactoryFx, type FactoryParts } from './factoryFx';
 import { drawScenery, drawVent, drawVentSteam, SCENERY_VARIANTS } from './features';
 import { BEAM_H, BEAM_LAMP_Y, GLOW_SIZE, lampDaylight, lampLevel, makeBeamTexture, makeGlowTexture, makeMistTexture, mixColour } from './lights';
 import { unit as hash01 } from './precipitation';
-import { fogFieldImage, fogImage, fogScale } from './fogmap';
+import { fogFade, fogFieldImage, fogImage, fogScale } from './fogmap';
 import { FogMesh } from './fogShader';
 import { poiBob } from './poi';
 import { edgeSpot, type EdgeSpot } from './edgeArrow';
@@ -398,6 +398,10 @@ const FLOW_EASE = 1.5;
 /** Dot speed for `amount` energy per tick: faster for more, with diminishing returns. */
 export const flowSpeed = (amount: number | null): number =>
   amount === null ? FLOW_SPEED : Math.min(FLOW_MAX_SPEED, FLOW_MIN_SPEED + 1.1 * Math.sqrt(amount));
+/** Energy per tick at which a link glows at full heat. */
+const FLOW_HOT = 24;
+/** How hot a link looks, 0 (cold: nothing drawn) to 1 (white-hot) for `amount` energy per tick; an unknown load shows as a middling glow. */
+export const flowHeat = (amount: number | null): number => (amount === null ? 0.35 : Math.min(1, Math.sqrt(Math.max(0, amount) / FLOW_HOT)));
 const PING_MS = 500;
 
 /** A level's own faction colours by owner id (campaign missions and the level editor); owners not listed keep the default palette. */
@@ -646,6 +650,12 @@ export class Renderer {
   private fogFieldData: ImageData | undefined;
   private fogFieldTexture: Texture | undefined;
   private fogFieldFor = '';
+  /** Fade of ground that just left view (`fogFade`): the last vision it was fed, whether tiles are still part way, whether a redraw is owed, and when the picture was last rebuilt. */
+  private fogFadeFor = '';
+  private fogFading = false;
+  private fogStale = false;
+  private fogBuiltAt = 0;
+  private fogToken = 0;
   private fogShaderFailed = false;
   private fogTexture: Texture | undefined;
   /** Energy shields: drawn with added light so overlapping ones burn brighter, under the fog so unseen ones stay hidden. */
@@ -2874,7 +2884,7 @@ export class Renderer {
     this.drawSpotBeams(now);
     this.drawSmoke(now);
     this.drawShields(now);
-    this.drawFog();
+    this.drawFog(dt, now);
     this.drawRadar();
     this.drawOverlay(now);
     this.drawPois(now);
@@ -3575,7 +3585,7 @@ export class Renderer {
    * tile (`fogImage`), redrawn when vision changes and stretched over the map with smoothing, so the edge of what you
    * can see fades over a couple of tiles instead of stepping tile by tile.
    */
-  private drawFog(): void {
+  private drawFog(dt: number, now: number): void {
     const v = this.state.vision;
     const { width, height } = this.state.terrain;
     const view = this.fogView;
@@ -3585,11 +3595,23 @@ export class Renderer {
       if (this.fogMesh) this.fogMesh.mesh.visible = false;
       return;
     }
+    // Ground that leaves view fades back into the fog over a second or so (`fogFade`); the picture is rebuilt at most about 20 times a second while it does.
+    const versionKey = `${this.state.visionVersion}|${width}x${height}`;
+    if (versionKey !== this.fogFadeFor || this.fogFading) {
+      this.fogFadeFor = versionKey;
+      this.fogFading = fogFade(v, width, height, dt, reduceMotion());
+      this.fogStale = true;
+    }
+    if (this.fogStale && (!this.fogFading || now - this.fogBuiltAt >= 50)) {
+      this.fogStale = false;
+      this.fogBuiltAt = now;
+      this.fogToken++;
+    }
     // In mist the fog turns pale and its edge widens; the amount is rounded so the picture is redrawn in steps while mist comes and goes.
     const mist = Math.round(this.state.weather.mix[Sky.Mist] / 5) / 20;
     // On WebGL the fog is a small field picture cut into a sharp contour by a shader at screen resolution (`fogShader.ts`).
     if (this.app.renderer.name === 'webgl' && !this.fogShaderFailed) {
-      const key = `${this.state.visionVersion}|${width}x${height}`;
+      const key = `${this.fogToken}|${width}x${height}`;
       if (key !== this.fogFieldFor) {
         this.fogFieldFor = key;
         if (!this.fogFieldCanvas || this.fogFieldCanvas.width !== width || this.fogFieldCanvas.height !== height) {
@@ -3630,7 +3652,7 @@ export class Renderer {
       return;
     }
     if (this.fogMesh) this.fogMesh.mesh.visible = false;
-    const key = `${this.state.visionVersion}|${width}x${height}|${mist}|${spectating}`;
+    const key = `${this.fogToken}|${width}x${height}|${mist}|${spectating}`;
     if (key !== this.fogDrawnFor) {
       this.fogDrawnFor = key;
       const scale = fogScale(width, height);
@@ -3725,7 +3747,7 @@ export class Renderer {
       const width = Math.min(4, Math.max(1.5, this.scale * 0.1)) * (lit ? 1.5 : 1);
       g.moveTo(pa.x, pa.y)
         .lineTo(pb.x, pb.y)
-        .stroke({ width, color: lit ? 0xfff2a8 : ownerColour(unit.f.owner[a]), alpha: lit ? 0.8 : 0.4, cap: 'round' });
+        .stroke({ width, color: lit ? 0xcfe8ff : ownerColour(unit.f.owner[a]), alpha: lit ? 0.8 : 0.12, cap: 'round' });
     }
   }
 
@@ -3827,6 +3849,7 @@ export class Renderer {
     const dotR = Math.max(1.5, this.scale * 0.09);
     const dt = Math.min(0.25, (now - this.lastFlowFrame) / 1000);
     this.lastFlowFrame = now;
+    const still = reduceMotion();
     const phases = new Map<string, number>();
     const loads = new Map<string, number>();
     for (const { from, to, amount } of this.state.flows) {
@@ -3845,9 +3868,23 @@ export class Renderer {
       const dots = Math.max(1, Math.round(lengthTiles / FLOW_SPACING));
       const phase = ((this.flowPhase.get(id) ?? 0) + (dt * flowSpeed(load)) / Math.max(lengthTiles, 0.5)) % 1;
       phases.set(id, phase);
+      // Plasma: a wide dim halo, a hot band and a white core along the whole link, all growing with the load.
+      // A trickle is a faint thread; full load is a thick, white-hot beam. The glow shimmers unless Reduce motion is on.
+      const heat = flowHeat(load);
+      const shimmer = still ? 1 : 0.85 + 0.15 * Math.sin(now * 0.017 + (from * 7 + to * 3));
+      const lit = heat * shimmer;
+      // Core width in pixels: about 1 px for a trickle up to about 3 px at full load (a little less zoomed out); halo and band are multiples of it.
+      const w = Math.min(1, 0.5 + this.scale * 0.015) * (1 + 2 * heat);
+      const hot = mixColour(0x3a86ff, 0xeaf6ff, heat);
+      g.moveTo(a.x, a.y).lineTo(b.x, b.y).stroke({ width: w * 3.5, color: 0x2a5cff, alpha: 0.04 + 0.2 * lit * lit, cap: 'round' });
+      g.moveTo(a.x, a.y).lineTo(b.x, b.y).stroke({ width: w * 1.9, color: hot, alpha: 0.06 + 0.4 * lit, cap: 'round' });
+      g.moveTo(a.x, a.y).lineTo(b.x, b.y).stroke({ width: w, color: mixColour(0x8fd0ff, 0xffffff, heat), alpha: 0.15 + 0.8 * lit, cap: 'round' });
       for (let k = 0; k < dots; k++) {
         const t = (phase + k / dots) % 1;
-        g.circle(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, dotR).fill({ color: ENERGY_COLOUR, alpha: 0.85 });
+        const x = a.x + (b.x - a.x) * t;
+        const y = a.y + (b.y - a.y) * t;
+        g.circle(x, y, w * (1.2 + 1.2 * heat)).fill({ color: hot, alpha: 0.1 + 0.3 * lit });
+        g.circle(x, y, w * 0.6).fill({ color: 0xffffff, alpha: 0.5 + 0.5 * heat });
       }
     }
 
@@ -4002,7 +4039,6 @@ export class Renderer {
     for (const x of this.buildSparks) drawBuildSparks(g, x, now, this.offX, this.offY, this.scale);
 
     this.explosions = this.explosions.filter((x) => now - x.born < x.ms);
-    const still = reduceMotion();
     this.drawDrop(g, now, still);
     const leanBlasts = this.explosions.length > LEAN_BLASTS;
     this.blastRingsUsed = 0;
