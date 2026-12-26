@@ -1,6 +1,6 @@
 /** The running gear, and the body's size that goes with it. The drive changes a unit's shape most. */
 import { Surface, type MeshBuilder } from '../scene';
-import { C, beam, block, glow, owner, ownerDim, slabY, tube, wedge, wheel, type Ctx } from './kit';
+import { C, beam, block, glow, owner, slabY, tube, wedge, wheel, type Ctx } from './kit';
 
 export type Drive = 'wheels' | 'turbo' | 'tracks' | 'bigTracks' | 'hover' | 'amphibious' | 'legs' | 'rotor' | 'none';
 
@@ -61,10 +61,10 @@ function wheels(m: MeshBuilder, b: Body, size: Size, turbo: boolean): void {
       const wr = Math.min(r * (rear ? 0.46 : 0.36), spacing * 0.47);
       const x = fx * b.halfL;
       wheel(m, x, side * r * 0.9, wr, r * 0.34, side);
-      block(m, x, side * r * 0.7, wr * 0.75, wr * 1.25, wr * 0.5, r * 0.24, { colour: C.dark, rim: false });
       // The mudguard: an arched plate over the wheel, inboard half only so that the tyre still shows.
       block(m, x, side * r * 0.76, wr * 2 - 1, wr * 2 + r * 0.1, wr * 1.7, r * 0.3, { colour: owner, chamfer: 2 });
-      block(m, x, side * r * 0.66, b.floor, wr * 2, wr * 0.9, r * 0.1, { colour: ownerDim, rim: false });
+      // The stub axle and its strut, from the hull to the wheel.
+      block(m, x, side * r * 0.6, Math.min(wr * 0.8, b.floor), wr * 2, wr * 0.7, r * 0.36, { colour: C.dark, rim: false });
     }
   }
   if (turbo) {
@@ -146,28 +146,45 @@ function amphibious(m: MeshBuilder, b: Body, { r }: Size): void {
 }
 
 function legs(ctx: Ctx, b: Body, size: Size, strength: 'light' | 'heavy' | 'colossus'): void {
-  const { m } = ctx;
   const { r } = size;
   const t = r * (strength === 'light' ? 0.13 : strength === 'heavy' ? 0.2 : 0.22);
-  const stations = strength === 'light' ? [-0.62, 0.62] : [-0.66, 0.66];
+  // A long body walks on six.
+  const stations = size.long ? [-0.72, 0, 0.72] : strength === 'light' ? [-0.62, 0.62] : [-0.66, 0.66];
   const knee = b.deck + r * (strength === 'colossus' ? 0.06 : 0.14);
   for (const side of [-1, 1]) {
-    for (const fx of stations) {
+    for (const [i, fx] of stations.entries()) {
       const hip = [fx * b.halfL, side * b.halfW * 0.92, (b.floor + b.deck) / 2] as const;
       const reach = Math.sign(fx);
-      const bend = [fx * b.halfL + reach * r * 0.34, side * r * 1.16, knee] as const;
-      const foot = [fx * b.halfL + reach * r * 0.5, side * r * 1.36, t * 0.8] as const;
-      block(m, hip[0], side * b.halfW, hip[2] - t, hip[2] + t, t * 2.2, t * 1.6, { colour: C.dark, chamfer: 2 });
-      beam(m, hip, bend, t * 1.35, t * 1.35, { colour: C.steel });
-      beam(m, bend, foot, t * 1.1, t * 1.1, { colour: C.white });
-      block(m, bend[0], bend[1], bend[2] - t * 0.7, bend[2] + t * 0.8, t * 1.5, t * 1.5, { colour: strength === 'light' ? C.gold : C.dark, chamfer: t * 0.4 });
-      block(m, foot[0], foot[1], 0, t * 1.1, t * 3, t * 2.4, { colour: C.dark, chamfer: t * 0.35 });
-      if (strength !== 'light') {
-        // A guard plate over the thigh and a piston under it.
-        const along = (f: number, up: number): [number, number, number] => [hip[0] + (bend[0] - hip[0]) * f, hip[1] + (bend[1] - hip[1]) * f, hip[2] + (bend[2] - hip[2]) * f + up];
-        beam(m, along(0.14, t * 0.75), along(0.82, t * 0.75), t * 2, t * 0.8, { colour: owner });
-        m.bar([hip[0], hip[1], hip[2] - t], [(bend[0] + foot[0]) / 2, (bend[1] + foot[1]) / 2, (bend[2] + foot[2]) / 2], t * 0.45, { colour: C.pale });
-      }
+      // Everything outboard of the hip is one piece, built round the hip, so that it can swing and lift.
+      const bend = [reach * r * 0.34, side * (r * 1.16 - b.halfW * 0.92), knee - hip[2]] as const;
+      const foot = [reach * r * 0.5, side * (r * 1.36 - b.halfW * 0.92), t * 0.8 - hip[2]] as const;
+      const ground = -hip[2];
+      // The hip bracket reaches well inboard, for hulls that are narrow at this point.
+      block(ctx.m, hip[0], side * (b.halfW * 0.7 + t * 0.4), hip[2] - t, hip[2] + t, t * 2.2, b.halfW * 0.6 + t * 0.8, { colour: C.dark, chamfer: 2 });
+      // Alternate legs, and diagonally opposite ones, move together.
+      const group = (i + (side > 0 ? 1 : 0)) % 2 === 0 ? 0 : 1;
+      ctx.piece('leg', hip, (m) => {
+        const root = [0, 0, 0] as const;
+        beam(m, root, bend, t * 1.35, t * 1.35, { colour: C.steel });
+        beam(m, bend, foot, t * 1.1, t * 1.1, { colour: C.white });
+        block(m, bend[0], bend[1], bend[2] - t * 0.7, bend[2] + t * 0.8, t * 1.5, t * 1.5, { colour: strength === 'light' ? C.gold : C.dark, chamfer: t * 0.4 });
+        block(m, foot[0], foot[1], ground, ground + t * 1.1, t * 3, t * 2.4, { colour: C.dark, chamfer: t * 0.35 });
+        const along = (f: number, up: number): [number, number, number] => [bend[0] * f, bend[1] * f, bend[2] * f + up];
+        if (strength === 'light') {
+          beam(m, along(0.3, t * 0.6), along(0.7, t * 0.6), t * 1.7, t * 0.7, { colour: owner });
+        } else {
+          // A guard plate over the thigh and a piston under it.
+          beam(m, along(0.14, t * 0.75), along(0.82, t * 0.75), t * 2, t * 0.8, { colour: owner });
+          m.bar([0, 0, -t], [(bend[0] + foot[0]) / 2, (bend[1] + foot[1]) / 2, (bend[2] + foot[2]) / 2], t * 0.45, { colour: C.pale });
+        }
+        if (strength === 'colossus') {
+          // A shin plate, a knee stud and toe claws.
+          const shin = (f: number): [number, number, number] => [bend[0] + (foot[0] - bend[0]) * f, bend[1] + (foot[1] - bend[1]) * f + side * t * 0.55, bend[2] + (foot[2] - bend[2]) * f + t * 0.2];
+          beam(m, shin(0.18), shin(0.62), t * 1.3, t * 0.45, { colour: C.gold, surface: Surface.Hazard });
+          block(m, bend[0], bend[1], bend[2] + t * 0.7, bend[2] + t * 1.05, t * 0.8, t * 0.8, { colour: owner, chamfer: 2 });
+          for (const dy of [-0.7, 0.7]) block(m, foot[0] + t * 1.7, foot[1] + dy * t, ground, ground + t * 0.6, t * 0.9, t * 0.6, { colour: C.steel, rim: false });
+        }
+      }, { group });
     }
   }
 }

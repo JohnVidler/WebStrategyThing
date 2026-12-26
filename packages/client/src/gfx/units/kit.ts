@@ -16,19 +16,28 @@ export const C = {
   red: 0xff5a48,
   amber: 0xffc266,
   violet: 0xb78bff,
-  solar: 0x2c4a86,
+  /** Solar cells: near black with a violet cast, so that no panel is mistaken for the blue player's colour. */
+  solar: 0x1d1728,
+  solarLine: 0x4a3a63,
+  bright: 0xe6edf7,
 } as const;
 
 export const owner = team(1);
 export const ownerDim = team(0.72);
 
-export type PieceKind = 'turret' | 'dish' | 'rotor' | 'arm';
+export type PieceKind = 'turret' | 'dish' | 'rotor' | 'arm' | 'leg';
+
+/** What a piece needs besides its mesh: a leg's walking phase group, a turret's muzzle points (from its pivot). */
+export interface PieceExtra {
+  readonly group?: 0 | 1;
+  readonly muzzles?: readonly Point[];
+}
 
 /** What is being built: the static mesh and its glows, and the moving pieces (their meshes are built around the pivot). */
 export interface Ctx {
   readonly m: MeshBuilder;
   readonly glows: GlowSpot[];
-  piece(kind: PieceKind, pivot: Point, build: (m: MeshBuilder, glows: GlowSpot[]) => void): void;
+  piece(kind: PieceKind, pivot: Point, build: (m: MeshBuilder, glows: GlowSpot[]) => void, extra?: PieceExtra): void;
 }
 
 export function glow(glows: GlowSpot[], x: number, y: number, z: number, colour: number, radius: number, power = 1): void {

@@ -3,13 +3,13 @@
  * Model space is 100 units to a tile, x forward, y right, z up, ground 0; owner colour is applied when drawing.
  */
 import { lookOf } from '../../art';
-import { mesh, type GlowSpot, type Mesh, type Point } from '../scene';
+import { MeshBuilder, type GlowSpot, type Mesh, type Paint, type Point } from '../scene';
 import { addBuilding } from './buildings';
 import { addVehicle } from './vehicle';
-import type { PieceKind } from './kit';
+import type { PieceExtra, PieceKind } from './kit';
 
-/** A moving part, built around its own pivot: `turret` turns with the aim, `dish` and `rotor` spin, `arm` swings. */
-export interface UnitPiece {
+/** A moving part, built around its own pivot: `turret` turns with the aim, `dish` and `rotor` spin, `arm` swings, `leg` steps. */
+export interface UnitPiece extends PieceExtra {
   readonly kind: PieceKind;
   readonly mesh: Mesh;
   /** Where it mounts, in the model's units. */
@@ -29,8 +29,33 @@ export interface UnitModel {
   readonly flying: boolean;
 }
 
-/** A copy of just the vertices: the builder's own buffer is a megabyte or more. */
-const packed = (of: Mesh): Mesh => ({ vertices: of.vertices.slice(), count: of.count });
+/**
+ * A builder that leaves the ink rim off faces smaller than `least`: a rimmed face costs `n` triangles and a plain one `n - 2`.
+ * Only a design too crowded for its triangle budget is built this way, its smallest fittings losing their rims first.
+ */
+class Builder extends MeshBuilder {
+  constructor(private readonly least: number) {
+    super();
+  }
+
+  override face(points: readonly Point[], out: Point, paint: Paint): void {
+    let x = 0, y = 0, z = 0;
+    for (let i = 0; this.least && i < points.length; i++) {
+      const a = points[i], b = points[(i + 1) % points.length];
+      x += a[1] * b[2] - a[2] * b[1];
+      y += a[2] * b[0] - a[0] * b[2];
+      z += a[0] * b[1] - a[1] * b[0];
+    }
+    super.face(points, out, this.least && Math.hypot(x, y, z) / 2 < this.least ? { ...paint, rim: false } : paint);
+  }
+}
+
+/** The builder's own buffer is a megabyte or more, so only a copy of the vertices is kept. */
+function build(least: number, of: (m: MeshBuilder) => void): Mesh {
+  const m = new Builder(least);
+  of(m);
+  return { vertices: m.finish().slice(), count: m.count };
+}
 
 function topOf(of: Mesh): number {
   const view = new DataView(of.vertices.buffer, of.vertices.byteOffset, of.vertices.byteLength);
@@ -40,23 +65,38 @@ function topOf(of: Mesh): number {
   return top;
 }
 
+/** Most triangles of a vehicle, by size tier. */
+const BUDGET: readonly number[] = [2000, 2000, 3000, 3000, 5000, 5000];
+
 export function buildUnitModel(parts: readonly string[]): UnitModel {
   const look = lookOf(parts);
+  // Rimless below these areas (square model units), in turn, until the design fits its budget.
+  const r = look.radius * 100;
+  let model = assemble(parts, look.structure, look.flying, 0);
+  for (const least of [(r * 0.2) ** 2, (r * 0.4) ** 2, Infinity]) {
+    const triangles = model.pieces.reduce((n, p) => n + p.mesh.count, model.hull.count) / 3;
+    if (look.structure || triangles <= BUDGET[Math.max(0, Math.min(5, look.size))]) break;
+    model = assemble(parts, look.structure, look.flying, least);
+  }
+  return model;
+}
+
+function assemble(parts: readonly string[], structure: boolean, flying: boolean, least: number): UnitModel {
   const glows: GlowSpot[] = [];
   const pieces: UnitPiece[] = [];
-  const hull = packed(mesh((m) => {
+  const hull = build(least, (m) => {
     const ctx = {
       m,
       glows,
-      piece: (kind: PieceKind, pivot: Point, build: (p: typeof m, g: GlowSpot[]) => void): void => {
+      piece: (kind: PieceKind, pivot: Point, of: (p: MeshBuilder, g: GlowSpot[]) => void, extra?: PieceExtra): void => {
         const own: GlowSpot[] = [];
-        pieces.push({ kind, pivot, glows: own, mesh: packed(mesh((p) => build(p, own))) });
+        pieces.push({ ...extra, kind, pivot, glows: own, mesh: build(least, (p) => of(p, own)) });
       },
     };
-    if (look.structure) addBuilding(ctx, parts);
+    if (structure) addBuilding(ctx, parts);
     else addVehicle(ctx, parts);
-  }));
+  });
   let height = topOf(hull);
   for (const p of pieces) height = Math.max(height, p.pivot[2] + topOf(p.mesh));
-  return { hull, glows, pieces, height, pattern: 0.6, structure: look.structure, flying: look.flying };
+  return { hull, glows, pieces, height, pattern: 0.6, structure, flying };
 }
