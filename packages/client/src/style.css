@@ -265,13 +265,28 @@ body.spectating #build-section, body.spectating #buildmenu, body.spectating #uni
 /* Black down the middle, clear at each side (a plain linear ramp over the outer 20%): the credits' column. */
 /* Everything the camera sees; it reaches past the screen so a glitch's sideways jolt shows no edge. */
 .menu-bg-view { position: absolute; inset: -28px; overflow: hidden; }
+/* The ground and clouds, scaled about the middle of the screen by a camera zoom. */
+.menu-bg-planet { position: absolute; inset: 0; }
 .menu-bg-cloud.low { background-position: 0 0, 70px 95px; }
 .menu-bg-cloud.high { opacity: 0.5; }
 /* Air between the planet and the ship: softens the ground so it reads as far below. */
-.menu-bg-haze { position: absolute; inset: 0; background: rgba(44, 72, 104, 0.32); }
+.menu-bg-haze { position: absolute; inset: -60%; background: rgba(44, 72, 104, 0.32); }
 /* The mothership crossing in front of the planet (mothership/menuShip.ts). */
 .menu-bg-ship { position: absolute; left: 28px; top: 28px; width: calc(100% - 56px); height: calc(100% - 56px); }
 .menu-bg-ship[hidden] { display: none; }
+/* The camera's frame during a zoom (mothership/zoomHud.ts); --frame is its share of the screen. */
+.zoom-hud { position: absolute; left: 50%; top: 50%; width: calc(var(--frame, 0.88) * 100%); height: calc(var(--frame, 0.88) * 100%); translate: -50% -50%; opacity: 0; color: #a9d8ff; font-size: 13px; letter-spacing: 0.12em; }
+.zoom-hud[hidden] { display: none; }
+.zoom-hud i { position: absolute; width: 46px; height: 46px; border: solid currentColor; border-width: 0; filter: drop-shadow(0 0 4px rgba(120, 190, 255, 0.6)); }
+.zoom-hud .tl { left: 0; top: 0; border-width: 2px 0 0 2px; }
+.zoom-hud .tr { right: 0; top: 0; border-width: 2px 2px 0 0; }
+.zoom-hud .bl { left: 0; bottom: 0; border-width: 0 0 2px 2px; }
+.zoom-hud .br { right: 0; bottom: 0; border-width: 0 2px 2px 0; }
+.zoom-hud b { position: absolute; left: 10px; padding: 1px 6px; background: rgba(4, 9, 16, 0.55); font-weight: 400; white-space: nowrap; text-shadow: 0 0 6px #000, 0 0 2px #000; font-variant-numeric: tabular-nums; }
+.zoom-hud-power { bottom: 30px; font-size: 20px; }
+.zoom-hud-range { bottom: 10px; }
+.zoom-hud-scale { position: absolute; right: 12px; top: 28%; bottom: 28%; width: 12px; border-right: 1px solid currentColor; background: repeating-linear-gradient(to bottom, currentColor 0 1px, transparent 1px 10%); opacity: 0.8; }
+.zoom-hud-scale u { position: absolute; right: 16px; width: 0; height: 0; margin-bottom: -6px; border: solid transparent; border-width: 6px 0 6px 9px; border-left-color: currentColor; }
 .menu-bg-centre { position: absolute; inset: 0; z-index: 2; background: #000; opacity: 0; pointer-events: none; -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 20%, #000 80%, transparent 100%); mask-image: linear-gradient(to right, transparent 0%, #000 20%, #000 80%, transparent 100%); }
 .menu-bg-veil { position: absolute; inset: 0; z-index: 3; background: #000; pointer-events: none; }
 .menu-bg-glitch-bar { position: absolute; left: 0; right: 0; z-index: 1; opacity: 0; pointer-events: none; background: rgba(150, 210, 255, 0.5); mix-blend-mode: screen; }
@@ -362,6 +377,14 @@ html[data-reduce-motion] #credits-pause { display: none; }
 .credit-group { padding: 10px 10px; text-align: center; overflow-wrap: anywhere; }
 .credit-titles { margin-top: 6px; line-height: 1.5; }
 .credit-names { margin-top: 6px; font-size: 0.7em; line-height: 1.6; color: var(--muted); }
+/* "Built with": every logo sits unaltered on the same light tile (several are drawn for light backgrounds). The fixed
+   tile height keeps the roll's length the same before and after the images load. */
+.credit-tech { display: flex; flex-wrap: wrap; justify-content: center; gap: 24px 18px; text-align: center; }
+.credit-tech-item { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 180px; }
+.credit-logo { display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 150px; height: 84px; padding: 14px; margin-bottom: 4px; border-radius: 8px; background: #eef1f5; }
+.credit-logo img { width: 100%; height: 100%; object-fit: contain; }
+.credit-tech-item > span:not(.credit-logo) { font-size: 0.8em; color: var(--muted); }
+.credit-tech-item small { font-size: 0.65em; color: var(--muted); }
 .credits-about { display: flex; flex-direction: column; gap: 18px; margin-bottom: 12px; text-align: center; color: var(--muted); }
 .credits-about p { margin: 0 auto; max-width: 34em; font-size: 0.8em; line-height: 1.5; }
 .credits-support { display: flex; flex-direction: column; gap: 12px; margin-top: 48px; text-align: center; }

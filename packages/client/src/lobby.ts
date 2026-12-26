@@ -9,10 +9,11 @@ import { CHANGELOG } from './changelog';
 import { playSound, sound } from './sound';
 import { fadeOutMusic, musicPlayer, placeMusic } from './music';
 import { fadeIn, growRow, isShown, setShown, shrinkRow, swapContent } from './transition';
-import { glitchMenuBackground, setMenuCentre, setMenuVeil, startMenuBackground, stepMothership } from './menuBackground';
+import { glitchMenuBackground, setMenuCentre, setMenuVeil, startMenuBackground, stepMothership, zoomMothership } from './menuBackground';
 import { glitchBuildUp } from './glitch';
 import { crtOff } from './crtOff';
 import { AUTHOR_URL, REPO_URL } from './links';
+import { ALSO_BUILT_WITH, BUILT_WITH } from './builtWith';
 import { mountControlsEditor } from './controlsMenu';
 import { flashesAllowed, fullScreenFlashes, lightFlicker, reduceMotion, setFullScreenFlashes, setLightFlicker, setReduceMotion, setShowAlphaMaps, setWeatherDetail, showAlphaMaps, weatherDetail } from './settings';
 import type { HubGames, HubRecords, RemoteGame } from '@wst/hub/protocol';
@@ -653,7 +654,7 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
       glitchBtn.onclick = () => glitchMenuBackground();
       const firstVisit = document.createElement('button');
       firstVisit.textContent = 'Dev: first visit again';
-      firstVisit.style.cssText = 'position:fixed;left:8px;bottom:64px;z-index:5;font-size:11px;opacity:.7';
+      firstVisit.style.cssText = 'position:fixed;left:8px;bottom:92px;z-index:5;font-size:11px;opacity:.7';
       firstVisit.onclick = () => {
         resetNotice();
         welcome();
@@ -662,7 +663,11 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
       shipBtn.textContent = 'Dev: next view of the mothership';
       shipBtn.style.cssText = 'position:fixed;left:8px;bottom:36px;z-index:5;font-size:11px;opacity:.7';
       shipBtn.onclick = () => stepMothership();
-      devHost.append(glitchBtn, shipBtn, firstVisit);
+      const zoomBtn = document.createElement('button');
+      zoomBtn.textContent = 'Dev: zoom on the mothership';
+      zoomBtn.style.cssText = 'position:fixed;left:8px;bottom:64px;z-index:5;font-size:11px;opacity:.7';
+      zoomBtn.onclick = () => zoomMothership();
+      devHost.append(glitchBtn, shipBtn, zoomBtn, firstVisit);
     }
     const designer = view.querySelector<HTMLButtonElement>('#menu-designer')!;
     designer.onclick = async () => {
@@ -838,6 +843,16 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
         .join('');
     };
     const person = (name: string, role: string) => `<div class="credit-person"><b>${esc(name)}</b><span>${esc(role)}</span></div>`;
+    const builtWith =
+      '<h3>Built with</h3><div class="credit-tech">' +
+      BUILT_WITH.map(
+        (p) => `<div class="credit-tech-item"><span class="credit-logo">${p.logo ? `<img src="${esc(p.logo)}" alt="">` : ''}</span><b>${link(p.url, p.name)}</b><span>${esc(p.use)}</span><small>${esc(p.license)}</small></div>`,
+      ).join('') +
+      '</div>' +
+      `<div class="credit-group"><div class="credit-head">And also</div><div class="credit-names">${ALSO_BUILT_WITH.map((p) => `${link(p.url, p.name)} (${esc(p.license)})`).join(' · ')}</div>` +
+      '<div class="credit-names">Names and logos belong to their projects, which do not endorse this game.</div>' +
+      // Written by the build (see client/notices.ts).
+      `<div class="credit-names"><a href="${import.meta.env.BASE_URL}third-party-notices.txt" target="_blank" rel="noopener">Third-party licence notices</a></div></div>`;
     const html =
       '<div class="credits-about">' +
       '<p>Digital Chaos is a fully experimental game, made to see how far a design like this can be taken with this technology stack, using modern AI methods.</p>' +
@@ -847,6 +862,7 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
       '</div>' +
       '<h3>Made by</h3>' +
       CREDIT_PEOPLE.map((p) => person(p.name, p.role)).join('') +
+      builtWith +
       '<h3>Font</h3><div class="credit-group"><div class="credit-head"><b>Electrolize</b>, copyright 2011 <a href="http://www.cyreal.org" target="_blank" rel="noopener">Cyreal</a>, under the <a href="/fonts/Electrolize-OFL.txt" target="_blank" rel="noopener">SIL Open Font License 1.1</a></div></div>' +
       (tracks.length ? '<h3>Music</h3>' + trackGroups() : '') +
       (sounds.length ? '<h3>Sound effects</h3>' + soundGroups() : '');
