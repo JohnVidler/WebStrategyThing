@@ -620,7 +620,8 @@ export class GfxScene {
     if (this.disposed) return;
     this.disposed = true;
     this.canvas.removeEventListener('webglcontextlost', this.lose);
-    if (this.host) this.deleteAll();
+    // What a lost context held is gone with it, and may not be named once it is back.
+    if (this.host && !this.lost) this.deleteAll();
     this.lost = true;
     this.models.length = 0;
     this.free.length = 0;

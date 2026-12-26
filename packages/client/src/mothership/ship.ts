@@ -390,11 +390,13 @@ export class ShipView {
 
   /** Gives the graphics memory back and takes the canvas off the page (a shared context is left to its owner). It cannot be drawn again. */
   dispose(): void {
+    // What a lost context held is gone with it, and may not be named once it is back.
+    const gone = this.lost;
     this.lost = true;
     this.canvas.removeEventListener('webglcontextlost', this.lose);
     if (this.host) {
       const { gl } = this;
-      if (gl.isContextLost()) return;
+      if (gone || gl.isContextLost()) return;
       for (const a of this.arrays) gl.deleteVertexArray(a);
       for (const b of this.buffers) gl.deleteBuffer(b);
       for (const p of [this.hull, this.shadow, this.light]) gl.deleteProgram(p);
