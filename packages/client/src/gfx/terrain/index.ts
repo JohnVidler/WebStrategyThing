@@ -2,11 +2,13 @@
  * Terrain for the scene renderer: `buildTerrainModel` (pure), then `addTerrain` to put it on a scene. For maps that can be
  * zoomed far out, build it twice (full and `{ detail: 'coarse' }`) and pick with `terrainDetail(ppt, was)`.
  */
+import type { Terrain } from '@wst/engine';
+import type { Budget } from '../lod/budget';
 import type { Camera, GfxScene, Instance } from '../scene';
 import { buildCrystalField, type CrystalChunk, type CrystalGround, type CrystalGroundOptions } from './crystalGround';
-import type { TerrainModel } from './model';
+import { TerrainBuilder, type TerrainDetail, type TerrainModel } from './model';
 
-export { buildTerrainModel, levelHeight, rockLevel, terrainDetail, CHUNK, COLOURS, TerrainSurface, type TerrainChunk, type TerrainDetail, type TerrainModel, type TerrainOptions } from './model';
+export { buildTerrainModel, TerrainBuilder, levelHeight, rockLevel, terrainDetail, CHUNK, COLOURS, TerrainSurface, type TerrainChunk, type TerrainDetail, type TerrainModel, type TerrainOptions } from './model';
 export { buildCrystalField, CRYSTAL_CHUNK, PATCH_VARIANTS, type CrystalChunk, type CrystalGround, type CrystalGroundOptions } from './crystalGround';
 export { crystals, hall, ruin, shack, steamVent, tank, CRYSTAL_VARIANTS, type Scenery } from './scenery';
 
@@ -37,11 +39,81 @@ export function addTerrain(scene: GfxScene, model: TerrainModel): TerrainInstanc
   };
 }
 
+/**
+ * The terrain of a match: built a chunk at a time, those nearest the middle of the screen first, and after a change only
+ * the chunks it reaches are built again (the old ones stand until then).
+ */
+export class TerrainLayer {
+  /** What is built, to draw: the same array throughout, changed as chunks are. */
+  readonly instances: Instance[] = [];
+  /** `Terrain.shape` as last read, and when that was (ms). */
+  shape = -1;
+  read = 0;
+  private readonly builder: TerrainBuilder;
+  private readonly held = new Map<number, Instance>();
+  private readonly pending = new Set<number>();
+
+  constructor(private readonly scene: Pick<GfxScene, 'add' | 'remove'>, private readonly terrain: Terrain, seed: number, detail: TerrainDetail) {
+    this.builder = new TerrainBuilder(terrain, seed, { detail });
+  }
+
+  /** Every chunk is there (perhaps not yet the newest). */
+  get complete(): boolean {
+    return this.held.size === this.builder.count;
+  }
+
+  /** How many chunks wait to be built. */
+  get waiting(): number {
+    return this.pending.size;
+  }
+
+  /** Reads the terrain again. */
+  refresh(now: number): void {
+    this.shape = this.terrain.shape;
+    this.read = now;
+    for (const i of this.builder.update()) this.pending.add(i);
+  }
+
+  /** Builds what waits, as far as the budget goes: those nearest (x, y), tiles, first. */
+  work(x: number, y: number, budget: Budget): void {
+    while (this.pending.size && budget.affords()) {
+      let next = -1, least = Infinity;
+      for (const i of this.pending) {
+        const at = this.builder.at(i), dx = at.x + at.width / 2 - x, dy = at.y + at.height / 2 - y;
+        if (dx * dx + dy * dy < least) [next, least] = [i, dx * dx + dy * dy];
+      }
+      this.pending.delete(next);
+      budget.run(() => this.put(next));
+    }
+  }
+
+  private put(i: number): void {
+    const c = this.builder.chunk(i);
+    const old = this.held.get(i);
+    const now: Instance = { model: 0, x: c.x, y: c.y, z: 0, heading: 0, team: 0 };
+    if (old) this.scene.remove(old.model);
+    now.model = this.scene.add(c.mesh, { glows: c.glows });
+    this.held.set(i, now);
+    if (old) this.instances[this.instances.indexOf(old)] = now;
+    else this.instances.push(now);
+  }
+
+  remove(): void {
+    for (const it of this.instances) this.scene.remove(it.model);
+    this.instances.length = 0;
+    this.held.clear();
+    this.pending.clear();
+  }
+}
+
 export interface CrystalLayer {
   /** What to draw (under the units, though the order does not matter): the same array until the next `update`. */
   readonly instances: readonly Instance[];
-  /** Brings the ground round the crystals up to date; only what has changed is rebuilt and uploaded again. */
-  update(xs: ArrayLike<number>, ys: ArrayLike<number>, fill: ArrayLike<number>): void;
+  /**
+   * Brings the ground round the crystals up to date; only what has changed is rebuilt and uploaded again. With a budget,
+   * true if some is left to do: call again with the same.
+   */
+  update(xs: ArrayLike<number>, ys: ArrayLike<number>, fill: ArrayLike<number>, budget?: Budget): boolean;
   remove(): void;
 }
 
@@ -53,8 +125,8 @@ export function addCrystalLayer(scene: GfxScene, seed: number, open?: CrystalGro
   const drop = (items: Instance[]): void => items.forEach((i) => scene.remove(i.model));
   return {
     instances,
-    update(xs, ys, fill) {
-      ground = buildCrystalField(xs, ys, fill, seed, { open, previous: ground });
+    update(xs, ys, fill, budget) {
+      ground = buildCrystalField(xs, ys, fill, seed, { open, previous: ground, budget });
       const name = (c: CrystalChunk): string => `${c.x},${c.y}|${c.key}`;
       const keys = new Set(ground.chunks.map(name));
       for (const [key, items] of held) {
@@ -75,6 +147,7 @@ export function addCrystalLayer(scene: GfxScene, seed: number, open?: CrystalGro
         }
         instances.push(...items);
       }
+      return ground.pending;
     },
     remove() {
       for (const items of held.values()) drop(items);

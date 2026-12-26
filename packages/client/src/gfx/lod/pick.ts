@@ -8,6 +8,8 @@ import { buildUnitModel, type UnitModel, type UnitPiece } from '../units/index';
 import { WHOLE, type PieceExtra, type PieceKind, type Wear } from '../units/kit';
 import { PARTS } from '@wst/engine';
 import { lookOf } from '../../art';
+import { anchorsOf, type Anchors } from '../match/pure';
+import { Budget } from './budget';
 import { badgeMesh, badgeText, CLUSTER_BELOW } from './cluster';
 import { iconMesh, iconOf, mixedIconMesh, notchMesh, pointerMesh, WRECK_DIM } from './icon';
 import { buildSimpleModel } from './simple';
@@ -68,6 +70,8 @@ function wallOf(parts: readonly string[], joined: number, tower: boolean | undef
   return { hull, glows, pieces, height: 0, pattern: 0.6, structure: true, flying: false };
 }
 
+const first = (models: Map<number, Built>): Built | undefined => models.values().next().value;
+
 /** How much bigger than a single icon a group's is: clearly, and a little more with the count. */
 export function groupScale(count: number): number {
   return count < 2 ? 1 : Math.min(2, 1.35 + 0.13 * Math.log2(count));
@@ -126,6 +130,20 @@ interface Entry {
   /** The construction site, under 0. */
   readonly sites: Map<number, Built>;
   icon?: { id: number; structure: boolean; footprint: number; size: number };
+  /** Measured on the whole full model, and until that is built on whichever was built first. */
+  anchors?: Anchors;
+  rough?: Anchors;
+  /** It is in the queue to be built ahead. */
+  queued?: boolean;
+}
+
+/** What a design is taken to be until a model of it has been built. */
+const UNMEASURED: Anchors = { height: 0.5, pivot: undefined, reach: 0, muzzle: 0.35 };
+
+/** A model to build when a frame has time to spare: the whole one of a design. */
+interface Job {
+  readonly entry: Entry;
+  readonly level: 'full' | 'simple';
 }
 
 export interface LodOptions {
@@ -134,6 +152,11 @@ export interface LodOptions {
   /** The model builders, for tests. */
   readonly full?: (parts: readonly string[], wear?: Wear) => UnitModel;
   readonly simple?: (parts: readonly string[], wreck?: boolean, broken?: number) => UnitModel;
+  /**
+   * The time a frame may spend building models. A model that does not fit waits for a later frame, and the nearest one there
+   * is stands in: whole for damaged, simple for full, icon for simple. Left out, everything is built as it is asked for.
+   */
+  readonly budget?: Budget;
 }
 
 export class LodUnits {
@@ -156,8 +179,13 @@ export class LodUnits {
   private tilt = 0;
   private icons = 0;
   private frame = 0;
+  private readonly jobs: Job[] = [];
+  /** Shared with whatever else builds in the same frame. */
+  readonly budget: Budget;
 
-  constructor(private readonly scene: Pick<GfxScene, 'add' | 'remove'>, private readonly options: LodOptions = {}) {}
+  constructor(private readonly scene: Pick<GfxScene, 'add' | 'remove'>, private readonly options: LodOptions = {}) {
+    this.budget = options.budget ?? new Budget();
+  }
 
   /** Starts a frame. Models are only ever freed here and in `forget`, when no instance names them. */
   begin(ppt: number, tilt: number): void {
@@ -165,6 +193,7 @@ export class LodUnits {
     this.tilt = tilt;
     this.count = 0;
     this.icons = 0;
+    this.budget.begin();
     const limit = this.options.limit ?? CACHE_BYTES;
     if (this.bytes > limit) {
       // Down to a little under the limit, so that this is not done every frame. What was just on screen stays.
@@ -183,6 +212,8 @@ export class LodUnits {
     for (const map of [entry.full, entry.simple, entry.walls, entry.sites]) for (const b of map.values()) this.free(b);
     if (entry.icon) this.scene.remove(entry.icon.id);
     entry.icon = undefined;
+    entry.queued = false;
+    for (let i = this.jobs.length - 1; i >= 0; i--) if (this.jobs[i].entry === entry) this.jobs.splice(i, 1);
   }
 
   private free(b: Built): void {
@@ -210,6 +241,56 @@ export class LodUnits {
     }
     this.byList.set(parts, entry);
     return entry;
+  }
+
+  /** Has the whole models of a design built in frames with time to spare, before they are first seen. */
+  prepare(parts: readonly string[]): void {
+    const entry = this.entry(parts);
+    if (entry.queued) return;
+    entry.queued = true;
+    this.jobs.push({ entry, level: 'full' }, { entry, level: 'simple' });
+  }
+
+  /** Call when the frame's units have been added: builds what was asked for ahead, as far as there is time. */
+  work(): void {
+    let done = 0;
+    // Only so far into the cache: what is built ahead must not push out what is drawn.
+    for (; done < this.jobs.length && this.budget.affords() && this.bytes < (this.options.limit ?? CACHE_BYTES) * 0.6; done++) {
+      const { entry, level } = this.jobs[done];
+      if (level === 'full') {
+        if (!entry.full.has(0)) this.budget.run(() => this.buildFull(entry, 0, undefined));
+      } else if (!entry.simple.has(0)) this.budget.run(() => this.buildSimple(entry, 0, false, 0));
+    }
+    if (done) this.jobs.splice(0, done);
+  }
+
+  /** How many models are waiting to be built ahead. */
+  get waiting(): number {
+    return this.jobs.length;
+  }
+
+  /**
+   * The design's height and gun, measured on its whole full model. Until that is built (it is queued here) a rough answer
+   * stands in, so ask each frame.
+   */
+  anchors(parts: readonly string[]): Anchors {
+    const entry = this.entry(parts);
+    if (entry.anchors) return entry.anchors;
+    this.prepare(parts);
+    return entry.rough ?? UNMEASURED;
+  }
+
+  private buildFull(entry: Entry, slot: number, wear: Wear | undefined): Built {
+    const model = (this.options.full ?? buildUnitModel)(entry.parts, wear);
+    if (slot === 0) entry.anchors = anchorsOf(model);
+    else entry.rough ??= anchorsOf(model);
+    return this.add(model, entry.full, slot);
+  }
+
+  private buildSimple(entry: Entry, slot: number, wreck: boolean, guns: number): Built {
+    const model = (this.options.simple ?? buildSimpleModel)(entry.parts, wreck, guns);
+    entry.rough ??= anchorsOf(model);
+    return this.add(model, entry.simple, slot);
   }
 
   private add(model: UnitModel, slots: Map<number, Built>, slot: number): Built {
@@ -269,21 +350,30 @@ export class LodUnits {
     const dead = wear === 3;
     // A wreck has nothing left to be broken; a building shows its damage in its own way.
     const broken = entry.structure || dead ? 0 : (state.broken ?? 0) >>> 0;
-    let built: Built;
+    let built: Built | undefined;
     if (level === 'full') {
       // Every wrecked vehicle of a design is the same bare hull.
       const seed = dead && !entry.structure ? 0 : (state.seed ?? 0) & 3;
       const slot = broken * 16 + (wear ? wear * 4 + seed : 0);
-      built = entry.full.get(slot) ?? this.add((this.options.full ?? buildUnitModel)(entry.parts, wearFor(wear, seed, broken)), entry.full, slot);
-    } else {
-      const guns = (broken & entry.guns) >>> 0;
-      const slot = guns * 2 + (dead ? 1 : 0);
-      built = entry.simple.get(slot) ?? this.add((this.options.simple ?? buildSimpleModel)(entry.parts, dead, guns), entry.simple, slot);
-    }
+      built = entry.full.get(slot);
+      if (!built && this.budget.affords()) built = this.budget.run(() => this.buildFull(entry, slot, wearFor(wear, seed, broken)));
+      // The whole one, any other of this design, or the simple one.
+      built ??= entry.full.get(0) ?? first(entry.full) ?? this.simpleOf(entry, dead, (broken & entry.guns) >>> 0);
+    } else built = this.simpleOf(entry, dead, (broken & entry.guns) >>> 0);
+    if (!built) return this.icon(entry, x, y, heading, team, wear, 1);
     // Vehicles are marked more lightly than buildings, so that the owner's colour stays clean; a wreck is darker besides.
     const marks = entry.structure ? damage : damage * VEHICLE_WEAR;
     const shade = !dead ? 1 : !entry.structure ? WRECK_SHADE : level === 'simple' ? WRECK_DIM + 0.2 : 1;
     this.stand(built, x, y, heading, team, marks, shade, state, dead, aim, spin);
+  }
+
+  /** The simple model, built if there is time, else the nearest there is; undefined until the design has any. */
+  private simpleOf(entry: Entry, dead: boolean, guns: number): Built | undefined {
+    const slot = guns * 2 + (dead ? 1 : 0);
+    const built = entry.simple.get(slot);
+    if (built) return built;
+    if (this.budget.affords()) return this.budget.run(() => this.buildSimple(entry, slot, dead, guns));
+    return entry.simple.get(0) ?? first(entry.simple) ?? entry.full.get(0) ?? first(entry.full);
   }
 
   /** The instances of a cached model: its hull and, unless it is dead, its pieces as they are this frame. */
@@ -332,7 +422,10 @@ export class LodUnits {
     if (level === 'icon') return this.icon(entry, x, y, 0, team, wear, 1);
     const seed = wear ? (state.seed ?? 0) & 3 : 0;
     const slot = (joined & 255) + 256 * ((tower === undefined ? 0 : tower ? 1 : 2) + 3 * ((wear * 4 + seed) + 16 * (variant & 255)));
-    const built = entry.walls.get(slot) ?? this.add(wallOf(entry.parts, joined, tower, variant, wear ? { level: wear, seed } : WHOLE), entry.walls, slot);
+    let built = entry.walls.get(slot);
+    if (!built && this.budget.affords()) built = this.budget.run(() => this.add(wallOf(entry.parts, joined, tower, variant, wear ? { level: wear, seed } : WHOLE), entry.walls, slot));
+    built ??= first(entry.walls);
+    if (!built) return this.icon(entry, x, y, 0, team, wear, 1);
     this.stand(built, x, y, 0, team, damage, 1, state, wear === 3, aim, 0);
   }
 
@@ -340,7 +433,9 @@ export class LodUnits {
   site(parts: readonly string[], x: number, y: number, team: number, level: Level): void {
     const entry = this.entry(parts);
     if (level === 'icon') return this.icon(entry, x, y, 0, team, 0, 1);
-    const built = entry.sites.get(0) ?? this.add({ hull: siteModel(entry.parts), glows: [], pieces: [], height: 0, pattern: 0.6, structure: true, flying: false }, entry.sites, 0);
+    let built = entry.sites.get(0);
+    if (!built && this.budget.affords()) built = this.budget.run(() => this.add({ hull: siteModel(entry.parts), glows: [], pieces: [], height: 0, pattern: 0.6, structure: true, flying: false }, entry.sites, 0));
+    if (!built) return;
     this.stand(built, x, y, 0, team, 0, 1, STILL, false, 0, 0);
   }
 
