@@ -14,7 +14,7 @@ Source of truth: `packages/client/src/mothership/` (`builder.ts` the mesh builde
 
 ## Decisions
 
-- **View**: an oblique projection. The ground stays the square, undistorted grid it is now, and height moves a point up the screen: `screen = (x, y - z * tilt)`. Picking, fog, overlays and liquids keep working unchanged, and south-facing walls show. For one screen point the higher `z` is always nearer, so depth is just `z`. `tilt` is a parameter (0 = straight down); its value is for the user to choose from the renders.
+- **View**: an oblique projection. The ground stays the square, undistorted grid it is now, and height moves a point up the screen: `screen = (x, y - z * tilt)`. Picking, fog, overlays and liquids keep working unchanged, and south-facing walls show. For one screen point the higher `z` is always nearer, so depth is just `z`. `tilt` is a parameter (0 = straight down); the user chose **0.35** (2026-12-26).
 - **Model space**: 100 units to a tile, `x` forward, `y` right, `z` up, ground at `z = 0`. Buildings: the footprint's middle at the origin.
 - **Sun** fixed on the screen as in `mothership/ship.ts` (`SUN`), so a turning unit is relit, not rotated as a picture.
 - **Models are assembled from parts.** The input is a design's part list through `lookOf(parts)` in `art.ts`; any legal combination must give a sensible model. Pure functions of their input (no DOM, no `Math.random`), testable in Node. Moving pieces (turret, dish, rotor blades) are separate meshes with a pivot.
@@ -33,6 +33,27 @@ Import from `packages/client/src/gfx/scene`. Example: `gfx/sheets/pod.ts`.
 - `placeChild(parent, pivot, child, turn)` mounts a turret; `project(camera, w, h, x, y, z)` gives screen px.
 - A review sheet is `gfx/sheets/NAME.ts`: `export default ((ctx) => { ... }) satisfies Sheet` (type from `../review`). `ctx`: `scene, ppt, tilt, day, width, height, view(l, t, w, h, camera, instances, day?), label(l, t, text), labelAt(camera, x, y, z, text)` (`labelAt` assumes a view that fills the page).
 - Pictures: `node scripts/gfx-shots.mjs OUT_DIR "sheet=NAME&ppt=48&tilt=0.35&day=1&w=960&h=640" ...`. This is the only way to start Chrome; pass several shots per run. Never write in `/Applications` or install software.
+
+## Agreed after the first review (2026-12-26)
+
+- Tilt 0.35. The amount of owner colour and the level of detail close up are right, small units included: keep them.
+- **Levels of detail**, chosen by pixels per tile (`ppt`), because much bigger maps are planned and menus need the icons too:
+  - *full*, from about 36 ppt: the models as reviewed;
+  - *simple*, about 14 to 36: under about 200 triangles, same silhouette, owner colour and gun direction, no small fittings;
+  - *icon*, below about 14: a flat, bold symbol in the owner's colour that says what the unit is (drive and job), never smaller on screen than about 12 px, with its heading shown. The same icon as SVG serves menus, the build list and the minimap.
+  - Switches need a little hysteresis, so nothing flickers at a threshold. Terrain has a coarse version for far zooms.
+- To fix: ground a little lighter; night less dark; Scout less cluttered with a clearer gun; Colossus with more surface detail; HQ tower less flat; solar panels must not look like the blue player's colour; steam vent reads as a vent; crisper chasm lips.
+
+## Who owns which files in step 3
+
+| Area | Files in `packages/client/src/gfx/` | Worktree |
+|---|---|---|
+| Vehicles and all weapon and module meshes | `units/` except `buildings*` | `gfx-units` |
+| Buildings | `units/buildings.ts`, new `units/buildings/` | `gfx-buildings` |
+| Renderer and terrain | `scene.ts`, `shaders.ts`, `math.ts`, `terrain/` | `gfx-terrain` |
+| Levels of detail and icons | new `lod/` | `gfx-lod` |
+
+Never edit another area's files: work round it and say so in the report. Each agent adds its own sheets and test files.
 
 ## Steps
 
