@@ -1,0 +1,90 @@
+/* "Your stats" at the top of the Stats tab: start keeping them, take them to another machine, or have them deleted. */
+import { clearPlayerKey, codeToKey, getPlayerKey, keyToCode, newPlayerKey, savePlayerKey } from './playerKey';
+
+export interface PlayerKeyPanel {
+  /** `offered`: this server's hub keeps stats for players who ask. A key already saved here always shows. */
+  update(offered: boolean): void;
+}
+
+const button = (act: string, label: string, sound: string, danger = false) => `<button type="button" data-act="${act}" data-sound="${sound}"${danger ? ' class="danger"' : ''}>${label}</button>`;
+
+export function mountPlayerKeyPanel(box: HTMLElement, apiBase: string): PlayerKeyPanel {
+  let offered = false;
+  let view: 'home' | 'code' | 'enter' = 'home';
+  let note = '';
+  let shown = '';
+
+  const html = (): string => {
+    const key = getPlayerKey();
+    if (!key && !offered) return '';
+    const status = `<p class="player-key-note" role="status">${note}</p>`;
+    if (view === 'enter') {
+      return `<h3>Your stats</h3><form><label>Player code <input name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" /></label>
+        <button type="submit" data-sound="ui.confirm">Use this code</button>${button('home', 'Cancel', 'menu.back')}</form>${status}`;
+    }
+    if (!key) {
+      return `<h3>Your stats</h3><p>Stats are not being kept for you: finished matches list you as Guest. If you turn them on, your results are kept under the name you play with. There is no account, email or password.</p>
+        <div class="player-key-actions">${button('keep', 'Keep my stats', 'ui.confirm')}${button('enter', 'I have a player code', 'menu.click')}</div>${status}`;
+    }
+    const code = view === 'code' ? `<p><code class="player-key-code">${keyToCode(key)}</code></p><p class="muted"><small>Enter this on another device to be the same player there. Keep it private and save it somewhere safe: anyone with it can play as you, and it cannot be recovered if you lose it.</small></p>` : '';
+    return `<h3>Your stats</h3><p>Stats are being kept for you.</p>${code}
+      <div class="player-key-actions">${view === 'code' ? `${button('copy', 'Copy code', 'menu.click')}${button('home', 'Hide code', 'menu.back')}` : button('code', 'Show my player code', 'menu.click')}${button('enter', 'Use a different code', 'menu.click')}${button('forget', 'Delete my stats', 'menu.click', true)}</div>${status}`;
+  };
+  // Only on a change, so the list's refresh never wipes a half-typed code.
+  const render = () => {
+    const next = html();
+    if (next !== shown) box.innerHTML = shown = next;
+    box.hidden = !next;
+  };
+  const show = (to: typeof view, message = '') => {
+    view = to;
+    note = message;
+    render();
+  };
+  const use = (key: string, message: string) => (savePlayerKey(key) ? show('home', message) : show('home', 'This browser would not save it. Private windows and blocked site storage can cause this.'));
+
+  async function forget(): Promise<void> {
+    const key = getPlayerKey();
+    if (!key || !window.confirm('Delete your stats and take your name off past matches? This cannot be undone, and this player code will stop counting on every device.')) return;
+    show('home', 'Deleting…');
+    try {
+      const res = await fetch(`${apiBase}/hub/forget`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'key', value: key }) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    } catch {
+      // The key stays: without it they could never ask again.
+      return show('home', 'The stats server did not answer, so nothing was deleted. Try again in a moment.');
+    }
+    clearPlayerKey();
+    show('home', 'Your stats are deleted.');
+  }
+
+  box.addEventListener('click', (ev) => {
+    const act = (ev.target as Element).closest<HTMLButtonElement>('button[data-act]')?.dataset.act;
+    if (act === 'keep') use(newPlayerKey(), 'Stats are on from your next match. Save your player code so you do not lose them.');
+    else if (act === 'enter') {
+      show('enter');
+      box.querySelector('input')?.focus();
+    } else if (act === 'code' || act === 'home') show(act);
+    else if (act === 'copy') {
+      // No clipboard on a plain http page; the code is on screen to select.
+      const copied = navigator.clipboard?.writeText(keyToCode(getPlayerKey() ?? '')) ?? Promise.reject(new Error('no clipboard'));
+      copied.then(() => show('code', 'Copied.')).catch(() => show('code', 'Could not copy: select the code above instead.'));
+    } else if (act === 'forget') void forget();
+  });
+  box.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const key = codeToKey(box.querySelector('input')?.value ?? '');
+    const status = box.querySelector('.player-key-note')!;
+    // Set directly: a render would clear what was typed.
+    if (!key) status.textContent = 'That code is not right. Check for a missing or mistyped character.';
+    else if (getPlayerKey() && getPlayerKey() !== key && !window.confirm('Replace the player code saved here? Save the old one first if you want to keep it.')) return;
+    else use(key, 'This device now uses that player code.');
+  });
+  render();
+  return {
+    update(on) {
+      offered = on;
+      render();
+    },
+  };
+}

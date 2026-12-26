@@ -15,6 +15,8 @@ import { mountControlsEditor } from './controlsMenu';
 import { flashesAllowed, fullScreenFlashes, lightFlicker, reduceMotion, setFullScreenFlashes, setLightFlicker, setReduceMotion, setShowAlphaMaps, setWeatherDetail, showAlphaMaps, weatherDetail } from './settings';
 import type { HubGames, HubRecords, RemoteGame } from '@wst/hub/protocol';
 import { recordsHtml, remoteRooms } from './hubView';
+import { getPlayerKey, withKey } from './playerKey';
+import { mountPlayerKeyPanel } from './playerKeyPanel';
 import { devMode, fetchCampaigns, showCampaigns, startCampaignLevel } from './campaignMenu';
 import { createRoom, roomUrl, type RoomSpec } from './roomApi';
 import { BOT_SKILLS, createMapTerrain, MAP_SIZES, mapSizeOf, DEFAULT_BOT_LEVEL, DEFAULT_MAP_ID, GAME_MODES, MAPS, parseGameMode, pickBotName, parseScenario, SCENARIOS, type GameMode, type MapDefinition, type Scenario } from '@wst/engine';
@@ -45,7 +47,7 @@ export interface RoomInfo {
   /** A made-up room from the dev tools (development builds only): it cannot be joined. */
   readonly example?: boolean;
   /** A room on another server: joining goes to that server's page. */
-  remote?: { href: string; host: string; dev: boolean };
+  remote?: { href: string; host: string; dev: boolean; trusted: boolean };
 }
 
 const clock = (seconds: number): string => {
@@ -935,7 +937,7 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
         </div>
         <div id="panel-games" class="glass-tab-panel lobby-panel" role="tabpanel" aria-labelledby="tab-games"><p id="lobby-online" class="lobby-online muted">Counting players…</p><div class="lobby-games"><p id="lobby-rooms-note" class="muted">Looking for rooms…</p><div id="lobby-rooms"></div></div></div>
         <div id="panel-create" class="glass-tab-panel lobby-panel" role="tabpanel" aria-labelledby="tab-create" hidden>${form}</div>
-        <div id="panel-records" class="glass-tab-panel lobby-panel" role="tabpanel" aria-labelledby="tab-records" hidden><div id="lobby-records" class="lobby-games"><p class="muted">Loading stats…</p></div></div></div>`
+        <div id="panel-records" class="glass-tab-panel lobby-panel" role="tabpanel" aria-labelledby="tab-records" hidden><div id="lobby-player-key" class="player-key" hidden></div><div id="lobby-records" class="lobby-games"><p class="muted">Loading stats…</p></div></div></div>`
       }`;
     view.querySelector<HTMLButtonElement>('#lobby-back')!.onclick = () => up(() => go('main', false));
     const tabs = [...view.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
@@ -1134,7 +1136,7 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
         .map((p) => `${esc(p.name)} ${p.score}${p.connected ? '' : ' (away)'}${p.eliminated ? ' (out)' : ''}`)
         .join(' · ');
       const away = r.remote ? ` <span class="mode-tag">${esc(r.remote.host)}</span>${r.remote.dev ? ' <span class="mode-tag unstable" title="This server is running in developer mode: you may not be able to reach it">may be unavailable</span>' : ''}` : '';
-      return `<span class="name">${esc(r.title || r.name)} <span class="mode-tag ${esc(r.mode)}">${esc(roomTypeName(r.mode, r.scenario))}</span>${away}<small>${esc(r.mapName)} · ${r.width} × ${r.height}<br>${r.remote ? 'on another server' : scores || 'no players yet'}</small></span><span class="muted">${r.players}/${r.capacity} · ${state} · ${time}</span><button data-sound="ui.confirm" data-room="${esc(r.name)}" data-title="${esc(r.title ?? '')}" data-map="${esc(r.mapId)}" data-mode="${esc(r.mode)}"${r.remote ? ` data-href="${esc(r.remote.href)}"` : ''}${locked ? ' disabled' : ''}${r.example ? ' title="Example room from the dev tools: not a real match"' : ''}>Join</button>`;
+      return `<span class="name">${esc(r.title || r.name)} <span class="mode-tag ${esc(r.mode)}">${esc(roomTypeName(r.mode, r.scenario))}</span>${away}<small>${esc(r.mapName)} · ${r.width} × ${r.height}<br>${r.remote ? 'on another server' : scores || 'no players yet'}</small></span><span class="muted">${r.players}/${r.capacity} · ${state} · ${time}</span><button data-sound="ui.confirm" data-room="${esc(r.name)}" data-title="${esc(r.title ?? '')}" data-map="${esc(r.mapId)}" data-mode="${esc(r.mode)}"${r.remote ? ` data-href="${esc(r.remote.href)}"${r.remote.trusted ? ' data-trusted' : ''}` : ''}${locked ? ' disabled' : ''}${r.example ? ' title="Example room from the dev tools: not a real match"' : ''}>Join</button>`;
     };
     // One element per room, kept between refreshes: a new room grows in, a room that has gone collapses away.
     const rows = new Map<string, { el: HTMLElement; html: string }>();
@@ -1175,21 +1177,24 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
       const href = b.dataset.href;
       if (!href) return join(b.dataset.room!, myName());
       setPlayerName(myName());
-      void fadeOutMusic().then(() => (location.href = href));
+      void fadeOutMusic().then(() => (location.href = b.dataset.trusted === undefined ? href : withKey(href, getPlayerKey(), location.href)));
     };
     let devRooms: () => RoomInfo[] = () => [];
     let lastReal: RoomInfo[] = [];
     let lastInMenu = 0;
     let hubGames: RemoteGame[] = [];
     let hubConfigured = false;
+    let playerKeys = false;
     let devHub: () => { games: RemoteGame[]; records: HubRecords } | undefined = () => undefined;
     const recordsTab = view.querySelector<HTMLButtonElement>('#tab-records')!;
     const recordsBox = view.querySelector<HTMLElement>('#lobby-records')!;
     let records: HubRecords | undefined;
     let recordsShown = '';
+    const keyPanel = mountPlayerKeyPanel(view.querySelector<HTMLElement>('#lobby-player-key')!, apiBase);
     const renderRecords = () => {
       const sample = devHub();
       recordsTab.hidden = !hubConfigured && !sample;
+      keyPanel.update(playerKeys || !!sample);
       const data = sample?.records ?? records;
       const html = data ? recordsHtml(data) : '<p class="muted">Loading stats…</p>';
       if (html !== recordsShown) recordsBox.innerHTML = recordsShown = html;
@@ -1225,6 +1230,7 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
         const answer = (await (await fetch(`${apiBase}/hub/games`)).json()) as HubGames;
         hubConfigured = answer.configured;
         hubGames = answer.games;
+        playerKeys = answer.playerKeys;
         if (hubConfigured && !view.querySelector<HTMLElement>('#panel-records')?.hidden) records = (await (await fetch(`${apiBase}/hub/records`)).json()) as HubRecords;
       } catch {
         hubGames = [];

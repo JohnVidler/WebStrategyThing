@@ -40,9 +40,16 @@ export interface Heartbeat {
   games: GameListing[];
 }
 
+/** How a player proved who they are, already hashed by the game server: the kind, then a SHA-256. Never sent back out. */
+export const CREDENTIAL = /^key:[0-9a-f]{64}$/;
+/** What a person who has not asked for their stats to be kept is stored as. */
+export const GUEST = 'Guest';
+
 /** One side of a finished match: a person or a computer player. */
 export interface SideResult {
   name: string;
+  /** Only on the way in, and only for a person who asked for their stats to be kept (see `CREDENTIAL`). */
+  credential?: string;
   human: boolean;
   won: boolean;
   /** Left before the match ended. */
@@ -115,8 +122,9 @@ const COUNTS = ['createdUnits', 'createdBuildings', 'lostUnits', 'lostBuildings'
 function parseSide(v: unknown): SideResult | undefined {
   const s = obj(v);
   if (!s || !str(s.name, 40) || !bool(s.human) || !bool(s.won) || !bool(s.left)) return undefined;
+  if (s.credential !== undefined && (!s.human || typeof s.credential !== 'string' || !CREDENTIAL.test(s.credential))) return undefined;
   if (typeof s.score !== 'number' || !Number.isFinite(s.score) || COUNTS.some((key) => !count(s[key]))) return undefined;
-  const side = { name: s.name, human: s.human, won: s.won, left: s.left, score: s.score } as SideResult;
+  const side = { name: s.name, ...(s.credential !== undefined && { credential: s.credential }), human: s.human, won: s.won, left: s.left, score: s.score } as SideResult;
   for (const key of COUNTS) side[key] = s[key] as number;
   return side;
 }
@@ -132,8 +140,16 @@ export function parseMatchReport(v: unknown): MatchReport | undefined {
   return { id: matchId, instance, endedAt, mode, scenario, mapId, ...(level !== undefined && { level }), duration, reason, dev, sides: sides as SideResult[] };
 }
 
-/** A player's totals over every recorded match. Names are what the player typed: they are not verified accounts. */
+/** The body of a request to forget a player. */
+export function parseForget(v: unknown): string | undefined {
+  const credential = obj(v)?.credential;
+  return typeof credential === 'string' && CREDENTIAL.test(credential) ? credential : undefined;
+}
+
+/** A player's totals over every recorded match. The name is only a label (the last one they played under); `id` is who they are. */
 export interface PlayerTotals {
+  /** Random, chosen by the hub: says nothing about the player's key. */
+  id: string;
   name: string;
   matches: number;
   wins: number;
@@ -149,11 +165,13 @@ export interface PlayerTotals {
 // `reachable`: the hub answered.
 
 /** A public room on another instance. */
-export type RemoteGame = GameListing & { instance: string; url: string; dev: boolean };
+export type RemoteGame = GameListing & { instance: string; url: string; dev: boolean; trusted: boolean };
 
 export interface HubGames {
   configured: boolean;
   reachable: boolean;
+  /** The hub keeps stats for players of this server who ask for it (it does not take keys from outside servers). */
+  playerKeys: boolean;
   games: RemoteGame[];
 }
 

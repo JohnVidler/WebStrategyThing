@@ -21,6 +21,8 @@ export interface ReporterOptions {
 
 export interface Reporter {
   match(report: Omit<MatchReport, 'instance'>): void;
+  /** Deletes a player from the hub; false when it could not be done now. */
+  forget(credential: string): Promise<boolean>;
   /** Sends what is queued (one try each), takes the instance out of the index and stops. */
   close(): Promise<void>;
 }
@@ -59,8 +61,8 @@ export function createReporter(options: ReporterOptions): Reporter {
     while (pending.length) {
       const next = pending[0];
       const status = await call('POST', '/matches', next);
-      // Unreachable, busy, broken or wrong token: keep it for the next beat. Any other refusal will never succeed.
-      if (status === 0 || status === 401 || status === 429 || status >= 500) return;
+      // Unreachable, busy, broken, or a wrong token or instance name: keep it for the next beat. Any other refusal will never succeed.
+      if (status === 0 || status === 401 || status === 403 || status === 429 || status >= 500) return;
       if (pending[0] === next) pending.shift();
     }
   }
@@ -80,6 +82,12 @@ export function createReporter(options: ReporterOptions): Reporter {
       if (pending.length >= MAX_PENDING) pending.shift();
       pending.push({ ...report, instance: options.instance });
       void flush();
+    },
+    async forget(credential) {
+      // A result still waiting here must not bring them back.
+      for (const report of pending) for (const side of report.sides) if (side.credential === credential) delete side.credential;
+      const status = await call('POST', '/players/forget', { credential });
+      return status === 204;
     },
     async close() {
       clearInterval(timer);

@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
-import type { DevCommand } from '@wst/engine';
+import { parseClientMessage, type DevCommand } from '@wst/engine';
 import type { HubRecords, MatchReport } from '@wst/hub/protocol';
 import { startService, type RunningService } from '@wst/hub/service';
+import { credentialOf } from '../src/hub';
 import { Match, type MatchResult } from '../src/match';
 import { startServer, type RunningServer } from '../src/server';
 
@@ -39,8 +40,43 @@ describe('match results', () => {
   });
 });
 
+describe('player keys in a match', () => {
+  /** Two players with keys; the second leaves, which ends the match. */
+  function play(before: (match: Match) => void = () => {}): MatchResult {
+    const results: MatchResult[] = [];
+    const match = new Match({ mode: 'versus', mapId: 'small-basin', onOver: (r) => results.push(r) });
+    const [host, other] = [asSocket(), asSocket()];
+    match.join(host);
+    match.join(other);
+    match.receive(host, { t: 'identify', kind: 'key', value: 'a'.repeat(32) });
+    match.receive(other, { t: 'identify', kind: 'key', value: 'b'.repeat(32) });
+    match.receive(host, { t: 'startGame' });
+    ticks(match, 400);
+    before(match);
+    match.receive(other, { t: 'leave' });
+    ticks(match, 20);
+    return results[0];
+  }
+
+  it('are reported hashed, also for someone who left', () => {
+    const { sides } = play();
+    expect(sides.map((s) => s.credential)).toEqual([credentialOf('key', 'a'.repeat(32)), credentialOf('key', 'b'.repeat(32))]);
+    expect(JSON.stringify(sides)).not.toContain('a'.repeat(32));
+  });
+
+  it('are dropped when the player asks to be forgotten mid-match', () => {
+    expect(play((m) => m.forget(credentialOf('key', 'b'.repeat(32)))).sides.map((s) => !!s.credential)).toEqual([true, false]);
+  });
+
+  it('are refused in any other shape', () => {
+    expect(parseClientMessage({ t: 'identify', kind: 'key', value: 'a'.repeat(32) })).toEqual({ t: 'identify', kind: 'key', value: 'a'.repeat(32) });
+    for (const bad of [{ kind: 'key', value: 'a' }, { kind: 'pass', value: 'a'.repeat(32) }, { kind: 'key', value: 7 }, {}]) expect(parseClientMessage({ t: 'identify', ...bad })).toBeNull();
+  });
+});
+
 describe('a server with a hub', () => {
   const TOKEN = 'test-token';
+  const KEY = 'c'.repeat(32);
   let service: RunningService;
   let server: RunningServer;
 
@@ -63,13 +99,15 @@ describe('a server with a hub', () => {
   const stats = async <T>(path: string) => (await (await fetch(`http://127.0.0.1:${service.port}/api/v1${path}`)).json()) as T;
 
   it('appears in the index and reports a finished match, marked as a dev one', async () => {
-    await vi.waitFor(async () => expect((await stats<{ instances: unknown[] }>('/games')).instances).toEqual([{ id: 'under-test', url: `http://localhost:${server.port}`, dev: true, players: 0 }]));
+    await vi.waitFor(async () => expect((await stats<{ instances: unknown[] }>('/games')).instances).toEqual([{ id: 'under-test', url: `http://localhost:${server.port}`, dev: true, trusted: true, players: 0 }]));
 
     const base = `127.0.0.1:${server.port}/api/v1`;
     const opened = await fetch(`http://${base}/rooms`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ mode: 'solo' }) });
     const { room } = (await opened.json()) as { room: string };
     const socket = new WebSocket(`ws://${base}/ws?room=${room}`);
     await new Promise((resolve) => socket.once('open', resolve));
+    socket.send(JSON.stringify({ t: 'setName', name: 'Ada' }));
+    socket.send(JSON.stringify({ t: 'identify', kind: 'key', value: KEY }));
     socket.send(JSON.stringify({ t: 'dev', cmd: { kind: 'end', outcome: 'win' } satisfies DevCommand }));
 
     await vi.waitFor(async () => expect(await stats('/matches?dev=1')).toHaveLength(1), { timeout: 4000, interval: 300 });
@@ -86,7 +124,7 @@ describe('a server with a hub', () => {
     for (const id of ['under-test', 'elsewhere']) {
       await fetch(`http://127.0.0.1:${service.port}/api/v1/instances/${id}`, { method: 'PUT', headers: { authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({ url: 'http://far.example', dev: false, players: 1, games: [game] }) });
     }
-    expect(await own('/hub/games')).toEqual({ configured: true, reachable: true, games: [{ ...game, instance: 'elsewhere', url: 'http://far.example', dev: false }] });
+    expect(await own('/hub/games')).toEqual({ configured: true, reachable: true, playerKeys: true, games: [{ ...game, instance: 'elsewhere', url: 'http://far.example', dev: false, trusted: true }] });
   });
 
   it('passes on the records, without instance names', async () => {
@@ -94,5 +132,15 @@ describe('a server with a hub', () => {
     expect(records.matches[0].winners).toHaveLength(1);
     expect(records.servers.filter((s) => s.current)).toHaveLength(1);
     expect(JSON.stringify(records)).not.toContain('elsewhere');
+    expect(records.players).toEqual([expect.objectContaining({ name: 'Ada', matches: 1, wins: 1 })]);
+    expect(JSON.stringify(records)).not.toContain(KEY);
+  });
+
+  it('deletes a player for whoever holds the key', async () => {
+    const forget = (body: unknown) => fetch(`http://127.0.0.1:${server.port}/api/v1/hub/forget`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    expect((await forget({ kind: 'key', value: 'Ada' })).status).toBe(400);
+    expect(await stats('/players?dev=1')).toHaveLength(1);
+    expect((await forget({ kind: 'key', value: KEY })).status).toBe(200);
+    expect(await stats('/players?dev=1')).toEqual([]);
   });
 });

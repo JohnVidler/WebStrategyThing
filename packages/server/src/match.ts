@@ -64,6 +64,7 @@ import {
 import type { MatchReport, SideResult } from '@wst/hub/protocol';
 import { WebSocket } from 'ws';
 import { buildLevelRoom, HUMAN_OWNER, levelOutcome, missionResult, setUpHuman, setUpOpponent, successorOf, type LevelRoom } from './levelMatch';
+import { credentialOf } from './hub';
 import { payloadBytes, traffic } from './traffic';
 
 /** How long a disconnected player's base is kept for them to come back to. */
@@ -82,6 +83,8 @@ interface Side {
   name: string;
   /** Has owned at least one unit or building (so a side still being set up isn't eliminated). */
   hadForces: boolean;
+  /** Who this person is at the hub (`credentialOf`), if they asked for their stats to be kept. */
+  credential?: string;
   /** The alliance chosen in the waiting room (see `Match.applyTeam`); absent or 0: on no team. */
   team?: number;
 }
@@ -577,6 +580,7 @@ export class Match {
     const player = this.players.get(socket);
     if (!player) return;
     if (msg.t === 'resign') this.resign(player);
+    else if (msg.t === 'identify') player.credential = credentialOf(msg.kind, msg.value);
     else if (msg.t === 'forfeit') this.forfeit(player);
     // Quiet pause: only a single-player room honours it, and it takes effect at once.
     else if (msg.t === 'designing') player.designing = this.single && this.players.size === 1 && msg.on;
@@ -995,16 +999,28 @@ export class Match {
     this.report(winners, 'eliminated', standings);
   }
 
+  /** Everyone whose result this match will report: connected, away or gone. */
+  private people(): Side[] {
+    return [...this.players.values(), ...[...this.away.values()].map((a) => a.player), ...this.departed];
+  }
+
+  /** A player asked to be forgotten: this match will report them as a guest. */
+  forget(credential: string): void {
+    for (const p of this.people()) if (p.credential === credential) p.credential = undefined;
+  }
+
   /** Hands the finished match to `onOver`. A match with no people in it is not worth keeping. */
   private report(winners: readonly number[], reason: MatchEndReason, standings: readonly ScoreEntry[]): void {
     if (!this.onOver) return;
-    const humans = new Set([...this.players.values(), ...[...this.away.values()].map((a) => a.player), ...this.departed].map((s) => s.id));
+    const humans = new Map(this.people().map((s) => [s.id, s]));
     const gone = new Set(this.departed.map((s) => s.id));
     const side = (id: number, name: string): SideResult => {
       // Field by field: a tally may grow counters the hub does not know.
       const t = this.sim.tally(id);
+      const credential = humans.get(id)?.credential;
       return {
         name,
+        ...(credential && { credential }),
         human: humans.has(id),
         won: winners.includes(id),
         left: gone.has(id),

@@ -15,6 +15,7 @@ import type { DevTools } from './devTools';
 import { Input } from './input';
 import { showLobby } from './lobby';
 import { MusicPlayer } from './music';
+import { getPlayerKey, takeHandedOverKey } from './playerKey';
 import { getPlayerName, getSavedPlayerName } from './playerName';
 import { randomHex } from './random';
 import { Minimap } from './minimap';
@@ -43,6 +44,7 @@ import { installUiSounds } from './uiSounds';
 const COMBAT_MUSIC_SECONDS = 15;
 
 async function main(): Promise<void> {
+  takeHandedOverKey(); // first, so the key is out of the address before anything reads it
   initSettings();
   installConsole(); // every page that main.ts serves: menus, lobby, match, campaign and the level editor
   log.debug(1, () => `page: loaded ${location.pathname}${location.search}`);
@@ -392,6 +394,8 @@ async function main(): Promise<void> {
         state.refreshStructures();
         ui.setPlayer(getPlayerName(), roomTitle || room);
         send({ t: 'setName', name: getPlayerName() });
+        const key = getPlayerKey();
+        if (key) send({ t: 'identify', kind: 'key', value: key });
         renderer.configure(msg.tickRate);
         renderer.onManualCamera = () => ui.setSpectatorCamera('free');
         connecting.step(STAGE.map);

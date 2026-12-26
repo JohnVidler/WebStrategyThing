@@ -6,14 +6,21 @@
 # Other lines starting with # and blank lines are ignored.
 
 ## 2026-12-26
-### Find games on other servers, and see who is winning
+### Find games on other servers, and build a record that follows you
 Where servers are linked together, the Multiplayer screen now shows the games running on all of them in one list, and a new Stats tab has a leaderboard, recent results and the servers that are online.
 
-Your name, saved designs and settings are kept separately for each server's address, so they will not come with you when you join a game elsewhere.
+You can also choose to have your stats kept, with no account, email or password. Your player code makes you the same player on another device, and your record comes along when you join a game on another linked server from the list. It is entirely up to you: unless you turn it on, finished matches simply list you as Guest.
+
+Please save your player code somewhere safe and private, because it cannot be recovered if it is lost. The leaderboard now counts only players who turn their stats on, so any earlier totals under a typed name start afresh. Your name, saved designs and settings are still kept separately for each server's address, so they will not come with you when you join a game elsewhere.
+- New "Keep my stats" choice on the Stats tab: your wins, matches and time played add up under one record, even if you change your name
+- Your player code brings your record to another device: show it on one, enter it on the other
+- Joining a game on another linked server from the list takes your record with you
+- "Delete my stats" removes your record and takes your name off past matches whenever you like
+- Players who share a name now have a short tag beside it on the leaderboard, so you can tell them apart
 - Games on other linked servers now appear in the Multiplayer list beside this server's games
 - Each of those games is tagged with its server's address, and joining one takes you to that server
 - Servers being used for development show as "Development Instance" and are marked as possibly unavailable
-- New Stats tab under Multiplayer with a leaderboard of wins, matches, time played and destruction (totals go by the name you play under)
+- New Stats tab under Multiplayer with a leaderboard of wins, matches, time played and destruction
 - The Stats tab lists recent matches: the map, who played, who won and how long it took
 - The Stats tab also shows which servers are online and how many players each has
 

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { hostname } from 'node:os';
 import { API_ROOT, type Heartbeat, type HubGames, type HubRecords, type MatchReport, type PlayerTotals, type RemoteGame } from '@wst/hub/protocol';
 import { createReporter, type Reporter } from '@wst/hub/reporter';
@@ -8,8 +9,11 @@ const GAMES_MS = 3_000;
 const RECORDS_MS = 15_000;
 const TIMEOUT_MS = 3_000;
 
-export const NO_HUB_GAMES: HubGames = { configured: false, reachable: false, games: [] };
+export const NO_HUB_GAMES: HubGames = { configured: false, reachable: false, playerKeys: false, games: [] };
 export const NO_HUB_RECORDS: HubRecords = { configured: false, reachable: false, players: [], matches: [], servers: [] };
+
+/** What stands for a player at the hub: their key itself is never kept or passed on. */
+export const credentialOf = (kind: 'key', value: string): string => `${kind}:${createHash('sha256').update(value).digest('hex')}`;
 
 export interface HubLink extends Reporter {
   /** Public rooms on every other instance. */
@@ -54,7 +58,7 @@ export function connectHub(port: number, snapshot: (url: string, listed: boolean
   }
 
   interface Index {
-    instances: { id: string; url: string; dev: boolean; players: number }[];
+    instances: { id: string; url: string; dev: boolean; trusted: boolean; players: number }[];
     games: RemoteGame[];
   }
   // Developer matches are only of interest on a developer's own server.
@@ -62,9 +66,9 @@ export function connectHub(port: number, snapshot: (url: string, listed: boolean
   const games = cached(GAMES_MS, async (): Promise<HubGames> => {
     try {
       const index = await get<Index>('/games');
-      return { configured: true, reachable: true, games: index.games.filter((g) => g.instance !== instance) };
+      return { configured: true, reachable: true, playerKeys: index.instances.some((i) => i.id === instance && i.trusted), games: index.games.filter((g) => g.instance !== instance) };
     } catch {
-      return { configured: true, reachable: false, games: [] };
+      return { configured: true, reachable: false, playerKeys: false, games: [] };
     }
   });
   const records = cached(RECORDS_MS, async (): Promise<HubRecords> => {
@@ -92,5 +96,5 @@ export function connectHub(port: number, snapshot: (url: string, listed: boolean
     }
   });
 
-  return { match: (report) => reporter.match(report), close: () => reporter.close(), games, records };
+  return { match: (report) => reporter.match(report), forget: (credential) => reporter.forget(credential), close: () => reporter.close(), games, records };
 }

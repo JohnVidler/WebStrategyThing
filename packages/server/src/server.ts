@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { mapById, parseClientMessage, parseBotLevel, parseGameMode, parseScenario } from '@wst/engine';
+import { mapById, PLAYER_KEY, parseClientMessage, parseBotLevel, parseGameMode, parseScenario } from '@wst/engine';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { Match } from './match';
 import { traffic } from './traffic';
@@ -11,7 +11,7 @@ import { handleDevLevels } from './devLevels';
 import { handleDevTestLevels, parseTestOptions, startAtMarker, TEST_CAMPAIGN, testLevel } from './devTestLevels';
 import { loadTracks, sendTrack } from './music';
 import { loadSounds, sendSound } from './sound';
-import { connectHub, NO_HUB_GAMES, NO_HUB_RECORDS, type HubLink } from './hub';
+import { connectHub, credentialOf, NO_HUB_GAMES, NO_HUB_RECORDS, type HubLink } from './hub';
 import type { Heartbeat } from '@wst/hub/protocol';
 
 const MAX_ROOMS = 20;
@@ -24,6 +24,7 @@ const MENU_PATH = `${API_ROOT}/menu`;
 const CAMPAIGNS_PATH = `${API_ROOT}/campaigns`;
 const HUB_GAMES_PATH = `${API_ROOT}/hub/games`;
 const HUB_RECORDS_PATH = `${API_ROOT}/hub/records`;
+const HUB_FORGET_PATH = `${API_ROOT}/hub/forget`;
 void refreshCampaigns();
 /** Presence sockets of players who are on the menu rather than in a match. */
 const menuSockets = new Set<unknown>();
@@ -223,6 +224,11 @@ const http = createServer((req, res) => {
     void answer.then((body) => reply(res, 200, body)).catch(() => failed(res));
     return;
   }
+  if (req.method === 'POST' && path === HUB_FORGET_PATH) {
+    if (!hubRequestAllowed(clientAddress(req))) return reply(res, 429, { error: 'Too many requests' });
+    readSmallJson(req, res, (body) => void forgetPlayer(res, body).catch(() => failed(res)));
+    return;
+  }
   // Dev-only level editor endpoints: false (a plain 404 below) unless dev tools are on.
   if (handleDevTestLevels(req, res, path, API_ROOT, clientAddress(req))) return;
   if (handleDevLevels(req, res, path, API_ROOT, clientAddress(req))) return;
@@ -351,9 +357,27 @@ function openRoom(address: string, spec: Record<string, unknown>): { id: string;
   return { id, room };
 }
 
+/** `POST /api/v1/hub/forget` with `{ kind, value }`: holding the key is the right to delete what is stored under it. */
+async function forgetPlayer(res: ServerResponse, body: Record<string, unknown>): Promise<void> {
+  if (body.kind !== 'key' || typeof body.value !== 'string' || !PLAYER_KEY.test(body.value)) return reply(res, 400, { error: 'Not a player key' });
+  const credential = credentialOf(body.kind, body.value);
+  for (const { match } of rooms.values()) match.forget(credential);
+  if (!(await hub?.forget(credential))) return reply(res, 503, { error: 'The stats server did not answer' });
+  reply(res, 200, { forgotten: true });
+}
+
 /** `POST /api/v1/rooms` with a small JSON body of settings: answers `{ room }`, the id to connect to. */
 function createRoom(req: IncomingMessage, res: ServerResponse): void {
   if (!roomRequestAllowed(clientAddress(req))) return reply(res, 429, { error: 'Too many requests' });
+  readSmallJson(req, res, (spec) => {
+    const opened = openRoom(clientAddress(req), spec);
+    if ('error' in opened) return reply(res, opened.status, { error: opened.error });
+    reply(res, 201, { room: opened.id });
+  });
+}
+
+/** Reads a small JSON object and hands it on; answers the refusal itself otherwise. */
+function readSmallJson(req: IncomingMessage, res: ServerResponse, use: (body: Record<string, unknown>) => void): void {
   // A JSON content type cannot be sent by a plain cross-site form, and the browser's preflight for it is never answered.
   if (!/^application\/json\b/i.test(req.headers['content-type'] ?? '')) return reply(res, 415, { error: 'Send JSON' });
   const chunks: Buffer[] = [];
@@ -375,9 +399,7 @@ function createRoom(req: IncomingMessage, res: ServerResponse): void {
       return reply(res, 400, { error: 'Not JSON' });
     }
     if (!spec || typeof spec !== 'object' || Array.isArray(spec)) return reply(res, 400, { error: 'Expected an object' });
-    const opened = openRoom(clientAddress(req), spec as Record<string, unknown>);
-    if ('error' in opened) return reply(res, opened.status, { error: opened.error });
-    reply(res, 201, { room: opened.id });
+    use(spec as Record<string, unknown>);
   });
 }
 

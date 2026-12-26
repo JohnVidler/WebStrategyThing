@@ -419,6 +419,14 @@ html[data-reduce-motion] .credits-gap { display: none; }
 .records-table { width: 100%; border-collapse: collapse; margin-bottom: 12px; font-size: 0.9em; }
 .records-table th { text-align: left; font-weight: 500; color: var(--muted); }
 .records-table th, .records-table td { padding: 3px 8px 3px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+/* "Your stats", above the tables on the Stats tab (playerKeyPanel.ts). */
+.player-key { margin-bottom: 12px; }
+.player-key h3, .player-key p { margin: 0 0 8px; }
+.player-key form, .player-key-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+.player-key label { flex: 1 1 20em; }
+.player-key input { width: 100%; }
+.player-key-note:empty { display: none; }
+.player-key-code { user-select: all; overflow-wrap: anywhere; color: var(--accent); }
 .lobby-view #lobby-create { width: 100%; }
 #lobby-docs { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; background: var(--panel); }
 #lobby-docs iframe { flex: 1; border: none; background: #fff; }

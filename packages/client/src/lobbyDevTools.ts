@@ -61,10 +61,10 @@ let hubSample = false;
 export function exampleHub(): { games: RemoteGame[]; records: HubRecords } | undefined {
   if (!hubSample) return undefined;
   const game = (instance: string, url: string, dev: boolean, title: string, lobby: boolean): RemoteGame => ({
-    instance, url, dev, title, lobby, room: `room-${instance}`, mapId: MAPS[0].id, mapName: MAPS[0].name, mode: 'versus', scenario: 'standard',
+    instance, url, dev, trusted: false, title, lobby, room: `room-${instance}`, mapId: MAPS[0].id, mapName: MAPS[0].name, mode: 'versus', scenario: 'standard',
     players: 2, capacity: 4, over: false, paused: false, width: MAPS[0].width, height: MAPS[0].height, elapsed: lobby ? 0 : 640,
   });
-  const player = (name: string, wins: number) => ({ name, wins, matches: wins + 3, seconds: wins * 900 + 500, destroyedUnits: wins * 40, destroyedBuildings: wins * 9, lostUnits: 20, lostBuildings: 4, lastPlayed: Date.now() });
+  const player = (name: string, wins: number) => ({ id: `${wins}a7c`.padStart(4, '0'), name, wins, matches: wins + 3, seconds: wins * 900 + 500, destroyedUnits: wins * 40, destroyedBuildings: wins * 9, lostUnits: 20, lostBuildings: 4, lastPlayed: Date.now() });
   return {
     games: [game('eu', 'https://eu.example.com', false, 'Sample: European game', false), game('laptop', 'http://laptop.example:5173', true, 'Sample: someone’s dev server', true)],
     records: {

@@ -21,6 +21,8 @@ export const DEFAULT_PORT = 8080;
 export type ClientMessage =
   /** Display name for the scoreboard (the server trims and shortens it). */
   | { t: 'setName'; name: string }
+  /** Sent only by a player who asked for their stats to be kept: proof of who they are (`kind` leaves room for others). The server hashes it at once. */
+  | { t: 'identify'; kind: 'key'; value: string }
   /** Give up the match: the player's forces are destroyed and they are offered the spectator view. */
   | { t: 'forfeit' }
   /** Leave the room for good, skipping the reconnect grace period. */
@@ -268,6 +270,9 @@ export const LIMITS = {
   unitsPerOrder: 200,
 } as const;
 
+/** A player key as sent and saved: 128 random bits in hex. */
+export const PLAYER_KEY = /^[0-9a-f]{32}$/;
+
 const isInt = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v);
 const isUnitList = (v: unknown): v is number[] =>
   Array.isArray(v) && v.length > 0 && v.length <= LIMITS.unitsPerOrder && v.every((e) => isInt(e) && e >= 0);
@@ -276,7 +281,7 @@ const isUnitList = (v: unknown): v is number[] =>
 /** Where a client stands, which decides what it may send. */
 export type ClientPhase = 'lobby' | 'playing' | 'spectating';
 
-const ALWAYS: readonly ClientMessage['t'][] = ['setName', 'resign', 'leave'];
+const ALWAYS: readonly ClientMessage['t'][] = ['setName', 'identify', 'resign', 'leave'];
 // loadDesigns is let through so the server can answer that designs can't change yet.
 const BEFORE_START = new Set<ClientMessage['t']>([...ALWAYS, 'startGame', 'addBot', 'editBot', 'removeBot', 'setTeam', 'loadDesigns']);
 const WATCHING = new Set<ClientMessage['t']>([...ALWAYS, 'loadDesigns', 'dev']);
@@ -293,6 +298,9 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
     case 'setName':
       if (typeof m.name !== 'string') return null;
       return { t: m.t, name: m.name.slice(0, 64) };
+    case 'identify':
+      if (m.kind !== 'key' || typeof m.value !== 'string' || !PLAYER_KEY.test(m.value)) return null;
+      return { t: m.t, kind: m.kind, value: m.value };
     case 'resign':
     case 'forfeit':
     case 'leave':

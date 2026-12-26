@@ -65,6 +65,8 @@ services:
       target: hub
     environment:
       WST_HUB_TOKEN: ${WST_HUB_TOKEN:-}
+      WST_HUB_SERVERS: ${WST_HUB_SERVERS:-}
+      WST_HUB_OUTSIDE_SERVERS: ${WST_HUB_OUTSIDE_SERVERS:-}
     volumes:
       - hub-data:/app/data
     ports:

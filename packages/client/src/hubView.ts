@@ -54,7 +54,7 @@ export function remoteRooms(games: readonly RemoteGame[], example = false): Room
         paused: g.paused,
         lobby: g.lobby,
         scores: [],
-        remote: { href, host: serverName(g.url, g.dev), dev: g.dev },
+        remote: { href, host: serverName(g.url, g.dev), dev: g.dev, trusted: g.trusted },
         ...(example && { example: true }),
       },
     ];
@@ -75,10 +75,13 @@ const table = (head: readonly string[], rows: readonly (readonly string[])[], em
     ? `<table class="records-table"><thead><tr>${head.map((h) => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`
     : `<p class="muted">${empty}</p>`;
 
+/** Names are not unique, so a few characters of the player's id tell two of the same apart. */
+const playerTag = (id: string) => ` <span class="muted">#${esc(id.slice(0, 4).toUpperCase())}</span>`;
+
 /** The body of the Stats tab. */
 export function recordsHtml(records: HubRecords): string {
   if (!records.reachable) return '<p class="muted">Stats are not available just now. They will appear here when the stats server answers.</p>';
-  const leaders = records.players.map((p, i) => [`${i + 1}`, esc(p.name), `${p.wins}`, `${p.matches}`, playTime(p.seconds), `${p.destroyedUnits}`, `${p.destroyedBuildings}`]);
+  const leaders = records.players.map((p, i) => [`${i + 1}`, esc(p.name) + playerTag(p.id), `${p.wins}`, `${p.matches}`, playTime(p.seconds), `${p.destroyedUnits}`, `${p.destroyedBuildings}`]);
   const matches = records.matches.map((m) => {
     const where = m.level ?? MAPS.find((map) => map.id === m.mapId)?.name ?? m.mapId;
     const winners = m.winners.length ? m.winners.map(esc).join(', ') : 'Draw';
@@ -88,8 +91,8 @@ export function recordsHtml(records: HubRecords): string {
     `${esc(serverName(s.url, s.dev))}${s.current ? ' <span class="mode-tag">this server</span>' : ''}${s.dev && !s.current ? ' <span class="mode-tag unstable">may be unavailable</span>' : ''}`,
     `${s.players}`,
   ]);
-  return `<h3>Leaderboard</h3>${table(['#', 'Player', 'Wins', 'Matches', 'Time played', 'Units destroyed', 'Buildings destroyed'], leaders, 'Nobody on the board yet: finish a match under a name of your own to appear here.')}
+  return `<h3>Leaderboard</h3>${table(['#', 'Player', 'Wins', 'Matches', 'Time played', 'Units destroyed', 'Buildings destroyed'], leaders, 'Nobody on the board yet: turn on your stats and finish a match to appear here.')}
     <h3>Recent matches</h3>${table(['Date', 'Type', 'Map', 'Players', 'Winner', 'Length'], matches, 'No finished matches yet.')}
     <h3>Servers online</h3>${table(['Server', 'Players'], servers, 'No servers are reporting.')}
-    <p class="muted"><small>Totals go by the name each player typed.</small></p>`;
+    <p class="muted"><small>Only players who chose to keep their stats are counted. Everyone else is listed as Guest.</small></p>`;
 }
