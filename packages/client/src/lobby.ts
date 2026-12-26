@@ -11,6 +11,7 @@ import { glitchMenuBackground, setMenuCentre, setMenuVeil, sendFighters, sendPod
 import { glitchBuildUp } from './glitch';
 import { crtOff } from './crtOff';
 import { AUTHOR_URL, REPO_URL } from './links';
+import { ALSO_BUILT_WITH, BUILT_WITH } from './builtWith';
 import { mountControlsEditor } from './controlsMenu';
 import { flashesAllowed, fullScreenFlashes, lightFlicker, reduceMotion, setFullScreenFlashes, setLightFlicker, setReduceMotion, setShowAlphaMaps, setWeatherDetail, showAlphaMaps, weatherDetail } from './settings';
 import type { HubGames, HubRecords, RemoteGame } from '@wst/hub/protocol';
@@ -852,6 +853,16 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
         .join('');
     };
     const person = (name: string, role: string) => `<div class="credit-person"><b>${esc(name)}</b><span>${esc(role)}</span></div>`;
+    const builtWith =
+      '<h3>Built with</h3><div class="credit-tech">' +
+      BUILT_WITH.map(
+        (p) => `<div class="credit-tech-item"><span class="credit-logo">${p.logo ? `<img src="${esc(p.logo)}" alt="">` : ''}</span><b>${link(p.url, p.name)}</b><span>${esc(p.use)}</span><small>${esc(p.license)}</small></div>`,
+      ).join('') +
+      '</div>' +
+      `<div class="credit-group"><div class="credit-head">And also</div><div class="credit-names">${ALSO_BUILT_WITH.map((p) => `${link(p.url, p.name)} (${esc(p.license)})`).join(' · ')}</div>` +
+      '<div class="credit-names">Names and logos belong to their projects, which do not endorse this game.</div>' +
+      // Written by the build (see client/notices.ts).
+      `<div class="credit-names"><a href="${import.meta.env.BASE_URL}third-party-notices.txt" target="_blank" rel="noopener">Third-party licence notices</a></div></div>`;
     const html =
       '<div class="credits-about">' +
       '<p>Digital Chaos is a fully experimental game, made to see how far a design like this can be taken with this technology stack, using modern AI methods.</p>' +
@@ -861,6 +872,7 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
       '</div>' +
       '<h3>Made by</h3>' +
       CREDIT_PEOPLE.map((p) => person(p.name, p.role)).join('') +
+      builtWith +
       (tracks.length ? '<h3>Music</h3>' + trackGroups() : '') +
       (sounds.length ? '<h3>Sound effects</h3>' + soundGroups() : '');
     // A plea to support the musicians: each composer once, linked to their site.

@@ -1,6 +1,7 @@
 import { resolve } from 'node:path';
 import { execSync } from 'node:child_process';
 import { defineConfig } from 'vite';
+import { thirdPartyNotices } from './notices.ts';
 
 /** Short git hash of the game build: GIT_HASH (Docker builds have no .git) or `git rev-parse`. */
 function gitHash(): string {
@@ -23,6 +24,7 @@ function gitBranch(): string {
 }
 
 export default defineConfig({
+  plugins: [thirdPartyNotices()],
   // WST_DEV_TOOLS=1 at build time keeps the dev panels in the client (npm run dev sets it); any other build drops them.
   define: { __GIT_HASH__: JSON.stringify(gitHash()), __GIT_BRANCH__: JSON.stringify(gitBranch()), __WST_DEV_TOOLS__: JSON.stringify(process.env.WST_DEV_TOOLS === '1') },
   server: {

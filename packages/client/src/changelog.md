@@ -11,7 +11,7 @@ Ever wondered where those drop pods come from? The main menu now joins the fleet
 
 You are watching through the cameras of the ships flying alongside. As the mothership passes, the camera zooms in for a closer look or pulls back to take in more of it, so keep an eye out for the fighters parked in its hangars. Small groups of fighters race past in formation too, some sweeping close overhead and some slipping by far below. Watch the empty cradles, too: now and then a drop pod is nudged free by its little thruster jets and falls away towards the planet, or one comes home to dock. Once the mothership has gone by, the picture glitches from one escort's view to the next, with clouds drifting over the planet far below, until the mothership comes round again.
 
-The pods along its spine are the real thing, as well: the one that delivers your HQ at the start of a match is now the very same pod in full 3D, leaning back on its thrusters as it brakes and levelling out over the landing site.
+The pods along its spine are the real thing, as well: the one that delivers your HQ at the start of a match is now the very same pod in full 3D, leaning back on its thrusters as it brakes and levelling out over the landing site. And the Credits now tip their hat to the open-source projects the game is built on.
 
 One thing to know before you join a game elsewhere: your name, saved designs and settings are kept separately for each server's address, so they will not come with you.
 - Games on other linked servers now appear in the Multiplayer list beside this server's games
@@ -31,6 +31,7 @@ One thing to know before you join a game elsewhere: your name, saved designs and
 - The planet is now seen from orbit, with clouds drifting over it and casting shadows on the ground
 - Beacons at the tips of the ship double-flash; they stay steadily lit with Reduce motion on or light flicker turned off
 - With Reduce motion on, the ship holds still over the planet instead of flying past, and the camera does not zoom
+- The Credits have a new "Built with" section, with the logos of PixiJS and the other open-source projects behind the game and links to each, plus their full licence notices
 
 ## 2026-12-25
 ### A minimap, power that flows where it is needed, and railguns that track their targets
