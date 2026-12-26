@@ -216,6 +216,7 @@ export const MANUAL: ManualPage[] = [
       If the battery runs flat under a hit, the emitter blows up in a blast as big as the energy it was holding, and hurts the unit or building it was protecting.</p>
       <p>A shield never aims itself: a program points it. The <code>ShieldGuard</code> block (<code>use(ShieldGuard)</code>) turns it to the nearest incoming shell or missile, or else the nearest enemy its sensor sees, and the <b>Shield Tower</b> building and <b>Aegis</b> escort unit both run it. To do it your own way use <code>config.shieldAngle(degrees)</code> (0 is east, 90 south), <code>config.shieldArc(degrees)</code> and <code>config.shieldRange(tiles)</code>, with <code>incomingBearing()</code>, <code>bearing(h)</code> and <code>shieldUp()</code> to help decide.
       Switching the module off in the Modules list drops the shield. Tesla pulses and flak ignore it.</p>
+      <p>The <b>Dome Projector</b> building carries a bigger emitter that casts a full circle 12 tiles out. It costs 60 energy a tick while up, so its <code>RaiseShield</code> block keeps it down until its sensor finds an enemy; even so, give it a large power network.</p>
       <h2>Smoke, point defence, railguns, ion guns and drones</h2>
       <ul>
         <li><b>Flak</b> now shoots down enemy aircraft as well as missiles. A <code>Detected</code> block can watch for <code>AIR</code> (missiles and aircraft), <code>MISSILE</code> or <code>FLIER</code>.</li>

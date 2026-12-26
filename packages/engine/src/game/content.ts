@@ -294,6 +294,12 @@ export const SHIELD_TOWER_CLASS: ClassTemplate = template('Shield Tower', ['fram
 use(ShieldGuard, { interval: 3 });
 `);
 
+/** A full shield circle over a whole base, raised only while enemies are about: it is very hungry for power. */
+export const DOME_CLASS: ClassTemplate = template('Dome Projector', ['frame.large', 'cpu.basic', 'shield.dome', 'sensor.long', 'antenna.large', 'battery.bank', 'battery.bank', 'battery.bank', 'battery.bank'], `// Dome projector: raises a shield all round, 12 tiles out, while its sensor finds an enemy (or a shell is coming
+// in), and drops it 5 seconds after the last sighting. Up, it costs 60 energy a tick: give it a big power network.
+use(RaiseShield, { interval: 2, hold: 50 });
+`);
+
 /** An escort that carries a shield with it: it has no weapon, so it goes where it is told and soaks up fire for the units beside it. */
 export const AEGIS_CLASS: ClassTemplate = template('Aegis', ['chassis.medium', 'cpu.basic', 'motor.large', 'sensor.short', 'shield.emitter', 'battery.cell', 'battery.cell'], `// Aegis: an escort with an energy shield. ShieldGuard points the shield at the nearest incoming shell or missile,
 // else the nearest enemy; write your own handler with config.shieldAngle(degrees), shieldArc and shieldRange to do it differently.
@@ -421,6 +427,7 @@ export const STARTER_CLASSES: readonly ClassTemplate[] = [
   SKIMMER_CLASS,
   AMPHIBIAN_CLASS,
   WADER_CLASS,
+  DOME_CLASS,
 ];
 
 /** Program shown in the editor for a freshly defined class (as stored text). */

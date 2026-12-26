@@ -1,5 +1,5 @@
 import type { DevGlow, EffectSinks } from './devEffects';
-import { drawShot, SHOT_LIFE_MS, shotKindOf, shotPower, type ShotKind } from './beams';
+import { deflectHeading, DEFLECT_MS, drawDeflection, drawShot, SHOT_LIFE_MS, shotKindOf, shotPower, type ShotKind } from './beams';
 import { ARC_REACH, drawDischarge, flickerFrame, hopStrength, makeDischarge, type Hop } from './discharge';
 import { drawDropPod, podLayout } from './dropPod';
 import { DropPodView } from './dropPodView';
@@ -468,8 +468,15 @@ interface Shot {
   ms: number;
   seed: number;
   colour: number;
-  /** Tile where an enemy shield stopped the beam, if one did (it is drawn only that far). */
-  end?: { x: number; y: number };
+  /** Where an enemy shield stopped the shot, if one did (it is drawn only that far, then glances off). */
+  end?: ShieldPoint;
+}
+
+/** Where a shield was struck: the tile, and the outward direction of its arc there (radians). */
+interface ShieldPoint {
+  x: number;
+  y: number;
+  angle: number;
 }
 
 export interface Ping {
@@ -1387,7 +1394,8 @@ export class Renderer {
       shrapnel: this.shrapnel,
       buildSparks: this.buildSparks,
       glows: this.devGlows,
-      shot: (kind, damage, x1, y1, x2, y2, colour, now) => this.fireShot(kind, damage, -1, -1, { x: x1, y: y1 }, { x: x2, y: y2 }, colour, now),
+      shot: (kind, damage, x1, y1, x2, y2, colour, now, deflected) =>
+        this.fireShot(kind, damage, -1, -1, { x: x1, y: y1 }, { x: x2, y: y2 }, colour, now, deflected ? { x: x2, y: y2, angle: Math.atan2(y1 - y2, x1 - x2) + 0.4 } : undefined),
       alwaysCrash: (on) => (this.alwaysCrash = on),
       clear: () => {
         this.explosions = [];
@@ -1745,12 +1753,12 @@ export class Renderer {
       const f = this.state.footprint(e);
       this.buildSparks.push(makeBuildSparks(f.x, f.y, f.size, now));
     }
-    // Shield hits first: a beam that one stopped is drawn only as far as the arc (the Shot event comes before it in the list).
-    let shieldEnds: Map<number, { x: number; y: number }> | undefined;
+    // Shield hits first: a shot that one stopped is drawn only as far as the arc. Keyed by the hit's place in the list.
+    let shieldEnds: Map<number, ShieldPoint> | undefined;
     for (let i = 0; i < info.events.length; i += 3) {
       if (info.events[i] === SimEvent.ShieldHit) {
         const end = this.shieldImpact(info.events[i + 1], info.events[i + 2], now);
-        if (end) (shieldEnds ??= new Map()).set(info.events[i + 1], end);
+        if (end) (shieldEnds ??= new Map()).set(i, end);
       } else if (info.events[i] === SimEvent.ShieldBurst) {
         this.shieldBurst(info.events[i + 1], now);
       }
@@ -1925,7 +1933,11 @@ export class Renderer {
         continue;
       }
       const weapon = this.state.stats(a)?.weapon;
-      this.fireShot(shotKindOf(weapon?.kind), weapon?.damage ?? 5, a, info.events[i + 2], undefined, undefined, ownerColour(unit.f.owner[a]), now, shieldEnds?.get(info.events[i + 2]));
+      // A shield that stopped this shot says so just after it (after an ion bolt's own event), then reports the hit.
+      let j = i + 3;
+      if (info.events[j] === SimEvent.IonHit) j += 3;
+      const end = info.events[j] === SimEvent.ShieldStopped && info.events[j + 1] === a ? shieldEnds?.get(j + 3) : undefined;
+      this.fireShot(shotKindOf(weapon?.kind), weapon?.damage ?? 5, a, info.events[i + 2], undefined, undefined, ownerColour(unit.f.owner[a]), now, end);
     }
     for (const a of info.alerts) this.showBubble(a.e, a.text, now + a.ticks * (1000 / TICK_RATE));
     this.lastTickAt = now;
@@ -1936,7 +1948,7 @@ export class Renderer {
    * happen once are added: sparks where it lands (none when a shield stopped it, which has its own) and the air-burst of a flak shot.
    * `from`/`to` (tiles) give a shot with fixed ends, used by the dev Effects panel.
    */
-  private fireShot(kind: ShotKind, damage: number, a: number, b: number, from: { x: number; y: number } | undefined, to: { x: number; y: number } | undefined, colour: number, now: number, end?: { x: number; y: number }): void {
+  private fireShot(kind: ShotKind, damage: number, a: number, b: number, from: { x: number; y: number } | undefined, to: { x: number; y: number } | undefined, colour: number, now: number, end?: ShieldPoint): void {
     const ms = SHOT_LIFE_MS[kind];
     this.shots.push({ a, b, from, to, born: now, kind, damage, ms, seed: Math.floor(Math.random() * 1000), colour, end });
     const sx = from ? from.x : this.curX[a], sy = from ? from.y : this.curY[a];
@@ -1996,7 +2008,7 @@ export class Renderer {
    * A shield stopped a hit: sparks fly off the arc where it landed and the struck part of the arc lights up (the event carries the
    * direction of the hit and the damage stopped). Returns the tile it landed on, or undefined if the shield is not known here.
    */
-  private shieldImpact(e: number, packed: number, now: number): { x: number; y: number } | undefined {
+  private shieldImpact(e: number, packed: number, now: number): ShieldPoint | undefined {
     const shields = this.state.world.store(Shield);
     if (!shields.has(e) || !this.sprites.has(e)) return undefined;
     const angle = ((packed & 255) / 256) * Math.PI * 2;
@@ -2017,7 +2029,7 @@ export class Renderer {
     });
     // A hard hit also throws a few white-hot sparks straight out from the point struck.
     if (power > 0.3) burstSparks(this.sparks, x, y, 3 + Math.round(power * 5), now, { colour: 0xffffff, heading: angle, spread: 0.5, reach: [0.6, 1.5], ms: [140, 280], width: 2.6 });
-    return { x, y };
+    return { x, y, angle };
   }
 
   /** A shield ran its owner flat and blew: a blast as big as the energy it held, sparks, and fragments. */
@@ -2204,7 +2216,7 @@ export class Renderer {
   /** The shield on `e` as drawn now: its replicated heading, arc and radius, eased so they glide between ticks (a new shield starts where it is). */
   private easedShield(e: number, heading: number, arc: number, range: number, k: number): { head: number; arc: number; r: number } {
     const wantHead = (heading / 256) * Math.PI * 2;
-    const wantArc = (arc / 256) * Math.PI * 2;
+    const wantArc = arc === 255 ? Math.PI * 2 : (arc / 256) * Math.PI * 2; // the byte tops out a hair short of a full circle
     const wantR = range / 10;
     let v = this.shieldView.get(e);
     if (!v) {
@@ -4374,10 +4386,12 @@ export class Renderer {
     this.drawFlames(g, now, still);
     this.drawWeaponFx(g, now, still);
 
-    this.shots = this.shots.filter((s) => now - s.born < s.ms && (s.from !== undefined || (this.sprites.has(s.a) && this.sprites.has(s.b))));
+    // A stopped shot needs no target (it may be out of sight behind the shield), and its glance may outlast it.
+    this.shots = this.shots.filter((s) => now - s.born < (s.end ? Math.max(s.ms, DEFLECT_MS) : s.ms) && (s.from !== undefined || (this.sprites.has(s.a) && (s.end !== undefined || this.sprites.has(s.b)))));
     for (const s of this.shots) {
       const [ax, ay, bx, by] = this.shotEnds(s);
       drawShot(g, s.kind, ax, ay, bx, by, (now - s.born) / s.ms, s.colour, shotPower(s.damage), this.scale, s.seed, still);
+      if (s.end) drawDeflection(g, bx, by, deflectHeading(bx - ax, by - ay, s.end.angle, s.seed), (now - s.born) / DEFLECT_MS, s.colour, shotPower(s.damage), this.scale);
     }
 
     this.drawRepairs(g, now);

@@ -412,6 +412,24 @@ on(Every, { ticks: ${c.num('interval')} }, () => {
 });`,
   },
   {
+    name: 'RaiseShield', group: 'Combat',
+    doc: 'Keeps the shield emitter switched off until the sensor finds an enemy (or an enemy shell or missile is coming in), and switches it off again once nothing has been seen for a while, to save power. Needs a shield emitter and a sensor.',
+    settings: [int('interval', 2, 1, 100, 'Ticks between looks'), int('hold', 50, 1, 600, 'Ticks the shield stays up after the last sighting')],
+    text: (c) => `let ${c.v('seen')} = -1000;
+let ${c.v('part')} = 0;
+
+on(Every, { ticks: ${c.num('interval')} }, () => {
+  if (scan() >= 0 || incomingBearing() >= 0) {
+    ${c.v('seen')} = tick();
+  }
+  // Looked for once and remembered: walking the whole list every time is slow on a small computer.
+  while (moduleKind(${c.v('part')}) !== M_SHIELD && ${c.v('part')} < moduleCount()) {
+    ${c.v('part')} = ${c.v('part')} + 1;
+  }
+  self.setModule(${c.v('part')}, tick() - ${c.v('seen')} < ${c.num('hold')});
+});`,
+  },
+  {
     name: 'Hunt', group: 'Combat',
     doc: 'Goes at the nearest enemy its sensor finds, while it is standing still, so a unit that has no orders closes in on what it sees. Pair it with EngageEnemies, which does the shooting. Made for drones.',
     settings: [int('interval', 20, 1, 200, 'Ticks between looks')],

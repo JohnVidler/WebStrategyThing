@@ -103,6 +103,10 @@ export function drawShield(g: Graphics, s: ShieldDraw, flashes: readonly ShieldF
   const to = s.head + s.arc / 2;
   const core = mix(s.colour, 0xffffff, 0.6);
   const lv = s.level;
+  // A full circle has no ends: nothing to mark there, and a hit flash may run across the join.
+  const full = s.arc > Math.PI * 2 - 0.01;
+  const lo = full ? -Infinity : from;
+  const hi = full ? Infinity : to;
   // The dome the arc encloses is faintly tinted, so the covered ground reads as protected.
   g.moveTo(s.x, s.y);
   for (let i = 0; i <= 12; i++) g.lineTo(s.x + Math.cos(from + ((to - from) * i) / 12) * s.r, s.y + Math.sin(from + ((to - from) * i) / 12) * s.r);
@@ -118,7 +122,7 @@ export function drawShield(g: Graphics, s: ShieldDraw, flashes: readonly ShieldF
   arcPath(g, s, from, to).stroke({ width: thickness * 2.6, color: s.colour, alpha: 0.12 * lv, cap: 'round', join: 'round' });
   arcPath(g, s, from, to).stroke({ width: thickness, color: core, alpha: 0.9 * lv, cap: 'round', join: 'round' });
   // The two ends, where the energy is anchored.
-  for (const a of [from, to]) g.circle(s.x + Math.cos(a) * s.r, s.y + Math.sin(a) * s.r, Math.max(1.5, thickness * 0.9)).fill({ color: core, alpha: 0.8 * lv });
+  if (!full) for (const a of [from, to]) g.circle(s.x + Math.cos(a) * s.r, s.y + Math.sin(a) * s.r, Math.max(1.5, thickness * 0.9)).fill({ color: core, alpha: 0.8 * lv });
   if (!reduce) {
     // Dashes of brighter energy slide along the arc.
     const length = s.arc * s.r;
@@ -136,8 +140,8 @@ export function drawShield(g: Graphics, s: ShieldDraw, flashes: readonly ShieldF
     const age = (now - f.born) / FLASH_MS;
     if (f.e !== s.e || age < 0 || age >= 1) continue;
     const spread = 0.15 + 0.5 * age + 0.3 * f.power;
-    const a0 = Math.max(from, f.angle - spread);
-    const a1 = Math.min(to, f.angle + spread);
+    const a0 = Math.max(lo, f.angle - spread);
+    const a1 = Math.min(hi, f.angle + spread);
     if (a1 <= a0) continue;
     const fade = (1 - age) * (0.65 + 0.35 * f.power);
     const swell = (1 - age) ** 2;
@@ -156,14 +160,14 @@ export function drawShield(g: Graphics, s: ShieldDraw, flashes: readonly ShieldF
       const reach = s.arc * 0.5 * run;
       for (const dir of [-1, 1]) {
         const c = f.angle + dir * reach;
-        const p0 = Math.max(from, Math.min(to, c - dir * 0.06));
-        const p1 = Math.max(from, Math.min(to, c + dir * 0.06));
+        const p0 = Math.max(lo, Math.min(hi, c - dir * 0.06));
+        const p1 = Math.max(lo, Math.min(hi, c + dir * 0.06));
         if (p0 !== p1) arcPath(g, s, p0, p1).stroke({ width: thickness * 4, color: 0xffffff, alpha: 0.8 * (1 - age) * f.power, cap: 'round' });
       }
       arcPath(g, s, a0, a1, s.r + thickness * 10 * run).stroke({ width: thickness * 1.2, color: core, alpha: 0.6 * (1 - age) ** 2 * f.power, cap: 'round' });
     }
     // The bloom: a glow that swells at the point struck, then dies back.
-    const at = Math.max(from, Math.min(to, f.angle));
+    const at = Math.max(lo, Math.min(hi, f.angle));
     drawBloom(g, s.x + Math.cos(at) * s.r, s.y + Math.sin(at) * s.r, thickness * (10 + 20 * f.power) * (0.6 + 0.4 * age), s.colour, (reduce ? 0.8 : 2) * swell * (0.5 + 0.5 * f.power) * lv);
   }
 }

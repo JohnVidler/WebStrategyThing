@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   AEGIS_CLASS,
+  DOME_CLASS,
   SHIELD_BURST_DAMAGE_FRACTION,
   SHIELD_ENERGY_PER_DAMAGE,
   SHIELD_TOWER_CLASS,
@@ -8,6 +9,7 @@ import {
   Simulation,
   TILE,
   arcCrossing,
+  moveBlocked,
   deriveStats,
   shieldHit,
   setShieldAngle,
@@ -352,6 +354,59 @@ describe('stopping shots', () => {
     expect(sim.health.f.hp[t]).toBe(hp);
   });
 
+  it('says which shooter a hit-scan shot was stopped for, just before the hit', () => {
+    const { sim, s, t } = duel(GUN, 3);
+    let found = false;
+    for (let i = 0; i < 20 && !found; i++) {
+      sim.step();
+      const events = sim.events;
+      for (let k = 0; k < events.length; k += 3) {
+        if (events[k] !== SimEvent.ShieldStopped) continue;
+        expect([events[k + 1], events[k + 2], events[k + 3], events[k + 4]]).toEqual([s, t, SimEvent.ShieldHit, t]);
+        found = true;
+      }
+      sim.commit();
+    }
+    expect(found).toBe(true);
+  });
+
+  it.each([
+    ['light gun', 'chassis.medium', 'gun.light'],
+    ['rotary gun', 'chassis.superheavy', 'gun.rotary'],
+    ['laser', 'chassis.medium', 'laser.beam'],
+    ['cannon', 'chassis.medium', 'gun.cannon'],
+    ['missile', 'chassis.medium', 'missile.medium'],
+    ['flamethrower', 'chassis.medium', 'flame.projector'],
+    ['railgun', 'chassis.heavy', 'rail.gun'],
+    ['ion gun', 'chassis.medium', 'ion.gun'],
+  ])("stops an enemy's %s, but not one of its own side's", (_name, chassis, weapon) => {
+    const fire = (shooterOwner: number) => {
+      const sim = new Simulation({ width: 40, height: 40, seed: 1 });
+      sim.teams.set(2, 1);
+      sim.teams.set(3, 1); // 3 is a team mate of the shield's owner, 1 is not
+      const gun = sim.blueprints.define(shooterOwner, 'Shooter', [chassis, 'cpu.basic', weapon, 'cargo.bay', 'battery.cell', 'battery.cell']);
+      const mine = sim.blueprints.define(2, 'Shielded', SHIELDED);
+      const foe = sim.blueprints.define(4, 'Foe', DUMMY);
+      const s = sim.spawnUnit(mine, at(16), at(10)); // its arc stands at x = 19, between the shooter and the foe
+      setShieldAngle(sim, s, 0);
+      run(sim, 30);
+      const w = sim.spawnUnit(gun, at(18), at(10));
+      const f = sim.spawnUnit(foe, at(22), at(10));
+      sim.cargo.f.amount[w] = 40;
+      sim.health.f.hp[f] = 1_000_000;
+      sim.commit();
+      sim.weapon.f.target[w] = sim.world.handle(f);
+      return run(sim, 80);
+    };
+    expect(fire(1)).toContain(SimEvent.ShieldHit);
+    for (const owner of [2, 3]) {
+      const events = fire(owner);
+      expect(events).toContain(weapon === 'rail.gun' ? SimEvent.RailShot : SimEvent.Shot);
+      expect(events).not.toContain(SimEvent.ShieldHit);
+      expect(events).not.toContain(SimEvent.ShieldStopped);
+    }
+  });
+
   it('lets an ally shoot through its own side', () => {
     const sim = new Simulation({ width: 40, height: 40, seed: 1 });
     const ally = sim.blueprints.define(2, 'Ally', CANNON);
@@ -462,5 +517,39 @@ describe('starter classes and scripts', () => {
       return [sim.energy.f.amount[t], sim.health.f.hp[t], sim.shield.f.heading[t]];
     };
     expect(final()).toEqual(final());
+  });
+});
+
+describe('the Dome Projector', () => {
+  const dome = () => {
+    const sim = new Simulation({ width: 60, height: 60, seed: 1 });
+    const bp = sim.blueprints.define(2, DOME_CLASS.name, DOME_CLASS.parts);
+    sim.setProgram(bp.id, DOME_CLASS.program);
+    const e = sim.spawnStructure(bp, 30, 30);
+    sim.energy.f.amount[e] = sim.stats(e).energyCapacity;
+    return { sim, e };
+  };
+
+  it('stays down until an enemy is in sensor range, then covers every side, and drops again after', () => {
+    const { sim, e } = dome();
+    run(sim, 20);
+    expect(sim.shield.f.active[e]).toBe(0);
+    const idle = sim.energy.f.amount[e];
+    run(sim, 20);
+    expect(idle - sim.energy.f.amount[e]).toBeLessThan(60); // nothing like the dome's 60 a tick
+
+    const foe = sim.blueprints.define(1, 'Foe', DUMMY);
+    const f = sim.spawnUnit(foe, at(43), at(30)); // 13 tiles out: seen, and still outside the dome
+    run(sim, 10);
+    expect(sim.shield.f.active[e]).toBe(1);
+    for (const [x, y] of [[50, 30], [10, 30], [30, 50], [30, 10], [44, 44]]) {
+      expect(moveBlocked(sim, f, at(x), at(y), at(30), at(30))).toBe(true);
+    }
+
+    sim.destroyEntity(f);
+    run(sim, 30);
+    expect(sim.shield.f.active[e]).toBe(1); // held for a while
+    run(sim, 40);
+    expect(sim.shield.f.active[e]).toBe(0);
   });
 });

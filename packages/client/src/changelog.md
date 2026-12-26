@@ -7,7 +7,7 @@
 
 ## 2026-12-26
 ### A whole new look in 3D, meet the mothership, and build a record that follows you
-The battlefield has a whole new look! Every unit, building and stretch of ground is now a solid 3D model with real light and shadow, built from the very parts in your design, and damage shows: guns, plates and wheels are blown clean off and tumble across the ground. Your bases are properly wired up, too: power now runs through cables that are laid out from one building to the next, snaking round obstacles and striding over water and rock on poles.
+The battlefield has a whole new look! Every unit, building and stretch of ground is now a solid 3D model with real light and shadow, built from the very parts in your design, and damage shows: guns, plates and wheels are blown clean off and tumble across the ground. Shields look the part as well: fire they turn away now stops on the arc and glances off. And if you have power to spare, the new Dome Projector can cover a whole base in one shield. Your bases are properly wired up, too: power now runs through cables that are laid out from one building to the next, snaking round obstacles and striding over water and rock on poles.
 
 Ever wondered where those drop pods come from? The main menu now joins the fleet in orbit, high above the planet. Wait a moment and your mothership glides into view: a vast, slow-moving giant with rows of drop pods slung along its spine, while enormous explosions bloom on the battlefields far below. There is more company out there too: where servers are linked together, the Multiplayer screen shows the games running on all of them in one list, and a new Stats tab has a leaderboard, recent results and the servers that are online.
 
@@ -16,6 +16,9 @@ You are watching through the cameras of the ships flying alongside. The camera z
 A new Player screen is now the home for everything about you, including your name, which used to sit at the top of every menu. There you can also choose to have your stats kept, with no account, email or password. Your player code makes you the same player on another device, and your record comes along when you join a game on another linked server from the list. It is entirely up to you: unless you turn it on, finished matches simply list you as Guest.
 
 Please save your player code somewhere safe and private, because it cannot be recovered if it is lost. The leaderboard now counts only players who turn their stats on, so any earlier totals under a typed name start afresh. Your name, saved designs and settings are still kept separately for each server's address, so they will not come with you when you join a game elsewhere.
+- A new building, the Dome Projector, throws a shield in a full circle 12 tiles out. It raises it only when enemies are near, and it is very hungry for power.
+- A new RaiseShield block keeps a shield switched off until there is something to stop.
+- Gun, laser and ion fire stopped by a shield now visibly glances off it, including when the shield is covering someone else.
 - Units, buildings and terrain are now 3D models with sunlight, shadows and a proper night, and your own designs change shape with every part you add or remove
 - See the damage: when a module breaks it comes off the unit, so a tank with no turret really has lost its gun, and wrecks keep their shape
 - Zoom right out and units turn into clear icons in their owner's colour, gathering into numbered groups when the map gets busy

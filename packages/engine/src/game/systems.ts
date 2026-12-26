@@ -873,6 +873,7 @@ function fireWeapons(sim: Simulation, slot: number, store: Simulation['weapon'])
       const shield = shieldBlock(sim, sim.unit.f.owner[e], sim.pos.f.x[e], sim.pos.f.y[e], sim.pos.f.x[t], sim.pos.f.y[t]);
       if (shield >= 0) {
         // Shields soak a laser cheaply and are strained by a slug (see SHIELD_STRAIN_*).
+        sim.emit(SimEvent.ShieldStopped, e, shield);
         shieldAbsorb(sim, shield, damage, sim.unit.f.owner[e], shieldHit.x, shieldHit.y, stats.kind === 'laser' ? SHIELD_STRAIN_LASER : stats.kind === 'cannon' ? SHIELD_STRAIN_KINETIC : 1000);
         continue;
       }

@@ -29,7 +29,7 @@ export interface EffectSinks {
   buildSparks: BuildSparks[];
   glows: DevGlow[];
   /** A hit-scan shot between two tiles. */
-  shot(kind: ShotKind, damage: number, x1: number, y1: number, x2: number, y2: number, colour: number, now: number): void;
+  shot(kind: ShotKind, damage: number, x1: number, y1: number, x2: number, y2: number, colour: number, now: number, deflected?: boolean): void;
   /** Makes every shot-down flier crash on (not just some of them) while on. */
   alwaysCrash(on: boolean): void;
   /** Drops every effect at once. */
@@ -96,11 +96,11 @@ const spark = (id: string, label: string, title: string, count: number, o: Param
 });
 
 /** A shot fired from 3 tiles left of the target to 3 tiles right of it, in the colour chosen. */
-const shot = (id: string, label: string, title: string, kind: ShotKind, damage: number): EffectDef => ({
+const shot = (id: string, label: string, title: string, kind: ShotKind, damage: number, deflected = false): EffectDef => ({
   id,
   label,
   title,
-  spawn: (s, x, y, now, o) => s.shot(kind, damage, x - 3, y, x + 3, y, o.colour, now),
+  spawn: (s, x, y, now, o) => s.shot(kind, damage, x - 3, y, x + 3, y, o.colour, now, deflected),
 });
 
 const glow = (id: string, label: string, title: string, colour: number, radius: number, ms: number): EffectDef => ({
@@ -133,6 +133,8 @@ export const EFFECT_GROUPS: readonly EffectGroup[] = [
       shot('shot-gun', 'Light gun', 'One tracer with a muzzle flash and impact sparks', 'gun', 5),
       shot('shot-rotary', 'Rotary gun', 'Two tracers, a bigger flash', 'gun', 20),
       shot('shot-flak', 'Flak', 'A string of puffs that ends in an air-burst', 'flak', 12),
+      shot('shot-laser-deflected', 'Laser, deflected', 'Stops short and glances off, as on a shield', 'laser', 8, true),
+      shot('shot-gun-deflected', 'Gun, deflected', 'Tracers that glance off a shield', 'gun', 20, true),
     ],
   },
   {

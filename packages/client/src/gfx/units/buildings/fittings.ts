@@ -321,7 +321,7 @@ export function small(ctx: Ctx, at: Rect, id: string): void {
     tube(m, x - k * 0.7, x + k * 0.6, y, BASE + 28 + k * 0.35, k * 0.42, { colour: owner });
     block(m, x + k * 0.66, y, BASE + 28 + k * 0.15, BASE + 28 + k * 0.55, 3, k * 0.4, { colour: C.red, glow: 1, rim: false });
     glow(ctx.glows, x + k * 0.8, y, BASE + 28 + k * 0.35, C.red, k, 1);
-  } else if (id === 'shield.emitter') {
+  } else if (id === 'shield.emitter' || id === 'shield.dome') {
     // An arc of emitter pillars round a capacitor.
     m.drum(x, y, k * 0.96, BASE - 1, BASE + 8, { colour: C.dark, chamfer: 3 }, 8);
     m.drum(x, y, k * 0.46, BASE + 7, BASE + 8 + k * 0.6, { colour: owner, chamfer: 4 }, 8);

@@ -5,12 +5,12 @@
   "#/m-play": "143891d3353b546c",
   "#/m-economy": "fc8ded9e31a878cc",
   "#/m-build": "b03f8583baa9fd2f",
-  "#/m-fight": "e54249f81238ea83",
+  "#/m-fight": "3c27984caadd57eb",
   "#/m-design": "26678b778b888684",
   "#/m-code": "1e339cd4309359c4",
   "#/m-graph": "e1bbcd2074d86ddf",
   "#/m-recipes": "c6601025c25d1941",
-  "#/m-blocks": "5de61680ec27ea81",
+  "#/m-blocks": "9d16f9f30bb8bcd9",
   "#/m-help": "88c72b77a7948d71",
   "#/start": "4da94c537c8dff09",
   "#/language": "2eaba38de96ae218",
@@ -18,7 +18,7 @@
   "#/cost": "88f161ff70999800",
   "#/orders": "42477051248ff31b",
   "#/lists": "564f8153a4e83e35",
-  "#/blocks": "e429a5206047088c",
+  "#/blocks": "a7fdddb8b65166a6",
   "#/fog": "c1e337dca935f0e7",
   "#/buttons": "4fc474dc6bf97ece",
   "#/buildings": "d5dde926a85f4771",
@@ -40,8 +40,8 @@
   "#/api/communication": "23e542c5a6cc495b",
   "#/api/buildings": "d034596f3792274c",
   "#/constants": "5881450b4237ac0d",
-  "#/parts": "b68b2fdb391f040e",
-  "#/examples": "42f3ae9c9f4f6d57"
+  "#/parts": "e2da6662baea7127",
+  "#/examples": "5acbee63d20841af"
  },
  "palette": [
   {
@@ -148,6 +148,13 @@
    "group": "Blocks",
    "kind": "block",
    "doc": "Points the energy shield at the nearest incoming enemy shell or missile, else at the nearest enemy its sensor finds, and leaves it where it was when there is nothing to face. It narrows the arc, when it must, to keep clear of the shield of a neighbouring ally (crossing arcs cost both extra energy). Needs a shield emitter (and a sensor for the enemy part)."
+  },
+  {
+   "id": "bl:RaiseShield",
+   "label": "RaiseShield",
+   "group": "Blocks",
+   "kind": "block",
+   "doc": "Keeps the shield emitter switched off until the sensor finds an enemy (or an enemy shell or missile is coming in), and switches it off again once nothing has been seen for a while, to save power. Needs a shield emitter and a sensor."
   },
   {
    "id": "bl:Hunt",

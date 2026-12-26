@@ -44,6 +44,17 @@ export const GOLDEN: Record<string, Record<string, string>> = {
   "text": "00cb29b251668e0f",
   "roundtrip": "00cb29b251668e0f"
  },
+ "DOME_CLASS:Dome Projector": {
+  "code": "aad672dc0a533972",
+  "vars": "b66b7c50c448112b",
+  "handlers": "9dbba381f9244fe3",
+  "byEvent": "ab68d77e7136b194",
+  "tables": "d08749adc990d107",
+  "strings": "ce06b6c971e70243",
+  "ui": "d08749adc990d107",
+  "text": "d49f2d0e9963f4c1",
+  "roundtrip": "d49f2d0e9963f4c1"
+ },
  "FLAK_CLASS:Flak Truck": {
   "code": "fee53c70cf248b3e",
   "vars": "c1f5a05b8dfd58ef",
@@ -516,6 +527,17 @@ export const GOLDEN: Record<string, Record<string, string>> = {
   "ui": "d08749adc990d107",
   "text": "7276ae6c8dd8d89b",
   "roundtrip": "7276ae6c8dd8d89b"
+ },
+ "block:RaiseShield": {
+  "code": "aad672dc0a533972",
+  "vars": "b66b7c50c448112b",
+  "handlers": "9dbba381f9244fe3",
+  "byEvent": "ab68d77e7136b194",
+  "tables": "d08749adc990d107",
+  "strings": "ce06b6c971e70243",
+  "ui": "d08749adc990d107",
+  "text": "8dec424f4470fb9b",
+  "roundtrip": "8dec424f4470fb9b"
  },
  "block:RallyPoint": {
   "code": "7887fde128cc65bc",

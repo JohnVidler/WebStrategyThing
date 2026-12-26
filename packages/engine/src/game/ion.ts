@@ -22,6 +22,7 @@ export function ionStrike(sim: Simulation, e: number, t: number): void {
   if (sim.shieldList.length > 0) {
     const shield = shieldBlock(sim, owner, sim.pos.f.x[e], sim.pos.f.y[e], sim.pos.f.x[t], sim.pos.f.y[t]);
     if (shield >= 0) {
+      sim.emit(SimEvent.ShieldStopped, e, shield);
       shieldAbsorb(sim, shield, ION_SHIELD_DRAIN / SHIELD_ENERGY_PER_DAMAGE, owner, shieldHit.x, shieldHit.y);
       return;
     }

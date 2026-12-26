@@ -73,6 +73,42 @@ function drawLaser(g: Graphics, ax: number, ay: number, bx: number, by: number, 
   }
 }
 
+/** How long (ms) the glance off a shield shows: it outlasts a quick tracer, so that it can be seen. */
+export const DEFLECT_MS = 300;
+/** The least angle (radians) between a glance and the way straight back out from the shield, so it never lies over the shot itself. */
+const DEFLECT_SPLAY = 0.6;
+
+/**
+ * The heading (radians, screen) a shot travelling along (dx, dy) glances off in, from a shield whose outward normal there
+ * is `normal`: mirrored in the arc, but never within `DEFLECT_SPLAY` of the normal (a square hit would go back up the beam).
+ */
+export function deflectHeading(dx: number, dy: number, normal: number, seed: number): number {
+  const nx = Math.cos(normal), ny = Math.sin(normal);
+  const dot = dx * nx + dy * ny;
+  const rx = dx - 2 * dot * nx, ry = dy - 2 * dot * ny;
+  const off = Math.atan2(nx * ry - ny * rx, nx * rx + ny * ry); // the reflection's angle from the normal
+  const side = off > 0.05 ? 1 : off < -0.05 ? -1 : seed % 2 === 0 ? 1 : -1;
+  return normal + side * Math.max(DEFLECT_SPLAY, Math.min(1.35, Math.abs(off)));
+}
+
+/** A stopped shot glancing off a shield at (x, y): short splinters of it fly out along `heading` and fade. `age` runs 0..1. */
+export function drawDeflection(g: Graphics, x: number, y: number, heading: number, age: number, colour: number, power: number, unit: number): void {
+  if (age < 0 || age >= 1) return;
+  const fade = 1 - age;
+  const w = Math.max(1.5, unit * 0.045) * (0.8 + 0.6 * power);
+  const reach = unit * (1 + 0.9 * power);
+  const run = 1 - fade * fade;
+  for (let i = -1; i <= 1; i++) {
+    const a = heading + i * 0.24;
+    const len = reach * (i === 0 ? 1 : 0.6);
+    const head = len * (0.25 + 0.75 * run), tail = len * run * 0.7;
+    const c = Math.cos(a), s = Math.sin(a);
+    g.moveTo(x + c * tail, y + s * tail).lineTo(x + c * head, y + s * head).stroke({ width: w * 2.6, color: colour, alpha: 0.3 * fade, cap: 'round' });
+    g.moveTo(x + c * tail, y + s * tail).lineTo(x + c * head, y + s * head).stroke({ width: w * (i === 0 ? 1 : 0.7), color: paler(colour, 0.7), alpha: 0.95 * fade, cap: 'round' });
+  }
+  g.circle(x, y, w * 2.4 * fade).fill({ color: WHITE, alpha: 0.85 * fade });
+}
+
 /** Tracers: a bright streak with a hot head crosses the gap in the first half of the shot; a heavy gun sends two. */
 function drawTracer(g: Graphics, ax: number, ay: number, bx: number, by: number, len: number, nx: number, ny: number, age: number, fade: number, colour: number, power: number, unit: number, seed: number): void {
   const w = Math.max(1.5, unit * 0.04) * (0.8 + 0.6 * power);

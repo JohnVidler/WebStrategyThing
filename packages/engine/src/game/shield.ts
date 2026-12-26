@@ -52,6 +52,13 @@ export interface ShieldState {
   cross: number;
 }
 
+let largest = 0;
+/** The furthest any emitter casts (sub-tile units): how far off a neighbour's arc can still cross this one. */
+function largestShieldRange(): number {
+  if (largest === 0) for (const p of Object.values(PARTS)) if (p.shield) largest = Math.max(largest, p.shield.maxRange * TILE);
+  return largest;
+}
+
 /** Where the last `shieldBlock` that found something crossed the arc (sub-tile units). Reused: read it straight away. */
 export const shieldHit = { x: 0, y: 0 };
 
@@ -280,7 +287,7 @@ export function shieldSystem(sim: Simulation): void {
       if (!st || !sh) continue;
       pairE = e;
       pairState = st;
-      sim.spatial.forEachInRadius(sim.pos.f.x[e], sim.pos.f.y[e], st.range + sh.maxRange, visitPair);
+      sim.spatial.forEachInRadius(sim.pos.f.x[e], sim.pos.f.y[e], st.range + largestShieldRange(), visitPair);
     }
   }
   for (const e of sim.shield.dense) {
@@ -380,7 +387,7 @@ export function shieldRoom(sim: Simulation, e: number): number {
   roomRange = st.wantRange;
   roomHead = st.want;
   roomLimit = sh.arc + SHIELD_ROOM_MARGIN; // never more than the emitter's standard arc: a wider one costs more every tick
-  sim.spatial.forEachInRadius(sim.pos.f.x[e], sim.pos.f.y[e], st.wantRange + sh.maxRange, visitRoom);
+  sim.spatial.forEachInRadius(sim.pos.f.x[e], sim.pos.f.y[e], st.wantRange + largestShieldRange(), visitRoom);
   return Math.max(1, Math.floor(((roomLimit - SHIELD_ROOM_MARGIN) * 180) / Math.PI));
 }
 
