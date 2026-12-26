@@ -93,6 +93,8 @@ Also done and folded into this note on 2026-12-25 (wording in `git show 6079985:
 
 ## Look at in a browser
 
+- [ ] **Manual in the Docker image (2026-12-26)**: build and run the client image, then open Manual from the main menu and in a match; it should not be blank.
+
 - [ ] **First visit and Player screen (2026-12-26)**: main menu > "Dev: first visit again". Read the wording of "What is stored and sent" as the person answerable for it, including anything your hosting or proxy logs.
 - [ ] **Player keys (2026-12-26)**: restart `npm run dev` (hub and server both changed; the dev hub database is converted on first start). The main path was run in headless Chromium. Left to check: the Player screen on a real second device (Copy code there and back, over https) and at a narrow width, and that a player with stats off shows as Guest in Recent matches.
 

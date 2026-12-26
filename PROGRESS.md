@@ -2,6 +2,9 @@
 
 Changes to the codebase, grouped by day (newest first). Recent days are in detail; older days are summarised in "Earlier work". The full pre-2026-10-27 log is in git (commit `b449816`, `git show b449816:PROGRESS.md`).
 
+## 2026-12-26 (Docker: the in-game manual can open)
+`docker/nginx.conf` sent `X-Frame-Options: DENY`, which also blocks the game's own frame around `docs.html`, so the Manual would have been blank in the Docker image. Now `SAMEORIGIN`; other sites still cannot frame the game. Both headers were tried in headless Chromium with a small test page (blank, then shown). The Docker image itself was not built or run. No dev control needed.
+
 ## 2026-12-26 (Font served by us)
 Electrolize now comes from `packages/client/public/fonts/` (the unmodified original, 56 KB, SIL OFL 1.1, licence beside it, credited in the credits) instead of Google Fonts, so opening the game contacts nobody else. `server/test/outsideLinks.test.ts` fails if a page or stylesheet links to another site again. The data notice also says now that servers may keep addresses in their logs (the Docker image's nginx does by default). Checked in headless Chromium: the font loads, and no request leaves the server. Dev control: none needed, it is every screen.
 
