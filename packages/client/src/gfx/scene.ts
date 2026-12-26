@@ -5,7 +5,7 @@
  */
 import { MeshBuilder, STRIDE } from '../mothership/builder';
 import { INSTANCE_FLOATS, SUN, UNITS_PER_TILE, emptyBounds, fitShadow, growBounds, inView, packInstances, shadowArea, type Bounds, type Camera, type Instance, type ShadowArea } from './math';
-import { GLOW_FRAGMENT, GLOW_VERTEX, MESH_FRAGMENT, MESH_VERTEX, SHADOW_FRAGMENT, SHADOW_VERTEX } from './shaders';
+import { BLUR_FRAGMENT, BLUR_VERTEX, GLOW_FRAGMENT, GLOW_VERTEX, MESH_FRAGMENT, MESH_VERTEX, SHADOW_FRAGMENT, SHADOW_VERTEX } from './shaders';
 
 export { MeshBuilder, Surface, type BlockPaint, type Flat, type Paint, type Point } from '../mothership/builder';
 export { SUN, UNITS_PER_TILE, placeChild, project, type Camera, type Instance } from './math';
@@ -47,7 +47,11 @@ export interface ModelOptions {
   /** Model units per unit of the surface patterns, whose sizes are the mothership's (ribs every 14, plates 46 wide): 1 by default, smaller for finer detail. */
   readonly pattern?: number;
   readonly glows?: readonly GlowSpot[];
-  /** The disc of a fast rotor: drawn after the solid things, see-through, with faint streaks that turn with its heading. */
+  /**
+   * The disc of a fast rotor, centred on the model's origin: drawn after the solid things, see-through, with faint streaks
+   * that turn with its heading. Only its up-facing faces show; their colour tints it a little. With `castShadow` it lays a
+   * faint even shadow on ground at height 0.
+   */
   readonly blur?: boolean;
   /** False for flat ground that need not throw a shadow. */
   readonly castShadow?: boolean;
@@ -85,6 +89,8 @@ interface Model {
   readonly glows: number;
   readonly pattern: number;
   readonly casts: boolean;
+  /** For a blur disc: its radius in model units. */
+  readonly blur?: number;
   readonly bounds: Bounds;
   readonly buffers: readonly WebGLBuffer[];
 }
@@ -125,7 +131,7 @@ export class GfxScene {
     this.lost = true;
     this.options.onLost?.();
   };
-  private readonly programs: { mesh: WebGLProgram; shadow: WebGLProgram; glow: WebGLProgram };
+  private readonly programs: { mesh: WebGLProgram; shadow: WebGLProgram; glow: WebGLProgram; blur: WebGLProgram };
   private readonly at: Record<string, WebGLUniformLocation | null> = {};
   private readonly instanceBuffer: WebGLBuffer;
   private data = new Float32Array(64 * INSTANCE_FLOATS);
@@ -154,10 +160,11 @@ export class GfxScene {
 
   private constructor(readonly canvas: HTMLCanvasElement, private readonly gl: WebGL2RenderingContext, private readonly options: SceneOptions) {
     canvas.addEventListener('webglcontextlost', this.lose);
-    this.programs = { mesh: compile(gl, MESH_VERTEX, MESH_FRAGMENT), shadow: compile(gl, SHADOW_VERTEX, SHADOW_FRAGMENT), glow: compile(gl, GLOW_VERTEX, GLOW_FRAGMENT) };
+    this.programs = { mesh: compile(gl, MESH_VERTEX, MESH_FRAGMENT), shadow: compile(gl, SHADOW_VERTEX, SHADOW_FRAGMENT), glow: compile(gl, GLOW_VERTEX, GLOW_FRAGMENT), blur: compile(gl, BLUR_VERTEX, BLUR_FRAGMENT) };
     for (const name of ['camera', 'screen', 'shadow', 'offset', 'pattern', 'sun', 'bias', 'day', 'time']) this.at[name] = gl.getUniformLocation(this.programs.mesh, `u_${name}`);
     this.at.cast = gl.getUniformLocation(this.programs.shadow, 'u_shadow');
     for (const name of ['camera', 'screen', 'day']) this.at[`glow_${name}`] = gl.getUniformLocation(this.programs.glow, `u_${name}`);
+    for (const name of ['camera', 'screen', 'day', 'sun', 'ground', 'radius']) this.at[`blur_${name}`] = gl.getUniformLocation(this.programs.blur, `u_${name}`);
     this.instanceBuffer = gl.createBuffer();
     this.shadowTarget = gl.createFramebuffer();
   }
@@ -179,8 +186,10 @@ export class GfxScene {
 
     const view = new DataView(of.vertices.buffer, of.vertices.byteOffset);
     const bounds = emptyBounds();
+    let radius = 0;
     for (let i = 0; i < of.count; i++) {
       const o = i * STRIDE;
+      radius = Math.max(radius, Math.hypot(view.getFloat32(o, true), view.getFloat32(o + 4, true)));
       growBounds(bounds, view.getFloat32(o, true) / UNITS_PER_TILE, view.getFloat32(o + 4, true) / UNITS_PER_TILE, view.getFloat32(o + 8, true) / UNITS_PER_TILE);
     }
 
@@ -209,7 +218,7 @@ export class GfxScene {
     }
     gl.bindVertexArray(null);
     const id = this.free.pop() ?? this.models.length;
-    this.models[id] = { mesh: vao, vertices: of.count, glow, glows: spots.length, pattern: options.pattern ?? 1, casts: options.castShadow !== false, bounds, buffers };
+    this.models[id] = { mesh: vao, vertices: of.count, glow, glows: spots.length, pattern: options.pattern ?? 1, casts: options.castShadow !== false, blur: options.blur ? radius : undefined, bounds, buffers };
     // Room for twice as many, so adding one does not reallocate every time.
     if (this.models.length > this.counts.length) {
       this.counts = new Int32Array(this.models.length * 2);
@@ -247,7 +256,7 @@ export class GfxScene {
     gl.vertexAttribPointer(6, 3, gl.FLOAT, false, stride, o);
     gl.vertexAttribPointer(7, 3, gl.FLOAT, false, stride, o + 12);
     gl.vertexAttribPointer(8, 4, gl.FLOAT, false, stride, o + 24);
-    gl.vertexAttribPointer(9, 1, gl.FLOAT, false, stride, o + 40);
+    gl.vertexAttribPointer(9, 3, gl.FLOAT, false, stride, o + 40);
   }
 
   private drawShadows(): void {
@@ -259,7 +268,7 @@ export class GfxScene {
     gl.uniformMatrix4fv(this.at.cast, false, this.shadowMatrix);
     for (let i = 0; i < this.models.length; i++) {
       const m = this.models[i];
-      if (!this.counts[i] || !m?.casts) continue;
+      if (!this.counts[i] || !m?.casts || m.blur !== undefined) continue;
       gl.bindVertexArray(m.mesh);
       this.instancesAt(this.starts[i]);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, m.vertices, this.counts[i]);
@@ -367,14 +376,20 @@ export class GfxScene {
     gl.uniform1f(at.time, options.time ?? 0);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.shadowMap);
+    let blurred = false;
     for (let i = 0; i < this.models.length; i++) {
       const m = this.models[i];
       if (!this.counts[i] || !m) continue;
+      if (m.blur !== undefined) {
+        blurred = true;
+        continue;
+      }
       gl.uniform1f(at.pattern, m.pattern);
       gl.bindVertexArray(m.mesh);
       this.instancesAt(this.starts[i]);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, m.vertices, this.counts[i]);
     }
+    if (blurred) this.drawBlurs(width, height, camera, day);
 
     gl.useProgram(this.programs.glow);
     gl.uniform4f(at.glow_camera, camera.x, camera.y, camera.ppt, camera.tilt);
@@ -393,6 +408,32 @@ export class GfxScene {
     gl.depthMask(true);
     gl.disable(gl.BLEND);
     gl.bindVertexArray(null);
+  }
+
+  /** Rotor discs, over the solid things: first their faint shadows on the ground, then the discs. No depth written. */
+  private drawBlurs(width: number, height: number, camera: Camera, day: number): void {
+    const { gl, at } = this;
+    gl.useProgram(this.programs.blur);
+    gl.uniform4f(at.blur_camera, camera.x, camera.y, camera.ppt, camera.tilt);
+    gl.uniform2f(at.blur_screen, width, height);
+    gl.uniform1f(at.blur_day, day);
+    gl.uniform3f(at.blur_sun, SUN[0], SUN[1], SUN[2]);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
+    for (let ground = 1; ground >= 0; ground--) {
+      gl.uniform1f(at.blur_ground, ground);
+      for (let i = 0; i < this.models.length; i++) {
+        const m = this.models[i];
+        if (!this.counts[i] || m?.blur === undefined || (ground && !m.casts)) continue;
+        gl.uniform1f(at.blur_radius, m.blur);
+        gl.bindVertexArray(m.mesh);
+        this.instancesAt(this.starts[i]);
+        gl.drawArraysInstanced(gl.TRIANGLES, 0, m.vertices, this.counts[i]);
+      }
+    }
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
   }
 
   /** Gives the graphics memory back and takes the canvas off the page. Neither can be used again. */
