@@ -1,6 +1,6 @@
 # Graphics update: brief and plan
 
-Branch `graphics-update`. Goal: units, buildings and terrain drawn in the style of the menu's mothership and drop pod. This file is the whole brief for an agent working on it: **you do not need `PROGRESS.md`, `TODO.md`, `PLAN.md` or `STYLE.md`** (the coordinating session keeps those), nor the big `renderer.ts` unless your task names it.
+Branch `graphics-update`. Goal: units, buildings and terrain drawn in the style of the menu's mothership and drop pod. This file is the whole brief for an agent working on it: **you do not need `PROGRESS.md`, `TODO.md`, `PLAN.md` or `STYLE.md`** (the coordinating session keeps those), nor the big `renderer.ts` unless your task names it (and then only the parts you need: it has 5,000 lines).
 
 ## The style
 
@@ -70,13 +70,54 @@ How damage works: two things together.
 
 Shared stubs are in place: `Wear`, `WHOLE` and the piece kind `blur` in `units/kit.ts`, `ModelOptions.blur` and `Instance.damage` in `scene.ts`. File ownership is as in the table above.
 
+## Third review (2026-12-26): steps 4 and 5
+
+The user's decisions: charging pads use **coils**; building damage is fine as it is; the map generator is left alone; the branch does a **complete transfer** to the new graphics. **Unit damage must change**: no bent, torn or scattered polygons. Parts are blown off or removed entirely, and what is left keeps its clean look and its identification marks.
+
+### 4a. Clean unit damage (`gfx-units`: `units/` except `buildings*`, and `lod/`)
+
+- A damaged vehicle is the whole vehicle **with things missing**, never with things bent, tilted, peeled, dangling or torn. Where something was: a neat, dark, empty mount (a plain recessed plate, at most a few faces). Nothing else is added.
+- Two sources, both in `Wear`:
+  - `broken?: number`: bit `i` set means `parts[i]` is broken in the game (`Modules.broken`, replicated). That module is gone: gun, dish, mast, battery, cargo bin, arm, armour plate, fitting. **A module that is not broken is always shown whole**, at any health. For a broken motor, part of the running gear goes (a wheel, a rotor, a foot, a run of track), never all of it. A broken chassis shows nothing extra. For a gun, the turret's low ring stays.
+  - `level` (from health): trim goes, in an order picked by the seed: side skirts, wheel covers, deck panels, cab roof, stripe, exhaust stacks. It must be seen at 48 ppt at level 1 and be obvious at level 2, but at least half of the owner's colour stays, in one large panel or more. If a hull has too little trim to lose, give the whole model some that suits it, without changing how it looks whole.
+- Level 3 (a dead wreck): the bare hull and running gear, upright and in its own shape, no turret, fittings or lights, darkened by the shader. No slump, no warp.
+- The rest never moves: a fitting keeps its place whatever else is missing (work out the layout from the whole design).
+- `looseParts` should give the pieces that really came off: `looseParts(parts, seed, broken?)`, whole and clean, and big enough to see (small units' pieces were too tiny).
+- Surface wear on vehicles is lighter than on buildings: some soot and scratches, no blotches over the owner's colour. `LodUnits` passes a vehicle about half the damage value.
+- `LodUnits.unit` takes `state.broken`. Cache by number (no strings or allocation per unit per frame). The simple level drops a broken gun; icons are unchanged. Delete the warping code that is left unused.
+
+### 4b. The match (`gfx-terrain` worktree: `renderer.ts`, new `gfx/match/`, `scene.ts`, `shaders.ts`)
+
+`renderer.ts` keeps its state and effects. A new `gfx/match/` draws ground, crystals, vents, scenery, wreckage, units and buildings with one `GfxScene`, on the scene's own off-screen canvas, uploaded to Pixi as textures. That way every Pixi layer keeps its order and blending.
+
+- **Two pictures from one frame.** *Ground*: everything, shadows included. *Standing*: the same view, but the shader discards what is at or below the ground (`z <= 0.02` tile), and glows are drawn only here. Stage order: ground sprite; then the flat layers (charge zones, ripples, tracks, links, headlight beams); then the standing sprite; then everything else. So marks on the ground go under units and rocks, and the rock masks are not needed. The shadow map is made once for both. Draw them in one task, uploading each before the next is drawn. If the map has nothing flat to show, one picture is enough.
+- **The sprites stay as state.** `this.sprites` and their turret, dish and rotor children go on holding position, rotation, visibility and gait (much code reads them), but are not rendered while the scene is on. The match view reads them each frame. This also gives the fallback: without WebGL2, or when `onLost` fires, they are simply shown again, as is the old backdrop. Do not spend per-frame work on hidden shadows, contours, liquids or fields when the scene is on.
+- The sprites' rotation 0 is up; a model's heading 0 is right. `tilt` 0.35. The scene's camera is the renderer's `scale`, `offX`, `offY`.
+- **Night**: the scene's `day` replaces the multiply layer over the picture. Flat layers, smoke and steam drawn by Pixi need the night tint themselves. Lamps and headlights keep working.
+- **State to show**: health as `damage`; `Modules.broken`; owner colour; aim, recoil, walking, spin (stopped without power); stunned, faulty or unpowered (the old tints) by `brightness` and lights; drones 0.7 size. Under construction: `siteModel` with the building growing out of it, cut off at a height by the shader (an instance value), with a bright edge at the cut.
+- **Levels of detail**: `pickLevel`, `Clusters` below 6 ppt, `terrainDetail`. A sprite that is not visible is not drawn, and never counted in a group.
+- **Heights**: shots, muzzle flashes, beams, shields' centres, health bars, labels and fires must meet the model: move them up the screen by `z * tilt * scale` (`muzzleOf`, `UnitModel.height`). The engine's positions do not change, and picking stays on the ground position with a little allowance upwards.
+- **Loose pieces**: when a unit's health crosses a level or a module breaks, throw one or two `looseParts`; on death, all. They tumble in an arc, lie a few seconds, then sink away. A cap of about 60; none with Reduce motion. Falling aircraft (`wrecks.ts`) use the model, with a real height.
+- Walls use `wallModel` with the joins (`wallMasks`); `LodUnits` needs a way in for them. Terrain is rebuilt only when `terrain.version` changes, and only what changed if that is slow.
+- **Speed**: no new objects per unit per frame. Measure a 256-unit battle before and after.
+
+### 5. Pictures (`gfx-lod` worktree: new `gfx/picture.ts`, `artstudio.ts`, small edits where pictures are asked for)
+
+- `gfx/picture.ts`: one shared off-screen scene (made when first needed, never one per picture: browsers allow few contexts) that returns a design's picture as a canvas or a PNG data URL, given parts, owner colour and size, transparent behind, cropped to the model. Falls back to the old art without WebGL2.
+- Used for: the designer's previews, the build list, selection panel and library icons (`iconFor`), the level editor's palette, the placement ghosts in a match, the manual's pictures and the menu background's units. Below about 28 px, use the flat icon from `lod/icon.ts`.
+- `iconFor` and `previewImage` in `renderer.ts` belong to this task; the rest of that file belongs to 4b.
+- Cached by design, colour and size, with a limit.
+
+### After these
+
+The coordinator merges, runs everything and looks at a real match. Then the old drawing code goes, except what the fallback needs.
+
 ## Steps
 
-1. **Foundation**: scene renderer, review page, screenshot script.
-2. **Style review**: done, agreed 2026-12-26.
-3. All modules, chassis and buildings, levels of detail and icons: built 2026-12-26, under review. Step 3b (second review) built 2026-12-26, under review. Left over: the badly damaged Laser Turret is too dark to read as a turret; loose pieces of small units are tiny; the bumps on generated outcrops come from the map generator; crystal ground has no coarse version.
-4. In the match: replace the unit sprites and the terrain backdrop in `renderer.ts`; measure the frame time; keep a fallback without WebGL2.
-5. Designer previews, build menu icons and the manual's pictures.
+1. Foundation: done. 2. Style review: done. 3. All models, levels of detail and icons, and 3b: done.
+4. Clean unit damage, and the match: in progress. 5. Pictures: in progress.
+
+Left over: the badly damaged Laser Turret is too dark to read as a turret; crystal ground has no coarse version.
 
 ## Working rules for agents
 

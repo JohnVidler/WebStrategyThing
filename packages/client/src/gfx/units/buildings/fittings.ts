@@ -99,7 +99,7 @@ function ring(m: MeshBuilder, x: number, y: number, r0: number, r1: number, z0: 
 const COPPER = 0xd07a3c;
 
 /** The looks a charging pad may have; the first is the one buildings use. */
-export const CHARGER_LOOKS = ['crown', 'coils', 'cluster'] as const;
+export const CHARGER_LOOKS = ['coils', 'crown', 'cluster'] as const;
 export type ChargerLook = (typeof CHARGER_LOOKS)[number];
 
 /** An emitter mast from `foot` to `tip`, with its green light. Battle damage may bend it or snap it off. */
