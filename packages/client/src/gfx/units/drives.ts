@@ -1,0 +1,216 @@
+/** The running gear, and the body's size that goes with it. The drive changes a unit's shape most. */
+import { Surface, type MeshBuilder } from '../scene';
+import { C, beam, block, glow, owner, ownerDim, slabY, tube, wedge, wheel, type Ctx } from './kit';
+
+export type Drive = 'wheels' | 'turbo' | 'tracks' | 'bigTracks' | 'hover' | 'amphibious' | 'legs' | 'rotor' | 'none';
+
+/** Where the hull goes on the running gear. */
+export interface Body {
+  /** Underside and top of the hull. */
+  readonly floor: number;
+  readonly deck: number;
+  /** Half-width and half-length of the hull. */
+  readonly halfW: number;
+  readonly halfL: number;
+}
+
+export interface Size {
+  /** The chassis radius, model units. */
+  readonly r: number;
+  readonly tier: number;
+  readonly long: boolean;
+}
+
+export function bodyOf(drive: Drive, { r, long }: Size): Body {
+  const halfL = r * (long ? 2.1 : 1.2);
+  switch (drive) {
+    case 'wheels':
+    case 'turbo':
+      return { floor: r * 0.34, deck: r * 0.82, halfW: r * 0.66, halfL };
+    case 'tracks':
+      return { floor: r * 0.22, deck: r * 0.78, halfW: r * 0.66, halfL };
+    case 'bigTracks':
+      return { floor: r * 0.3, deck: r * 0.95, halfW: r * 0.64, halfL };
+    case 'hover':
+      return { floor: r * 0.45, deck: r * 0.86, halfW: r * 0.8, halfL };
+    case 'amphibious':
+      return { floor: r * 0.28, deck: r * 0.82, halfW: r * 0.68, halfL };
+    case 'legs':
+      return { floor: r * 0.82, deck: r * 1.32, halfW: r * 0.68, halfL: halfL * 0.92 };
+    case 'rotor':
+      // Hovers: its shadow falls well clear of it.
+      return { floor: r * 1.5, deck: r * 1.95, halfW: r * 0.56, halfL: r * 0.98 };
+    default:
+      return { floor: r * 0.2, deck: r * 0.7, halfW: r * 0.78, halfL: halfL * 0.85 };
+  }
+}
+
+/** Wheel positions along the body, as fractions of its half-length. */
+const axles = (tier: number, long: boolean): number[] => {
+  const n = (tier >= 4 ? 4 : tier === 3 ? 3 : 2) + (long ? 1 : 0);
+  return [...Array(n).keys()].map((i) => -0.68 + (1.36 * i) / (n - 1));
+};
+
+function wheels(m: MeshBuilder, b: Body, size: Size, turbo: boolean): void {
+  const { r } = size;
+  const xs = axles(size.tier, size.long);
+  const spacing = xs.length > 1 ? (xs[1] - xs[0]) * b.halfL : b.halfL;
+  for (const side of [-1, 1]) {
+    for (const [i, fx] of xs.entries()) {
+      const rear = turbo && i === 0;
+      const wr = Math.min(r * (rear ? 0.46 : 0.36), spacing * 0.47);
+      const x = fx * b.halfL;
+      wheel(m, x, side * r * 0.9, wr, r * 0.34, side);
+      block(m, x, side * r * 0.7, wr * 0.75, wr * 1.25, wr * 0.5, r * 0.24, { colour: C.dark, rim: false });
+      // The mudguard: an arched plate over the wheel, inboard half only so that the tyre still shows.
+      block(m, x, side * r * 0.76, wr * 2 - 1, wr * 2 + r * 0.1, wr * 1.7, r * 0.3, { colour: owner, chamfer: 2 });
+      block(m, x, side * r * 0.66, b.floor, wr * 2, wr * 0.9, r * 0.1, { colour: ownerDim, rim: false });
+    }
+  }
+  if (turbo) {
+    for (const side of [-1, 1]) tube(m, -b.halfL - r * 0.28, -b.halfL * 0.6, side * r * 0.32, b.deck + r * 0.05, r * 0.11, { colour: C.pale });
+  }
+}
+
+/** A track unit: a dark belt with its links showing on top and at both ends, and the drive wheels on the side. */
+function track(m: MeshBuilder, x0: number, x1: number, y: number, width: number, height: number, side: number): void {
+  const k = height * 0.45;
+  slabY(m, [[x0 + k, 0], [x1 - k, 0], [x1, k], [x1, height - k], [x1 - k, height], [x0 + k, height], [x0, height - k], [x0, k]], y - width / 2, y + width / 2, { colour: C.tyre });
+  const pitch = Math.max(7, (x1 - x0) / 9);
+  for (let x = x0 + k + pitch / 2; x <= x1 - k; x += pitch) block(m, x, y, height - 0.5, height + 2.5, pitch * 0.55, width * 1.04, { colour: C.steel, rim: false });
+  // Links over the two ends, on the slopes.
+  for (const [end, dir] of [[x0, 1], [x1, -1]]) block(m, end + dir * k * 0.45, y, height - k * 0.55, height - k * 0.3, pitch * 0.45, width * 1.04, { colour: C.mid, rim: false });
+  const face = y + (side * width) / 2;
+  for (const x of [x0 + height * 0.55, (x0 + x1) / 2, x1 - height * 0.55]) {
+    const q = height * 0.24;
+    slabY(m, [[x - q, height * 0.45 - q * 0.5], [x - q * 0.5, height * 0.45 - q], [x + q * 0.5, height * 0.45 - q], [x + q, height * 0.45 - q * 0.5], [x + q, height * 0.45 + q * 0.5], [x + q * 0.5, height * 0.45 + q], [x - q * 0.5, height * 0.45 + q], [x - q, height * 0.45 + q * 0.5]], face - side, face + side * 1.5, { colour: C.steel, rim: false });
+  }
+}
+
+function tracks(m: MeshBuilder, b: Body, size: Size, big: boolean): void {
+  const { r } = size;
+  const h = r * (big ? 0.72 : 0.56);
+  const l = b.halfL * 1.04;
+  for (const side of [-1, 1]) {
+    if (big) {
+      // Two track units a side, with a gap between them.
+      for (const [x0, x1] of [[-l, -l * 0.08], [l * 0.08, l]]) {
+        track(m, x0, x1, side * r * 0.86, r * 0.42, h, side);
+        block(m, (x0 + x1) / 2, side * r * 0.82, h + 1, h + r * 0.13, (x1 - x0) * 0.66, r * 0.46, { colour: owner, chamfer: 3 });
+        block(m, (x0 + x1) / 2, side * r * 0.62, b.floor, h + 2, (x1 - x0) * 0.4, r * 0.14, { colour: C.dark, rim: false });
+      }
+    } else {
+      track(m, -l, l, side * r * 0.84, r * 0.34, h, side);
+      // The guard: covers the middle of the run and leaves both ends showing.
+      block(m, -l * 0.06, side * r * 0.82, h + 2, h + r * 0.17, l * 1.08, r * 0.42, { colour: owner, chamfer: 3 });
+      block(m, -l * 0.06, side * r * 0.65, b.floor, h + 3, l * 0.9, r * 0.08, { colour: C.dark, rim: false });
+    }
+  }
+}
+
+/** An eight-sided ring of the plan view, `grow` past the body. */
+const octagon = (halfL: number, halfW: number, cut: number): [number, number][] => [[-halfL + cut, -halfW], [halfL - cut, -halfW], [halfL, -halfW + cut], [halfL, halfW - cut], [halfL - cut, halfW], [-halfL + cut, halfW], [-halfL, halfW - cut], [-halfL, -halfW + cut]];
+
+function hover(ctx: Ctx, b: Body, { r }: Size): void {
+  const { m } = ctx;
+  const l = b.halfL * 1.08, w = r * 1.05;
+  m.prism(octagon(l, w, r * 0.45), r * 0.06, r * 0.26, { colour: C.tyre, chamfer: r * 0.04 });
+  m.prism(octagon(l * 0.96, w * 0.95, r * 0.45), r * 0.26, r * 0.45, { colour: C.dark, chamfer: r * 0.1 });
+  for (let i = -2; i <= 2; i++) for (const s of [-1, 1]) block(m, i * l * 0.24, s * w * 0.99, r * 0.08, r * 0.27, l * 0.04, r * 0.08, { colour: C.gold, rim: false });
+  // Two ducted fans on the stern quarters, seen from above: an owner-coloured ring with its blades inside.
+  for (const s of [-1, 1]) {
+    const x = -l * 0.74, y = s * r * 0.55, z = b.deck + r * 0.2, outer = r * 0.45;
+    block(m, x, y, r * 0.4, z - r * 0.1, r * 0.2, r * 0.2, { colour: C.mid, rim: false });
+    m.drum(x, y, outer * 0.8, z - r * 0.14, z - r * 0.08, { colour: C.tyre, rim: false }, 8);
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2, c = ((k + 1) / 8) * Math.PI * 2;
+      const at = (angle: number, size: number): [number, number] => [x + Math.cos(angle) * size, y + Math.sin(angle) * size];
+      m.prism([at(a, outer * 0.72), at(a, outer), at(c, outer), at(c, outer * 0.72)], z - r * 0.14, z + r * 0.08, { colour: owner });
+    }
+    for (const a of [0.4, 1.97]) beam(m, [x - Math.cos(a) * outer * 0.75, y - Math.sin(a) * outer * 0.75, z - r * 0.03], [x + Math.cos(a) * outer * 0.75, y + Math.sin(a) * outer * 0.75, z - r * 0.03], r * 0.1, r * 0.04, { colour: C.pale });
+    m.drum(x, y, r * 0.09, z - r * 0.08, z + r * 0.05, { colour: C.gold, rim: false }, 6);
+    glow(ctx.glows, -l, y, r * 0.2, C.lens, r * 0.45, 0.9);
+    glow(ctx.glows, l * 0.7, s * w * 0.8, r * 0.08, C.lens, r * 0.4, 0.7);
+  }
+}
+
+function amphibious(m: MeshBuilder, b: Body, { r }: Size): void {
+  const l = b.halfL * 1.05, h = r * 0.6;
+  for (const side of [-1, 1]) {
+    // A boat-like float with a raked bow, and paddle wheels half hidden under it.
+    for (const fx of [-0.55, 0.05, 0.6]) wheel(m, fx * l, side * r * 0.9, r * 0.24, r * 0.3, side);
+    slabY(m, [[-l, r * 0.42], [-l * 0.86, r * 0.3], [l * 0.72, r * 0.3], [l * 1.1, h], [l * 0.95, h + r * 0.14], [-l, h + r * 0.14]], side * r * 0.62, side * r * 1.02, { colour: owner });
+    block(m, -l * 0.1, side * r * 0.84, h + r * 0.13, h + r * 0.2, l * 1.5, r * 0.12, { colour: C.gold, surface: Surface.Hazard });
+  }
+  tube(m, -l - r * 0.2, -l + r * 0.1, 0, r * 0.4, r * 0.2, { colour: C.gold });
+}
+
+function legs(ctx: Ctx, b: Body, size: Size, strength: 'light' | 'heavy' | 'colossus'): void {
+  const { m } = ctx;
+  const { r } = size;
+  const t = r * (strength === 'light' ? 0.13 : strength === 'heavy' ? 0.2 : 0.22);
+  const stations = strength === 'light' ? [-0.62, 0.62] : [-0.66, 0.66];
+  const knee = b.deck + r * (strength === 'colossus' ? 0.06 : 0.14);
+  for (const side of [-1, 1]) {
+    for (const fx of stations) {
+      const hip = [fx * b.halfL, side * b.halfW * 0.92, (b.floor + b.deck) / 2] as const;
+      const reach = Math.sign(fx);
+      const bend = [fx * b.halfL + reach * r * 0.34, side * r * 1.16, knee] as const;
+      const foot = [fx * b.halfL + reach * r * 0.5, side * r * 1.36, t * 0.8] as const;
+      block(m, hip[0], side * b.halfW, hip[2] - t, hip[2] + t, t * 2.2, t * 1.6, { colour: C.dark, chamfer: 2 });
+      beam(m, hip, bend, t * 1.35, t * 1.35, { colour: C.steel });
+      beam(m, bend, foot, t * 1.1, t * 1.1, { colour: C.white });
+      block(m, bend[0], bend[1], bend[2] - t * 0.7, bend[2] + t * 0.8, t * 1.5, t * 1.5, { colour: strength === 'light' ? C.gold : C.dark, chamfer: t * 0.4 });
+      block(m, foot[0], foot[1], 0, t * 1.1, t * 3, t * 2.4, { colour: C.dark, chamfer: t * 0.35 });
+      if (strength !== 'light') {
+        // A guard plate over the thigh and a piston under it.
+        const along = (f: number, up: number): [number, number, number] => [hip[0] + (bend[0] - hip[0]) * f, hip[1] + (bend[1] - hip[1]) * f, hip[2] + (bend[2] - hip[2]) * f + up];
+        beam(m, along(0.14, t * 0.75), along(0.82, t * 0.75), t * 2, t * 0.8, { colour: owner });
+        m.bar([hip[0], hip[1], hip[2] - t], [(bend[0] + foot[0]) / 2, (bend[1] + foot[1]) / 2, (bend[2] + foot[2]) / 2], t * 0.45, { colour: C.pale });
+      }
+    }
+  }
+}
+
+function rotor(ctx: Ctx, b: Body, { r, tier }: Size): void {
+  const { m } = ctx;
+  const reach = r * 0.98, z = b.deck - r * 0.08;
+  for (const [sx, sy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+    const x = sx * reach, y = sy * reach;
+    m.bar([sx * b.halfL * 0.5, sy * b.halfW * 0.6, z - r * 0.1], [x, y, z], r * 0.17, { colour: C.steel });
+    beam(m, [x * 0.55, y * 0.55, z - r * 0.02], [x * 0.85, y * 0.85, z + r * 0.02], r * 0.28, r * 0.24, { colour: owner });
+    m.drum(x, y, r * 0.19, z - r * 0.16, z + r * 0.14, { colour: owner, chamfer: 2 }, 8);
+    ctx.piece('rotor', [x, y, z + r * 0.17], (p) => {
+      p.drum(0, 0, r * 0.08, 0, r * 0.1, { colour: C.pale, rim: false }, 6);
+      for (let k = 0; k < (tier > 1 ? 3 : 2); k++) {
+        const a = (k / (tier > 1 ? 3 : 2)) * Math.PI * 2;
+        p.bar([0, 0, r * 0.06], [Math.cos(a) * r * 0.56, Math.sin(a) * r * 0.56, r * 0.06], r * 0.1, { colour: C.pale });
+      }
+    });
+    // Tip marks on the arm ends.
+    glow(ctx.glows, x + sx * r * 0.16, y, z, sx > 0 ? C.green : C.red, r * 0.18, 0.8);
+  }
+  for (const s of [-1, 1]) {
+    for (const x of [-0.45, 0.45]) m.bar([x * b.halfL, s * b.halfW * 0.7, b.floor], [x * b.halfL, s * b.halfW * 1.25, b.floor - r * 0.45], r * 0.07, { colour: C.dark });
+    block(m, 0, s * b.halfW * 1.25, b.floor - r * 0.52, b.floor - r * 0.42, b.halfL * 1.4, r * 0.1, { colour: C.dark, rim: false });
+  }
+}
+
+export function addDrive(ctx: Ctx, drive: Drive, b: Body, size: Size, legStrength: 'light' | 'heavy' | 'colossus'): void {
+  const { m } = ctx;
+  const { r } = size;
+  if (drive === 'wheels' || drive === 'turbo') wheels(m, b, size, drive === 'turbo');
+  else if (drive === 'tracks' || drive === 'bigTracks') tracks(m, b, size, drive === 'bigTracks');
+  else if (drive === 'hover') hover(ctx, b, size);
+  else if (drive === 'amphibious') amphibious(m, b, size);
+  else if (drive === 'legs') legs(ctx, b, size, legStrength);
+  else if (drive === 'rotor') rotor(ctx, b, size);
+  else {
+    // No drive: the chassis sits on blocks.
+    for (const x of [-1, 1]) for (const y of [-1, 1]) block(m, x * b.halfL * 0.65, y * b.halfW * 0.7, 0, b.floor, r * 0.3, r * 0.3, { colour: C.dark, chamfer: 2 });
+  }
+  if (drive === 'bigTracks') {
+    wedge(m, b.halfL * 1.08, r * 1.08, b.halfL * 1.2, r * 1.04, r * 0.08, r * 0.55, { colour: C.gold, surface: Surface.Hazard });
+    for (const s of [-1, 1]) block(m, b.halfL * 1.02, s * r * 0.45, b.floor, r * 0.5, b.halfL * 0.14, r * 0.14, { colour: C.dark, rim: false });
+  }
+}
