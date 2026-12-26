@@ -252,7 +252,7 @@ html[data-reduce-motion] #panel, html[data-reduce-motion] #topbar, html[data-red
 #spectating label { display: flex; align-items: center; gap: 4px; }
 #spectating select { background: rgb(12 16 22 / 0.9); color: inherit; border: 1px solid var(--border, #2c3745); border-radius: 6px; padding: 1px 4px; }
 /* Spectators only watch: the controls that need forces stay out of the way. */
-body.spectating #build-section, body.spectating #buildmenu, body.spectating #unitmenu, body.spectating #actions-section, body.spectating #groups { display: none; }
+body.spectating #build-section, body.spectating #buildmenu, body.spectating #unitmenu, body.spectating #modulemenu, body.spectating #actions-section, body.spectating #groups { display: none; }
 
 /* Room list, shown instead of the game when no room is chosen. */
 /* Menu backdrop: a flat pre-painted tile scrolled diagonally by the compositor (no JS per frame). */
@@ -624,8 +624,8 @@ button.danger { border-color: var(--bad); background: #3a1d1d; }
 .queue-slot .fill { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(245, 197, 66, 0.4); transition: height 0.2s linear; pointer-events: none; }
 .queue-slot.current { border-color: #f5c542; }
 .queue-slot:not(.empty):hover { border-color: var(--bad); }
-.action-grid .action .icon, #unit-menu-toggle .icon { font-size: 26px; line-height: 1; }
-.action-grid .action .label, #unit-menu-toggle .label { font-size: 12px; line-height: 1.1; text-align: center; overflow-wrap: anywhere; }
+.action-grid .action .icon, #unit-menu-toggle .icon, #module-menu-toggle .icon { font-size: 26px; line-height: 1; }
+.action-grid .action .label, #unit-menu-toggle .label, #module-menu-toggle .label { font-size: 12px; line-height: 1.1; text-align: center; overflow-wrap: anywhere; }
 .action-grid .action kbd {
   position: absolute;
   top: 3px;
@@ -675,7 +675,7 @@ button.danger { border-color: var(--bad); background: #3a1d1d; }
 }
 #buildbar button.category.open::after { right: 20px; }
 /* The open category's buildings: a glass pop-over over the playfield (same look as the top-bar drop-downs), buildings in a grid. */
-:is(#buildmenu, #unitmenu) {
+:is(#buildmenu, #unitmenu, #modulemenu) {
   /* Fixed so it can overlap the pane's border; left/top/max-height are set by Ui.positionBuildMenu. */
   position: fixed;
   top: 0;
@@ -694,33 +694,36 @@ button.danger { border-color: var(--bad); background: #3a1d1d; }
   backdrop-filter: blur(6px);
   box-shadow: 0 0 22px 8px rgba(4, 6, 10, 0.45);
 }
-:is(#buildmenu, #unitmenu)[hidden] { display: none; }
+:is(#buildmenu, #unitmenu, #modulemenu)[hidden] { display: none; }
 /* Opening: slides out from under the left pane (below it while it moves, then above it again for the joint). */
-:is(#buildmenu, #unitmenu).opening { z-index: 9; animation: build-slide 0.07s ease-out; }
+:is(#buildmenu, #unitmenu, #modulemenu).opening { z-index: 9; animation: build-slide 0.07s ease-out; }
 /* Swapping category: the old panel slides back under the pane first. */
-:is(#buildmenu, #unitmenu).closing { z-index: 9; animation: build-slide 0.07s ease-in reverse forwards; }
+:is(#buildmenu, #unitmenu, #modulemenu).closing { z-index: 9; animation: build-slide 0.07s ease-in reverse forwards; }
 @keyframes build-slide { from { transform: translateX(-100%); } to { transform: none; } }
-html[data-reduce-motion] :is(#buildmenu, #unitmenu).opening, html[data-reduce-motion] :is(#buildmenu, #unitmenu).closing { animation: none; z-index: 12; }
+html[data-reduce-motion] :is(#buildmenu, #unitmenu, #modulemenu).opening, html[data-reduce-motion] :is(#buildmenu, #unitmenu, #modulemenu).closing { animation: none; z-index: 12; }
 /* The joint: hides the pane's border line and the pop-over's own left edge along the tab only, so tab and content read as one piece
    (the left edge shows again above and below the tab). */
-:is(#buildmenu, #unitmenu)::before {
+:is(#buildmenu, #unitmenu, #modulemenu)::before {
   content: '';
   position: absolute;
-  top: 0;
+  top: var(--tab-y, 0px);
   left: -1px;
   width: 2px;
   height: calc(var(--tab-h, 0px) - 2px);
   background: rgba(22, 27, 34, 0.9);
   pointer-events: none;
 }
-:is(#buildmenu, #unitmenu) h3 { margin: 0 0 6px 2px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
-/* At most 6 tiles tall: more tiles flow into further columns (the pop-over widens; it scrolls sideways only on a very narrow window). */
-/* Sections (a building category split by role, or units by chassis size) sit side by side, each with its own heading and grid. */
-:is(#buildmenu, #unitmenu) .build-sections { display: flex; align-items: flex-start; gap: 14px; flex: 1 1 auto; min-height: 0; overflow: auto; }
-:is(#buildmenu, #unitmenu) .build-section { display: flex; flex-direction: column; flex: none; }
-:is(#buildmenu, #unitmenu) h4 { margin: 0 0 4px 2px; font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent, #6aa8ff); }
-:is(#buildmenu, #unitmenu) .build-grid { display: grid; grid-auto-flow: column; grid-template-rows: repeat(6, auto); grid-auto-columns: 112px; gap: 6px; flex: 1 1 auto; min-height: 0; overflow: auto; }
-:is(#buildmenu, #unitmenu) button {
+/* Moved up to fit the window: the joint sits lower down the edge, so the top-left corner is a free one. */
+:is(#buildmenu, #unitmenu, #modulemenu).raised { border-radius: 6px; }
+:is(#buildmenu, #unitmenu, #modulemenu) h3 { margin: 0 0 6px 2px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+/* Tiles run left to right, wrapping only on a narrow window. Sections (a building category split by role, or units by
+   chassis size) are stacked, each with its own heading and row. */
+:is(#buildmenu, #unitmenu, #modulemenu) .build-sections { display: flex; flex-direction: column; gap: 10px; flex: 1 1 auto; min-height: 0; overflow: auto; }
+:is(#buildmenu, #unitmenu, #modulemenu) .build-section { display: flex; flex-direction: column; flex: none; }
+:is(#buildmenu, #unitmenu, #modulemenu) h4 { margin: 0 0 4px 2px; font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent, #6aa8ff); }
+:is(#buildmenu, #unitmenu, #modulemenu) .build-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+:is(#buildmenu, #unitmenu, #modulemenu) .build-grid button { flex: none; width: 112px; }
+:is(#buildmenu, #unitmenu, #modulemenu) button {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -729,25 +732,24 @@ html[data-reduce-motion] :is(#buildmenu, #unitmenu).opening, html[data-reduce-mo
   font-size: 12px;
   background: rgba(18, 23, 30, 0.6);
 }
-:is(#buildmenu, #unitmenu) button:hover, :is(#buildmenu, #unitmenu) button:focus-visible { outline: 1px solid var(--accent); }
-:is(#buildmenu, #unitmenu) button.kbd-focus, #buildbar button.kbd-focus { outline: 2px solid var(--accent); }
-:is(#buildmenu, #unitmenu) button.active { border-color: var(--good); background: #1d2b22; }
-:is(#buildmenu, #unitmenu) img { width: 48px; height: 48px; object-fit: contain; }
-:is(#buildmenu, #unitmenu) span { display: flex; flex-direction: column; align-items: center; text-align: center; line-height: 1.2; }
-:is(#buildmenu, #unitmenu) small { color: #7ee0b5; }
+:is(#buildmenu, #unitmenu, #modulemenu) button:hover, :is(#buildmenu, #unitmenu, #modulemenu) button:focus-visible { outline: 1px solid var(--accent); }
+:is(#buildmenu, #unitmenu, #modulemenu) button.kbd-focus, #buildbar button.kbd-focus { outline: 2px solid var(--accent); }
+:is(#buildmenu, #unitmenu, #modulemenu) button.active { border-color: var(--good); background: #1d2b22; }
+:is(#buildmenu, #unitmenu, #modulemenu) img { width: 48px; height: 48px; object-fit: contain; }
+:is(#buildmenu, #unitmenu, #modulemenu) span { display: flex; flex-direction: column; align-items: center; text-align: center; line-height: 1.2; }
+:is(#buildmenu, #unitmenu, #modulemenu) small { color: #7ee0b5; }
 /* Unit pop-over: wider cards and bigger pictures than the building one, as units have more to read (name, cost, energy). */
-#unitmenu { max-width: calc(100vw - 244px); }
-#unitmenu .build-grid { grid-auto-columns: 76px; gap: 6px; }
+#unitmenu .build-grid button { width: 76px; }
 #unitmenu button { padding: 4px 2px; font-size: 10px; gap: 2px; }
 #unitmenu img { width: 40px; height: 40px; }
 #unitmenu button:disabled { opacity: 0.35; cursor: default; }
 /* The button in the pane that opens it: a tab like the build categories while open. */
 /* Same height as an order button (a square cell of the 3-wide grid is a third of the pane wide), icon over label. */
-#unit-menu-toggle { width: 100%; aspect-ratio: 3 / 1; display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 10px; padding: 2px 28px; }
-#unit-menu-toggle .label { text-align: center; }
-#unit-menu-toggle { position: relative; }
-#unit-menu-toggle::after { content: '▸'; position: absolute; right: 8px; top: 50%; transform: translateY(-50%); }
-#unit-menu-toggle.open {
+:is(#unit-menu-toggle, #module-menu-toggle) { width: 100%; aspect-ratio: 3 / 1; display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 10px; padding: 2px 28px; }
+:is(#unit-menu-toggle, #module-menu-toggle) .label { text-align: center; }
+:is(#unit-menu-toggle, #module-menu-toggle) { position: relative; }
+:is(#unit-menu-toggle, #module-menu-toggle)::after { content: '▸'; position: absolute; right: 8px; top: 50%; transform: translateY(-50%); }
+:is(#unit-menu-toggle, #module-menu-toggle).open {
   border-color: var(--accent, #6aa8ff);
   border-right-color: transparent;
   border-radius: 6px 0 0 6px;
@@ -755,6 +757,7 @@ html[data-reduce-motion] :is(#buildmenu, #unitmenu).opening, html[data-reduce-mo
   width: calc(100% + 12px);
   background: rgba(22, 27, 34, 0.9);
 }
+#module-menu-toggle.broken { color: var(--warn, #ff8a5c); }
 #buildbar button.active { border-color: var(--good); background: #1d2b22; }
 #buildbar img { width: 36px; height: 36px; object-fit: contain; }
 #buildbar span { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.2; }
@@ -880,7 +883,10 @@ header { display: flex; flex-direction: column; gap: 8px; }
 #controls .control.toggle { grid-template-columns: auto 1fr; cursor: pointer; }
 #controls .control.toggle input { margin: 0; padding: 0; }
 #controls .control.toggle .scope { grid-column: 2; }
-#modules { display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
+/* Modules flow in rows, two or three to a line; the note takes a line of its own. */
+#modules { display: grid; grid-template-columns: repeat(3, max-content); gap: 4px 16px; font-size: 12px; overflow: auto; }
+#modules > .muted { grid-column: 1 / -1; }
+@media (max-width: 900px) { #modules { grid-template-columns: max-content; } }
 #modules .module { display: flex; align-items: center; gap: 4px; cursor: pointer; }
 #modules input { padding: 0; margin: 0; }
 #modules input:disabled + * , #modules label:has(input:disabled) { color: var(--muted); cursor: default; }
@@ -1562,7 +1568,7 @@ html[data-reduce-motion] .toast, html[data-reduce-motion] .toast.leaving { anima
 @property --scroll-fade { syntax: "<length>"; inherits: false; initial-value: 0px; }
 @keyframes scroll-fade-out { from { --scroll-fade: 2em; } to { --scroll-fade: 0px; } }
 @supports (animation-timeline: scroll()) {
-  #panel, .modal-body, #buildmenu .build-sections, #unitmenu .build-sections, #buildmenu .build-grid, #unitmenu .build-grid, .designer-tab-design > section, .menu-news-body, .test-run, .diff-body, #dev-panel {
+  #panel, .modal-body, #buildmenu .build-sections, #unitmenu .build-sections, #modules, .designer-tab-design > section, .menu-news-body, .test-run, .diff-body, #dev-panel {
     animation: scroll-fade-out linear both;
     animation-timeline: scroll(self block);
     animation-range: calc(100% - 2em) 100%;

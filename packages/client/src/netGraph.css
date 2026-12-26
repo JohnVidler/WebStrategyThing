@@ -1,5 +1,5 @@
-/* Network graph panel (netGraph.ts): under the players panel at the top right of the play area, or fixed at the top right on pages without one. */
-#net-graph {
+/* Network and frame graph panels (netGraph.ts, frameGraph.ts): under the players panel at the top right of the play area, or stacked at the top right on pages without one. */
+.graph-panel {
   align-self: flex-end;
   width: 220px;
   padding: 4px 6px 6px;
@@ -11,7 +11,7 @@
   font-variant-numeric: tabular-nums;
   color: var(--text, #d6dde6);
 }
-#net-graph.floating { position: fixed; top: 8px; right: 8px; z-index: 4000; }
-#net-graph .net-row { display: flex; justify-content: space-between; gap: 8px; color: var(--muted, #8b95a3); }
-#net-graph .net-row b { color: var(--text, #d6dde6); font-weight: 400; }
-#net-graph canvas { display: block; width: 100%; height: 34px; margin: 2px 0 5px; }
+#graph-stack { position: fixed; top: 8px; right: 8px; z-index: 4000; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
+.graph-panel .net-row { display: flex; justify-content: space-between; gap: 8px; color: var(--muted, #8b95a3); }
+.graph-panel .net-row b { color: var(--text, #d6dde6); font-weight: 400; }
+.graph-panel canvas { display: block; width: 100%; height: 34px; margin: 2px 0 5px; }

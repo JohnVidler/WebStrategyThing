@@ -29,6 +29,7 @@ import {
   type MatchEndReason,
   type ServerMessage,
 } from '@wst/engine';
+import { PaneMenu, placeBesideTab } from './paneMenu';
 import { playSound } from './sound';
 import { controls } from './controls';
 import { collapseByClass, generationPerTick, steamPerTick } from './energy';
@@ -128,7 +129,7 @@ export class Ui {
   /** The units a selected factory can build: a button in the pane opens them as a pop-over beside it, like the build menu. */
   private readonly unitMenu = el<HTMLDivElement>('unitmenu');
   private readonly unitToggle = el<HTMLButtonElement>('unit-menu-toggle');
-  private unitMenuOpen = false;
+  private readonly units = new PaneMenu(this.unitToggle, this.unitMenu);
   private readonly queueGrid = el<HTMLDivElement>('production-queue');
   private queueSlots: { btn: HTMLButtonElement; img: HTMLImageElement; fill: HTMLSpanElement; bp: number }[] = [];
   private queueIcons = new Map<number, string>();
@@ -137,6 +138,8 @@ export class Ui {
   private readonly controlsPanel = el<HTMLDivElement>('controls');
   private readonly modulesPanel = el<HTMLDivElement>('modules');
   private readonly modulesBox = el<HTMLElement>('modules-box');
+  private readonly moduleToggle = el<HTMLButtonElement>('module-menu-toggle');
+  private readonly moduleMenu = new PaneMenu(this.moduleToggle, el<HTMLDivElement>('modulemenu'));
   /** Modal sections of the left pane: each is shown only while the selection needs it. */
   private readonly buildSection = el<HTMLElement>('build-section');
   private readonly actionsSection = el<HTMLElement>('actions-section');
@@ -192,7 +195,6 @@ export class Ui {
     private readonly actions: UiActions,
   ) {
     this.wireBuildMenuDismiss();
-    this.wireUnitMenu();
     this.spectateVision.onchange = () => {
       this.state.setWatching(Number(this.spectateVision.value));
       this.spectateVision.blur();
@@ -955,7 +957,7 @@ export class Ui {
   }
 
   /**
-   * Fills a pop-over with labelled sections side by side, each a column-flowing grid of at most 6 tiles tall.
+   * Fills a pop-over with labelled sections, one under another, each a row of tiles that wraps only when the window is too narrow.
    * One section (or no labels): the heading is left out.
    */
   private fillSections(host: HTMLElement, sections: { label: string; items: HTMLButtonElement[] }[]): void {
@@ -1130,13 +1132,7 @@ export class Ui {
     if (!cat || menu.hidden) return;
     const tab = [...this.buildBar.querySelectorAll<HTMLButtonElement>('button.category')].find((b) => b.dataset.category === cat);
     if (!tab) return;
-    const pane = el<HTMLElement>('panel').getBoundingClientRect();
-    const tabRect = tab.getBoundingClientRect();
-    const top = Math.max(0, tabRect.top);
-    menu.style.setProperty('--tab-h', `${tabRect.height}px`);
-    menu.style.left = `${pane.right - 1}px`;
-    menu.style.top = `${top}px`;
-    menu.style.maxHeight = `${Math.max(120, window.innerHeight - top - 8)}px`;
+    placeBesideTab(menu, tab);
   }
 
   /** Closes the build pop-over on Escape, or on a click anywhere but the pop-over and the category buttons. */
@@ -1163,65 +1159,6 @@ export class Ui {
       },
       true,
     );
-  }
-
-  private wireUnitMenu(): void {
-    this.unitToggle.onclick = () => {
-      playSound(this.unitMenuOpen ? 'build.menu_close' : 'build.menu_open');
-      this.setUnitMenu(!this.unitMenuOpen);
-    };
-    window.addEventListener('resize', () => this.positionUnitMenu());
-    el<HTMLElement>('panel').addEventListener('scroll', () => this.positionUnitMenu(), { passive: true });
-    window.addEventListener(
-      'keydown',
-      (ev) => {
-        if (ev.key !== 'Escape' || !this.unitMenuOpen) return;
-        ev.stopImmediatePropagation(); // before the input handler, which would deselect
-        playSound('build.menu_close');
-        this.setUnitMenu(false);
-      },
-      true,
-    );
-    window.addEventListener(
-      'pointerdown',
-      (ev) => {
-        if (!this.unitMenuOpen || (ev.target as Element | null)?.closest('#unitmenu, #unit-menu-toggle')) return;
-        this.setUnitMenu(false);
-      },
-      true,
-    );
-  }
-
-  private setUnitMenu(open: boolean): void {
-    const opening = open && !this.unitMenuOpen;
-    this.unitMenuOpen = open;
-    this.unitToggle.classList.toggle('open', open);
-    this.unitMenu.hidden = !open;
-    if (!open) {
-      this.unitMenu.classList.remove('opening');
-      return;
-    }
-    this.positionUnitMenu();
-    if (opening && !document.documentElement.hasAttribute('data-reduce-motion')) {
-      const menu = this.unitMenu;
-      menu.classList.remove('opening');
-      void menu.offsetWidth; // restart the animation if it is still running
-      menu.classList.add('opening');
-      menu.addEventListener('animationend', () => menu.classList.remove('opening'), { once: true });
-    }
-  }
-
-  /** Lines the unit pop-over up with its button, the way positionBuildMenu does for a category tab. */
-  private positionUnitMenu(): void {
-    if (!this.unitMenuOpen) return;
-    const menu = this.unitMenu;
-    const pane = el<HTMLElement>('panel').getBoundingClientRect();
-    const btn = this.unitToggle.getBoundingClientRect();
-    const top = Math.max(0, btn.top);
-    menu.style.setProperty('--tab-h', `${btn.height}px`);
-    menu.style.left = `${pane.right - 1}px`;
-    menu.style.top = `${top}px`;
-    menu.style.maxHeight = `${Math.max(120, window.innerHeight - top - 8)}px`;
   }
 
   /** Shows the open category's buildings as a grid in a pop-over over the map. */
@@ -1518,13 +1455,23 @@ export class Ui {
   private renderModules(e: number): void {
     const bp = e >= 0 ? this.state.blueprints.get(this.state.world.store(Unit).f.blueprint[e]) : undefined;
     this.modulesBox.hidden = !bp;
-    if (!bp) return;
+    if (!bp) {
+      if (this.moduleMenu.open) this.moduleMenu.set(false);
+      return;
+    }
     const mask = this.state.world.store(Modules).f.off[e];
     const broken = this.state.world.store(Modules).f.broken[e];
     const ion = this.state.world.store(Modules).f.ion[e];
     const key = `${e}|${bp.id}|${mask}|${broken}|${ion}`;
-    if (key === this.modulesKey) return;
+    if (key === this.modulesKey) {
+      this.moduleMenu.position(); // the button moves as the pane's contents change
+      return;
+    }
     this.modulesKey = key;
+    // The button says when something is broken, as the list is no longer in view.
+    const damaged = bp.parts.filter((_, i) => (broken >>> i) & 1).length;
+    this.moduleToggle.querySelector('.label')!.textContent = damaged ? `Modules (${damaged} broken)` : 'Modules';
+    this.moduleToggle.classList.toggle('broken', damaged > 0);
     this.modulesPanel.innerHTML = '<div class="muted">Switch a module off to save energy</div>';
     bp.parts.forEach((id, i) => {
       const def = PARTS[id];
@@ -1553,6 +1500,7 @@ export class Ui {
       else if (def.use) label.title = `Uses ${def.use} energy per ${def.slot === 'sensor' ? 'scan' : def.slot === 'weapon' ? 'shot' : 'tick in use'}`;
       this.modulesPanel.appendChild(label);
     });
+    this.moduleMenu.position();
   }
 
   private renderProduction(b: number): void {
@@ -1561,10 +1509,10 @@ export class Ui {
     const isFactory = b >= 0 && prod.has(b);
     this.productionPanel.hidden = !isFactory;
     if (!isFactory) {
-      if (this.unitMenuOpen) this.setUnitMenu(false);
+      if (this.units.open) this.units.set(false);
       return;
     }
-    this.positionUnitMenu(); // the button moves as the pane's contents change
+    this.units.position(); // the button moves as the pane's contents change
 
     const current = blueprints.get(prod.f.blueprint[b]);
     this.productionStatus.textContent = prod.f.queued[b]

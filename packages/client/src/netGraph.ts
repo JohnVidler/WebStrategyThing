@@ -2,7 +2,7 @@ import './netGraph.css';
 import { net, type NetStats } from './netStats';
 
 /** One sample every 250 ms, 240 of them: the last minute. */
-const SAMPLE_MS = 250;
+export const SAMPLE_MS = 250;
 const SAMPLES = 240;
 
 const IN = '#4ea1ff';
@@ -13,7 +13,7 @@ const VAR = '#ff6b5b';
 const fmtRate = (b: number): string => (b >= 1024 ? `${(b / 1024).toFixed(1)} kB/s` : `${Math.round(b)} B/s`);
 
 /** A line chart on a canvas: each series scaled to a shared maximum (never below `floor`), newest on the right. */
-function drawChart(canvas: HTMLCanvasElement, series: { data: ArrayLike<number>; count: number; colour: string }[], floor: number): void {
+export function drawChart(canvas: HTMLCanvasElement, series: { data: ArrayLike<number>; count: number; colour: string }[], floor: number): void {
   const w = canvas.clientWidth || 220;
   const h = canvas.clientHeight || 34;
   const dpr = window.devicePixelRatio || 1;
@@ -44,7 +44,7 @@ function drawChart(canvas: HTMLCanvasElement, series: { data: ArrayLike<number>;
   }
 }
 
-class Ring {
+export class Ring {
   readonly data = new Float64Array(SAMPLES);
   count = 0;
   push(v: number): void {
@@ -54,6 +54,22 @@ class Ring {
       this.data[SAMPLES - 1] = v;
     }
   }
+}
+
+/** Puts a graph panel under the players panel when the page has one (a match), else in a stack fixed at the top right. */
+export function mountGraphPanel(el: HTMLElement): void {
+  const board = document.getElementById('scoreboard');
+  if (document.getElementById('alerts-column') && board) {
+    board.after(el);
+    return;
+  }
+  let stack = document.getElementById('graph-stack');
+  if (!stack) {
+    stack = document.createElement('div');
+    stack.id = 'graph-stack';
+    document.body.append(stack);
+  }
+  stack.append(el);
 }
 
 /**
@@ -89,18 +105,12 @@ export function installNetGraph(stats: NetStats = net): void {
     if (panel) return;
     const el = (panel = document.createElement('div'));
     el.id = 'net-graph';
+    el.className = 'graph-panel';
     el.setAttribute('aria-label', 'Network graphs');
     el.innerHTML = '<div class="net-row"></div><canvas></canvas><div class="net-row"></div><canvas></canvas><div class="net-row"></div><canvas></canvas>';
     canvases = [...el.querySelectorAll('canvas')];
     labels = [...el.querySelectorAll<HTMLElement>('.net-row')];
-    // Under the players panel when the page has one (a match); fixed at the top right elsewhere.
-    const column = document.getElementById('alerts-column');
-    const board = document.getElementById('scoreboard');
-    if (column && board) board.after(el);
-    else {
-      el.classList.add('floating');
-      document.body.append(el);
-    }
+    mountGraphPanel(el);
     render();
     timer = setInterval(render, SAMPLE_MS);
   };

@@ -1,5 +1,5 @@
 /**
- * Console switches that stay set until the player unsets them (`net.graph`, `log.level`): kept in
+ * Console switches that stay set until the player unsets them (`net.graph`, `graphics.graph`, `log.level`): kept in
  * local storage under `wst-console`, like the controls and music settings. A switch at its default
  * (false, 0) is removed rather than stored, and anything unreadable or out of range is ignored.
  */
@@ -9,6 +9,8 @@ const KEY = 'wst-console';
 export interface ConsoleSettings {
   /** The network graph panel is on. */
   netGraph?: true;
+  /** The frame graph panel is on. */
+  frameGraph?: true;
   /** Debug logging level, 1 or more (0 is not stored). */
   logLevel?: number;
 }
@@ -27,6 +29,7 @@ export function readSettings(storage: Storage | undefined = store()): ConsoleSet
   try {
     const raw = JSON.parse(storage?.getItem(KEY) ?? '{}') as Record<string, unknown>;
     if (raw.netGraph === true) out.netGraph = true;
+    if (raw.frameGraph === true) out.frameGraph = true;
     if (typeof raw.logLevel === 'number' && Number.isInteger(raw.logLevel) && raw.logLevel >= 1 && raw.logLevel <= 99) out.logLevel = raw.logLevel;
   } catch {
     // damaged: start clean
