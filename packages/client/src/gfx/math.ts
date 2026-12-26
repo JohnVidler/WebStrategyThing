@@ -96,6 +96,48 @@ export function packInstances(instances: readonly Instance[], count: number, out
   return moved;
 }
 
+/** How far a shadow falls across the ground, tiles for each tile of height. */
+const SHADOW_X = -SUN[0] / SUN[2], SHADOW_Y = -SUN[1] / SUN[2];
+
+/** What a model takes up round its own origin, tiles. */
+export interface Bounds {
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+  z0: number;
+  z1: number;
+  /** The furthest it reaches from the upright through its origin, whichever way it is turned. */
+  reach: number;
+}
+
+export function emptyBounds(): Bounds {
+  return { x0: 0, x1: 0, y0: 0, y1: 0, z0: 0, z1: 0, reach: 0 };
+}
+
+/** Widens `b` to hold a ball of radius `r` at (x, y, z), all in tiles. */
+export function growBounds(b: Bounds, x: number, y: number, z: number, r = 0): void {
+  b.x0 = Math.min(b.x0, x - r);
+  b.x1 = Math.max(b.x1, x + r);
+  b.y0 = Math.min(b.y0, y - r);
+  b.y1 = Math.max(b.y1, y + r);
+  b.z0 = Math.min(b.z0, z - r);
+  b.z1 = Math.max(b.z1, z + r);
+  b.reach = Math.max(b.reach, Math.hypot(x, y) + r);
+}
+
+/** True if the instance, or the shadow it throws on the ground, can show in a picture reaching `halfWidth`, `halfHeight` tiles from the camera. */
+export function inView(b: Bounds, it: Instance, c: Camera, halfWidth: number, halfHeight: number): boolean {
+  const k = it.scale ?? 1, turned = it.heading !== 0, r = b.reach * k;
+  const top = Math.max(0, it.z + b.z1 * k), bottom = it.z + b.z0 * k;
+  return (
+    it.x + (turned ? r : b.x1 * k) + top * SHADOW_X >= c.x - halfWidth &&
+    it.x + (turned ? -r : b.x0 * k) <= c.x + halfWidth &&
+    it.y + (turned ? r : b.y1 * k) + Math.max(top * SHADOW_Y, -bottom * c.tilt) >= c.y - halfHeight &&
+    it.y + (turned ? -r : b.y0 * k) - top * c.tilt <= c.y + halfHeight
+  );
+}
+
 /** The world box the shadow map has to cover, tiles. */
 export interface ShadowArea {
   x0: number;

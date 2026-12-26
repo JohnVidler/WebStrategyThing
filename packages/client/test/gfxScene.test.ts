@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { INSTANCE_FLOATS, SUN, fitShadow, packInstances, placeChild, project, shadowArea, type Instance } from '../src/gfx/math';
+import { INSTANCE_FLOATS, SUN, emptyBounds, fitShadow, growBounds, inView, packInstances, placeChild, project, shadowArea, type Instance } from '../src/gfx/math';
+import { GfxScene, mesh } from '../src/gfx/scene';
 
 const at = (model: number, x: number): Instance => ({ model, x, y: 0, z: 0, heading: 0, team: 0xff8000 });
 
@@ -51,5 +52,116 @@ describe('gfx shadow fit', () => {
     expect(caster[0]).toBeCloseTo(ground[0], 4);
     expect(caster[1]).toBeCloseTo(ground[1], 4);
     expect(caster[2]).toBeLessThan(ground[2]);
+  });
+});
+
+describe('gfx culling', () => {
+  const box = emptyBounds();
+  growBounds(box, -0.5, -0.5, 0);
+  growBounds(box, 0.5, 0.5, 1);
+  // 20 x 10 tiles in view round (0, 0).
+  const camera = { x: 0, y: 0, ppt: 10, tilt: 0.5 };
+  const seen = (x: number, y: number): boolean => inView(box, { model: 0, x, y, z: 0, heading: 0, team: 0 }, camera, 10, 5);
+
+  it('keeps what can show and drops what cannot', () => {
+    expect(seen(0, 0)).toBe(true);
+    expect(seen(10.4, 0)).toBe(true);
+    expect(seen(11, 0)).toBe(false);
+    expect(seen(0, -7)).toBe(false);
+  });
+
+  it('keeps what leans or throws its shadow into the picture', () => {
+    // Below the picture, but tall enough to rise into it.
+    expect(seen(0, 5.9)).toBe(true);
+    expect(seen(0, 6.2)).toBe(false);
+    // Left of and above it: the shadow falls down and to the right.
+    expect(seen(-11, 0)).toBe(true);
+    expect(seen(0, -6.3)).toBe(true);
+    expect(seen(11.2, 0)).toBe(false);
+  });
+});
+
+/** A canvas whose WebGL2 context only counts what is made, deleted and drawn. */
+function fakeCanvas() {
+  const live: Record<string, number> = {};
+  const listeners: Record<string, () => void> = {};
+  const drawn: number[] = [];
+  const context = new Proxy({} as Record<string, unknown>, {
+    get(_, name: string) {
+      if (/^[A-Z0-9_]+$/.test(name)) return 1;
+      if (name.startsWith('drawingBuffer')) return 100;
+      return (...args: unknown[]) => {
+        const made = /^(create|delete)(\w+)$/.exec(name);
+        if (made) {
+          live[made[2]] = (live[made[2]] ?? 0) + (made[1] === 'create' ? 1 : -1);
+          return {};
+        }
+        if (name === 'drawArraysInstanced') drawn.push(args[3] as number);
+        return name === 'getProgramParameter' ? true : null;
+      };
+    },
+  });
+  const canvas = {
+    width: 0,
+    height: 0,
+    style: {},
+    getContext: () => context,
+    addEventListener: (type: string, f: () => void) => (listeners[type] = f),
+    removeEventListener: (type: string) => delete listeners[type],
+    remove: () => undefined,
+  };
+  return { canvas: canvas as unknown as HTMLCanvasElement, live, listeners, drawn };
+}
+
+const square = mesh((m) => m.box(-50, -50, 50, 50, 0, 20, { colour: 0x808080 }));
+const glows = [{ at: [0, 0, 20] as const, colour: 0xffffff, radius: 10 }];
+const camera = { x: 0, y: 0, ppt: 10, tilt: 0.35 };
+
+describe('gfx scene', () => {
+  it('frees removed models and uses their ids again', () => {
+    const { canvas, live } = fakeCanvas();
+    const scene = GfxScene.create(canvas)!;
+    const kept = scene.add(square, { glows });
+    const before = { ...live };
+    for (let i = 0; i < 3000; i++) {
+      const id = scene.add(square, { glows: i % 2 ? glows : undefined });
+      expect(id).toBe(kept + 1);
+      scene.remove(id);
+      scene.remove(id);
+    }
+    expect(live).toEqual(before);
+  });
+
+  it('draws only what is in view, and nothing of a removed model', () => {
+    const { canvas, drawn } = fakeCanvas();
+    const scene = GfxScene.create(canvas)!;
+    const a = scene.add(square), b = scene.add(square);
+    const items = [at(a, 0), at(a, 500), at(b, 1), at(b, 2)];
+    scene.draw(200, 100, camera, items);
+    expect(scene.stats.instances).toBe(3);
+    expect(scene.stats.triangles).toBe((3 * square.count) / 3);
+    scene.remove(b);
+    drawn.length = 0;
+    scene.draw(200, 100, camera, items);
+    expect(scene.stats.instances).toBe(1);
+    expect(drawn.every((n) => n === 1)).toBe(true);
+    scene.draw(200, 100, camera, items, { count: 0, clear: 0x101010 });
+    expect(scene.stats.instances).toBe(0);
+  });
+
+  it('says once when the context is lost, and not when disposed of', () => {
+    let lost = 0;
+    const one = fakeCanvas();
+    const scene = GfxScene.create(one.canvas, { onLost: () => lost++ })!;
+    const fire = one.listeners.webglcontextlost;
+    fire();
+    fire();
+    expect([lost, scene.lost]).toEqual([1, true]);
+    const two = fakeCanvas();
+    const other = GfxScene.create(two.canvas, { onLost: () => lost++ })!;
+    const late = two.listeners.webglcontextlost;
+    other.dispose();
+    late();
+    expect(lost).toBe(1);
   });
 });

@@ -138,7 +138,7 @@ void terrain(inout vec3 base, inout vec3 shine) {
     float speck = grit(p, 8.0, px);
     base *= 1.0 + max(speck, 0.0) * 0.22 + min(speck, 0.0) * 0.22;
     vec2 g = vec2(cellEdge(p.x, 8.0), cellEdge(p.y, 8.0));
-    base = mix(base, vec3(0.133, 0.165, 0.208), 0.6 * line(min(g.x, g.y), 0.02, px));
+    base = mix(base, vec3(0.200, 0.243, 0.302), 0.6 * line(min(g.x, g.y), 0.02, px));
   } else if (v_surface == 10) {
     // Rock from above: long slanting slabs of weathered stone, a few of their joints open.
     vec2 q = p + vec2(noise(p * 1.9), noise(p * 1.9 + 13.0)) * 0.25;
@@ -159,7 +159,7 @@ void terrain(inout vec3 base, inout vec3 shine) {
     base *= 1.0 - 0.45 * line(cellEdge(z, 0.17), 0.012, px) * fade(0.17, px);
     float split = along * 3.1 + noise(vec2(along * 5.0, v_world.z * 4.0)) * 0.8;
     base *= 1.0 - 0.4 * line(cellEdge(split, 1.0) / 3.1, 0.012, px) * step(0.45, hash(vec2(floor(split + 0.5), band))) * fade(0.2, px);
-    base *= mix(1.0, 0.06, smoothstep(-0.08, -0.75, v_world.z));
+    base *= mix(1.0, 0.06, smoothstep(-0.14, -0.78, v_world.z));
   } else if (v_surface == 12) {
     // Water: steps of colour by depth, slow streaks, foam against the shore.
     float wob = noise(p * 1.7 + vec2(u_time * 0.12, 0.0));
@@ -278,8 +278,8 @@ void main() {
   // Cast shadows keep some of the sun, bluish: about half as bright as the lit ground, never black.
   vec3 light = fill + vec3(0.92, 0.88, 0.80) * direct * mix(vec3(0.20, 0.28, 0.44), vec3(1.0), sun);
   // Night dims towards deep blue; owners' colours dim less, so friend and foe stay apart.
-  vec3 night = mix(vec3(0.34, 0.41, 0.66), vec3(1.0), u_day);
-  if (owned) night = mix(night, vec3(1.0), 0.3);
+  vec3 night = mix(vec3(0.50, 0.63, 0.98), vec3(1.0), u_day);
+  if (owned) night = mix(night, vec3(1.0), 0.5 * (1.0 - u_day));
   vec3 c = mix(base, INK, ink) * light * night + shine * (1.0 - 0.5 * ink);
   o_colour = vec4(c * v_team.a, 1.0);
 }`;

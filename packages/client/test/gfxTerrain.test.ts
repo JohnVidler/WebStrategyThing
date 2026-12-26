@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { Rng, Terrain, generateTerrain } from '@wst/engine';
 import { STRIDE } from '../src/mothership/builder';
-import { buildTerrainModel, levelHeight, rockLevel, type TerrainModel } from '../src/gfx/terrain/model';
+import { buildTerrainModel, levelHeight, rockLevel, terrainDetail, type TerrainModel } from '../src/gfx/terrain/model';
+import { crystals, hall, ruin, shack, steamVent, tank, type Scenery } from '../src/gfx/terrain/scenery';
 
-const big = (): Terrain => generateTerrain(128, 128, new Rng(11), [{ x: 12, y: 12, r: 8 }, { x: 64, y: 64, r: 6 }], 'standard', 2.5, false, { lakes: 2, lava: 1, chasms: 1 });
+const big = (size = 128): Terrain => generateTerrain(size, size, new Rng(11), [{ x: 12, y: 12, r: 8 }, { x: 64, y: 64, r: 6 }], 'standard', 2.5, false, { lakes: 2, lava: 1, chasms: 1 });
 
 /** Every vertex as [x, y, z] in tiles of the map. */
 function* vertices(model: TerrainModel): Generator<[number, number, number]> {
@@ -50,5 +51,66 @@ describe('gfx terrain', () => {
     expect(Math.max(...water)).toBeCloseTo(levelHeight(-2));
     expect(levelHeight(-2)).toBeLessThan(0);
     expect(levelHeight(rockLevel(9))).toBeLessThanOrEqual(1.2);
+  });
+});
+
+describe('gfx coarse terrain', () => {
+  it('is a fraction of the full one, at 128 and 256 tiles', () => {
+    for (const [size, full, coarse] of [[128, 180_000, 45_000], [256, 700_000, 180_000]]) {
+      const t = big(size);
+      const a = buildTerrainModel(t, 11), b = buildTerrainModel(t, 11, { detail: 'coarse' });
+      expect(a.triangles).toBeLessThan(full);
+      expect(b.triangles).toBeLessThan(coarse);
+      expect(b.triangles).toBeLessThan(a.triangles / 3);
+      let bad = 0;
+      for (const [x, y, z] of vertices(b)) if (!(x >= -0.5 && x <= size + 0.5 && y >= -0.5 && y <= size + 0.5 && z > -1.5 && z < 1.6)) bad++;
+      expect(bad).toBe(0);
+    }
+  });
+
+  it('gives the same bytes for the same input', () => {
+    const a = buildTerrainModel(big(), 11, { detail: 'coarse' }), b = buildTerrainModel(big(), 11, { detail: 'coarse' });
+    expect(a.chunks.every((c, i) => Buffer.from(c.mesh.vertices).equals(Buffer.from(b.chunks[i].mesh.vertices)))).toBe(true);
+  });
+
+  it('switches with some slack either side of 14 px per tile', () => {
+    expect(terrainDetail(14)).toBe('full');
+    expect(terrainDetail(13.9)).toBe('coarse');
+    expect(terrainDetail(14.5, 'coarse')).toBe('coarse');
+    expect(terrainDetail(15, 'coarse')).toBe('full');
+    expect(terrainDetail(13.5, 'full')).toBe('full');
+    expect(terrainDetail(12.9, 'full')).toBe('coarse');
+  });
+});
+
+describe('gfx scenery', () => {
+  /** The furthest the mesh reaches east, west, north or south, and up, in model units. */
+  const extent = (s: Scenery): { side: number; top: number } => {
+    const view = new DataView(s.mesh.vertices.buffer, s.mesh.vertices.byteOffset);
+    let side = 0, top = 0;
+    for (let i = 0; i < s.mesh.count; i++) {
+      side = Math.max(side, Math.abs(view.getFloat32(i * STRIDE, true)), Math.abs(view.getFloat32(i * STRIDE + 4, true)));
+      top = Math.max(top, view.getFloat32(i * STRIDE + 8, true));
+    }
+    return { side, top };
+  };
+
+  it('stays on its footprint, the same every time', () => {
+    for (const [make, size] of [[shack, 1], [tank, 1], [hall, 2], [ruin, 2]] as const) {
+      for (let variant = 0; variant < 3; variant++) {
+        expect(extent(make(variant)).side).toBeLessThanOrEqual(size * 50);
+        expect(Buffer.from(make(variant).mesh.vertices).equals(Buffer.from(make(variant).mesh.vertices))).toBe(true);
+      }
+    }
+  });
+
+  it('keeps the vent low enough to stand on', () => {
+    expect(extent(steamVent()).top).toBeLessThanOrEqual(7);
+  });
+
+  it('shrinks a crystal cluster as it is mined', () => {
+    const [full, half, gone] = [1, 0.5, 0].map((fill) => extent(crystals(fill)).top);
+    expect(half).toBeLessThan(full);
+    expect(gone).toBeLessThan(half);
   });
 });

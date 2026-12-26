@@ -64,7 +64,7 @@ async function show(): Promise<void> {
     width,
     height,
     view(left, top, w, h, camera, instances, day) {
-      scene.draw(w, h, camera, instances, { day: day ?? number('day', 1) });
+      scene.draw(w, h, camera, instances, { day: day ?? number('day', 1), time: number('time', 0) });
       paper.drawImage(scene.canvas, left, top, w, h);
     },
     label,

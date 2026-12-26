@@ -4,7 +4,7 @@
  * Paint a face in the owner's colour with `colour: team(shade)`.
  */
 import { MeshBuilder, STRIDE } from '../mothership/builder';
-import { INSTANCE_FLOATS, SUN, UNITS_PER_TILE, fitShadow, packInstances, shadowArea, type Camera, type Instance, type ShadowArea } from './math';
+import { INSTANCE_FLOATS, SUN, UNITS_PER_TILE, emptyBounds, fitShadow, growBounds, inView, packInstances, shadowArea, type Bounds, type Camera, type Instance, type ShadowArea } from './math';
 import { GLOW_FRAGMENT, GLOW_VERTEX, MESH_FRAGMENT, MESH_VERTEX, SHADOW_FRAGMENT, SHADOW_VERTEX } from './shaders';
 
 export { MeshBuilder, Surface, type BlockPaint, type Flat, type Paint, type Point } from '../mothership/builder';
@@ -30,7 +30,8 @@ export interface Mesh {
 export function mesh(build: (m: MeshBuilder) => void): Mesh {
   const m = new MeshBuilder();
   build(m);
-  return { vertices: m.finish(), count: m.count };
+  // A copy: the builder's own buffer is a megabyte or more, too much to keep for every mesh.
+  return { vertices: m.finish().slice(), count: m.count };
 }
 
 export interface GlowSpot {
@@ -57,6 +58,22 @@ export interface DrawOptions {
   readonly day?: number;
   /** Seconds, for moving surfaces (liquids): 0 (the default) holds them still. */
   readonly time?: number;
+  /** An opaque 0xrrggbb to clear to; left out, the picture is transparent where nothing is drawn. */
+  readonly clear?: number;
+}
+
+export interface SceneOptions {
+  /** Called once if the browser takes the graphics context away. Dispose of the scene and make a new one (on a new canvas), adding the models again. */
+  readonly onLost?: () => void;
+  /** Canvas px per CSS px at most: 1.5 by default, however dense the screen. */
+  readonly maxDensity?: number;
+}
+
+/** What one `draw` did, for measuring. */
+export interface DrawStats {
+  /** Instances drawn after culling. */
+  instances: number;
+  triangles: number;
 }
 
 interface Model {
@@ -66,9 +83,11 @@ interface Model {
   readonly glows: number;
   readonly pattern: number;
   readonly casts: boolean;
-  /** Highest point, tiles. */
-  readonly top: number;
+  readonly bounds: Bounds;
+  readonly buffers: readonly WebGLBuffer[];
 }
+
+const NO_OPTIONS: DrawOptions = {};
 
 function compile(gl: WebGL2RenderingContext, vertex: string, fragment: string): WebGLProgram {
   const program = gl.createProgram();
@@ -91,7 +110,19 @@ export class GfxScene {
   /** Set once the browser has taken the graphics context away: nothing draws any more. */
   lost = false;
 
-  private readonly models: Model[] = [];
+  /** What the last `draw` did. */
+  readonly stats: DrawStats = { instances: 0, triangles: 0 };
+
+  /** By id; a gap where a model has been removed, kept in `free` to be used again. */
+  private readonly models: (Model | undefined)[] = [];
+  private readonly free: number[] = [];
+  private readonly shown: Instance[] = [];
+  private disposed = false;
+  private readonly lose = (): void => {
+    if (this.disposed || this.lost) return;
+    this.lost = true;
+    this.options.onLost?.();
+  };
   private readonly programs: { mesh: WebGLProgram; shadow: WebGLProgram; glow: WebGLProgram };
   private readonly at: Record<string, WebGLUniformLocation | null> = {};
   private readonly instanceBuffer: WebGLBuffer;
@@ -109,18 +140,18 @@ export class GfxScene {
   private stale = true;
 
   /** A scene on `canvas` (a new one if none), or undefined where WebGL2 is missing. */
-  static create(canvas: HTMLCanvasElement = document.createElement('canvas')): GfxScene | undefined {
+  static create(canvas: HTMLCanvasElement = document.createElement('canvas'), options: SceneOptions = {}): GfxScene | undefined {
     try {
       const gl = canvas.getContext('webgl2', { alpha: true, antialias: true });
-      return gl ? new GfxScene(canvas, gl) : undefined;
+      return gl ? new GfxScene(canvas, gl, options) : undefined;
     } catch (err) {
       console.warn('No scene:', err);
       return undefined;
     }
   }
 
-  private constructor(readonly canvas: HTMLCanvasElement, private readonly gl: WebGL2RenderingContext) {
-    canvas.addEventListener('webglcontextlost', () => (this.lost = true));
+  private constructor(readonly canvas: HTMLCanvasElement, private readonly gl: WebGL2RenderingContext, private readonly options: SceneOptions) {
+    canvas.addEventListener('webglcontextlost', this.lose);
     this.programs = { mesh: compile(gl, MESH_VERTEX, MESH_FRAGMENT), shadow: compile(gl, SHADOW_VERTEX, SHADOW_FRAGMENT), glow: compile(gl, GLOW_VERTEX, GLOW_FRAGMENT) };
     for (const name of ['camera', 'screen', 'shadow', 'offset', 'pattern', 'sun', 'bias', 'day', 'time']) this.at[name] = gl.getUniformLocation(this.programs.mesh, `u_${name}`);
     this.at.cast = gl.getUniformLocation(this.programs.shadow, 'u_shadow');
@@ -134,7 +165,8 @@ export class GfxScene {
     const { gl } = this;
     const vao = gl.createVertexArray();
     gl.bindVertexArray(vao);
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    const buffers = [gl.createBuffer()];
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffers[0]);
     gl.bufferData(gl.ARRAY_BUFFER, of.vertices, gl.STATIC_DRAW);
     const attributes: [number, number, boolean, number][] = [[3, gl.FLOAT, false, 0], [4, gl.BYTE, true, 12], [4, gl.BYTE, true, 16], [4, gl.UNSIGNED_BYTE, true, 20], [1, gl.FLOAT, false, 24], [2, gl.FLOAT, false, 28]];
     attributes.forEach(([size, type, norm, offset], i) => {
@@ -144,10 +176,14 @@ export class GfxScene {
     this.instanced();
 
     const view = new DataView(of.vertices.buffer, of.vertices.byteOffset);
-    let top = 0;
-    for (let i = 0; i < of.count; i++) top = Math.max(top, view.getFloat32(i * STRIDE + 8, true));
+    const bounds = emptyBounds();
+    for (let i = 0; i < of.count; i++) {
+      const o = i * STRIDE;
+      growBounds(bounds, view.getFloat32(o, true) / UNITS_PER_TILE, view.getFloat32(o + 4, true) / UNITS_PER_TILE, view.getFloat32(o + 8, true) / UNITS_PER_TILE);
+    }
 
     const spots = options.glows ?? [];
+    for (const g of spots) growBounds(bounds, g.at[0] / UNITS_PER_TILE, g.at[1] / UNITS_PER_TILE, g.at[2] / UNITS_PER_TILE, g.radius / UNITS_PER_TILE);
     let glow: WebGLVertexArrayObject | undefined;
     if (spots.length) {
       const quads = new Float32Array(spots.length * 6 * GLOW_FLOATS);
@@ -160,7 +196,8 @@ export class GfxScene {
       }
       glow = gl.createVertexArray();
       gl.bindVertexArray(glow);
-      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      buffers.push(gl.createBuffer());
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffers[1]);
       gl.bufferData(gl.ARRAY_BUFFER, quads, gl.STATIC_DRAW);
       for (const [i, size, offset] of [[0, 2, 0], [1, 3, 8], [2, 4, 20], [3, 1, 36]]) {
         gl.enableVertexAttribArray(i);
@@ -169,11 +206,28 @@ export class GfxScene {
       this.instanced();
     }
     gl.bindVertexArray(null);
-    this.models.push({ mesh: vao, vertices: of.count, glow, glows: spots.length, pattern: options.pattern ?? 1, casts: options.castShadow !== false, top: top / UNITS_PER_TILE });
-    this.counts = new Int32Array(this.models.length);
-    this.starts = new Int32Array(this.models.length);
+    const id = this.free.pop() ?? this.models.length;
+    this.models[id] = { mesh: vao, vertices: of.count, glow, glows: spots.length, pattern: options.pattern ?? 1, casts: options.castShadow !== false, bounds, buffers };
+    // Room for twice as many, so adding one does not reallocate every time.
+    if (this.models.length > this.counts.length) {
+      this.counts = new Int32Array(this.models.length * 2);
+      this.starts = new Int32Array(this.models.length * 2);
+    }
     this.stale = true;
-    return this.models.length - 1;
+    return id;
+  }
+
+  /** Gives a model's graphics memory back. Its id is used again by a later `add`, so drop the instances that name it. */
+  remove(id: number): void {
+    const m = this.models[id];
+    if (!m) return;
+    const { gl } = this;
+    gl.deleteVertexArray(m.mesh);
+    if (m.glow) gl.deleteVertexArray(m.glow);
+    for (const b of m.buffers) gl.deleteBuffer(b);
+    this.models[id] = undefined;
+    this.free.push(id);
+    this.stale = true;
   }
 
   private instanced(): void {
@@ -203,7 +257,7 @@ export class GfxScene {
     gl.uniformMatrix4fv(this.at.cast, false, this.shadowMatrix);
     for (let i = 0; i < this.models.length; i++) {
       const m = this.models[i];
-      if (!this.counts[i] || !m.casts) continue;
+      if (!this.counts[i] || !m?.casts) continue;
       gl.bindVertexArray(m.mesh);
       this.instancesAt(this.starts[i]);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, m.vertices, this.counts[i]);
@@ -231,29 +285,56 @@ export class GfxScene {
     this.stale = true;
   }
 
-  /** Draws one frame for a canvas shown at `width` x `height` CSS px. */
-  draw(width: number, height: number, camera: Camera, instances: readonly Instance[], options: DrawOptions = {}): void {
-    if (this.lost) return;
-    const { gl, canvas, at } = this;
-    const count = options.count ?? instances.length;
-    const day = options.day ?? 1;
-    const density = Math.min(MAX_DENSITY, window.devicePixelRatio || 1);
+  /** Canvas px to a CSS px on this screen. */
+  private density(): number {
+    return Math.min(this.options.maxDensity ?? MAX_DENSITY, globalThis.devicePixelRatio || 1);
+  }
+
+  private backing(width: number, height: number, density: number): void {
+    const { canvas } = this;
     const cw = Math.round(width * density), ch = Math.round(height * density);
     if (canvas.width !== cw || canvas.height !== ch) {
       canvas.width = cw;
       canvas.height = ch;
     }
+  }
+
+  /** For a canvas on the page: shows it at `width` x `height` CSS px with a backing store to match the screen. `draw` keeps the backing store right by itself. */
+  resize(width: number, height: number): void {
+    this.canvas.style.width = `${width}px`;
+    this.canvas.style.height = `${height}px`;
+    this.backing(width, height, this.density());
+  }
+
+  /** Draws one frame for a canvas shown at `width` x `height` CSS px. What is out of view is skipped. */
+  draw(width: number, height: number, camera: Camera, instances: readonly Instance[], options: DrawOptions = NO_OPTIONS): void {
+    if (this.lost) return;
+    const { gl, at, shown } = this;
+    const given = options.count ?? instances.length;
+    const day = options.day ?? 1;
+    const density = this.density();
+    this.backing(width, height, density);
+
+    const halfWidth = width / 2 / camera.ppt, halfHeight = height / 2 / camera.ppt;
+    let count = 0, triangles = 0, top = 0.5;
+    for (let i = 0; i < given; i++) {
+      const it = instances[i], m = this.models[it.model];
+      if (!m || !inView(m.bounds, it, camera, halfWidth, halfHeight)) continue;
+      shown[count++] = it;
+      triangles += m.vertices / 3;
+      top = Math.max(top, it.z + m.bounds.z1 * (it.scale ?? 1));
+    }
+    this.stats.instances = count;
+    this.stats.triangles = triangles;
 
     if (count * INSTANCE_FLOATS > this.data.length) this.data = new Float32Array(count * 2 * INSTANCE_FLOATS);
-    let moved = packInstances(instances, count, this.data, this.counts, this.starts);
+    let moved = packInstances(shown, count, this.data, this.counts, this.starts);
     moved ||= this.stale || count !== this.lastCount;
     this.lastCount = count;
     this.stale = false;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.instanceBuffer);
     gl.bufferData(gl.ARRAY_BUFFER, this.data, gl.DYNAMIC_DRAW, 0, count * INSTANCE_FLOATS);
 
-    let top = 0.5;
-    for (let i = 0; i < count; i++) top = Math.max(top, instances[i].z + this.models[instances[i].model].top * (instances[i].scale ?? 1));
     shadowArea(camera, width, height, Math.ceil(top * 2) / 2, this.area);
     // About one and a half texels to a canvas pixel, within what graphics cards manage comfortably.
     const want = Math.max(this.area.x1 - this.area.x0, this.area.y1 - this.area.y0) * camera.ppt * density * 1.6;
@@ -269,7 +350,9 @@ export class GfxScene {
     if (moved) this.drawShadows();
 
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
-    gl.clearColor(0, 0, 0, 0);
+    const clear = options.clear;
+    if (clear === undefined) gl.clearColor(0, 0, 0, 0);
+    else gl.clearColor(((clear >> 16) & 255) / 255, ((clear >> 8) & 255) / 255, (clear & 255) / 255, 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.useProgram(this.programs.mesh);
     gl.uniform4f(at.camera, camera.x, camera.y, camera.ppt, camera.tilt);
@@ -284,7 +367,7 @@ export class GfxScene {
     gl.bindTexture(gl.TEXTURE_2D, this.shadowMap);
     for (let i = 0; i < this.models.length; i++) {
       const m = this.models[i];
-      if (!this.counts[i]) continue;
+      if (!this.counts[i] || !m) continue;
       gl.uniform1f(at.pattern, m.pattern);
       gl.bindVertexArray(m.mesh);
       this.instancesAt(this.starts[i]);
@@ -300,7 +383,7 @@ export class GfxScene {
     gl.depthMask(false);
     for (let i = 0; i < this.models.length; i++) {
       const m = this.models[i];
-      if (!this.counts[i] || !m.glow) continue;
+      if (!this.counts[i] || !m?.glow) continue;
       gl.bindVertexArray(m.glow);
       this.instancesAt(this.starts[i]);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, m.glows * 6, this.counts[i]);
@@ -310,9 +393,14 @@ export class GfxScene {
     gl.bindVertexArray(null);
   }
 
-  /** Gives the graphics memory back. It cannot be drawn again. */
+  /** Gives the graphics memory back and takes the canvas off the page. Neither can be used again. */
   dispose(): void {
+    this.disposed = true;
     this.lost = true;
+    this.canvas.removeEventListener('webglcontextlost', this.lose);
+    this.models.length = 0;
+    this.free.length = 0;
+    this.shown.length = 0;
     this.canvas.remove();
     this.gl.getExtension('WEBGL_lose_context')?.loseContext();
   }
