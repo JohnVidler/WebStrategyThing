@@ -53,7 +53,7 @@ import { DRONE_NOZZLE, cargoFillLevel, drawTruckHeap, isTruck, buildingHalf, dis
 import { contourSegments } from './contours';
 import { buildLiquids, type Liquids, type Loop } from './liquids';
 import { DEBRIS_VARIANTS, debrisStage, drawDebris } from './debris';
-import { drawFactoryFx, type FactoryParts } from './factoryFx';
+import { drawFactoryFx, modelFactoryParts, type FactoryParts } from './factoryFx';
 import { drawScenery, drawVent, drawVentSteam, SCENERY_VARIANTS } from './features';
 import { BEAM_H, BEAM_LAMP_Y, GLOW_SIZE, lampDaylight, lampLevel, makeBeamTexture, makeGlowTexture, makeMistTexture, mixColour } from './lights';
 import { unit as hash01 } from './precipitation';
@@ -505,6 +505,11 @@ interface Route {
  * Draws the client's mirror World. Holds no game state of its own beyond
  * interpolation buffers; sprites share one texture per blueprint (flyweight).
  */
+/** How far ahead of the point given `drawRailCharge` and `drawRailBeam` start, tiles. */
+const RAIL_GAP = 0.7;
+/** How high a direct-fire shell is drawn over its ground point, tiles. */
+const SHELL_FLIGHT = 0.3;
+
 export class Renderer {
   private readonly backdrop = new Graphics();
   /**
@@ -883,7 +888,7 @@ export class Renderer {
   private readonly smokeLayer = new Graphics();
   private readonly smokeBorn = new Map<number, number>();
   /** Railgun shots still on screen, and the units that have a module held down by an ion bolt. */
-  private railBeams: { x: number; y: number; heading: number; len: number; born: number }[] = [];
+  private railBeams: { x: number; y: number; heading: number; len: number; born: number; raised: boolean }[] = [];
   private readonly ionHeld = new Set<number>();
   /** Recent positions of each missile in tiles, flat [x, y, ...], oldest first. */
   private readonly trails = new Map<number, number[]>();
@@ -908,7 +913,7 @@ export class Renderer {
   private alpha = 1;
   private tickMs = 100;
   private scale = 10;
-  private readonly factoryPartsCache = new Map<number, { scale: number; parts: FactoryParts | null }>();
+  private readonly factoryPartsCache = new Map<number, { scale: number; on: boolean; parts: FactoryParts | null }>();
   private offX = 0;
   private offY = 0;
   private laidOutFor = '';
@@ -1012,6 +1017,11 @@ export class Renderer {
   /** How far up the screen (px) to draw something that belongs `share` of the way up a unit: 0 without the 3D view. */
   private lift(e: number, share = 1): number {
     return this.match?.lift(e, share) ?? 0;
+  }
+
+  /** The same in tiles, for effects kept in tile coordinates (sparks, blasts): take it from their y. */
+  private rise(e: number, share = 0.5): number {
+    return this.lift(e, share) / this.scale;
   }
 
   /** Where a unit's shots leave it: the end of its gun in the 3D view. */
@@ -1387,16 +1397,23 @@ export class Renderer {
   }
 
   /** Interpolated screen position of an entity. */
-  /** Door and stacks of a factory in screen pixels from its centre (cached by class and zoom, so nothing is allocated per frame); undefined if its art has none. */
+  /** Door and stacks of a factory in screen pixels from its centre (cached by class, zoom and view, so nothing is allocated per frame); undefined if it has none. */
   private factoryParts(e: number): FactoryParts | undefined {
     const bpId = this.state.world.store(Unit).f.blueprint[e];
     let c = this.factoryPartsCache.get(bpId);
-    if (!c || c.scale !== this.scale) {
+    const on = this.match !== undefined;
+    if (!c || c.scale !== this.scale || c.on !== on) {
       const bp = this.state.blueprints.get(bpId);
       if (!bp) return undefined; // class info not here yet
-      const a = factoryAnchor(lookOf(bp.parts), TEX);
-      const k = this.scale / TEX;
-      c = { scale: this.scale, parts: a ? { door: { x: a.door.x * k, y: a.door.y * k }, stacks: a.stacks.map((p) => ({ x: p.x * k, y: p.y * k })), unit: this.scale } : null };
+      let parts: FactoryParts | null = null;
+      // The doors and stacks of the model that is on screen; of the flat art only without the 3D view.
+      if (on) parts = modelFactoryParts(bp.parts, this.scale);
+      else {
+        const a = factoryAnchor(lookOf(bp.parts), TEX);
+        const k = this.scale / TEX;
+        if (a) parts = { door: { x: a.door.x * k, y: a.door.y * k }, stacks: a.stacks.map((p) => ({ x: p.x * k, y: p.y * k })), unit: this.scale };
+      }
+      c = { scale: this.scale, on, parts };
       this.factoryPartsCache.set(bpId, c);
     }
     return c.parts ?? undefined;
@@ -1806,7 +1823,7 @@ export class Renderer {
       if (info.events[i] === SimEvent.Break) {
         const a = info.events[i + 1];
         if (this.sprites.has(a)) {
-          burstSparks(this.sparks, this.curX[a], this.curY[a], 18, now, { colour: BREAK_SPARK_COLOUR, reach: [0.4, 1.1], ms: [300, 650], width: 2 });
+          burstSparks(this.sparks, this.curX[a], this.curY[a] - this.rise(a, 0.7), 18, now, { colour: BREAK_SPARK_COLOUR, reach: [0.4, 1.1], ms: [300, 650], width: 2 });
           if (!reduceMotion()) throwShrapnel(this.shrapnel, this.curX[a], this.curY[a], MODULE_BREAK_RADIUS, now);
         }
         continue;
@@ -1823,7 +1840,7 @@ export class Renderer {
       if (info.events[i] === SimEvent.Smoke) {
         // The volley leaves in a puff of grey from the launcher; the clouds swell where they land.
         const a = info.events[i + 1];
-        if (this.sprites.has(a) && !reduceMotion()) burstSparks(this.sparks, this.curX[a], this.curY[a], 7, now, { colour: 0xc8ced8, reach: [0.3, 0.8], ms: [240, 520], width: 2.4 });
+        if (this.sprites.has(a) && !reduceMotion()) burstSparks(this.sparks, this.curX[a], this.curY[a] - this.rise(a, 0.8), 7, now, { colour: 0xc8ced8, reach: [0.3, 0.8], ms: [240, 520], width: 2.4 });
         continue;
       }
       if (info.events[i] === SimEvent.Intercept) {
@@ -1838,8 +1855,13 @@ export class Renderer {
         const charge = world.store(Charge);
         if (this.sprites.has(a) && charge.has(a) && this.railBeams.length < 16) {
           const heading = (charge.f.heading[a] / 256) * Math.PI * 2;
-          this.railBeams.push({ x: this.curX[a], y: this.curY[a], heading, len: charge.f.len[a] / 10, born: now });
-          if (!reduceMotion()) burstSparks(this.sparks, this.curX[a] + Math.cos(heading), this.curY[a] + Math.sin(heading), 14, now, { colour: 0xcdeeff, heading, spread: 0.5, reach: [0.5, 1.6], ms: [200, 480], width: 2.6 });
+          // In the 3D view the beam leaves the muzzle, at its height; the slug still stops at the same range.
+          const muzzle = this.muzzleOf(a), centre = this.screenOf(a);
+          const dx = (muzzle.x - centre.x) / this.scale, dy = (muzzle.y - centre.y) / this.scale;
+          const len = charge.f.len[a] / 10 - Math.max(0, dx * Math.cos(heading) + dy * Math.sin(heading));
+          const raised = dx !== 0 || dy !== 0;
+          this.railBeams.push({ x: this.curX[a] + dx, y: this.curY[a] + dy, heading, len, born: now, raised });
+          if (!reduceMotion()) burstSparks(this.sparks, this.curX[a] + (raised ? dx : Math.cos(heading)), this.curY[a] + (raised ? dy : Math.sin(heading)), 14, now, { colour: 0xcdeeff, heading, spread: 0.5, reach: [0.5, 1.6], ms: [200, 480], width: 2.6 });
         }
         continue;
       }
@@ -1847,7 +1869,7 @@ export class Renderer {
         // The spoiled charge lets go: a small blue-white discharge round the gun and a spray of sparks.
         const a = info.events[i + 1];
         if (this.sprites.has(a) && !reduceMotion()) {
-          const x = this.curX[a], y = this.curY[a];
+          const x = this.curX[a], y = this.curY[a] - this.rise(a, 0.8);
           if (this.explosions.length < MAX_EXPLOSIONS) this.explosions.push(makeBlast('energy', x, y, energyRadius(this.state.stats(a)?.footprint ?? 1, 0.35), now, { power: 0.35, targets: [] }));
           burstSparks(this.sparks, x, y, 10, now, { colour: 0xcdeeff, reach: [0.3, 0.9], ms: [200, 420], width: 2.2 });
         }
@@ -1856,7 +1878,7 @@ export class Renderer {
       if (info.events[i] === SimEvent.DroneLaunch || info.events[i] === SimEvent.DroneDock) {
         // Amber sparks round the carrier's hatch as a drone leaves or comes home.
         const a = info.events[i + 1];
-        if (this.sprites.has(a) && !reduceMotion()) burstSparks(this.sparks, this.curX[a], this.curY[a], 6, now, { colour: 0xffc247, reach: [0.25, 0.7], ms: [200, 420] });
+        if (this.sprites.has(a) && !reduceMotion()) burstSparks(this.sparks, this.curX[a], this.curY[a] - this.rise(a, 0.8), 6, now, { colour: 0xffc247, reach: [0.25, 0.7], ms: [200, 420] });
         continue;
       }
       if (info.events[i] !== SimEvent.Shot) continue;
@@ -1899,7 +1921,9 @@ export class Renderer {
     const ms = SHOT_LIFE_MS[kind];
     this.shots.push({ a, b, from, to, born: now, kind, damage, ms, seed: Math.floor(Math.random() * 1000), colour, end });
     const sx = from ? from.x : this.curX[a], sy = from ? from.y : this.curY[a];
-    const tx = end ? end.x : to ? to.x : this.curX[b], ty = end ? end.y : to ? to.y : this.curY[b];
+    const back = Math.atan2(sy - (end ? end.y : to ? to.y : this.curY[b]), sx - (end ? end.x : to ? to.x : this.curX[b]));
+    // Where it lands on the model: halfway up what was hit, as the beam is drawn (`shotEnds`).
+    const tx = end ? end.x : to ? to.x : this.curX[b], ty = end ? end.y : to ? to.y : this.curY[b] - this.rise(b);
     if (kind === 'pd') {
       if (!reduceMotion()) burstSparks(this.sparks, tx, ty, 3, now + ms * 0.4, { colour: 0x9dffb4, reach: [0.1, 0.35], ms: [120, 240] });
       if (this.explosions.length < MAX_EXPLOSIONS) this.explosions.push(makeBlast('flak', tx, ty, 0.35, now + ms * 0.4));
@@ -1911,7 +1935,6 @@ export class Renderer {
       return;
     }
     if (end || reduceMotion()) return;
-    const back = Math.atan2(sy - ty, sx - tx);
     if (kind === 'ion') {
       burstSparks(this.sparks, tx, ty, 9, now + ms * 0.1, { colour: 0xc27bff, reach: [0.2, 0.7], ms: [200, 420], width: 2 });
       return;
@@ -1928,7 +1951,8 @@ export class Renderer {
   private shellImpact(type: number, e: number, now: number): void {
     const shells = this.state.world.store(Shell);
     if (!shells.has(e)) return;
-    const x = this.curX[e], y = this.curY[e];
+    // A direct shell is drawn in flight a little over the ground (`drawShells`): in the 3D view it strikes from there.
+    const x = this.curX[e], y = this.curY[e] - (this.match && shells.f.arc[e] === 0 ? SHELL_FLIGHT : 0);
     const colour = () => SHELL_SPARK_COLOURS[Math.floor(Math.random() * SHELL_SPARK_COLOURS.length)];
     if (shells.f.arc[e] > 0 && type !== SimEvent.ShellBounce) {
       // A lobbed shell burst: a wide blast with rolling smoke even when it hit nothing, a ring of sparks and a kick of dust.
@@ -1960,7 +1984,8 @@ export class Renderer {
     const power = Math.min(1, (packed >> 8) / 60);
     const reach = shields.f.range[e] / 10;
     const x = this.curX[e] + Math.cos(angle) * reach;
-    const y = this.curY[e] + Math.sin(angle) * reach;
+    // The arc is drawn round the middle of the model (`drawShields`).
+    const y = this.curY[e] + Math.sin(angle) * reach - this.rise(e);
     if (this.shieldFlashes.length < MAX_FLASHES) this.shieldFlashes.push({ e, angle, born: now, power });
     const owner = this.state.world.store(Unit).f.owner[e];
     burstSparks(this.sparks, x, y, 8 + Math.round(power * 14), now, {
@@ -1982,8 +2007,9 @@ export class Renderer {
     const capacity = this.state.stats(e)?.energyCapacity ?? 600;
     const radius = shieldRadius(capacity);
     const colour = ownerColour(this.state.world.store(Unit).f.owner[e]);
-    if (this.explosions.length < MAX_EXPLOSIONS) this.explosions.push(makeBlast('shield', this.curX[e], this.curY[e], radius, now, { colour, targets: this.dischargeTargets(this.curX[e], this.curY[e], radius * 1.3 * ARC_REACH, e) }));
-    burstSparks(this.sparks, this.curX[e], this.curY[e], 24, now, { colour: SHIELD_SPARK_COLOURS[0], reach: [0.5, radius + 0.5], ms: [300, 700], width: 2 });
+    const y = this.curY[e] - this.rise(e);
+    if (this.explosions.length < MAX_EXPLOSIONS) this.explosions.push(makeBlast('shield', this.curX[e], y, radius, now, { colour, targets: this.dischargeTargets(this.curX[e], this.curY[e], radius * 1.3 * ARC_REACH, e) }));
+    burstSparks(this.sparks, this.curX[e], y, 24, now, { colour: SHIELD_SPARK_COLOURS[0], reach: [0.5, radius + 0.5], ms: [300, 700], width: 2 });
     if (!reduceMotion()) throwShrapnel(this.shrapnel, this.curX[e], this.curY[e], radius * 0.6, now);
   }
 
@@ -2068,7 +2094,7 @@ export class Renderer {
         const strain = store.f.strain[d.e];
         if (strain === 0) continue;
         // From the emitter out along the arc it is holding: the more crossings, the more sparks.
-        burstSparks(this.sparks, this.curX[d.e], this.curY[d.e], Math.min(12, strain * EMITTER_SPARKS_PER_CROSSING), now, {
+        burstSparks(this.sparks, this.curX[d.e], this.curY[d.e] - this.rise(d.e), Math.min(12, strain * EMITTER_SPARKS_PER_CROSSING), now, {
           colour: SHIELD_SPARK_COLOURS[Math.floor(Math.random() * SHIELD_SPARK_COLOURS.length)],
           heading: d.head,
           spread: d.arc / 2,
@@ -2104,13 +2130,18 @@ export class Renderer {
       if (charges.f.state[e] !== 0 || !this.sprites.has(e)) continue;
       const p = this.muzzleOf(e);
       const reach = ((this.state.stats(e)?.weapon?.range ?? 0) / TILE) * this.scale;
-      drawRailCharge(g, p.x, p.y, (charges.f.heading[e] / 256) * Math.PI * 2, charges.f.pct[e] / 255, reach, this.scale, now, still);
+      const heading = (charges.f.heading[e] / 256) * Math.PI * 2;
+      // The same for the glint `drawRailCharge` puts ahead of the point given.
+      const back = this.lift(e) ? RAIL_GAP * this.scale : 0;
+      drawRailCharge(g, p.x - Math.cos(heading) * back, p.y - Math.sin(heading) * back, heading, charges.f.pct[e] / 255, reach, this.scale, now, still);
     }
     if (this.railBeams.length > 0) {
       this.railBeams = this.railBeams.filter((b) => now - b.born < RAIL_BEAM_MS);
       for (const b of this.railBeams) {
         const p = this.tileToScreen(b.x, b.y);
-        drawRailBeam(g, p.x, p.y, b.heading, b.len * this.scale, (now - b.born) / RAIL_BEAM_MS, this.scale, still);
+        // `drawRailBeam` starts 0.7 of a tile on from the point given: from a muzzle it must not.
+        const back = b.raised ? RAIL_GAP * this.scale : 0;
+        drawRailBeam(g, p.x - Math.cos(b.heading) * back, p.y - Math.sin(b.heading) * back, b.heading, b.len * this.scale + back, (now - b.born) / RAIL_BEAM_MS, this.scale, still);
       }
     }
     for (const e of this.ionHeld) {
@@ -2287,7 +2318,7 @@ export class Renderer {
   /** Cannon shells in flight: a bright dot with a short streak behind it, above a small shadow. */
   private drawShells(g: Graphics): void {
     const store = this.state.world.store(Shell);
-    const lift = this.scale * 0.3;
+    const lift = this.scale * SHELL_FLIGHT;
     for (const e of this.flying) {
       if (!store.has(e) || store.f.state[e] !== 0) continue;
       const p = this.screenOf(e);

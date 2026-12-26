@@ -16,7 +16,7 @@ export type Level = 'full' | 'simple' | 'icon';
 
 /** Pixels per tile from which each level is used. */
 export const FULL_FROM = 36;
-export const SIMPLE_FROM = 14;
+export const SIMPLE_FROM = 22;
 /** How far past a threshold the zoom must go to switch back and forth: a part of the threshold. */
 export const HYSTERESIS = 0.07;
 
@@ -33,9 +33,12 @@ export const POINTERS_FROM = CLUSTER_BELOW;
 export const ICON_PX = 13.5;
 export const BUILDING_ICON_PX = 15;
 
-/** The scale of an icon instance at this zoom: no smaller than it can be read, and otherwise about the size of the thing. */
-export function iconScale(ppt: number, structure: boolean, footprint: number): number {
-  return structure ? Math.max(BUILDING_ICON_PX / ppt, footprint * 0.82) : Math.max(ICON_PX / ppt, 0.8);
+/**
+ * The scale of an icon instance at this zoom: no smaller than it can be read, and otherwise about the size of the thing
+ * (`span`: a building's footprint or a unit's chassis radius, tiles), so that it does not jump when the model gives way.
+ */
+export function iconScale(ppt: number, structure: boolean, span: number): number {
+  return structure ? Math.max(BUILDING_ICON_PX / ppt, span * 0.7) : Math.max(ICON_PX / ppt, 0.8, span * 1.6);
 }
 
 /** How high icons float, tiles: over anything that stands. Each sits a step apart, so that overlapping ones do not mix. */
@@ -378,7 +381,7 @@ export class LodUnits {
     if (!icon) {
       const of = iconOf(entry.parts);
       const structure = of.frameKind === 'building';
-      const footprint = structure ? (entry.parts.includes('frame.small') ? 1 : entry.parts.includes('frame.medium') ? 2 : 3) : 0;
+      const footprint = structure ? (entry.parts.includes('frame.small') ? 1 : entry.parts.includes('frame.medium') ? 2 : 3) : lookOf(entry.parts).radius;
       icon = entry.icon = { id: this.scene.add(iconMesh(entry.parts), { castShadow: false }), structure, footprint, size: of.size };
     }
     const scale = iconScale(this.ppt, icon.structure, icon.footprint) * grow;

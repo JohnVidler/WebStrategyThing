@@ -6,7 +6,7 @@
 import { mesh, type Flat, type Mesh, type Point } from '../scene';
 
 /** Zoom (px per tile) below which units are grouped. */
-export const CLUSTER_BELOW = 6;
+export const CLUSTER_BELOW = 9;
 /** The side of a grouping square, CSS px. */
 export const CLUSTER_PX = 36;
 

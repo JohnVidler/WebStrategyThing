@@ -25,6 +25,8 @@ export function roll(seed: number, key: string): number {
 export interface Trim {
   readonly key: string;
   readonly owner: number;
+  /** Big enough to be missed at a glance: light damage takes these first. */
+  readonly headline?: boolean;
 }
 
 /** What the whole design has to lose: filled while the whole model is built. */
@@ -45,6 +47,8 @@ export function lostTrim(survey: Survey, level: number, seed: number, design: st
   // The owner's colour going is what is seen from furthest off, so one such cover goes first.
   const first = order.findIndex((t) => t.owner > 0);
   if (first > 0) order.unshift(...order.splice(first, 1));
+  // A small hull's trim is mostly specks: whatever is big on it goes before them.
+  order.sort((a, b) => Number(b.headline ?? false) - Number(a.headline ?? false));
   let spare = survey.owner * OWNER_LOSS;
   const lost: string[] = [];
   for (const t of order) {
@@ -52,7 +56,8 @@ export function lostTrim(survey: Survey, level: number, seed: number, design: st
     spare -= t.owner;
     lost.push(t.key);
   }
-  return new Set(lost.slice(0, level === 1 ? Math.max(3, Math.round(lost.length * 0.45)) : Math.max(3, Math.ceil(lost.length * 0.85))));
+  // Level 2 always takes something more than level 1, however little there is to lose.
+  return new Set(lost.slice(0, level === 1 ? Math.min(lost.length - 1, Math.max(3, Math.round(lost.length * 0.45))) : Math.max(3, Math.ceil(lost.length * 0.85))));
 }
 
 /** The colour of an empty mount. Nothing else is painted with it. */
@@ -75,7 +80,7 @@ export interface Damage {
   /** Whether this piece of trim is off. */
   lost(key: string): boolean;
   /** Draws a piece of trim, unless it is off; `at` (x, y, z, length, width) is the mount left on the hull under it. */
-  trim(m: MeshBuilder, key: string, build: () => void, at?: readonly [number, number, number, number, number]): void;
+  trim(m: MeshBuilder, key: string, build: () => void, at?: readonly [number, number, number, number, number], headline?: boolean): void;
 }
 
 const isTeam = (colour: number): boolean => ((colour >> 8) & 0xff) === 0 && colour >> 16 === (colour & 0xff) && colour > 0;
@@ -123,7 +128,7 @@ export function damageOf(parts: readonly string[], wear: Wear | undefined, surve
     },
     drive: (n) => (motor ? Math.floor(roll(seed, `${design}|drive`) * n) : -1),
     lost: (key) => off.has(key),
-    trim(m, key, build, at) {
+    trim(m, key, build, at, headline) {
       if (off.has(key)) {
         if (at && !wreck) mount(m, ...at);
         return;
@@ -138,7 +143,7 @@ export function damageOf(parts: readonly string[], wear: Wear | undefined, surve
       };
       build();
       m.face = face;
-      survey.trim.push({ key, owner: area });
+      survey.trim.push({ key, owner: area, headline });
     },
   };
 }
