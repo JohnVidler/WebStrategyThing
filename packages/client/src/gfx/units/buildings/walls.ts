@@ -206,7 +206,9 @@ export function addWall(ctx: Ctx, parts: readonly string[], joined: number, towe
     if (!wear.level) return;
     // Rubble at the foot of the damage, and what shows inside it.
     for (let k = 0; k < (wear.level === 1 ? 3 : 9); k++) {
-      const [x, y] = spot(tt + (chance(seed, k, 7) - 0.5) * 34, front * (full + 3 + chance(seed, k, 8) * 16));
+      const [fx, fy] = spot(tt + (chance(seed, k, 7) - 0.5) * 34, front * (full + 3 + chance(seed, k, 8) * 16));
+      // Kept by its own tile.
+      const x = Math.max(cx - 48, Math.min(cx + 48, fx)), y = Math.max(cy - 48, Math.min(cy + 48, fy));
       chunk(m, x, y, 0, 8 + chance(seed, k, 9) * 9, seed + k * 3, k % 4 === 0 ? owner : C.mid);
     }
     const [kx, ky] = spot(tt, front * full * 0.45);

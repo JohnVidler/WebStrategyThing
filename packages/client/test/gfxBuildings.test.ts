@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { STRIDE } from '../src/mothership/builder';
 import type { Mesh, Point } from '../src/gfx/scene';
 import { buildUnitModel, type UnitModel } from '../src/gfx/units';
-import { siteModel, wallModel } from '../src/gfx/units/buildings';
+import { isStraight, looseBuildingParts, siteModel, wallModel, wallTower } from '../src/gfx/units/buildings';
 
 const FRAMES = PART_LIST.filter((p) => p.structure);
 const MODULES = PART_LIST.filter((p) => p.slot !== 'chassis' && !p.mobileOnly);
@@ -81,5 +81,90 @@ describe('building models', () => {
       expect(faults([frame.id], [[site]]), frame.id).toEqual([]);
     }
     expect(points(siteModel(['frame.small'])).every(([x, y, z]) => z <= 4 || Math.max(Math.abs(x), Math.abs(y)) > 20)).toBe(true);
+  });
+});
+
+describe('damaged buildings', { timeout: 60_000 }, () => {
+  const LEVELS = [0, 1, 2, 3] as const;
+  const design = (next: () => number, i: number): string[] => {
+    const frame = FRAMES[i % FRAMES.length];
+    const count = i % 2 ? frame.slots! : Math.floor(next() * (frame.slots! + 1));
+    return [frame.id, ...Array.from({ length: count }, () => MODULES[Math.floor(next() * MODULES.length)].id)];
+  };
+
+  it('stays finite, in its footprint and within budget at every level and seed', () => {
+    const next = random(11);
+    for (let i = 0; i < 120; i++) {
+      const parts = design(next, i);
+      const seed = i % 4;
+      for (const level of LEVELS) expect(faults(parts, meshesOf(buildUnitModel(parts, { level, seed }))), `${level}/${seed} ${parts.join(' ')}`).toEqual([]);
+    }
+  });
+
+  it('keeps its pieces and pivots until it is wrecked, and is the same every time', () => {
+    const next = random(13);
+    const stock = STARTER_CLASSES.filter((c) => PARTS[c.parts[0]].structure).map((c) => [...c.parts]);
+    for (const parts of [...stock, ...Array.from({ length: 40 }, (_, i) => design(next, i))]) {
+      const whole = buildUnitModel(parts);
+      const layout = (m: UnitModel) => m.pieces.map((p) => [p.kind, ...p.pivot]);
+      for (const level of [1, 2] as const) expect(layout(buildUnitModel(parts, { level, seed: 2 })), parts.join(' ')).toEqual(layout(whole));
+      const wrecked = buildUnitModel(parts, { level: 3, seed: 2 });
+      if (parts.length > 1) expect(wrecked.hull.count).toBeGreaterThan(0);
+      if (!whole.pieces.length || parts.includes('factory.medium')) expect(wrecked.glows).toEqual([]);
+      for (const level of LEVELS) expect(Buffer.from(buildUnitModel(parts, { level, seed: 3 }).hull.vertices).equals(buildUnitModel(parts, { level, seed: 3 }).hull.vertices)).toBe(true);
+    }
+  });
+
+  it('changes the shape of every stock building at every level', () => {
+    for (const cls of STARTER_CLASSES.filter((c) => PARTS[c.parts[0]].structure)) {
+      const made = LEVELS.map((level) => Buffer.from(buildUnitModel(cls.parts, { level, seed: 1 }).hull.vertices).toString('base64'));
+      expect(new Set(made).size, cls.name).toBe(4);
+    }
+  });
+
+  it('builds damaged walls for every mask, towered or clean', () => {
+    const parts = ['frame.small', 'armor.plate', 'armor.plate'];
+    for (let joined = 0; joined < 256; joined++) {
+      for (const level of LEVELS) expect(faults(parts, [[wallModel(parts, joined, joined % 2 === 0, joined % 4, { level, seed: joined % 4 }).mesh]]), `${joined} ${level}`).toEqual([]);
+    }
+  });
+
+  it('makes a few small loose parts to suit the design', () => {
+    for (const cls of STARTER_CLASSES.filter((c) => PARTS[c.parts[0]].structure)) {
+      for (let seed = 0; seed < 4; seed++) {
+        const loose = looseBuildingParts(cls.parts, seed);
+        expect(loose.length).toBeGreaterThanOrEqual(3);
+        expect(loose.length).toBeLessThanOrEqual(6);
+        for (const part of loose) {
+          expect(part.count).toBeGreaterThan(0);
+          expect(points(part).every((p) => p.every((v) => Number.isFinite(v) && Math.abs(v) < 40))).toBe(true);
+        }
+      }
+    }
+  });
+});
+
+describe('wall towers', () => {
+  const RUNS: readonly (readonly [number, number, number])[] = [[2 | 8, 1, 0], [1 | 4, 0, 1], [16 | 64, 1, -1], [32 | 128, 1, 1]];
+
+  it('stands one now and then in straight runs, never two together', () => {
+    let towers = 0, tiles = 0;
+    for (const [joined, dx, dy] of RUNS) {
+      for (let line = -20; line < 40; line++) {
+        for (let t = -20; t < 80; t++) {
+          const x = dx ? t : line, y = dx ? line + dy * t : t;
+          const here = wallTower(joined, x, y);
+          if (here) expect(wallTower(joined, x + dx, y + dy), `${joined} ${x},${y}`).toBe(false);
+          towers += here ? 1 : 0;
+          tiles++;
+        }
+      }
+    }
+    expect(towers / tiles).toBeGreaterThan(0.13);
+    expect(towers / tiles).toBeLessThan(0.2);
+  });
+
+  it('always stands one on corners, ends, junctions and lone pieces', () => {
+    for (let joined = 0; joined < 256; joined++) if (!isStraight(joined)) expect(wallTower(joined, joined, 3), `${joined}`).toBe(true);
   });
 });

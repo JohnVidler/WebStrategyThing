@@ -19,6 +19,8 @@ export { looseBuildingParts } from './buildings/damage';
 /** A building's triangles stay under this: what would break it is drawn as a plain box instead, the least jobs first. */
 const BUDGET = 3950;
 const PLAIN = 80;
+/** Most triangles a damaged building may come to. */
+const HURT_BUDGET = 3990;
 
 type Kind = 'factory' | 'tower' | 'weapon' | 'charger' | 'generator' | 'silo' | 'radar' | 'crane' | 'antenna' | 'battery' | 'shield' | 'light' | 'smoke' | 'defence' | 'repair' | 'sensor' | 'comms' | 'cpu' | 'memory' | 'other';
 /** The order jobs are considered in: the first a building has is its main one. */
@@ -339,16 +341,29 @@ function pieceHarm(kind: PieceKind, whole: (p: MeshBuilder, g: GlowSpot[]) => vo
       regions.push({ planes: [[-0.7, 0.7, (y1 - x0) * 0.2]], floor: z0 + (z1 - z0) * 0.2 }, { planes: [[1, 0, x1 * 0.68]], floor: z0 - 1 });
     }
   } else if (kind === 'turret') regions.push({ planes: [[-0.7, -0.7, (-y0 - x0) * 0.4]], floor: z0 + (z1 - z0) * 0.45 });
-  return { rules: { regions, seed: wear.seed * 17 + n, dead: wear.level === 1 ? 0.3 : 0.8 }, after: () => {} };
+    // A turret also has a plate torn up off its back, more of it the worse it is: it breaks the outline.
+  const after = (m: MeshBuilder): void => {
+    if (kind !== 'turret') return;
+    const long = x1 - x0, wide = y1 - y0, up = z0 + (z1 - z0) * 0.55;
+    const side = chance(wear.seed, n, 7) < 0.5 ? -1 : 1;
+    for (let i = 0; i < wear.level; i++) {
+      const s = i ? -side : side;
+      const x = x0 * 0.45, y = s * wide * 0.28;
+      m.face([[x + long * 0.12, y - s * 3, up], [x - long * 0.06, y + s * 2, up], [x - long * 0.16, y + s * wide * 0.3, z1 + 9], [x + long * 0.06, y + s * wide * 0.24, z1 + 15]], [-0.3, s * 0.3, 1], { colour: C.pale, surface: Surface.Plates });
+      soot(m, x + long * 0.06, y - s * wide * 0.06, Math.min(long, wide) * 0.17, z1 + 0.8, wear.seed + i);
+    }
+  };
+  return { rules: { regions, seed: wear.seed * 17 + n, dead: wear.level === 1 ? 0.3 : 0.8 }, after };
 }
 
 type Held = { kind: PieceKind; pivot: Point; build: Parameters<Ctx['piece']>[2]; triangles: number; extra?: PieceExtra };
 
 /**
  * Draws a building at the wear in `ctx`. Without a `plan` it decides what fits as it goes and returns that; with one it
- * keeps to it. `thrift` drops rims from faces smaller than it, for a damaged model over its triangles.
+ * keeps to it. For a damaged model over its triangles, `thrift` drops rims from faces smaller than it, and `bare` leaves
+ * the bites unfilled.
  */
-function compose(ctx: Ctx, parts: readonly string[], plan: Plan | null, thrift: number): Plan {
+function compose(ctx: Ctx, parts: readonly string[], plan: Plan | null, thrift: number, bare = false): Plan {
   const wear = ctx.wear ?? WHOLE;
   const look = lookOf(parts);
   const size = Math.max(1, Math.min(3, look.size));
@@ -363,8 +378,11 @@ function compose(ctx: Ctx, parts: readonly string[], plan: Plan | null, thrift: 
     piece(kind, pivot, build, extra): void {
       let drawn = build;
       if (wear.level) {
-        const { rules } = pieceHarm(kind, (p, g) => build(p, g), wear, pieceNumber++);
-        drawn = (p, g) => breaking(p, g, { ...rules, thrift }, () => build(p, g));
+        const { rules, after } = pieceHarm(kind, (p, g) => build(p, g), wear, pieceNumber++);
+        drawn = (p, g) => {
+          breaking(p, g, { ...rules, thrift }, () => build(p, g));
+          after(p);
+        };
       }
       held.push({ kind, pivot, build: drawn, extra, triangles: mesh((p) => drawn(p, [])).count / 3 });
     },
@@ -413,7 +431,7 @@ function compose(ctx: Ctx, parts: readonly string[], plan: Plan | null, thrift: 
       }
     }
     if (!plan) made.top[i] = highest(ctx.m, mark);
-    hurt?.after(ctx.m);
+    if (!bare) hurt?.after(ctx.m);
     commit();
   });
 
@@ -453,7 +471,7 @@ function wreck(ctx: Ctx, parts: readonly string[]): void {
   const { items, rects } = layout(parts);
   items.forEach((item, i) => {
     const at = rects[i];
-    if (!at || m.count / 3 > 3000 || Math.min(at.w, at.d) < 18) return;
+    if (!at || m.count / 3 > 2400 || Math.min(at.w, at.d) < 18) return;
     const tall = item.kind === 'tower' ? 56 : item.kind === 'factory' || item.kind === 'silo' ? Math.min(40, 16 + Math.min(at.w, at.d) * 0.22) : 18;
     ruin(m, at, tall, seed * 101 + i * 13);
     if (item.kind === 'silo') m.drum(at.x, at.y, Math.min(at.w, at.d) * 0.36, BASE - 1, BASE + 12, { colour: C.steel, chamfer: 3 }, 8);
@@ -463,9 +481,6 @@ function wreck(ctx: Ctx, parts: readonly string[]): void {
   });
   rubble(m, tiles, 6 + size * size * 3, seed, 1.15);
 }
-
-/** Most triangles a damaged building may come to. */
-const HURT_BUDGET = 3990;
 
 export function addBuilding(ctx: Ctx, parts: readonly string[]): void {
   const look = lookOf(parts);
@@ -482,7 +497,7 @@ export function addBuilding(ctx: Ctx, parts: readonly string[]): void {
   const tiles = tilesOf(size, look.shape);
   const mark = ctx.m.count, lit = ctx.glows.length;
   // Over the budget, try again with fewer rims.
-  for (const thrift of [0, 500, 2500, Infinity]) {
+  for (const [thrift, bare] of [[0, false], [500, false], [2500, false], [Infinity, false], [Infinity, true]] as const) {
     ctx.m.count = mark;
     ctx.glows.length = lit;
     const held: Parameters<Ctx['piece']>[] = [];
@@ -492,13 +507,16 @@ export function addBuilding(ctx: Ctx, parts: readonly string[]): void {
       glows: ctx.glows,
       wear,
       piece(kind, pivot, build, extra): void {
-        held.push([kind, pivot, build, extra]);
-        moving += mesh((p) => build(p, [])).count / 3;
+        const drawn: typeof build = thrift ? (p, g) => breaking(p, g, { seed: wear.seed, thrift }, () => build(p, g)) : build;
+        held.push([kind, pivot, drawn, extra]);
+        moving += mesh((p) => drawn(p, [])).count / 3;
       },
     };
-    compose(trial, parts, plan, thrift);
+    // The rims come off what was not cut as well.
+    if (thrift) breaking(ctx.m, ctx.glows, { seed: wear.seed, thrift }, () => compose(trial, parts, plan, thrift, bare));
+    else compose(trial, parts, plan, thrift, bare);
     const over = (): boolean => ctx.m.count / 3 + moving > HURT_BUDGET - 400;
-    if (over() && thrift !== Infinity) continue;
+    if (over() && !bare) continue;
     // Rubble and marks on the pad, as far as there is room for them.
     const room3 = (): boolean => ctx.m.count / 3 + moving < HURT_BUDGET - 40;
     const lumps = wear.level === 1 ? 3 + size * 2 : 8 + size * size * 2 + size * 3;
