@@ -1,0 +1,359 @@
+/**
+ * The mothership, from stern to bow: a drive section (engine bells, reactors, radiators, propellant tanks), a long spine
+ * with the drop pods clamped along both sides under gantries, and a fore section with the hangars, crew decks and bridge.
+ * The pods are the ones that deliver the HQ at the start of a match (`dropPod.ts`), at the same proportions and colours.
+ */
+import { POD_COLOURS, POD_LENGTH, POD_WIDTH } from '../dropPod';
+import { MeshBuilder, Surface, type BlockPaint, type Flat, type Paint, type Point } from './builder';
+
+/** A light at one of the ship's extremities that flashes twice, then waits. */
+export interface Beacon {
+  readonly at: Point;
+  readonly colour: number;
+  /** Seconds its flashes lag behind the cycle. */
+  readonly delay: number;
+}
+
+/** A steady soft light: an engine, a hangar mouth, a lamp. `stretch` pulls it out towards the stern (a plume). */
+export interface Glow {
+  readonly at: Point;
+  readonly colour: number;
+  readonly radius: number;
+  readonly power: number;
+  readonly stretch?: number;
+}
+
+export interface ShipModel {
+  readonly vertices: Uint8Array<ArrayBuffer>;
+  readonly count: number;
+  readonly beacons: readonly Beacon[];
+  readonly glows: readonly Glow[];
+}
+
+/** The ship's ends and half its beam (ship pixels): enough to know when it is out of sight. */
+export const SHIP_STERN = -3520;
+export const SHIP_BOW = 3130;
+export const SHIP_HALF_BEAM = 820;
+
+const DARK = 0x141920;
+const FRAME = 0x2b333e;
+const HULL = 0x4b5665;
+const HULL_DEEP = 0x3a4452;
+const HULL_PALE = 0x68758a;
+const STEEL = 0x8b95a5;
+const WHITE = 0xaab4c2;
+const FOIL = 0x8f7440;
+const AMBER = 0xffc247;
+const HAZARD = 0xc9a227;
+const TEAM = 0x3f7fc4;
+const LAMP = 0xffd9a0;
+const DRIVE = 0x8fd8ff;
+const RED = 0xff4a3a;
+const STROBE = 0xe8f4ff;
+
+const plates = (colour: number, chamfer = 10, side?: Paint): BlockPaint => ({ colour, surface: Surface.Plates, chamfer, side: side ?? { colour, surface: Surface.Plates } });
+
+/** Pod slots along the spine: this many a side in each of two rows. */
+const STATIONS = 9;
+const PITCH = 320;
+const FIRST = -1280;
+const POD_LEN = 256;
+const POD_WID = (POD_LEN * POD_WIDTH) / POD_LENGTH;
+/** Slots whose pod has already been dropped (row, side, station): only the cradle is left. */
+const EMPTY = new Set(['1,1,2', '1,-1,5', '0,1,6', '1,1,6', '1,-1,0']);
+
+/** Small repeatable random numbers for the deck clutter, so the ship is the same ship every time. */
+function dice(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function buildMothership(): ShipModel {
+  const m = new MeshBuilder();
+  const beacons: Beacon[] = [];
+  const glows: Glow[] = [];
+  const roll = dice(4711);
+  const beacon = (at: Point, colour: number, delay: number): void => {
+    m.drum(at[0], at[1], 7, at[2] - 14, at[2] - 4, { colour: STEEL }, 8);
+    m.drum(at[0], at[1], 4, at[2] - 4, at[2], { colour, glow: 0.7 }, 8);
+    beacons.push({ at, colour, delay });
+  };
+  /** Hatches, housings and vents scattered over a deck. */
+  const clutter = (x0: number, y0: number, x1: number, y1: number, z: number, n: number): void => {
+    for (let i = 0; i < n; i++) {
+      const w = 14 + roll() * 44, h = 12 + roll() * 30;
+      const x = x0 + roll() * Math.max(0, x1 - x0 - w), y = y0 + roll() * Math.max(0, y1 - y0 - h);
+      const kind = roll();
+      const colour = [HULL_DEEP, HULL_PALE, HULL, FRAME][Math.floor(roll() * 4)];
+      if (kind < 0.6) m.box(x, y, x + w, y + h, z, z + 6 + roll() * 14, { colour, chamfer: 3 });
+      else if (kind < 0.8) m.box(x, y, x + w, y + h, z, z + 5, { colour: DARK, surface: Surface.Ribs });
+      else m.drum(x + h / 2, y + h / 2, h / 2, z, z + 8 + roll() * 12, { colour, chamfer: 3 }, 12);
+    }
+  };
+  /** A twin-barrelled point-defence mount, as on the game's towers. */
+  const turret = (x: number, y: number, z: number, aim: number): void => {
+    m.drum(x, y, 30, z, z + 10, { colour: FRAME, chamfer: 3 });
+    m.drum(x, y, 21, z + 10, z + 30, { colour: HULL_PALE, chamfer: 6 });
+    const c = Math.cos(aim), s = Math.sin(aim);
+    for (const o of [-7, 7]) m.bar([x - s * o, y + c * o, z + 20], [x - s * o + c * 58, y + c * o + s * 58, z + 20], 6, { colour: STEEL });
+  };
+
+  /** A drop pod seen from above, matching `drawDropPod`: ribbed roof, two gold straps, doors at one end, thrusters on the corners. */
+  const pod = (cx: number, cy: number, z: number): void => {
+    const x0 = cx - POD_LEN / 2, y0 = cy - POD_WID / 2, x1 = cx + POD_LEN / 2, y1 = cy + POD_WID / 2;
+    const top = z + 92;
+    m.box(x0, y0, x1, y1, z, top, { colour: POD_COLOURS.box, surface: Surface.Ribs, chamfer: 5, side: { colour: POD_COLOURS.box, surface: Surface.Ribs } });
+    for (const at of [0.3, 0.64]) {
+      const sx = x0 + POD_LEN * at;
+      m.box(sx - 5, y0 - 3, sx + 5, y1 + 3, z + 20, top + 3, { colour: POD_COLOURS.strap });
+      for (const y of [y0 - 5, y1 - 11]) m.box(sx - 9, y, sx + 9, y + 16, z + 40, top + 6, { colour: POD_COLOURS.dark });
+    }
+    m.box(x0 + POD_LEN * 0.9, y0 + 8, x1 - 4, cy - 2, top - 2, top + 4, { colour: POD_COLOURS.dark, chamfer: 2 });
+    m.box(x0 + POD_LEN * 0.9, cy + 2, x1 - 4, y1 - 8, top - 2, top + 4, { colour: POD_COLOURS.dark, chamfer: 2 });
+    m.box(x0 + POD_LEN * 0.06, cy - 15, x0 + POD_LEN * 0.18, cy + 15, top - 2, top + 1, { colour: WHITE });
+    for (const x of [x0, x1]) {
+      for (const y of [y0, y1]) {
+        m.box(x - 13, y - 13, x + 13, y + 13, z - 6, top + 6, { colour: POD_COLOURS.dark, chamfer: 3 });
+        m.drum(x, y, 9, top + 6, top + 11, { colour: POD_COLOURS.nozzle }, 10);
+      }
+    }
+  };
+
+  // ---- Spine ----
+  const spineEnd = 1500;
+  for (let i = 0; i < STATIONS + 1; i++) {
+    const x0 = FIRST - PITCH / 2 + i * PITCH - 70, x1 = Math.min(spineEnd + 60, x0 + 140);
+    // Armoured knots where the gantries join on; between them an open girder with tanks and conduits inside.
+    m.box(x0, -104, x1, 104, -80, 62, plates(HULL, 14));
+    m.box(x0 + 26, -58, x1 - 26, 58, 62, 84, plates(HULL_PALE, 8));
+    clutter(x0 + 30, -50, x1 - 30, 50, 84, 4);
+    if (i === STATIONS) break;
+    const a = x1, b = x0 + PITCH;
+    for (const y of [-84, 84]) for (const z of [48, -66]) m.bar([a, y, z], [b, y, z], 20, { colour: HULL_PALE });
+    for (let k = 0; k < 2; k++) {
+      const p = a + ((b - a) * k) / 2, q = a + ((b - a) * (k + 1)) / 2;
+      m.bar([p, k % 2 ? 84 : -84, 48], [q, k % 2 ? -84 : 84, 48], 11, { colour: STEEL });
+      m.bar([q, -84, 48], [q, 84, 48], 11, { colour: STEEL });
+      for (const y of [-84, 84]) m.bar([p, y, k % 2 ? 48 : -66], [q, y, k % 2 ? -66 : 48], 11, { colour: STEEL });
+    }
+    const tank = i % 3 === 1 ? FOIL : i % 3 === 2 ? WHITE : HULL_PALE;
+    for (const y of [-38, 38]) m.lathe(y, -20, [[a + 4, 6], [a + 12, 24], [a + 26, 33], [b - 26, 33], [b - 12, 24], [b - 4, 6]], { colour: tank, surface: Surface.Tube });
+  }
+  for (const [y, r, colour] of [[-70, 7, STEEL], [70, 7, STEEL], [-14, 9, HULL_DEEP], [12, 6, FOIL]] as const) {
+    m.lathe(y, Math.abs(y) > 40 ? 70 : 92, [[-1500, r], [spineEnd, r]], { colour }, 6);
+  }
+
+  // ---- Drop pods and gantries ----
+  /** Centre line and floor height of each row: the outer one hangs lower. */
+  const rows = [{ y: 104 + 44 + POD_WID / 2, z: -76 }, { y: 104 + 44 + POD_WID * 1.5 + 44, z: -118 }];
+  const reach = rows[1].y + POD_WID / 2 + 26;
+  for (const side of [-1, 1]) {
+    for (let i = 0; i <= STATIONS; i++) {
+      const x = FIRST - PITCH / 2 + i * PITCH;
+      // The gantry arm: a lattice girder over the gap between pods, stepping down with the rows.
+      m.truss([x, side * 100, 52], [x, side * reach, 14], 34, 30, 7, { colour: STEEL });
+      m.box(x - 24, side > 0 ? reach - 10 : -reach - 14, x + 24, side > 0 ? reach + 14 : -reach + 10, -60, 24, { colour: HULL_PALE, chamfer: 5 });
+      if (i % 3 === 0) {
+        m.bar([x, side * (reach + 10), 14], [x, side * (reach + 62), 14], 9, { colour: STEEL });
+        beacon([x, side * (reach + 62), 28], side < 0 ? RED : 0x4aff7a, 0.16 * (STATIONS - i));
+      }
+      if (i === STATIONS) continue;
+      const cx = x + PITCH / 2;
+      // The outboard rail that ties the arms together, with a hazard-striped walkway along it.
+      m.bar([x + 24, side * reach, -16], [x + PITCH - 24, side * reach, -16], 12, { colour: HULL_PALE });
+      const wy = side * (rows[0].y + POD_WID / 2 + 22);
+      m.box(x + 18, wy - 9, x + PITCH - 18, wy + 9, -2, 8, { colour: HAZARD, surface: Surface.Hazard });
+      rows.forEach((row, r) => {
+        const y = side * row.y;
+        if (!EMPTY.has(`${r},${side},${i}`)) {
+          pod(cx, y, row.z);
+          // Clamps reach from the walkway and the spine onto the straps.
+          for (const at of [0.3, 0.64]) {
+            const sx = cx - POD_LEN / 2 + POD_LEN * at;
+            for (const e of [-1, 1]) m.box(sx - 13, y + e * (POD_WID / 2 + 11) - 16, sx + 13, y + e * (POD_WID / 2 + 11) + 16, row.z + 70, row.z + 106, { colour: FRAME, chamfer: 4 });
+          }
+        } else {
+          // An empty cradle: open claws, a pair of rails and an unplugged umbilical.
+          for (const at of [0.3, 0.64]) {
+            const sx = cx - POD_LEN / 2 + POD_LEN * at;
+            m.bar([sx, y - POD_WID / 2 - 16, row.z + 44], [sx, y + POD_WID / 2 + 16, row.z + 44], 10, { colour: HULL_DEEP });
+            for (const e of [-1, 1]) {
+              m.box(sx - 15, y + e * (POD_WID / 2 + 6) - 14, sx + 15, y + e * (POD_WID / 2 + 6) + 14, row.z + 40, row.z + 96, { colour: HAZARD, chamfer: 4 });
+            }
+          }
+          m.bar([cx + 60, y - side * POD_WID * 0.5, row.z + 60], [cx + 78, y, row.z + 30], 8, { colour: FOIL });
+          glows.push({ at: [cx - POD_LEN / 2 + 16, y, row.z + 70], colour: AMBER, radius: 34, power: 0.5 });
+        }
+      });
+    }
+  }
+  // The pod crane: a portal on the outboard rails, astride the spine, with its trolley over the empty slots.
+  const crane = FIRST + 6 * PITCH + 30;
+  for (const dx of [-38, 38]) {
+    m.truss([crane + dx, -reach, 150], [crane + dx, reach, 150], 30, 30, 8, { colour: HAZARD });
+    for (const side of [-1, 1]) m.bar([crane + dx, side * reach, 140], [crane + dx * 1.5, side * reach, -10], 16, { colour: HAZARD });
+  }
+  for (const side of [-1, 1]) m.box(crane - 74, side * reach - 16, crane + 74, side * reach + 16, -8, 18, { colour: FRAME, chamfer: 5 });
+  m.box(crane - 58, rows[0].y - 46, crane + 58, rows[0].y + 46, 150, 186, plates(HULL_PALE, 8));
+  m.drum(crane, rows[0].y, 24, 186, 200, { colour: FRAME, chamfer: 4 });
+  beacon([crane, -reach, 176], AMBER, 0.5);
+  beacon([crane, reach, 176], AMBER, 0.5);
+
+  // ---- Drive section ----
+  // The shadow shield keeps the reactors' radiation off everything forward of it.
+  m.prism([[-1580, -330], [-1520, -290], [-1520, 290], [-1580, 330]], -170, 96, plates(WHITE, 10));
+  m.box(-1604, -350, -1580, 350, -180, 108, { colour: FRAME, chamfer: 6 });
+  // Propellant tanks in a cage.
+  for (const [y, z, r, colour] of [[-262, -40, 86, WHITE], [262, -40, 86, WHITE], [-90, 0, 84, FOIL], [90, 0, 84, FOIL]] as const) {
+    const a = -2090, b = -1616;
+    m.lathe(y, z, [[a, 10], [a + 16, r * 0.55], [a + 44, r * 0.86], [a + 80, r], [b - 80, r], [b - 44, r * 0.86], [b - 16, r * 0.55], [b, 10]], { colour, surface: Surface.Tube }, 18);
+    for (const x of [a + 110, (a + b) / 2, b - 110]) m.lathe(y, z, [[x - 9, r], [x - 9, r + 7], [x + 9, r + 7], [x + 9, r]], { colour: HULL_DEEP }, 18);
+  }
+  for (const y of [-176, 0, 176]) m.truss([-2100, y, 88], [-1600, y, 88], 26, 40, 7, { colour: STEEL });
+  // Engine block, stepped, with the reactors along the top.
+  const block: Flat[] = [[-2100, -300], [-2100, 300], [-2160, 372], [-2560, 372], [-2640, 290], [-2640, -290], [-2560, -372], [-2160, -372]];
+  m.prism(block, -180, 60, plates(HULL_DEEP, 20));
+  m.prism([[-2120, -210], [-2120, 210], [-2170, 262], [-2540, 262], [-2600, 200], [-2600, -200], [-2540, -262], [-2170, -262]], 60, 112, plates(HULL, 14));
+  for (const x of [-2210, -2350, -2490]) {
+    m.drum(x, 0, 60, 112, 134, { colour: FRAME, chamfer: 6 }, 20);
+    m.drum(x, 0, 46, 134, 172, { colour: HULL_PALE, chamfer: 12 }, 20);
+    m.drum(x, 0, 24, 172, 176, { colour: DRIVE, glow: 0.75 }, 16);
+    glows.push({ at: [x, 0, 180], colour: DRIVE, radius: 80, power: 0.35 });
+    for (const s of [-1, 1]) {
+      m.box(x - 44, s * 96 - 12, x + 44, s * 96 + 12, 112, 140, { colour: HULL_PALE, chamfer: 5 });
+      m.box(x - 46, s * 172 - 42, x + 46, s * 172 + 42, 112, 124, { colour: DARK, surface: Surface.Ribs });
+      m.lathe(s * 72, 128, [[x - 60, 8], [x + 60, 8]], { colour: FOIL }, 6);
+    }
+  }
+  for (const s of [-1, 1]) {
+    m.box(-2540, s * 240 - 8, -2180, s * 240 + 8, 112, 116, { colour: TEAM });
+    clutter(-2540, s > 0 ? 276 : -352, -2170, s > 0 ? 352 : -276, 60, 14);
+    // Radiators: long hot panels on booms, one of the ship's extremities.
+    for (let i = 0; i < 4; i++) {
+      const x0 = -2570 + i * 108, x1 = x0 + 94;
+      const y0 = s * 392, y1 = s * (720 - Math.abs(i - 1.5) * 26);
+      m.box(x0, Math.min(y0, y1), x1, Math.max(y0, y1), -34, -24, { colour: 0x59342c, surface: Surface.Radiator, glow: 0.3 });
+      m.bar([x0 + 47, s * 360, -18], [x0 + 47, y1, -18], 12, { colour: STEEL });
+    }
+    m.truss([-2590, s * 540, -6], [-2120, s * 540, -6], 24, 16, 6, { colour: HULL_PALE });
+    m.bar([-2590, s * 370, -10], [-2590, s * 760, -10], 14, { colour: STEEL });
+    m.bar([-2120, s * 370, -10], [-2120, s * 760, -10], 14, { colour: STEEL });
+    beacon([-2590, s * 764, 8], s < 0 ? RED : 0x4aff7a, 1.75);
+    beacon([-2120, s * 764, 8], s < 0 ? RED : 0x4aff7a, 1.55);
+  }
+  // Thrust frame and engine bells.
+  m.box(-2700, -270, -2640, 270, -150, 30, { colour: FRAME, chamfer: 10, surface: Surface.Ribs });
+  for (const y of [-196, 0, 196]) {
+    m.lathe(y, -50, [[-2690, 62], [-2720, 62], [-2720, 44], [-2752, 44]], { colour: STEEL }, 18);
+    m.lathe(y, -50, [[-2752, 40], [-2790, 62], [-2850, 84], [-2930, 99], [-3000, 106]], { colour: HULL_DEEP, surface: Surface.Tube }, 24);
+    for (const [x, r] of [[-2800, 72], [-2866, 91], [-2990, 110]]) m.lathe(y, -50, [[x + 7, r], [x + 5, r + 5], [x - 5, r + 5], [x - 7, r]], { colour: STEEL }, 24);
+    for (const o of [-1, 1]) m.bar([-2690, y + o * 58, 20], [-2800, y + o * 34, 0], 9, { colour: HULL_PALE });
+    glows.push({ at: [-2996, y, -50], colour: DRIVE, radius: 104, power: 0.85, stretch: 5 });
+  }
+  for (const s of [-1, 1]) {
+    for (const dy of [0, 56]) m.lathe(s * (300 + dy), -30, [[-2630, 18], [-2660, 18], [-2700, 27], [-2726, 30]], { colour: STEEL }, 12);
+    m.bar([-2640, s * 250, 40], [-2860, s * 330, 60], 10, { colour: STEEL });
+    beacon([-2862, s * 331, 76], STROBE, 1.9);
+  }
+
+  // ---- Fore section ----
+  const low = -180, deck = 56;
+  m.prism([[1540, -210], [1640, -380], [1640, 380], [1540, 210]], low, deck - 8, plates(HULL, 14));
+  // The main hangar: a well in the deck with its doors slid half open. The hull is built round it.
+  const hx0 = 1690, hx1 = 2070, hy = 206, floor = -120;
+  const well: Paint = { colour: 0x6b5a40, surface: Surface.LitWall, glow: 0.55 };
+  m.box(1640, -470, hx0, 470, low, deck, plates(HULL_PALE, 12));
+  for (const s of [-1, 1]) {
+    const y0 = s > 0 ? hy : -470, y1 = s > 0 ? 470 : -hy;
+    m.box(hx0, y0, hx1, y1, low, deck, plates(HULL, 12));
+    // Inside walls of the well.
+    m.face([[hx0, s * (hy - 1), floor], [hx1, s * (hy - 1), floor], [hx1, s * (hy - 1), deck - 14], [hx0, s * (hy - 1), deck - 14]], [0, -s, 0], well);
+    // Doors: heavy leaves on rails, hazard-edged.
+    m.box(hx0 + 4, s > 0 ? 132 : -300, hx1 - 4, s > 0 ? 300 : -132, deck, deck + 18, plates(HULL_PALE, 5));
+    m.box(hx0 + 4, s > 0 ? 122 : -138, hx1 - 4, s > 0 ? 138 : -122, deck + 2, deck + 21, { colour: HAZARD, surface: Surface.Hazard });
+    // Crew decks outboard of the hangar: terraces with rows of lit windows.
+    m.box(hx0 + 20, s > 0 ? 318 : -452, hx1 - 20, s > 0 ? 452 : -318, deck, deck + 34, { colour: HULL_PALE, surface: Surface.Windows, chamfer: 8, side: { colour: HULL, surface: Surface.Windows } });
+    m.box(hx0 + 70, s > 0 ? 344 : -426, hx1 - 90, s > 0 ? 426 : -344, deck + 34, deck + 62, { colour: HULL, surface: Surface.Windows, chamfer: 8, side: { colour: HULL_DEEP, surface: Surface.Windows } });
+    clutter(hx0 + 80, s > 0 ? 354 : -416, hx1 - 100, s > 0 ? 416 : -354, deck + 62, 7);
+  }
+  for (const [x, dir] of [[hx0 + 1, 1], [hx1 - 1, -1]]) m.face([[x, -hy, floor], [x, hy, floor], [x, hy, deck - 14], [x, -hy, deck - 14]], [dir, 0, 0], well);
+  m.face([[hx0, -hy, floor], [hx1, -hy, floor], [hx1, hy, floor], [hx0, hy, floor]], [0, 0, 1], { colour: 0x4a4f58, surface: Surface.Deck, glow: 0.3 });
+  /** A small delta-winged shuttle, nose along `dir`. */
+  const shuttle = (x: number, y: number, z: number, dir: number): void => {
+    m.prism([[x + dir * 40, y], [x - dir * 26, y - 32], [x - dir * 34, y - 30], [x - dir * 34, y + 30], [x - dir * 26, y + 32]], z + 6, z + 14, { colour: TEAM, chamfer: 3 });
+    m.prism([[x + dir * 48, y - 4], [x + dir * 48, y + 4], [x + dir * 20, y + 11], [x - dir * 36, y + 11], [x - dir * 36, y - 11], [x + dir * 20, y - 11]], z + 8, z + 28, { colour: WHITE, chamfer: 5 });
+    m.box(Math.min(x + dir * 18, x + dir * 32), y - 5, Math.max(x + dir * 18, x + dir * 32), y + 5, z + 26, z + 30, { colour: 0x7fd4ff, glow: 0.35 });
+  };
+  shuttle(1770, -64, floor, 1);
+  shuttle(1770, 60, floor, 1);
+  shuttle(1920, -4, floor, 1);
+  for (const x of [1700, 1880, 2060]) for (const s of [-1, 1]) glows.push({ at: [x, s * 150, floor + 60], colour: LAMP, radius: 110, power: 0.22 });
+
+  // Flank hangars: open landing decks cut into both sides, with an apron out over the edge.
+  const fx0 = 2150, fx1 = 2380, inner = 340;
+  m.box(hx1, -470, fx0, 470, low, deck, plates(HULL_PALE, 12));
+  m.box(fx0, -inner, fx1, inner, low, deck, plates(HULL, 12));
+  m.box(fx1, -470, fx1 + 80, 470, low, deck, plates(HULL_PALE, 12));
+  for (const s of [-1, 1]) {
+    const y0 = s > 0 ? inner : -590, y1 = s > 0 ? 590 : -inner;
+    m.box(fx0, y0, fx1, y1, -118, -96, { colour: 0x4a4f58, surface: Surface.Deck, glow: 0.12, side: { colour: HULL_DEEP } });
+    m.box(fx0, s > 0 ? 576 : -590, fx1, s > 0 ? 590 : -576, -96, -90, { colour: HAZARD, surface: Surface.Hazard });
+    m.face([[fx0, s * (inner + 1), -96], [fx1, s * (inner + 1), -96], [fx1, s * (inner + 1), deck - 14], [fx0, s * (inner + 1), deck - 14]], [0, s, 0], well);
+    shuttle(2230, s * 452, -96, 1);
+    for (const x of [fx0 + 40, fx1 - 40]) glows.push({ at: [x, s * (inner + 20), -40], colour: LAMP, radius: 90, power: 0.35 });
+    beacon([fx0 + 12, s * 594, -76], s < 0 ? RED : 0x4aff7a, 0.05);
+    beacon([fx1 - 12, s * 594, -76], s < 0 ? RED : 0x4aff7a, 0.05);
+  }
+  // Bow: a tapering armoured wedge behind a collision shield, with the sensor boom out in front.
+  m.prism([[2460, -470], [2630, -352], [2630, 352], [2460, 470]], low, deck, plates(HULL, 14));
+  m.prism([[2630, -340], [2790, -190], [2790, 190], [2630, 340]], low + 20, deck - 14, plates(HULL_DEEP, 14));
+  m.prism([[2790, -210], [2826, -160], [2826, 160], [2790, 210]], low, deck + 6, plates(WHITE, 8));
+  m.truss([2826, 0, 10], [3080, 0, 0], 40, 34, 8, { colour: STEEL });
+  m.drum(3090, 0, 26, -34, 14, { colour: HULL_PALE, chamfer: 8 });
+  for (const s of [-1, 1]) {
+    m.bar([2826, s * 90, 0], [2990, s * 150, 0], 7, { colour: STEEL });
+    m.bar([2990, s * 150, 0], [3060, s * 150, 0], 4, { colour: WHITE });
+    m.box(2480, s * 300 - 8, 2615, s * 300 + 8, deck, deck + 4, { colour: TEAM });
+    turret(2560, s * 218, deck, 0.25 * s);
+    turret(1664, s * 420, deck, Math.PI - 0.7 * s);
+    clutter(2650, s > 0 ? 60 : -210, 2770, s > 0 ? 210 : -60, deck - 14, 8);
+    beacon([2620, s * 372, 40], s < 0 ? RED : 0x4aff7a, 0);
+  }
+  beacon([3090, 0, 32], STROBE, 0);
+  // Command tower: stepped decks up to the bridge, the mast and the dishes.
+  m.box(2100, -230, 2440, 230, deck, 104, { ...plates(HULL_PALE, 12), side: { colour: HULL, surface: Surface.Windows } });
+  m.box(2140, -160, 2420, 160, 104, 150, { colour: HULL, surface: Surface.Windows, chamfer: 10, side: { colour: HULL_DEEP, surface: Surface.Windows } });
+  m.prism([[2230, -120], [2370, -120], [2420, -70], [2420, 70], [2370, 120], [2230, 120]], 150, 196, { ...plates(WHITE, 14), side: { colour: HULL_DEEP, surface: Surface.Windows } });
+  m.prism([[2392, -66], [2412, -56], [2412, 56], [2392, 66]], 186, 200, { colour: 0x7fd4ff, glow: 0.5 });
+  m.box(2250, -70, 2350, 70, 196, 212, { colour: HULL_PALE, chamfer: 6 });
+  m.drum(2190, 0, 16, 150, 250, { colour: STEEL }, 10);
+  m.bar([2190, -92, 226], [2190, 92, 226], 7, { colour: STEEL });
+  m.bar([2150, 0, 240], [2230, 0, 240], 6, { colour: STEEL });
+  beacon([2190, 0, 268], RED, 0.9);
+  const dish = (x: number, y: number, z: number, r: number): void => {
+    m.drum(x, y, r * 0.3, z, z + r * 0.5, { colour: FRAME }, 10);
+    m.drum(x, y, r, z + r * 0.5, z + r * 0.62, { colour: WHITE, chamfer: 3 }, 24);
+    m.drum(x, y, r * 0.82, z + r * 0.62, z + r * 0.63, { colour: HULL_PALE }, 24);
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2 + 0.4;
+      m.bar([x + Math.cos(a) * r * 0.8, y + Math.sin(a) * r * 0.8, z + r * 0.62], [x, y, z + r * 1.2], 4, { colour: STEEL });
+    }
+    m.drum(x, y, r * 0.13, z + r * 1.1, z + r * 1.26, { colour: 0xff8a5c, glow: 0.3 }, 8);
+  };
+  dish(2160, -196, 104, 40);
+  dish(2160, 196, 104, 40);
+  dish(1600, 0, deck - 8, 74);
+  clutter(2250, -220, 2430, -170, 104, 5);
+  clutter(2250, 170, 2430, 220, 104, 5);
+  clutter(1650, -200, 1686, 200, deck, 8);
+  clutter(2390, -460, 2450, 460, deck, 14);
+  clutter(2080, -460, 2140, 460, deck, 14);
+  clutter(2470, -190, 2600, 190, deck, 12);
+
+  return { vertices: m.finish(), count: m.count, beacons, glows };
+}

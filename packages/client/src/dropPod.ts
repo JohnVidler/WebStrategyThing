@@ -44,6 +44,8 @@ const FIRE = 0xffa43a;
 const FIRE_CORE = 0xfff1c9;
 const MARK = 0xffd24a;
 const DUST = 0xa89c88;
+/** The container's colours, for the pods slung under the menu's mothership (`mothership/model.ts`). */
+export const POD_COLOURS = { box: BOX, dark: BOX_DARK, strap: STRAP, nozzle: NOZZLE } as const;
 
 export interface PodFlight {
   /** Server ticks since the pod appeared (fractional). */

@@ -5,6 +5,17 @@
 # one "- " line per change. Write for players: no file names or internals.
 # Other lines starting with # and blank lines are ignored.
 
+## 2026-12-26
+### Meet the mothership
+Ever wondered where those drop pods come from? The main menu now looks down on the planet from low orbit, and every so often your mothership glides across in front of it: a vast, slow-moving giant with rows of drop pods slung along its spine, blotting out the world below as it passes. Keep an eye out for the shuttles parked in its hangars.
+- The mothership now flies slowly across the main menu, bow to stern, blotting out the planet below as it goes
+- Rows of drop pods hang from gantries along its spine, the same pods that deliver your HQ, and a few cradles are already empty
+- Look into the lit hangars near the bow to see shuttles parked on the deck, with the bridge and crew decks alongside
+- Bring up the rear with the drive section: propellant tanks, glowing reactors, hot radiators and three huge engines
+- With Reduce motion on, the ship holds still over the planet instead of flying past
+- Beacons at the tips of the ship double-flash as it passes; they stay steadily lit with Reduce motion on or light flicker turned off
+- The planet behind the menu is now seen from much higher up, so there is more of it to look at
+
 ## 2026-12-25
 ### A minimap, power that flows where it is needed, and railguns that track their targets
 The left-hand pane now opens with a minimap showing the whole map as you know it, with your view marked as a rectangle, so you can see the shape of the battle and jump anywhere with a click. Charging pads and your other working buildings now get first call on your power, so units refill quickly even when you have built a lot of empty batteries. Long antenna links carry far more energy, which keeps outlying pads and factories running.
