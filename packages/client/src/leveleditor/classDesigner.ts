@@ -121,7 +121,7 @@ export class ClassDesigner {
           this.changed();
         },
         preview: (parts, pxPerTile, rival, fit) => this.host!.previewImage(parts, pxPerTile, rival ? ME + 1 : ME, fit),
-        iconFor: (blueprint) => this.host!.previewImage(this.state.blueprints.get(blueprint)!.parts, 0, ME, 36),
+        iconFor: (blueprint, size = 36) => this.host!.previewImage(this.state.blueprints.get(blueprint)!.parts, 0, ME, size),
       });
     }
     this.designer.onClose = () => this.onClose?.();

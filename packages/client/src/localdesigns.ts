@@ -11,6 +11,7 @@ import {
 } from '@wst/engine';
 import { Application } from 'pixi.js';
 import { renderClassImage } from './artstudio';
+import { pictureUrl } from './gfx/picture';
 import type { Designer } from './designer';
 import { DesignStore } from './designs';
 import { LIBRARY_STORE, readStoreFile } from './designStores';
@@ -135,9 +136,10 @@ export class LocalDesigns {
         },
         designFiles: { download: () => this.files.download(), upload: (file) => void this.files.upload(file), reset: () => void this.files.reset(), deck: () => void import('./designStoresUi').then((m) => m.openDeckPanel()) },
         preview: (parts, pxPerTile, rival, fit) => renderClassImage(studio.renderer, parts, ownerColour(rival ? ME + 1 : ME), fit ? (w, h) => fit / Math.max(w, h, 1) : () => pxPerTile / 32),
-        iconFor: (blueprint) => {
+        iconFor: (blueprint, size = 36) => {
           const bp = this.state.blueprints.get(blueprint)!;
-          return renderClassImage(studio.renderer, bp.parts, ownerColour(ME), (w, h) => 36 / Math.max(w, h));
+          const icon = pictureUrl(bp.parts, ownerColour(ME), { fit: size });
+          return icon !== undefined ? Promise.resolve(icon) : renderClassImage(studio.renderer, bp.parts, ownerColour(ME), (w, h) => size / Math.max(w, h));
         },
       });
     }

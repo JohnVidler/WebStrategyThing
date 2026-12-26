@@ -250,7 +250,7 @@ async function main(): Promise<void> {
           uploadProgram: (blueprint, source) => send({ t: 'setProgram', blueprint, source }),
           retireClass: (blueprint, retired) => send({ t: 'retireClass', blueprint, retired }),
           preview: (parts, pxPerTile, rival, fit) => renderer.previewImage(parts, pxPerTile, rival ? (state.myId === 1 ? 2 : 1) : state.myId, fit),
-          iconFor: (blueprint) => renderer.iconFor(state.blueprints.get(blueprint)!),
+          iconFor: (blueprint, size) => renderer.iconFor(state.blueprints.get(blueprint)!, size),
           // Campaign missions: designs are saved for the campaign; the player may copy one to the library or bring some from it (M3c).
           ...(mode === 'campaign' && {
             campaign: {
