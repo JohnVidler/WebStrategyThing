@@ -9,7 +9,7 @@
 ### Meet the mothership, and find games on other servers
 Ever wondered where those drop pods come from? The main menu now joins the fleet in orbit, looking down on your mothership from the ships flying alongside: a vast, slow-moving giant with rows of drop pods slung along its spine. And there is more company out there too: where servers are linked together, the Multiplayer screen shows the games running on all of them in one list, and a new Stats tab has a leaderboard, recent results and the servers that are online.
 
-Every so often the menu's picture glitches and swaps to another ship's camera, with clouds drifting over the planet far below, so keep an eye out for the shuttles parked in the mothership's hangars.
+Every so often the menu's picture glitches and swaps to another ship's camera, with clouds drifting over the planet far below, so keep an eye out for the shuttles parked in the mothership's hangars. And the Credits now tip their hat to the open-source projects the game is built on.
 
 One thing to know before you join a game elsewhere: your name, saved designs and settings are kept separately for each server's address, so they will not come with you.
 - Games on other linked servers now appear in the Multiplayer list beside this server's games
@@ -25,6 +25,7 @@ One thing to know before you join a game elsewhere: your name, saved designs and
 - The planet is now seen from orbit, with clouds drifting over it and casting shadows on the ground
 - Beacons at the tips of the ship double-flash; they stay steadily lit with Reduce motion on or light flicker turned off
 - With Reduce motion on, the ship holds still over the planet instead of flying past
+- The Credits have a new "Built with" section, with the logos of PixiJS and the other open-source projects behind the game and links to each, plus their full licence notices
 
 ## 2026-12-25
 ### A minimap, power that flows where it is needed, and railguns that track their targets
