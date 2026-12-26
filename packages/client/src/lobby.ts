@@ -7,7 +7,7 @@ import { CHANGELOG } from './changelog';
 import { playSound, sound } from './sound';
 import { fadeOutMusic, musicPlayer, placeMusic } from './music';
 import { fadeIn, growRow, isShown, setShown, shrinkRow, swapContent } from './transition';
-import { glitchMenuBackground, setMenuCentre, setMenuVeil, startMenuBackground, stepMothership, zoomMothership } from './menuBackground';
+import { glitchMenuBackground, setMenuCentre, setMenuVeil, sendFighters, startMenuBackground, stepMothership, zoomMothership } from './menuBackground';
 import { glitchBuildUp } from './glitch';
 import { crtOff } from './crtOff';
 import { AUTHOR_URL, REPO_URL } from './links';
@@ -665,7 +665,11 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
       zoomBtn.textContent = 'Dev: zoom on the mothership';
       zoomBtn.style.cssText = 'position:fixed;left:8px;bottom:64px;z-index:5;font-size:11px;opacity:.7';
       zoomBtn.onclick = () => zoomMothership();
-      devHost.append(glitchBtn, shipBtn, zoomBtn);
+      const wingBtn = document.createElement('button');
+      wingBtn.textContent = 'Dev: fighters past the mothership';
+      wingBtn.style.cssText = 'position:fixed;left:8px;bottom:92px;z-index:5;font-size:11px;opacity:.7';
+      wingBtn.onclick = () => sendFighters();
+      devHost.append(glitchBtn, shipBtn, zoomBtn, wingBtn);
     }
     if (touchDevice()) {
       if (!touchWarningDismissed) showTouchWarning();

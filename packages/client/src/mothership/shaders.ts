@@ -1,13 +1,21 @@
+import { FIGHTER_HALF_SPAN, FIGHTER_NOSE, FIGHTER_TAIL } from './fighter';
+
 /** WebGL2 shaders for the mothership (`ship.ts`). Lighting is done in ship space; the sun is fixed on the screen. */
+
+/** The most small craft that throw shadows at once. */
+export const MOST_CRAFT = 8;
 
 /** Where a ship-space point lands on the canvas: a camera looking straight down, so higher parts are larger and lean outwards. */
 const PROJECT = `
 uniform vec4 u_place;   // where the ship's middle is, px from the screen's; cos and sin of its heading
 uniform vec4 u_view;    // screen width, height, ship scale, camera height
+uniform vec2 u_roll;    // cos and sin of its roll about its long axis
+uniform mat4 u_craft;   // from a small craft's own space to the ship's; the identity for the ship itself
 vec4 project(vec3 p) {
+  p.yz = vec2(p.y * u_roll.x - p.z * u_roll.y, p.y * u_roll.y + p.z * u_roll.x);
   vec2 q = vec2(p.x * u_place.z - p.y * u_place.w, p.x * u_place.w + p.y * u_place.z) * u_view.z + u_place.xy;
   float w = 1.0 - p.z * u_view.z / u_view.w;
-  return vec4(q.x * 2.0 / u_view.x, -q.y * 2.0 / u_view.y, -p.z / 600.0 * w, w);
+  return vec4(q.x * 2.0 / u_view.x, -q.y * 2.0 / u_view.y, -p.z / 1600.0 * w, w);
 }`;
 
 export const HULL_VERTEX = `#version 300 es
@@ -26,18 +34,22 @@ out float v_dist;
 out vec2 v_uv;
 out vec3 v_pos;
 out vec3 v_shadow;
+out vec3 v_at;
 flat out int v_surface;
 ${PROJECT}
 void main() {
-  gl_Position = project(a_pos);
-  v_normal = a_normal.xyz;
-  v_edge = a_edge.xyz;
+  vec3 at = (u_craft * vec4(a_pos, 1.0)).xyz;
+  vec3 normal = mat3(u_craft) * a_normal.xyz;
+  gl_Position = project(at);
+  v_at = at;
+  v_normal = normal;
+  v_edge = mat3(u_craft) * a_edge.xyz;
   v_colour = a_colour;
   v_dist = a_dist;
   v_uv = a_uv;
   v_pos = a_pos;
   v_surface = int(a_normal.w * 127.0 + 0.5);
-  v_shadow = (u_shadow * vec4(a_pos + a_normal.xyz * 2.0, 1.0)).xyz * 0.5 + 0.5;
+  v_shadow = (u_shadow * vec4(at + normal * 2.0, 1.0)).xyz * 0.5 + 0.5;
 }`;
 
 export const HULL_FRAGMENT = `#version 300 es
@@ -50,10 +62,13 @@ in float v_dist;
 in vec2 v_uv;
 in vec3 v_pos;
 in vec3 v_shadow;
+in vec3 v_at;
 flat in int v_surface;
 uniform vec3 u_sun;     // towards the sun, ship space
 uniform sampler2DShadow u_shade;
 uniform float u_dim;    // brightness of the whole ship
+uniform int u_overs;    // small craft that may throw a shadow on this: where they are (ship space) and their course
+uniform vec4 u_over[${MOST_CRAFT}];
 out vec4 o_colour;
 
 const vec3 INK = vec3(0.055, 0.067, 0.086);
@@ -144,6 +159,18 @@ void main() {
     vec2 o = vec2(float(i & 1) - 0.5, float(i >> 1) - 0.5) * 1.6;
     sun += texture(u_shade, vec3(v_shadow.xy + o * px, v_shadow.z - 0.0012)) * 0.25;
   }
+  // Craft overhead: follow the sunlight up to each one's height and see whether it passes through its outline (a delta).
+  for (int i = 0; i < u_overs; i++) {
+    float up = (u_over[i].z - v_at.z) / u_sun.z;
+    if (up <= 0.0) continue;
+    vec2 d = v_at.xy + u_sun.xy * up - u_over[i].xy;
+    float c = cos(u_over[i].w), s = sin(u_over[i].w);
+    d = vec2(d.x * c + d.y * s, d.y * c - d.x * s);
+    float wide = (${FIGHTER_NOSE.toFixed(1)} - d.x) * ${(FIGHTER_HALF_SPAN / (FIGHTER_NOSE - FIGHTER_TAIL)).toFixed(3)};
+    float inside = min(wide - abs(d.y), d.x - ${FIGHTER_TAIL.toFixed(1)});
+    float soft = 2.0 + up * 0.006;
+    sun *= 1.0 - 0.9 * smoothstep(-soft, soft, inside);
+  }
   // Fill light: dim from above, with a little blue bounced up off the planet onto the sides; lower parts sit in more gloom.
   float height_ = smoothstep(-190.0, 160.0, v_pos.z);
   vec3 fill = mix(vec3(0.20, 0.25, 0.32), vec3(0.38, 0.41, 0.46), height_) * (0.75 + 0.25 * n.z);
@@ -177,9 +204,9 @@ void main() {
   // A stretched light reaches astern from its point (an engine's plume).
   vec2 corner = a_size.y > 1.0 ? vec2(a_corner.x * 0.5 - 0.5, a_corner.y) : a_corner;
   vec2 off = corner * a_size.x * vec2(max(1.0, a_size.y), 1.0);
-  vec4 mid = project(a_at);
-  gl_Position = project(a_at + vec3(off, 0.0));
-  gl_Position.z = (mid.z / mid.w - 0.03) * gl_Position.w;
+  vec4 mid = project((u_craft * vec4(a_at, 1.0)).xyz);
+  gl_Position = project((u_craft * vec4(a_at + vec3(off, 0.0), 1.0)).xyz);
+  gl_Position.z = (mid.z / mid.w - 0.011) * gl_Position.w;
   v_corner = corner;
   v_look = a_look;
   v_plume = a_size.y > 1.0 ? 1 : 0;

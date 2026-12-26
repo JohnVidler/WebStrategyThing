@@ -5,9 +5,10 @@
  * motion (a still picture). The ship itself is `ship.ts`.
  */
 import { flickerAllowed, onReduceMotionChange, reduceMotion } from '../settings';
-import { BASE_ZOOM, ZOOM_TOTAL_S, approach, centred, choosePass, nextZoom, passSpan, placeShip, shipScale, zoomAt, type Pass } from './flight';
+import { BASE_ZOOM, ZOOM_STOPS, ZOOM_TOTAL_S, approach, centred, choosePass, nextZoom, passSpan, placeShip, shipScale, zoomAt, type Pass } from './flight';
 import { SHIP_PARTS } from './model';
-import { Mothership } from './ship';
+import { Mothership, type Craft } from './ship';
+import { chooseWing, placeWing, viewCentre, wingReach, type Wing } from './wing';
 import { ZoomHud } from './zoomHud';
 
 /** The ship is dimmed, like the ground under it, so the menu stays the subject. */
@@ -23,6 +24,12 @@ const FIRST_ZOOM_S: readonly [number, number] = [4, 10];
 /** The planet is so far off that a zoom moves it less than the ship. */
 const PLANET_SHARE = 0.6;
 const STILL: Pass = { heading: 0.2, offset: 0, speed: 0 };
+/** Seconds between groups of fighters going by, and before the first once the ship is in view. */
+const WING_GAP_S: readonly [number, number] = [8, 20];
+const FIRST_WING_S: readonly [number, number] = [5, 12];
+/** The fighters in the still picture: a vic over the pods. */
+const STILL_WING: Wing = { height: 480, heading: 0, speed: 0, lane: -0.62, slots: [[0, 0], [-100, -92], [-100, 92]] };
+const STILL_AT: readonly [number, number] = [620, 0];
 /** Parts of the ship the dev button steps through. */
 const DEV_STOPS = [SHIP_PARTS.fore, SHIP_PARTS.podsAft, SHIP_PARTS.drive] as const;
 
@@ -39,6 +46,8 @@ export interface MenuShip {
   step(): void;
   /** Dev only: zoom now. */
   zoom(): void;
+  /** Dev only: send a group of fighters past now, over and under the ship by turns. */
+  fighters(): void;
 }
 
 export interface MenuShipParts {
@@ -74,6 +83,11 @@ export function startMenuShip({ host, view, planet, onClear }: MenuShipParts): M
   let move: { from: number; to: number; start: number } | undefined;
   /** `clock` time of the next zoom, once the ship has reached the middle of the screen. */
   let zoomDue: number | undefined;
+  let wing: { of: Wing; from: readonly [number, number]; along: number } | undefined;
+  /** `clock` time of the next group of fighters. */
+  let wingDue: number | undefined;
+  let over = Math.random() < 0.5;
+  const flying: Craft[] = [];
   const awake = (): boolean => !ship.lost && !host.hidden && !document.hidden;
 
   const setZoom = (to: number): void => {
@@ -83,14 +97,20 @@ export function startMenuShip({ host, view, planet, onClear }: MenuShipParts): M
   const paint = (of: Pass, still: boolean): void => {
     const w = window.innerWidth, h = window.innerHeight;
     canvas.hidden = false;
-    const pose = { ...placeShip(of, along, h, zoom), heading: of.heading, scale: shipScale(w, h) * zoom };
-    ship.draw(w, h, pose, { brightness: BRIGHTNESS, beacons: still || !flickerAllowed() ? 'steady' : clock });
+    const scale = shipScale(w, h) * zoom;
+    const pose = { ...placeShip(of, along, h, zoom), heading: of.heading, scale };
+    if (still) placeWing(STILL_WING, STILL_AT, 0, h, scale, 0, flying);
+    else if (wing) placeWing(wing.of, wing.from, wing.along, h, shipScale(w, h) * BASE_ZOOM, clock, flying);
+    else flying.length = 0;
+    ship.draw(w, h, pose, { brightness: BRIGHTNESS, beacons: still || !flickerAllowed() ? 'steady' : clock }, flying);
   };
   /** Takes the ship away. The zoom stays until the next cut, so nothing jumps. */
   const clear = (): void => {
     pass = undefined;
     move = undefined;
     zoomDue = undefined;
+    wing = undefined;
+    wingDue = undefined;
     hud.stop();
     canvas.hidden = true;
   };
@@ -113,6 +133,28 @@ export function startMenuShip({ host, view, planet, onClear }: MenuShipParts): M
       if (clock >= zoomDue) startZoom();
     }
   };
+  /** Sends a group from astern: it starts off the screen however far out the camera zooms meanwhile. */
+  const sendWing = (of: Pass, w: number, h: number): void => {
+    const next = chooseWing(Math.random, over, of.offset > 0 ? -1 : 1);
+    over = !over;
+    const from = viewCentre(placeShip(of, along, h, zoom), of.heading, shipScale(w, h) * zoom);
+    wing = { of: next, from, along: -wingReach(next, of, w, h, shipScale(w, h) * ZOOM_STOPS[0]) };
+  };
+  const runWing = (of: Pass, w: number, h: number, dt: number, here: boolean): void => {
+    if (wing) {
+      wing.along += wing.of.speed * dt;
+      const scale = shipScale(w, h) * zoom;
+      const [x, y] = viewCentre(placeShip(of, along, h, zoom), of.heading, scale);
+      const gone = (wing.from[0] - x) * Math.cos(wing.of.heading) + (wing.from[1] - y) * Math.sin(wing.of.heading) + wing.along;
+      if (gone > wingReach(wing.of, of, w, h, scale)) {
+        wing = undefined;
+        wingDue = clock + between(WING_GAP_S);
+      }
+    } else if (here) {
+      wingDue ??= clock + between(FIRST_WING_S);
+      if (clock >= wingDue) sendWing(of, w, h);
+    }
+  };
   const tick = (now: number): void => {
     frame = undefined;
     if (!pass || !awake() || reduceMotion()) return; // wake() carries on from here
@@ -123,12 +165,15 @@ export function startMenuShip({ host, view, planet, onClear }: MenuShipParts): M
     const w = window.innerWidth, h = window.innerHeight;
     runZoom(pass, w, h);
     const { from, to } = passSpan(pass, w, h, zoom);
-    if (pass.speed > 0 ? along > to : along < from) {
+    const here = along >= from && along <= to;
+    runWing(pass, w, h, dt, here);
+    // The last fighters are let through before the cuts go on.
+    if (!wing && (pass.speed > 0 ? along > to : along < from)) {
       clear();
       onClear();
       return;
     }
-    if (along >= from && along <= to) paint(pass, false); // else it is still on its way in
+    if (here || wing) paint(pass, false); // else it is still on its way in
     frame = requestAnimationFrame(tick);
   };
   const wake = (): void => {
@@ -188,6 +233,11 @@ export function startMenuShip({ host, view, planet, onClear }: MenuShipParts): M
     },
     zoom() {
       if (pass && !move) startZoom();
+    },
+    fighters() {
+      if (reduceMotion() || ship.lost) return;
+      if (!pass) this.step();
+      if (pass) sendWing(pass, window.innerWidth, window.innerHeight);
     },
   };
 }

@@ -1,10 +1,11 @@
 /**
  * The mothership, from stern to bow: a drive section (engine bells, reactors, radiators, propellant tanks), a long spine
  * with the drop pods clamped along both sides under gantries, and a fore section with the hangars, crew decks and bridge.
- * The pods are the ones that deliver the HQ at the start of a match (`dropPod.ts`), at the same proportions and colours.
+ * The pods (`pod.ts`) are the ones that deliver the HQ at the start of a match, the craft in the hangars are `fighter.ts`.
  */
-import { POD_COLOURS, POD_LENGTH, POD_WIDTH } from '../dropPod';
 import { MeshBuilder, Surface, type BlockPaint, type Flat, type Paint, type Point } from './builder';
+import { addFighter } from './fighter';
+import { POD_LEN, POD_WID, addPod } from './pod';
 
 /** A light at one of the ship's extremities that flashes twice, then waits. */
 export interface Beacon {
@@ -12,6 +13,8 @@ export interface Beacon {
   readonly colour: number;
   /** Seconds its flashes lag behind the cycle. */
   readonly delay: number;
+  /** How far its light spreads; 120 when left out. */
+  readonly radius?: number;
 }
 
 /** A steady soft light: an engine, a hangar mouth, a lamp. `stretch` pulls it out towards the stern (a plume). */
@@ -21,6 +24,8 @@ export interface Glow {
   readonly radius: number;
   readonly power: number;
   readonly stretch?: number;
+  /** Burns with the engines (`ShipLook.engines`). */
+  readonly engine?: boolean;
 }
 
 export interface ShipModel {
@@ -59,8 +64,6 @@ const plates = (colour: number, chamfer = 10, side?: Paint): BlockPaint => ({ co
 const STATIONS = 9;
 const PITCH = 320;
 const FIRST = -1280;
-const POD_LEN = 256;
-const POD_WID = (POD_LEN * POD_WIDTH) / POD_LENGTH;
 /** Slots whose pod has already been dropped (row, side, station): only the cradle is left. */
 const EMPTY = new Set(['1,1,2', '1,-1,5', '0,1,6', '1,1,6', '1,-1,0']);
 
@@ -103,27 +106,6 @@ export function buildMothership(): ShipModel {
     m.drum(x, y, 21, z + 10, z + 30, { colour: HULL_PALE, chamfer: 6 });
     const c = Math.cos(aim), s = Math.sin(aim);
     for (const o of [-7, 7]) m.bar([x - s * o, y + c * o, z + 20], [x - s * o + c * 58, y + c * o + s * 58, z + 20], 6, { colour: STEEL });
-  };
-
-  /** A drop pod seen from above, matching `drawDropPod`: ribbed roof, two gold straps, doors at one end, thrusters on the corners. */
-  const pod = (cx: number, cy: number, z: number): void => {
-    const x0 = cx - POD_LEN / 2, y0 = cy - POD_WID / 2, x1 = cx + POD_LEN / 2, y1 = cy + POD_WID / 2;
-    const top = z + 92;
-    m.box(x0, y0, x1, y1, z, top, { colour: POD_COLOURS.box, surface: Surface.Ribs, chamfer: 5, side: { colour: POD_COLOURS.box, surface: Surface.Ribs } });
-    for (const at of [0.3, 0.64]) {
-      const sx = x0 + POD_LEN * at;
-      m.box(sx - 5, y0 - 3, sx + 5, y1 + 3, z + 20, top + 3, { colour: POD_COLOURS.strap });
-      for (const y of [y0 - 5, y1 - 11]) m.box(sx - 9, y, sx + 9, y + 16, z + 40, top + 6, { colour: POD_COLOURS.dark });
-    }
-    m.box(x0 + POD_LEN * 0.9, y0 + 8, x1 - 4, cy - 2, top - 2, top + 4, { colour: POD_COLOURS.dark, chamfer: 2 });
-    m.box(x0 + POD_LEN * 0.9, cy + 2, x1 - 4, y1 - 8, top - 2, top + 4, { colour: POD_COLOURS.dark, chamfer: 2 });
-    m.box(x0 + POD_LEN * 0.06, cy - 15, x0 + POD_LEN * 0.18, cy + 15, top - 2, top + 1, { colour: WHITE });
-    for (const x of [x0, x1]) {
-      for (const y of [y0, y1]) {
-        m.box(x - 13, y - 13, x + 13, y + 13, z - 6, top + 6, { colour: POD_COLOURS.dark, chamfer: 3 });
-        m.drum(x, y, 9, top + 6, top + 11, { colour: POD_COLOURS.nozzle }, 10);
-      }
-    }
   };
 
   // ---- Spine ----
@@ -173,7 +155,7 @@ export function buildMothership(): ShipModel {
       rows.forEach((row, r) => {
         const y = side * row.y;
         if (!EMPTY.has(`${r},${side},${i}`)) {
-          pod(cx, y, row.z);
+          addPod(m, cx, y, row.z);
           // Clamps reach from the walkway and the spine onto the straps.
           for (const at of [0.3, 0.64]) {
             const sx = cx - POD_LEN / 2 + POD_LEN * at;
@@ -255,7 +237,7 @@ export function buildMothership(): ShipModel {
     m.lathe(y, -50, [[-2752, 40], [-2790, 62], [-2850, 84], [-2930, 99], [-3000, 106]], { colour: HULL_DEEP, surface: Surface.Tube }, 24);
     for (const [x, r] of [[-2800, 72], [-2866, 91], [-2990, 110]]) m.lathe(y, -50, [[x + 7, r], [x + 5, r + 5], [x - 5, r + 5], [x - 7, r]], { colour: STEEL }, 24);
     for (const o of [-1, 1]) m.bar([-2690, y + o * 58, 20], [-2800, y + o * 34, 0], 9, { colour: HULL_PALE });
-    glows.push({ at: [-2996, y, -50], colour: DRIVE, radius: 104, power: 0.85, stretch: 5 });
+    glows.push({ at: [-2996, y, -50], colour: DRIVE, radius: 104, power: 0.85, stretch: 5, engine: true });
   }
   for (const s of [-1, 1]) {
     for (const dy of [0, 56]) m.lathe(s * (300 + dy), -30, [[-2630, 18], [-2660, 18], [-2700, 27], [-2726, 30]], { colour: STEEL }, 12);
@@ -285,15 +267,9 @@ export function buildMothership(): ShipModel {
   }
   for (const [x, dir] of [[hx0 + 1, 1], [hx1 - 1, -1]]) m.face([[x, -hy, floor], [x, hy, floor], [x, hy, deck - 14], [x, -hy, deck - 14]], [dir, 0, 0], well);
   m.face([[hx0, -hy, floor], [hx1, -hy, floor], [hx1, hy, floor], [hx0, hy, floor]], [0, 0, 1], { colour: 0x4a4f58, surface: Surface.Deck, glow: 0.3 });
-  /** A small delta-winged shuttle, nose along `dir`. */
-  const shuttle = (x: number, y: number, z: number, dir: number): void => {
-    m.prism([[x + dir * 40, y], [x - dir * 26, y - 32], [x - dir * 34, y - 30], [x - dir * 34, y + 30], [x - dir * 26, y + 32]], z + 6, z + 14, { colour: TEAM, chamfer: 3 });
-    m.prism([[x + dir * 48, y - 4], [x + dir * 48, y + 4], [x + dir * 20, y + 11], [x - dir * 36, y + 11], [x - dir * 36, y - 11], [x + dir * 20, y - 11]], z + 8, z + 28, { colour: WHITE, chamfer: 5 });
-    m.box(Math.min(x + dir * 18, x + dir * 32), y - 5, Math.max(x + dir * 18, x + dir * 32), y + 5, z + 26, z + 30, { colour: 0x7fd4ff, glow: 0.35 });
-  };
-  shuttle(1770, -64, floor, 1);
-  shuttle(1770, 60, floor, 1);
-  shuttle(1920, -4, floor, 1);
+  addFighter(m, 1770, -64, floor);
+  addFighter(m, 1770, 60, floor);
+  addFighter(m, 1920, -4, floor);
   for (const x of [1700, 1880, 2060]) for (const s of [-1, 1]) glows.push({ at: [x, s * 150, floor + 60], colour: LAMP, radius: 110, power: 0.22 });
 
   // Flank hangars: open landing decks cut into both sides, with an apron out over the edge.
@@ -306,7 +282,7 @@ export function buildMothership(): ShipModel {
     m.box(fx0, y0, fx1, y1, -118, -96, { colour: 0x4a4f58, surface: Surface.Deck, glow: 0.12, side: { colour: HULL_DEEP } });
     m.box(fx0, s > 0 ? 576 : -590, fx1, s > 0 ? 590 : -576, -96, -90, { colour: HAZARD, surface: Surface.Hazard });
     m.face([[fx0, s * (inner + 1), -96], [fx1, s * (inner + 1), -96], [fx1, s * (inner + 1), deck - 14], [fx0, s * (inner + 1), deck - 14]], [0, s, 0], well);
-    shuttle(2230, s * 452, -96, 1);
+    addFighter(m, 2230, s * 452, -96);
     for (const x of [fx0 + 40, fx1 - 40]) glows.push({ at: [x, s * (inner + 20), -40], colour: LAMP, radius: 90, power: 0.35 });
     beacon([fx0 + 12, s * 594, -76], s < 0 ? RED : 0x4aff7a, 0.05);
     beacon([fx1 - 12, s * 594, -76], s < 0 ? RED : 0x4aff7a, 0.05);

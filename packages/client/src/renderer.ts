@@ -2,6 +2,7 @@ import type { DevGlow, EffectSinks } from './devEffects';
 import { drawShot, SHOT_LIFE_MS, shotKindOf, shotPower, type ShotKind } from './beams';
 import { ARC_REACH, drawDischarge, flickerFrame, hopStrength, makeDischarge, type Hop } from './discharge';
 import { drawDropPod, podLayout } from './dropPod';
+import { DropPodView } from './dropPodView';
 import { drawBlast, energyRadius, hasBatteryPart, makeBlast, setBlastSink, SHIELD_IMPLODE, shieldRadius, type Blast, type BlastKind } from './blasts';
 import { buildSparksDone, drawBuildSparks, makeBuildSparks, type BuildSparks } from './buildSparks';
 import {
@@ -944,7 +945,7 @@ export class Renderer {
     this.liquidFx.setMask({ mask: this.rockMask, inverse: true });
     this.zoneLayer.setMask({ mask: this.rockMask, inverse: true }); // the charge zone lies on the ground, never over rock
     this.rippleLayer.setMask({ mask: this.rockMask, inverse: true });
-    app.stage.addChild(this.mapGeo, this.liquidFx, this.zoneLayer, this.rippleLayer, this.trackLayer, this.linkLayer, this.shadowLayer, this.fieldGlow, this.fieldShards, this.groundLayer, this.beamLayer, this.layer, this.steamLayer, this.smokeLayer, this.lavaSteam, this.hissSteam, this.nightLayer, this.lightLayer, this.spotBeamLayer, this.shieldLayer, this.fogView, this.precipitation.view, this.radarLayer, this.softLayer, this.tongueLayer, this.glowLayer, this.overlay, this.barLayer, this.blastDiscLayer, this.blastFxLayer, this.poiGfx, this.haloLayer, this.damageLayer, this.bubbleLayer, this.powerLabelLayer, this.ghost);
+    app.stage.addChild(this.mapGeo, this.liquidFx, this.zoneLayer, this.rippleLayer, this.trackLayer, this.linkLayer, this.shadowLayer, this.fieldGlow, this.fieldShards, this.groundLayer, this.beamLayer, this.layer, this.steamLayer, this.smokeLayer, this.lavaSteam, this.hissSteam, this.nightLayer, this.lightLayer, this.spotBeamLayer, this.shieldLayer, this.fogView, this.precipitation.view, this.radarLayer, this.softLayer, this.tongueLayer, this.glowLayer, this.overlay, this.dropLayer, this.barLayer, this.blastDiscLayer, this.blastFxLayer, this.poiGfx, this.haloLayer, this.damageLayer, this.bubbleLayer, this.powerLabelLayer, this.ghost);
     app.ticker.add(() => this.frame());
   }
 
@@ -1127,11 +1128,27 @@ export class Renderer {
     this.laidOutFor = '';
   }
 
+  private readonly dropLayer = new Container();
+  /** The 3D pod while one is flying; null where it cannot be drawn. */
+  private dropPod: DropPodView | null | undefined;
+
   /** The cargo pod bringing the HQ at the start of a match, and flying away again. */
   private drawDrop(g: Graphics, now: number, still: boolean): void {
     const drop = this.state.drop;
-    if (!drop) return;
-    drawDropPod(g, drop, now, 1000 / this.state.tickRate, this.offX, this.offY, this.scale, still);
+    if (!drop) {
+      this.dropPod?.dispose();
+      this.dropPod = undefined;
+      return;
+    }
+    if (this.dropPod === undefined) {
+      this.dropPod = DropPodView.create() ?? null;
+      if (this.dropPod) this.dropLayer.addChild(this.dropPod.sprite);
+    }
+    const pod = this.dropPod?.ok ? this.dropPod : undefined;
+    this.dropLayer.visible = pod !== undefined;
+    const tickMs = 1000 / this.state.tickRate;
+    drawDropPod(g, drop, now, tickMs, this.offX, this.offY, this.scale, still, !pod);
+    pod?.draw(podLayout(drop, now, tickMs, this.offX, this.offY, this.scale, still), still || Math.sin(now / 260) > 0.4);
   }
 
   /**
@@ -1151,7 +1168,7 @@ export class Renderer {
       const sy = c & 2 ? 1 : -1;
       // On the ground under the nozzle, and at the nozzle itself.
       this.glow(L.cx + (sx * L.groundLen) / 2, L.cy + (sy * L.groundWid) / 2 + L.r * 0.1, L.r * (0.7 + 1.1 * L.heat), 0xffa43a, (0.12 + 0.5 * L.heat) * level * flick * L.alpha);
-      this.glow(L.px + (sx * L.len) / 2, L.py + (sy * L.wid) / 2, L.nr * 4, 0xffd9a0, 0.55 * f.throttle * level * flick * L.alpha);
+      this.glow(L.px + (sx * L.len) / 2, L.py + sy * L.nozzleHalf + L.nozzleDown, L.nr * 4, 0xffd9a0, 0.55 * f.throttle * level * flick * L.alpha);
     }
     this.glow(L.cx, L.cy, L.r * 2.6, 0xffb066, 0.35 * L.heat * level * flick * L.alpha);
     if (!still && L.sinceLand > 0 && L.sinceLand < 8) this.glow(L.cx, L.cy, L.r * (1.5 + 0.2 * L.sinceLand), 0xffffff, 0.5 * level * (1 - L.sinceLand / 8));
