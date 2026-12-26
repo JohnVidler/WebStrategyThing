@@ -2,6 +2,9 @@
 
 Changes to the codebase, grouped by day (newest first). Recent days are in detail; older days are summarised in "Earlier work". The full pre-2026-10-27 log is in git (commit `b449816`, `git show b449816:PROGRESS.md`).
 
+## 2026-12-26 (Radio chatter: pod drop lines)
+Nine lines about pods leaving and returning (a new "drop" voice, plus a docking welcome from flight control); "Understood, control." is now "Understood.", as it also answered the wing leader. 43 chatter clips. Same dev button. Not listened to.
+
 ## 2026-12-26 (QR code on the Player screen)
 "Show my player code" now also shows a QR code: a link to this server's menu with the key after the `#`, which the existing handoff (`takeHandedOverKey`) picks up and takes out of the address. New `client/src/qr.ts`: byte mode, level M, versions 1 to 9 (180 bytes; a longer address simply shows no QR code), drawn as SVG in the game's style (`STYLE.md`). No new dependency. Checked with macOS's own barcode reader (Vision): every version at its limit, and a screenshot of the real screen, whose link then set up an empty browser as the same player. Not scanned with a phone camera. On `localhost` the link only works on the same machine. Tests: `client/test/qr.test.ts`. Dev control: none needed, `npm run dev` runs a hub: Player > Keep my stats > Show my player code.
 
