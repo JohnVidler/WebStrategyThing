@@ -388,6 +388,21 @@ export class DevTools {
     );
   }
 
+  /** Pylons whose cables have to go round something, over water and over rock (`cables.ts`). */
+  private cableTest(): void {
+    const { x, y } = this.tile();
+    const paint = (dx: number, dy: number, r: number, elevation: number) => this.run({ kind: 'terrain', x: x + dx, y: y + dy, r, elevation });
+    const build = (template: string, dx: number, dy: number) => this.run({ kind: 'spawn', owner: this.state.myId, template, x: x + dx, y: y + dy, count: 1 });
+    paint(0, 0, 18, 0);
+    for (let i = -6; i <= 6; i++) paint(0, i, 1, -4);
+    for (let i = -6; i <= 6; i++) paint(11, i, 1, 3);
+    // The middle pair is joined over the water and, on the right, over the ridge; the left one goes round a silo.
+    for (const dx of [-13, -5, 5, 16]) build('Power Pylon', dx, 0);
+    build('Resource Silo', -9, 0);
+    build('Solar Array', -14, 3);
+    build('Charging Pad', 17, 3);
+  }
+
   private terrainSection(): HTMLElement {
     const radius = this.number(3, 0, 20);
     const paint = (elevation: number) => this.run({ kind: 'terrain', ...this.tile(), r: Math.max(0, Math.min(20, Math.floor(Number(radius.value) || 0))), elevation });
@@ -405,6 +420,7 @@ export class DevTools {
         brush('Lava', -7, 'Lava: only hover drives cross it, and they are scorched; a ground unit caught in it burns up'),
         brush('Void', -9, 'A drop with no floor: only fliers cross it, and a ground unit over it is lost'),
       ),
+      this.row(this.button('Power cable test', () => this.cableTest(), 'Clears the ground at the target and builds three pairs of linked pylons: past a silo, over a strip of water and over a ridge')),
     );
   }
 

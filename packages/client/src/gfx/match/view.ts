@@ -9,6 +9,7 @@ import { Cargo, Construction, CpuState, CpuStatus, Debris as DebrisComponent, Fe
 import { CanvasSource, Sprite, Texture, type Application } from 'pixi.js';
 import { debrisStage, DEBRIS_VARIANTS } from '../../debris';
 import { SCENERY_VARIANTS } from '../../features';
+import type { Cable } from '../../cables';
 import type { ClientState } from '../../state';
 import { wreckGround, wreckHeight, wreckProgress, wreckRotation, type Wreck } from '../../wrecks';
 import { Clusters, CLUSTER_BELOW } from '../lod/cluster';
@@ -21,6 +22,7 @@ import { looseParts } from '../units/damage';
 import { buildUnitModel, type UnitModel } from '../units/index';
 import type { Wear } from '../units/kit';
 import { anchorsOf, builtOf, damageOf, Debris, headingOf, muzzleAt, TILT, type Anchors } from './pure';
+import { CableLayer } from './cables';
 import { oreHeap, scrapHeap } from './props';
 
 /** What of the renderer's state the view reads. */
@@ -110,6 +112,9 @@ export class MatchView {
   private crystalLayer: CrystalLayer | undefined;
   private field: { x: number[]; y: number[]; fill: number[] } | undefined;
   private fieldStale = false;
+  private cableLayer: CableLayer | undefined;
+  private cableList: readonly { readonly cable: Cable; readonly owner: number }[] = [];
+  private cablesStale = false;
 
   /** Crystal, debris, scenery, loose piece and ore models, by a small key. */
   private readonly props = new Map<number, number>();
@@ -185,6 +190,9 @@ export class MatchView {
     for (const ids of this.loose.values()) for (const id of ids) this.scene.remove(id);
     this.loose.clear();
     this.debris.clear();
+    this.cableLayer?.remove();
+    this.cableLayer = undefined;
+    this.cablesStale = true;
     this.seen.clear();
     this.field = undefined;
     this.level = undefined;
@@ -203,6 +211,17 @@ export class MatchView {
   crystals(x: number[], y: number[], fill: number[]): void {
     this.field = { x, y, fill };
     this.fieldStale = true;
+  }
+
+  /** The power links' cables have changed. */
+  cables(list: readonly { readonly cable: Cable; readonly owner: number }[]): void {
+    this.cableList = list;
+    this.cablesStale = true;
+  }
+
+  /** How high a design's model stands, tiles. */
+  heightOf(parts: readonly string[]): number {
+    return this.anchorsFor(parts).height;
   }
 
   // --- what the renderer's effects need ----------------------------------------
@@ -339,6 +358,17 @@ export class MatchView {
     for (let i = 0; i < land.length; i++) this.put(land[i].model, land[i].x, land[i].y, 0, 0, 0, 1);
     const ore = this.crystalLayer?.instances;
     if (ore) for (let i = 0; i < ore.length; i++) this.put(ore[i].model, ore[i].x, ore[i].y, 0, 0, 0, 1);
+    if (this.cablesStale) {
+      this.cablesStale = false;
+      (this.cableLayer ??= new CableLayer(this.scene)).update(this.cableList);
+    }
+    const laid = this.cableLayer?.items;
+    if (laid) {
+      for (let i = 0; i < laid.length; i++) {
+        const { instance: c, owner } = laid[i];
+        this.put(c.model, c.x, c.y, c.z, c.heading, this.source.ownerColour(owner), 1);
+      }
+    }
     this.entities();
     this.falling();
     this.debris.update(now, dt);
