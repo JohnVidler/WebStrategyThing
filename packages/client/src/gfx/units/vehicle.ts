@@ -42,19 +42,19 @@ function armour(ctx: Ctx, d: Damage, b: Body, size: Size, light: number, heavy: 
     const w = tier === 5 ? b.halfW * 1.05 : halfWidthAt(b, tier, (a + z) / 2);
     for (const s of [-1, 1]) {
       const y = s * (w + thick * 0.45);
+      // Inboard brackets, where the plate stands clear of a narrow waist: they stay when the plate does not.
+      if (tier === 5) block(m, (x0 + x1) / 2, s * b.halfW * 0.86, b.deck - r * 0.28, b.deck - r * 0.14, (x1 - x0) * 0.3, b.halfW * 0.4, { colour: C.dark, rim: false });
       const key = `plate${s}`;
       // A hit side loses a plate (two once badly damaged): gone with its bolts showing, or swinging out from its lower edge.
       const at = Math.floor(d.roll(`${key}.run`) * runs);
       if (d.hit(key) && (i === at || (d.level > 1 && i === (at + 1) % runs))) {
         boltScar(m, (x0 + x1) / 2, s * w, b.deck, x1 - x0 - 2, thick * 1.4);
-        if (i !== at || d.roll(`${key}.way`) < 0.5) hangingPlate(m, (x0 + x1) / 2, s * (w + thick * 0.2), b.floor + r * 0.1, x1 - x0 - 2, s * r * 0.55, -r * 0.1, { colour: heavy ? C.steel : C.pale }, r * 0.12);
+        if (i !== at || d.roll(`${key}.way`) < 0.5) hangingPlate(m, (x0 + x1) / 2, s * (w - thick * 0.2), tier === 5 ? b.deck - r * 0.21 : b.floor + r * 0.1, x1 - x0 - 2, s * r * 0.55, -r * 0.1, { colour: heavy ? C.steel : C.pale }, r * 0.12);
         continue;
       }
       block(m, (x0 + x1) / 2, y, b.deck - r * 0.3, b.deck + lift, x1 - x0 - 2, thick, { colour: heavy ? C.steel : C.pale, chamfer: thick * 0.35 });
       block(m, (x0 + x1) / 2, y, b.deck + lift - 1, b.deck + lift + r * 0.04, (x1 - x0) * 0.4, thick * 0.34, { colour: C.gold, rim: false });
       for (const f of [0.2, 0.8]) block(m, x0 + (x1 - x0) * f, y, b.deck + lift - 1, b.deck + lift + r * (heavy ? 0.1 : 0.05), r * 0.09, r * 0.09, { colour: C.tyre, rim: false });
-      // Inboard brackets, where the plate stands clear of a narrow waist.
-      if (tier === 5) block(m, (x0 + x1) / 2, s * b.halfW * 0.86, b.deck - r * 0.28, b.deck - r * 0.14, (x1 - x0) * 0.3, b.halfW * 0.4, { colour: C.dark, rim: false });
     }
   }
   if (total >= 2) {
@@ -101,7 +101,7 @@ export function addVehicle(ctx: Ctx, parts: readonly string[]): void {
   const airframe = parts.includes('chassis.drone');
   const jet = airframe && drive === 'rotor';
   const b = bodyOf(drive, size);
-  const d = damageOf(ctx.wear, jet ? jetFittings : fittingsOf(parts), tier >= 4 ? 2 : 0);
+  const d = damageOf(ctx.wear, jet ? jetFittings : fittingsOf(parts), tier >= 4 ? 2 : 0, parts.join());
   const build = (): void => (jet ? addJet(ctx, parts, r, d) : assemble(ctx, parts, drive, size, b, d));
   if (d.level === 3) deadWreck(ctx, d.seed, r, jet ? r * 1.5 : b.floor, drive === 'rotor' ? 'flying' : drive === 'legs' ? 'legs' : 'ground', build);
   else failing(ctx, d, build);
@@ -277,7 +277,7 @@ function assemble(ctx: Ctx, parts: readonly string[], drive: Drive, size: Size, 
     if (!d.hit(key)) return build();
     scar(m, at[0], at[1], at[2], r * 0.3, d.roll(`${key}.scar`));
     warped(ctx, (p) => p, scorched(0.4), true, build);
-    cable(m, [at[0], at[1], at[2] + r * 0.3], [at[0] - r * 0.4, at[1] + (at[1] > 0 ? -r : r) * 0.3, at[2] + 1], r);
+    cable(m, [at[0], at[1], at[2] + r * 0.08], [at[0] - r * 0.4, at[1] + (at[1] > 0 ? -r : r) * 0.3, at[2] + 1], r);
   };
   if (small.includes('hangar.bay')) {
     const [x, y, z] = spot(-0.45, 0, r * 0.48);
@@ -325,9 +325,11 @@ function assemble(ctx: Ctx, parts: readonly string[], drive: Drive, size: Size, 
     if (d.hit('battery')) {
       // One end of the shelf has broken away and a cell has burst.
       const s = d.roll('battery.side') < 0.5 ? -1 : 1;
-      warped(ctx, (p) => turned(p, [x, -s * b.halfW * 0.5, z0], 2, s * 0.35), scorched(0.35), true, shelf);
-      burst(m, x + r * 0.1, s * b.halfW * 0.65, deck, r);
-      cable(m, [x, s * b.halfW * 0.4, deck + r * 0.2], [x - r * 0.45, s * b.halfW * 1.2, 1], r);
+      warped(ctx, (p) => turned(p, [x, -s * b.halfW * 0.5, z0], 2, s * 0.35), scorched(0.35), true, () => {
+        shelf();
+        burst(m, x, s * b.halfW * 0.45, deck, r);
+      });
+      cable(m, [-b.halfL * 0.9, s * b.halfW * 0.4, deck - r * 0.05], [x - r * 0.45, s * b.halfW * 1.2, 1], r);
     } else shelf();
     // The shelf is bolted to the stern.
     block(m, -b.halfL * 0.96, 0, z0, z0 + r * 0.12, r * 0.2, b.halfW * 0.7, { colour: C.dark, rim: false });
@@ -344,10 +346,12 @@ function assemble(ctx: Ctx, parts: readonly string[], drive: Drive, size: Size, 
   }
   // Whatever else is hit, a side plate has come loose; badly damaged, another is peeled up on the other side.
   const flank = d.roll('flank') < 0.5 ? -1 : 1;
-  for (const [s, fx, rise] of [[flank, -0.3, r * 0.15], [-flank, 0.25, r * 0.6]].slice(0, d.level > 1 ? 2 : 1)) {
+  // It hangs down to the ground on some and sticks out on others.
+  const hang = d.roll('hang') < 0.5 ? -r * 0.55 : r * 0.2;
+  for (const [s, fx, rise] of [[flank, -0.3, hang], [-flank, 0.25, r * 0.6]].slice(0, d.level > 1 ? 2 : 1)) {
     const y = s * Math.max(widthAt(fx), r * 0.5);
     boltScar(m, fx * b.halfL, y * 0.82, deck, r * 0.8, r * 0.32);
-    hangingPlate(m, fx * b.halfL, y * 0.9, deck + r * 0.08, r * 0.6, s * r * 0.9, rise, { colour: owner }, -r * 0.55);
+    hangingPlate(m, fx * b.halfL, y * 0.9, deck + r * 0.08, r * 0.6, s * r * 0.9, rise, { colour: owner }, (d.roll('twist') - 0.5) * r * 1.2);
   }
   const bay = spot(0.05, flank * 0.6, r * 0.36);
   openPanel(m, bay[0], bay[1], bay[2] + r * 0.05, r * 0.58, r * 0.42, flank);

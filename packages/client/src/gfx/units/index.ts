@@ -30,11 +30,12 @@ export interface UnitModel {
 }
 
 /**
- * A builder that leaves the ink rim off faces smaller than `least`: a rimmed face costs `n` triangles and a plain one `n - 2`.
- * Only a design too crowded for its triangle budget is built this way, its smallest fittings losing their rims first.
+ * A builder that leaves the ink rim off faces smaller than `least` (a rimmed face costs `n` triangles and a plain one `n - 2`)
+ * and leaves out faces smaller than `drop` altogether. Only a design too crowded for its triangle budget is built this way, its
+ * smallest fittings losing their rims first; only a crowded wreck ever loses faces.
  */
 class Builder extends MeshBuilder {
-  constructor(private readonly least: number) {
+  constructor(private readonly least: number, private readonly drop: number) {
     super();
   }
 
@@ -46,13 +47,15 @@ class Builder extends MeshBuilder {
       y += a[2] * b[0] - a[0] * b[2];
       z += a[0] * b[1] - a[1] * b[0];
     }
-    super.face(points, out, this.least && Math.hypot(x, y, z) / 2 < this.least ? { ...paint, rim: false } : paint);
+    const area = Math.hypot(x, y, z) / 2;
+    if (area < this.drop) return;
+    super.face(points, out, this.least && area < this.least ? { ...paint, rim: false } : paint);
   }
 }
 
 /** The builder's own buffer is a megabyte or more, so only a copy of the vertices is kept. */
-function build(least: number, of: (m: MeshBuilder) => void): Mesh {
-  const m = new Builder(least);
+function build(least: number, drop: number, of: (m: MeshBuilder) => void): Mesh {
+  const m = new Builder(least, drop);
   of(m);
   return { vertices: m.finish().slice(), count: m.count };
 }
@@ -72,26 +75,26 @@ export function buildUnitModel(parts: readonly string[], wear: Wear = WHOLE): Un
   const look = lookOf(parts);
   // Rimless below these areas (square model units), in turn, until the design fits its budget.
   const r = look.radius * 100;
-  let model = assemble(parts, wear, look.structure, look.flying, 0);
-  for (const least of [(r * 0.2) ** 2, (r * 0.4) ** 2, Infinity]) {
+  let model = assemble(parts, wear, look.structure, look.flying, 0, 0);
+  for (const [least, drop] of [[(r * 0.2) ** 2, 0], [(r * 0.4) ** 2, 0], [Infinity, 0], [Infinity, (r * 0.08) ** 2], [Infinity, (r * 0.13) ** 2]]) {
     const triangles = model.pieces.reduce((n, p) => n + p.mesh.count, model.hull.count) / 3;
     if (look.structure || triangles <= BUDGET[Math.max(0, Math.min(5, look.size))]) break;
-    model = assemble(parts, wear, look.structure, look.flying, least);
+    model = assemble(parts, wear, look.structure, look.flying, least, drop);
   }
   return model;
 }
 
-function assemble(parts: readonly string[], wear: Wear, structure: boolean, flying: boolean, least: number): UnitModel {
+function assemble(parts: readonly string[], wear: Wear, structure: boolean, flying: boolean, least: number, drop: number): UnitModel {
   const glows: GlowSpot[] = [];
   const pieces: UnitPiece[] = [];
-  const hull = build(least, (m) => {
+  const hull = build(least, drop, (m) => {
     const ctx = {
       m,
       glows,
       wear,
       piece: (kind: PieceKind, pivot: Point, of: (p: MeshBuilder, g: GlowSpot[]) => void, extra?: PieceExtra): void => {
         const own: GlowSpot[] = [];
-        pieces.push({ ...extra, kind, pivot, glows: own, mesh: build(least, (p) => of(p, own)) });
+        pieces.push({ ...extra, kind, pivot, glows: own, mesh: build(least, drop, (p) => of(p, own)) });
       },
     };
     if (structure) addBuilding(ctx, parts);

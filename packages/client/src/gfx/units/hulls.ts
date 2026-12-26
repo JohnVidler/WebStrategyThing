@@ -100,10 +100,10 @@ export function addHull(m: MeshBuilder, drive: Drive, b: Body, size: Size, airfr
     for (const x of [-0.74, 0.74]) {
       for (const s of [-1, 1]) {
         if (tower++ === lost) {
-          // One tower blown down to a burnt-out stump.
-          block(m, x * b.halfL, s * b.halfW * 0.82, b.deck - 1, b.deck + r * 0.08, b.halfL * 0.42, b.halfW * 0.5, { colour: C.mid, chamfer: r * 0.03 });
-          hole(m, x * b.halfL, s * b.halfW * 0.82, b.deck + r * 0.09, b.halfL * 0.17, b.halfW * 0.22, d!.roll('stump'));
-          stub(m, x * b.halfL - b.halfL * 0.17, s * b.halfW * 0.98, b.deck, r * 0.22, r * 0.1);
+          // One tower has had its roof blown off and is burnt out. It keeps its height, for what stands on it.
+          block(m, x * b.halfL, s * b.halfW * 0.82, b.deck - 1, b.deck + r * 0.3, b.halfL * 0.42, b.halfW * 0.5, { colour: C.mid, chamfer: r * 0.03 });
+          hole(m, x * b.halfL, s * b.halfW * 0.82, b.deck + r * 0.3, b.halfL * 0.17, b.halfW * 0.22, d!.roll('stump'));
+          stub(m, x * b.halfL - b.halfL * 0.17, s * b.halfW * 0.98, b.deck + r * 0.28, r * 0.18, r * 0.1);
           continue;
         }
         block(m, x * b.halfL, s * b.halfW * 0.82, b.deck - 1, b.deck + r * 0.3, b.halfL * 0.42, b.halfW * 0.5, { colour: C.white, surface: Surface.Plates, chamfer: r * 0.07 });

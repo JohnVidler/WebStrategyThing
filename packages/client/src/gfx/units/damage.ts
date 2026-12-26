@@ -6,7 +6,7 @@
  */
 import { lookOf } from '../../art';
 import { Surface, mesh, team, type Flat, type Mesh, type MeshBuilder, type Paint, type Point } from '../scene';
-import { C, beam, block, owner, tube, wheel, type Ctx, type Wear } from './kit';
+import { C, beam, block, owner, tube, type Ctx, type Wear } from './kit';
 
 /** A number in [0, 1) that depends only on the seed and the name. */
 export function roll(seed: number, key: string): number {
@@ -29,9 +29,10 @@ export interface Damage {
 }
 
 /** Level 1 breaks one or two of the fittings (and `more` on a big hull), level 2 most of them, always starting with the same ones. */
-export function damageOf(wear: Wear | undefined, fittings: readonly string[], more = 0): Damage {
+export function damageOf(wear: Wear | undefined, fittings: readonly string[], more = 0, design = ''): Damage {
   const level = wear?.level ?? 0, seed = wear?.seed ?? 0;
-  const of = (key: string): number => roll(seed, key);
+  // The design goes into it too, so that a column of mixed units is not all broken on the same side.
+  const of = (key: string): number => roll(seed, `${design}|${key}`);
   const order = [...fittings].sort((a, b) => of(a) - of(b));
   const first = Math.min(order.length, (of('one') < 0.5 ? 1 : 2) + more);
   const count = level === 0 ? 0 : level === 1 ? first : level === 2 ? Math.max(first, Math.ceil(order.length * 0.7)) : order.length;
@@ -75,9 +76,9 @@ export const scorched = (much: number): Repaint => (paint) => ({ ...paint, glow:
 
 /** A dead wreck: everything sooty, and only patches of the owner's colour left. */
 const burnt = (seed: number): Repaint => (paint, at) => {
-  if (!isTeam(paint.colour)) return { ...paint, glow: paint.glow && paint.colour === C.amber ? 0.5 : 0, colour: paint.colour === C.amber && paint.glow ? paint.colour : mix(paint.colour, SOOT, 0.5) };
-  const left = roll(seed, `paint${Math.round(at[0] / 9)},${Math.round(at[1] / 9)}`) < 0.4;
-  return { ...paint, glow: 0, colour: left ? team(0.6) : mix(C.mid, SOOT, 0.45) };
+  if (!isTeam(paint.colour)) return { ...paint, glow: paint.glow && paint.colour === C.amber ? 0.5 : 0, colour: paint.colour === C.amber && paint.glow ? paint.colour : mix(paint.colour, SOOT, 0.12) };
+  const left = roll(seed, `paint${Math.round(at[0] / 9)},${Math.round(at[1] / 9)}`) < 0.45;
+  return { ...paint, glow: 0, colour: left ? team(0.8) : C.mid };
 };
 
 /** Makes every face `m` builds (at `origin` in the model) go through `warp` and `repaint`; returns the undo. */
@@ -160,7 +161,7 @@ export function scar(m: MeshBuilder, x: number, y: number, z: number, r: number,
 export function openPanel(m: MeshBuilder, x: number, y: number, z: number, l: number, w: number, way: number): void {
   block(m, x, y, z - 2, z + 1.5, l * 1.16, w * 1.16, { colour: SOOT, rim: false });
   block(m, x, y, z - 2, z + 2, l, w, { colour: 0x07080a });
-  for (const f of [-0.28, 0, 0.28]) block(m, x + l * f, y, z + 1, z + 3.5, l * 0.1, w * 0.9, { colour: C.bright, rim: false });
+  for (const f of [-0.28, 0, 0.28]) block(m, x + l * f, y, z + 1, z + 3.5, l * 0.09, w * 0.9, { colour: C.steel, rim: false });
   beam(m, [x - l * 0.45, y + way * w * 0.55, z + 1], [x - l * 0.7, y + way * w * 1.15, z + w * 0.6], l * 0.85, 3, { colour: C.white });
 }
 
@@ -209,7 +210,7 @@ export function cable(m: MeshBuilder, a: Point, b: Point, r: number): void {
 /** A battery burst open: swollen black casing, spilled cells and a green leak. */
 export function burst(m: MeshBuilder, x: number, y: number, z: number, r: number): void {
   m.prism(ragged(x, y, r * 0.34, r * 0.4, 0.3, 0.8), Math.max(0, z - 1), z + r * 0.12, { colour: SOOT, chamfer: 2 });
-  for (const [dx, dy, a] of [[-0.2, -0.3, 0.3], [0.05, 0.25, -0.5]]) beam(m, [x + dx * r, y + dy * r, z + r * 0.14], [x + (dx - 0.22) * r, y + (dy + a * 0.3) * r, z + r * 0.34], r * 0.13, r * 0.13, { colour: C.gold });
+  for (const [dx, dy, a] of [[-0.2, -0.3, 0.3], [0.05, 0.25, -0.5]]) beam(m, [x + dx * r, y + dy * r, z + r * 0.14], [x + (dx + 0.2) * r, y + (dy + a * 0.3) * r, z + r * 0.34], r * 0.13, r * 0.13, { colour: C.gold });
   m.prism(ragged(x - r * 0.12, y, r * 0.16, r * 0.14, 0.7, 1), z + r * 0.11, z + r * 0.15, { colour: C.green, glow: 0.35, rim: false });
 }
 
@@ -296,14 +297,21 @@ export function failing(ctx: Ctx, d: Damage, build: () => void): void {
  */
 export function looseParts(parts: readonly string[], seed: number): Mesh[] {
   const look = lookOf(parts);
-  const r = Math.max(12, look.radius * 100);
+  // A little over life size, and never too small to see.
+  const r = Math.max(34, look.radius * 130);
   const kit: ((m: MeshBuilder) => void)[] = [];
   const panel = (m: MeshBuilder): void => {
     m.prism(ragged(0, 0, r * 0.36, r * 0.28, roll(seed, 'panel'), 0.7), 0, r * 0.09, { colour: owner });
     block(m, r * 0.06, 0, r * 0.08, r * 0.12, r * 0.3, r * 0.07, { colour: C.gold, surface: Surface.Hazard, rim: false });
   };
   kit.push(panel);
-  if (look.motor === 'small') kit.push((m) => wheel(m, 0, 0, r * 0.34, r * 0.3, 1));
+  if (look.motor === 'small') {
+    // A wheel lying on its side.
+    kit.push((m) => {
+      m.drum(0, 0, r * 0.34, 0, r * 0.22, { colour: C.tyre, chamfer: r * 0.07 }, 10);
+      m.drum(0, 0, r * 0.18, r * 0.21, r * 0.25, { colour: C.pale }, 10);
+    });
+  }
   else if (look.motor === 'large' || look.motor === 'huge') {
     kit.push((m) => {
       for (let i = -2; i <= 2; i++) {
@@ -346,7 +354,8 @@ export function looseParts(parts: readonly string[], seed: number): Mesh[] {
   kit.push((m) => stub(m, 0, 0, 1, r * 0.22, r * 0.14));
   const keep = 3 + Math.floor(roll(seed, 'count') * 4);
   return kit
-    .map((of, i) => ({ of, at: i ? roll(seed, `loose${i}`) : -1 }))
+    // The panel in the owner's colour and the piece of running gear always go; the rest by lot.
+    .map((of, i) => ({ of, at: i < 2 ? i - 2 : roll(seed, `loose${i}`) }))
     .sort((a, b) => a.at - b.at)
     .slice(0, keep)
     .map(({ of }) => mesh(of));

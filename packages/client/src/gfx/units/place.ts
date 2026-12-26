@@ -7,6 +7,8 @@ import type { Wear } from './kit';
 export interface UnitState {
   /** `Instance.damage`: scorching and lost paint, 0 to 1. */
   readonly damage?: number;
+  /** `Instance.seed`: the unit's id will do, so that two units of one design wear differently. */
+  readonly seed?: number;
   /** Rotors at rest show their blades; turning (the default), a see-through blur. */
   readonly stopped?: boolean;
 }
@@ -36,7 +38,7 @@ export function addUnit(scene: GfxScene, parts: readonly string[], wear?: Wear):
   return {
     model,
     at(x, y, heading, team, aim = 0, spin = 0.5, walk, state) {
-      const base: Instance = { model: hull, x, y, z: 0, heading, team, damage: state?.damage };
+      const base: Instance = { model: hull, x, y, z: 0, heading, team, damage: state?.damage, seed: state?.seed };
       return [
         base,
         ...(state?.stopped ? still : turning).map((p, i) => {
@@ -47,7 +49,7 @@ export function addUnit(scene: GfxScene, parts: readonly string[], wear?: Wear):
             turn = -Math.sign(p.pivot[1]) * SWING * Math.sin(phase);
             lift = Math.max(0, Math.cos(phase)) * LIFT * Math.min(2.5, model.height / 80);
           }
-          return placeChild(base, [p.pivot[0], p.pivot[1], p.pivot[2] + lift], { model: p.id, x: 0, y: 0, z: 0, heading: 0, team: 0, damage: state?.damage }, turn);
+          return placeChild(base, [p.pivot[0], p.pivot[1], p.pivot[2] + lift], { model: p.id, x: 0, y: 0, z: 0, heading: 0, team: 0 }, turn);
         }),
       ];
     },
