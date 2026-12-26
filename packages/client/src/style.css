@@ -1583,6 +1583,11 @@ html[data-reduce-motion] .toast, html[data-reduce-motion] .toast.leaving { anima
 .library-plus { font-size: 22px; line-height: 1; }
 .lobby-notice { margin: 0 0 10px; padding: 8px 12px; border: 1px solid var(--bad); border-radius: 6px; background: rgba(0, 0, 0, 0.35); text-align: center; }
 
+/* The main menu left alone (menuGhost.ts). Each piece fades itself, not #lobby: an ancestor's opacity would drop the panels' blur at once. The transition is only on the ghost rules, so coming back is immediate. */
+html.menu-ghost #lobby > .lobby-version, html.menu-ghost #lobby > .lobby-notice, html.menu-ghost #lobby .menu-main > section, html.menu-ghost body > .music { opacity: 0.12; transition: opacity 2.5s ease; }
+html.menu-ghost #lobby .menu-columns > .menu-news { opacity: 0.12; transition: opacity 2.5s ease, transform 0.25s ease, visibility 0.25s; }
+html.menu-ghost[data-reduce-motion] #lobby > .lobby-version, html.menu-ghost[data-reduce-motion] #lobby > .lobby-notice, html.menu-ghost[data-reduce-motion] #lobby .menu-main > section, html.menu-ghost[data-reduce-motion] #lobby .menu-columns > .menu-news, html.menu-ghost[data-reduce-motion] body > .music { transition: none; }
+
 /* Drop-in start: bars and a caption over the map while the HQ pod lands (dropIntro.ts). They block clicks. */
 #drop-intro { position: fixed; inset: 0; z-index: 60; cursor: progress; }
 #drop-intro[hidden] { display: none; }
