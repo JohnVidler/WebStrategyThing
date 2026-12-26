@@ -653,6 +653,7 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
     // Dev builds only: a collapsed panel for the design library, deck and campaign stores (the Designer's storage). A separate chunk.
     if (__WST_DEV_TOOLS__) {
       const devHost = document.createElement('div');
+      devHost.className = 'dev-only';
       view.append(devHost);
       void import('./devStoresPanel').then((m) => devHost.isConnected && m.mountStoresPanel(devHost));
       const glitchBtn = document.createElement('button');

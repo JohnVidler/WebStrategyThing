@@ -48,6 +48,7 @@ async function main(): Promise<void> {
   takeHandedOverKey(); // first, so the key is out of the address before anything reads it
   initSettings();
   installConsole(); // every page that main.ts serves: menus, lobby, match, campaign and the level editor
+  if (__WST_DEV_TOOLS__) void import('./devUiToggle').then((m) => m.installDevUiToggle());
   log.debug(1, () => `page: loaded ${location.pathname}${location.search}`);
   // Level editor (dev builds only): `?editor` replaces the game page with the editor; `?editor=<campaign>/<level>` is accepted too. The branch is a build-time constant, so other builds drop the editor module.
   if (__WST_DEV_TOOLS__ && new URLSearchParams(location.search).has('editor')) return import('./leveleditor/editor').then(({ openLevelEditor }) => openLevelEditor(`${location.origin}/api/v1`, new URLSearchParams(location.search).get('editor') ?? '')).then(() => undefined);

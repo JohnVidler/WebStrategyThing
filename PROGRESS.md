@@ -2,6 +2,9 @@
 
 Changes to the codebase, grouped by day (newest first). Recent days are in detail; older days are summarised in "Earlier work". The full pre-2026-10-27 log is in git (commit `b449816`, `git show b449816:PROGRESS.md`).
 
+## 2026-12-26 (Hide dev buttons)
+New `client/src/devUiToggle.ts` (dev builds only): a tiny "Hide dev buttons" switch at the bottom right of every screen. It hides Dev Options, Dev Rooms, the inline Dev panels, the main menu's Dev buttons and the level editor entry points, and remembers the choice. The switch is itself the dev control. Added `dev-ui-toggle` to the Dockerfile's dev-marker check. Not looked at in a browser (check in `TODO.md`).
+
 ## 2026-12-26 (Tests skip other worktrees)
 `npm test` and `npm run test:perf` now exclude `.claude/**`. Run from the main folder, they also picked up the copies in `.claude/worktrees`, so a problem in another agent's worktree failed the run and the performance tests never started.
 
