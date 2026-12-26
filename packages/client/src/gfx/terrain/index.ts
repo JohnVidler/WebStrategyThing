@@ -3,9 +3,11 @@
  * zoomed far out, build it twice (full and `{ detail: 'coarse' }`) and pick with `terrainDetail(ppt, was)`.
  */
 import type { Camera, GfxScene, Instance } from '../scene';
+import { buildCrystalField, type CrystalChunk, type CrystalGround, type CrystalGroundOptions } from './crystalGround';
 import type { TerrainModel } from './model';
 
 export { buildTerrainModel, levelHeight, rockLevel, terrainDetail, CHUNK, COLOURS, TerrainSurface, type TerrainChunk, type TerrainDetail, type TerrainModel, type TerrainOptions } from './model';
+export { buildCrystalField, CRYSTAL_CHUNK, PATCH_VARIANTS, type CrystalChunk, type CrystalGround, type CrystalGroundOptions } from './crystalGround';
 export { crystals, hall, ruin, shack, steamVent, tank, CRYSTAL_VARIANTS, type Scenery } from './scenery';
 
 export interface TerrainInstances {
@@ -31,6 +33,53 @@ export function addTerrain(scene: GfxScene, model: TerrainModel): TerrainInstanc
         const c = model.chunks[i];
         return c.x < camera.x + hw && c.x + c.width > camera.x - hw && c.y < camera.y + hh && c.y + c.height > camera.y - hh;
       });
+    },
+  };
+}
+
+export interface CrystalLayer {
+  /** What to draw (under the units, though the order does not matter): the same array until the next `update`. */
+  readonly instances: readonly Instance[];
+  /** Brings the ground round the crystals up to date; only what has changed is rebuilt and uploaded again. */
+  update(xs: ArrayLike<number>, ys: ArrayLike<number>, fill: ArrayLike<number>): void;
+  remove(): void;
+}
+
+/** The crystal ground of one map on a scene. */
+export function addCrystalLayer(scene: GfxScene, seed: number, open?: CrystalGroundOptions['open']): CrystalLayer {
+  let ground: CrystalGround | undefined;
+  const held = new Map<string, Instance[]>();
+  const instances: Instance[] = [];
+  const drop = (items: Instance[]): void => items.forEach((i) => scene.remove(i.model));
+  return {
+    instances,
+    update(xs, ys, fill) {
+      ground = buildCrystalField(xs, ys, fill, seed, { open, previous: ground });
+      const name = (c: CrystalChunk): string => `${c.x},${c.y}|${c.key}`;
+      const keys = new Set(ground.chunks.map(name));
+      for (const [key, items] of held) {
+        if (keys.has(key)) continue;
+        drop(items);
+        held.delete(key);
+      }
+      instances.length = 0;
+      for (const c of ground.chunks) {
+        const key = name(c);
+        let items = held.get(key);
+        if (!items) {
+          const at = (model: number): Instance => ({ model, x: c.x, y: c.y, z: 0, heading: 0, team: 0 });
+          items = [];
+          if (c.ground.count) items.push(at(scene.add(c.ground, { decal: true, glows: c.glows })));
+          if (c.litter.count) items.push(at(scene.add(c.litter)));
+          held.set(key, items);
+        }
+        instances.push(...items);
+      }
+    },
+    remove() {
+      for (const items of held.values()) drop(items);
+      held.clear();
+      instances.length = 0;
     },
   };
 }

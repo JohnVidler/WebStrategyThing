@@ -19,7 +19,7 @@ import type { GlowSpot, Mesh } from '../scene';
 /** Tiles to a side of a chunk. */
 export const CHUNK = 32;
 /** Surfaces the mesh shader draws for terrain, after the mothership's own. */
-export const TerrainSurface = { Ground: 9, Rock: 10, Wall: 11, Water: 12, Lava: 13, Void: 14 } as const;
+export const TerrainSurface = { Ground: 9, Rock: 10, Wall: 11, Water: 12, Lava: 13, Void: 14, Mineral: 15 } as const;
 
 export interface TerrainChunk {
   /** Top left, tiles: where an instance of the mesh goes (heading 0). */
@@ -71,9 +71,9 @@ export const COLOURS = {
 } as const;
 
 /** A vertex: tiles from the chunk's corner, colour, two numbers for the shader. */
-type V = readonly [x: number, y: number, z: number, colour: number, u: number, v: number];
+export type Vertex = readonly [x: number, y: number, z: number, colour: number, u: number, v: number];
 
-class Writer {
+export class Writer {
   private buffer = new ArrayBuffer(1 << 18);
   private view = new DataView(this.buffer);
   count = 0;
@@ -83,7 +83,7 @@ class Writer {
   }
 
   /** `ox, oy, oz` points out of the face. */
-  tri(a: V, b: V, c: V, surface: number, ox: number, oy: number, oz: number, glow = 0): void {
+  tri(a: Vertex, b: Vertex, c: Vertex, surface: number, ox: number, oy: number, oz: number, glow = 0): void {
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
     let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
     const len = Math.hypot(nx, ny, nz);
@@ -118,7 +118,7 @@ class Writer {
     }
   }
 
-  quad(a: V, b: V, c: V, d: V, surface: number, ox: number, oy: number, oz: number, glow = 0): void {
+  quad(a: Vertex, b: Vertex, c: Vertex, d: Vertex, surface: number, ox: number, oy: number, oz: number, glow = 0): void {
     this.tri(a, b, c, surface, ox, oy, oz, glow);
     this.tri(a, c, d, surface, ox, oy, oz, glow);
   }
@@ -298,7 +298,7 @@ export function buildTerrainModel(terrain: Terrain, seed: number, options: Terra
         if (![0, 0.25, 0.75, 1].every((t) => bare(ax + (bx - ax) * t, ay + (by - ay) * t))) continue;
         const len = Math.hypot(bx - ax, by - ay) || 1;
         const nx = (-(by - ay) / len) * 0.014, ny = ((bx - ax) / len) * 0.014;
-        const v = (x: number, y: number): V => [x - cx, y - cy, 0.002, COLOURS.contour, 0, 0];
+        const v = (x: number, y: number): Vertex => [x - cx, y - cy, 0.002, COLOURS.contour, 0, 0];
         out.quad(v(ax + nx, ay + ny), v(bx + nx, by + ny), v(bx - nx, by - ny), v(ax - nx, ay - ny), TerrainSurface.Ground, 0, 0, 1);
       }
       triangles += out.count / 3;
@@ -336,7 +336,7 @@ export function buildTerrainModel(terrain: Terrain, seed: number, options: Terra
         grow: for (; y + down < h; down++) for (let i = 0; i < across; i++) if (key[(y + down) * w + x + i] !== k) break grow;
         for (let j = 0; j < down; j++) key.fill(-1, (y + j) * w + x, (y + j) * w + x + across);
         const lv = Math.floor(k / 16) + VOID;
-        const v = (px: number, py: number): V => [px, py, levelHeight(lv), colourOf(lv), k % 16, 0];
+        const v = (px: number, py: number): Vertex => [px, py, levelHeight(lv), colourOf(lv), k % 16, 0];
         out.quad(v(x, y), v(x + across, y), v(x + across, y + down), v(x, y + down), surfaceOf(lv), 0, 0, 1);
       }
     }
@@ -345,14 +345,14 @@ export function buildTerrainModel(terrain: Terrain, seed: number, options: Terra
   function fan(out: Writer, gx: number, gy: number, cx: number, cy: number, lv: number): void {
     const liquid = lv === WATER || lv === LAVA;
     if (coarse) {
-      const c = (i: number, j: number): V => {
+      const c = (i: number, j: number): Vertex => {
         const [x, y, z] = place(i, j, lv);
         return [x - cx, y - cy, z, colourOf(lv), liquid ? liquidAt(i, j, lv)[0] : 0, 0];
       };
       out.quad(c(2 * gx, 2 * gy), c(2 * gx + 2, 2 * gy), c(2 * gx + 2, 2 * gy + 2), c(2 * gx, 2 * gy + 2), surfaceOf(lv), 0, 0, 1);
       return;
     }
-    const v = (i: number, j: number): V => {
+    const v = (i: number, j: number): Vertex => {
       const [x, y, z] = place(i, j, lv);
       const [d, shore] = liquid ? liquidAt(i, j, lv) : [0, 0];
       return [x - cx, y - cy, z, colourOf(lv), d, shore];
@@ -367,7 +367,7 @@ export function buildTerrainModel(terrain: Terrain, seed: number, options: Terra
     });
     // Rock is faceted round an off-centre, raised or sunk middle, so the facets do not line up as squares.
     const facet = lv > 0 ? 1 : 0;
-    const centre: V = [
+    const centre: Vertex = [
       gx + 0.5 - cx + (hash(gx, gy, seed + 41) - 0.5) * 0.3 * facet,
       gy + 0.5 - cy + (hash(gx, gy, seed + 43) - 0.5) * 0.3 * facet,
       levelHeight(lv) + (hash(gx, gy, seed + 5) - 0.4) * 0.065 * facet,
@@ -458,7 +458,7 @@ export function buildTerrainModel(terrain: Terrain, seed: number, options: Terra
   function strip(out: Writer, cx: number, cy: number, i0: number, j0: number, i1: number, j1: number, high: number, low: number, ox: number, oy: number): void {
     const { rim, crest, stone, glow, deep } = dress(high, low);
     const a = place(i0, j0, high), b = place(i1, j1, high);
-    const v = (p: readonly number[], z: number, colour: number, inward = 0): V => [p[0] - ox * inward - cx, p[1] - oy * inward - cy, z, colour, 0, 0];
+    const v = (p: readonly number[], z: number, colour: number, inward = 0): Vertex => [p[0] - ox * inward - cx, p[1] - oy * inward - cy, z, colour, 0, 0];
     const bottom = levelHeight(low);
     out.quad(v(a, a[2], stone), v(b, b[2], stone), v(b, bottom, deep), v(a, bottom, deep), TerrainSurface.Wall, ox, oy, 0.2);
     if (!rim && low >= 0) return;
@@ -477,7 +477,7 @@ export function buildTerrainModel(terrain: Terrain, seed: number, options: Terra
       return { i, j, top, foot, mx, my, mz: top[2] - drop, into };
     });
     const [p, q] = ends;
-    const v = (x: number, y: number, z: number, colour: number): V => [x - cx, y - cy, z, colour, 0, 0];
+    const v = (x: number, y: number, z: number, colour: number): Vertex => [x - cx, y - cy, z, colour, 0, 0];
     const top = high > 0 ? TerrainSurface.Rock : TerrainSurface.Ground;
     out.quad(v(p.top[0], p.top[1], p.top[2], crest), v(q.top[0], q.top[1], q.top[2], crest), v(q.mx, q.my, q.mz, crest), v(p.mx, p.my, p.mz, crest), top, ox * 0.5, oy * 0.5, 1, glow);
     out.quad(v(p.mx, p.my, p.mz, stone), v(q.mx, q.my, q.mz, stone), v(q.foot[0], q.foot[1], q.foot[2], deep), v(p.foot[0], p.foot[1], p.foot[2], deep), TerrainSurface.Wall, ox, oy, 0.2);
@@ -541,12 +541,12 @@ export function buildTerrainModel(terrain: Terrain, seed: number, options: Terra
   function stoneAt(out: Writer, x: number, y: number, z: number, r: number, colour: number, key: number): void {
     const n = 5;
     const turn = hash(key, 1, seed) * 6.3;
-    const ring: V[] = [];
+    const ring: Vertex[] = [];
     for (let i = 0; i < n; i++) {
       const a = turn + (i / n) * Math.PI * 2, k = r * (0.7 + hash(key, i, seed + 2) * 0.6);
       ring.push([x + Math.cos(a) * k, y + Math.sin(a) * k, z + 0.006, colour, 0, 0]);
     }
-    const peak: V = [x - r * 0.15, y - r * 0.1, z + r * 0.9, colour, 0, 0];
+    const peak: Vertex = [x - r * 0.15, y - r * 0.1, z + r * 0.9, colour, 0, 0];
     for (let i = 0; i < n; i++) {
       const p = ring[i], q = ring[(i + 1) % n];
       out.tri(peak, p, q, TerrainSurface.Rock, (p[0] + q[0]) / 2 - x, (p[1] + q[1]) / 2 - y, r);

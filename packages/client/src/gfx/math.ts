@@ -37,6 +37,8 @@ export interface Instance {
   lights?: number;
   /** 0 (whole, the default) to 1 (burnt out): scorching, lost paint, bare metal and hot cracks laid over the model by the shader. */
   damage?: number;
+  /** Which wear pattern `damage` shows, so that two units of one design differ: the unit's id will do. The model's id when left out. */
+  seed?: number;
 }
 
 /** Where a world point (tiles) lands, in CSS px from the top left of a `width` x `height` picture. */
@@ -56,11 +58,13 @@ export function placeChild(parent: Instance, pivot: readonly [number, number, nu
   child.team = parent.team;
   child.brightness = parent.brightness;
   child.lights = parent.lights;
+  child.damage = parent.damage;
+  child.seed = parent.seed;
   return child;
 }
 
-/** Floats per instance: position (3), cos, sin, scale, team rgb, brightness, lights. */
-export const INSTANCE_FLOATS = 11;
+/** Floats per instance: position (3), cos, sin, scale, team rgb, brightness, lights, damage, seed. */
+export const INSTANCE_FLOATS = 13;
 
 /**
  * Writes the first `count` instances into `out`, grouped by model. `counts` and `starts` (one per model) receive how many
@@ -94,6 +98,8 @@ export function packInstances(instances: readonly Instance[], count: number, out
     out[o + 8] = (it.team & 255) / 255;
     out[o + 9] = it.brightness ?? 1;
     out[o + 10] = it.lights ?? 1;
+    out[o + 11] = it.damage ?? 0;
+    out[o + 12] = it.seed ?? it.model;
   }
   return moved;
 }
