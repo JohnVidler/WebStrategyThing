@@ -35,6 +35,8 @@ export interface Instance {
   brightness?: number;
   /** How strongly its glows burn: 0 (off) to 1. */
   lights?: number;
+  /** 0 (whole, the default) to 1 (burnt out): scorching, lost paint, bare metal and hot cracks laid over the model by the shader. */
+  damage?: number;
 }
 
 /** Where a world point (tiles) lands, in CSS px from the top left of a `width` x `height` picture. */
