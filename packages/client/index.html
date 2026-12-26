@@ -67,8 +67,7 @@
       </section>
 
       <section id="modules-box" hidden>
-        <h2>Modules</h2>
-        <div id="modules"></div>
+        <button id="module-menu-toggle" data-sound="none" title="Switch this unit's modules on and off (shown beside this pane)"><span class="icon" aria-hidden="true">⚙</span><span class="label">Modules</span></button>
       </section>
 
       <!-- Bottom of the pane, in this order: player and session, the Designer/Docs buttons, the music widget (docked here by music.ts), then the session footer. -->
@@ -132,6 +131,11 @@
     <div id="unitmenu" role="dialog" aria-label="Units" hidden>
       <h3>Build units</h3>
       <div id="production-buttons" class="build-sections"></div>
+    </div>
+    <!-- And for the selected unit's modules (see Ui.renderModules). -->
+    <div id="modulemenu" role="dialog" aria-label="Modules" hidden>
+      <h3>Modules</h3>
+      <div id="modules"></div>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

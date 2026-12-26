@@ -2,6 +2,12 @@
 
 Changes to the codebase, grouped by day (newest first). Recent days are in detail; older days are summarised in "Earlier work". The full pre-2026-10-27 log is in git (commit `b449816`, `git show b449816:PROGRESS.md`).
 
+## 2026-12-26 (Console: exit() and frame graphs)
+`exit()` shuts the console. New `graphics` console object (`client/src/frameStats.ts`): fps, frame time, jitter (mean change from one frame time to the next), slow frames (under 30 fps), stalls, `summary()`, `reset()`. `graphics.graph = true` shows a panel like the network graph (`frameGraph.ts`), remembered in `wst-console`; the two panels now share their styles and stack on pages without a scoreboard. Frames are counted from `requestAnimationFrame` for the life of the page, so the figures are there when asked for; the panel and its timer exist only while shown. New test `frameStats.test.ts`. Dev control: none needed, the console is in every build.
+
+## 2026-12-26 (Side panel pop-overs)
+The Modules list is now a button in the left pane that opens a pop-over beside it (new `client/src/paneMenu.ts`, shared with Build Units; `placeBesideTab` is also used by the build pop-over and moves a pop-over up rather than letting it run off the bottom). Build and unit tiles run left to right, wrapping only on narrow windows, with sections stacked. No dev control needed: it shows on selecting any unit, builder or factory. `npm test` and `npm run typecheck` pass. Checked only with a static mock-up in headless Chrome, not in a match or in Firefox.
+
 ## 2026-12-26 (Combat music waits for a real fight)
 The first damage in a match now fades the current track out instead of switching to combat music (new `client/src/combatMusic.ts`, `MusicPlayer.hold`). After 3 s the combat track comes in if there was damage at least 1 s after the first; otherwise the same track fades back up. The 15 s linger and the combat ambient sound are unchanged. A lone weapon that reloads in more than 3 s (rail gun, howitzer) never counts as continuing by itself. Dev control: Dev Options > Combat, damage the selection once (fade and return) or again a second later (combat music). New test `combatMusic.test.ts`; `npm test` and `npm run typecheck` pass. Not heard in a browser.
 
