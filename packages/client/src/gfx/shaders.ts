@@ -268,10 +268,10 @@ void wear(inout vec3 base, inout vec3 shine, inout bool owned, float edge) {
   const vec3 METAL = vec3(0.56, 0.57, 0.58), PRIMER = vec3(0.56, 0.47, 0.33), SOOT = vec3(0.070, 0.060, 0.055);
   float broad = noise3(p / 27.0), mid = noise3(p / 12.0 + 41.0), small = noise3(p / 5.0 + 83.0);
 
-  // Owner colour burnt off in places: primer, bare metal in the middle of the worst. Never more than about half.
+  // Owner colour burnt off in places: primer, bare metal in the middle of the worst. Never more than about a third: it must still tell friend from foe.
   if (owned) {
     float m = mix(noise3(p / 19.0 + 7.0), small, 0.22);
-    float t = 0.90 - 0.41 * smoothstep(0.12, 0.75, d);
+    float t = 0.90 - 0.30 * smoothstep(0.12, 0.75, d);
     float gone = smoothstep(t, t + 0.04, m);
     base = mix(base, mix(PRIMER, METAL * 0.8, smoothstep(t + 0.11, t + 0.14, m)), gone);
     if (gone > 0.5) owned = false;
@@ -284,18 +284,18 @@ void wear(inout vec3 base, inout vec3 shine, inout bool owned, float edge) {
 
   // Soot in patches, more of it and darker with damage; owner colour takes it less.
   float soot = smoothstep(0.0, 0.2, mix(broad, mid, 0.35) + (small - 0.5) * 0.22 - (0.82 - 0.50 * d)) * smoothstep(0.12, 0.35, d);
-  base = mix(base, SOOT, soot * (owned ? 0.6 : 0.85));
+  base = mix(base, SOOT, soot * (owned ? 0.28 : 0.85));
   // Scorch marks: black round a bright core of burnt-clean metal.
   float hit = noise3(p / 21.0 + 131.0) + (small - 0.5) * 0.12;
   float t = 0.82 - 0.14 * d;
   float scorch = smoothstep(t - 0.09, t, hit) * smoothstep(0.25, 0.45, d);
   float core = smoothstep(t + 0.04, t + 0.075, hit) * smoothstep(0.25, 0.45, d);
-  base = mix(base, SOOT * 0.6, scorch * 0.9);
+  base = mix(base, SOOT * 0.6, scorch * (owned ? 0.5 : 0.9));
   base = mix(base, vec3(0.74, 0.69, 0.60), core * 0.9);
 
   // Near the end: charred all over, lamps dying, thin hot cracks.
   float burnt = smoothstep(0.68, 1.0, d);
-  base = mix(base, SOOT * (0.7 + 1.6 * mid), burnt * (owned ? 0.38 : 0.74));
+  base = mix(base, SOOT * (0.7 + 1.6 * mid), burnt * (owned ? 0.30 : 0.74));
   shine *= 1.0 - 0.9 * smoothstep(0.55, 0.95, d);
   float seam = noise3(p / 17.0 + 211.0);
   float w = max(fwidth(seam), 0.012);
