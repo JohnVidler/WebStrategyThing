@@ -37,6 +37,8 @@ export interface Instance {
   lights?: number;
   /** 0 (whole, the default) to 1 (burnt out): scorching, lost paint, bare metal and hot cracks laid over the model by the shader. */
   damage?: number;
+  /** Share of a building's height built, 0..1: what is above is cut off. Undefined: finished. */
+  built?: number;
   /** Which wear pattern `damage` shows, so that two units of one design differ: the unit's id will do. The model's id when left out. */
   seed?: number;
 }

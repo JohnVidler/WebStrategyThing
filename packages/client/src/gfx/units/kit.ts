@@ -32,6 +32,8 @@ export type PieceKind = 'turret' | 'dish' | 'rotor' | 'blur' | 'arm' | 'leg';
 export interface Wear {
   readonly level: 0 | 1 | 2 | 3;
   readonly seed: number;
+  /** Bit `i` set: `parts[i]` is broken in the game (`Modules.broken`) and is left off the model. */
+  readonly broken?: number;
 }
 export const WHOLE: Wear = { level: 0, seed: 0 };
 
