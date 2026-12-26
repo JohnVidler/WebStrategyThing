@@ -72,6 +72,8 @@ const IDENTITY = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 
 export interface ShipLook {
   /** 1 is full daylight; the menu dims it so its text stands out. */
   readonly brightness?: number;
+  /** False leaves the ship itself out and only draws the craft. */
+  readonly ship?: boolean;
   /** Exhaust from the main engines: 0 is off, 1 is cruising. */
   readonly engines?: number;
   /** Seconds into the beacons' flashing, or a fixed state. Pass `'steady'` (the default) unless `flickerAllowed()`. */
@@ -266,7 +268,7 @@ export class ShipView {
       canvas.height = ch;
     }
     const { x, y, heading, scale, roll = 0 } = pose;
-    const { brightness = 1, engines = 1, beacons = 'steady' } = look;
+    const { brightness = 1, engines = 1, beacons = 'steady', ship = true } = look;
     this.lightFor(heading, roll);
     const c = Math.cos(heading), s = Math.sin(heading);
     const camera = (pose.camera ?? CAMERA) * scale;
@@ -295,7 +297,7 @@ export class ShipView {
     gl.uniform1i(at.overs, overs);
     if (overs) gl.uniform4fv(at.over, this.overs);
     gl.bindVertexArray(this.ship.hull);
-    gl.drawArrays(gl.TRIANGLES, 0, this.ship.model.count);
+    if (ship) gl.drawArrays(gl.TRIANGLES, 0, this.ship.model.count);
     gl.uniform1i(at.overs, 0);
     gl.uniform1f(at.worn, 0);
     for (const one of craft) {
@@ -320,7 +322,7 @@ export class ShipView {
     gl.depthMask(false);
     const lit = (of: Loaded): void => gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, of.model.glows.length + of.model.beacons.length);
     gl.bindVertexArray(this.ship.lit);
-    lit(this.ship);
+    if (ship) lit(this.ship);
     for (const one of craft) {
       const of = this.craft[one.kind];
       if (!of) continue;

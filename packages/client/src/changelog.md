@@ -7,9 +7,9 @@
 
 ## 2026-12-26
 ### Meet the mothership, find games on other servers, and build a record that follows you
-Ever wondered where those drop pods come from? The main menu now joins the fleet in orbit, high above the planet. Wait a moment and your mothership glides into view: a vast, slow-moving giant with rows of drop pods slung along its spine. There is more company out there too: where servers are linked together, the Multiplayer screen shows the games running on all of them in one list, and a new Stats tab has a leaderboard, recent results and the servers that are online.
+Ever wondered where those drop pods come from? The main menu now joins the fleet in orbit, high above the planet. Wait a moment and your mothership glides into view: a vast, slow-moving giant with rows of drop pods slung along its spine, while enormous explosions bloom on the battlefields far below. There is more company out there too: where servers are linked together, the Multiplayer screen shows the games running on all of them in one list, and a new Stats tab has a leaderboard, recent results and the servers that are online.
 
-You are watching through the cameras of the ships flying alongside. The camera zooms in for a closer look as the mothership passes, sometimes searching along the hull for something interesting first. Look closely and you will spot the patches, scorch marks and welding crews of a ship that has earned its keep. Fighters race by in formation, and now and then a drop pod falls away towards the planet or comes home to dock. That pod is the real thing, too: the one that delivers your HQ at the start of a match is now the very same craft in full 3D. Sit back for a moment and the menu fades out of the way, returning as soon as you move, and listen closely for faint radio chatter, complete with pips and chimes, from flight control, fighter wings, drop pods and deck crews. And the Credits now tip their hat to the open-source projects the game is built on.
+You are watching through the cameras of the ships flying alongside. The camera zooms in for a closer look as the mothership passes, sometimes searching along the hull for something interesting first. Look closely and you will spot the patches, scorch marks and welding crews of a ship that has earned its keep. Fighters race by in formation, distant patrols are picked out by name, and now and then a drop pod falls away towards the planet or comes home to dock. That pod is the real thing, too: the one that delivers your HQ at the start of a match is now the very same craft in full 3D. Sit back for a moment and the menu fades out of the way, returning as soon as you move, and listen closely for faint radio chatter, complete with pips and chimes, from flight control, fighter wings, drop pods and deck crews. And the Credits now tip their hat to the open-source projects the game is built on.
 
 A new Player screen is now the home for everything about you, including your name, which used to sit at the top of every menu. There you can also choose to have your stats kept, with no account, email or password. Your player code makes you the same player on another device, and your record comes along when you join a game on another linked server from the list. It is entirely up to you: unless you turn it on, finished matches simply list you as Guest.
 
@@ -36,6 +36,8 @@ Please save your player code somewhere safe and private, because it cannot be re
 - Every drop pod slung along its spine now has all the detail of the one that delivers your HQ, from lifting gear to thruster bells
 - Three enormous main engines push the mothership along, with glowing bells and a heavy frame to carry them
 - Fighters overtake the mothership in groups of two to five: the high ones loom large and cast shadows on its hull, the low ones pass behind it
+- Colossal explosions now light up the planet from time to time: slow fireballs, chain blasts, strikes, plasma bursts and firestorms, with shockwaves rolling outwards and flashes that glow through the clouds
+- Distant patrols cross far below, and the camera often brackets one with its wing name, number of ships and range: keep an eye out for Sabre, Nightjar, Foxglove and friends
 - Drop pods now and then leave the mothership or return to it, puffing small jets to ease in and out of their cradles
 - The drop pod that brings your HQ is now fully 3D, matching the ones on the mothership, with rounded thruster flames
 - Rows of drop pods hang from gantries along its spine, the same pods that deliver your HQ, and a few cradles are already empty
@@ -43,7 +45,7 @@ Please save your player code somewhere safe and private, because it cannot be re
 - At the rear is the drive section: propellant tanks, glowing reactors, hot radiators and three huge engines
 - The planet is now seen from orbit, with clouds drifting over it and casting shadows on the ground
 - Beacons at the tips of the ship double-flash; they stay steadily lit with Reduce motion on or light flicker turned off
-- With Reduce motion on, the ship holds still over the planet instead of flying past, and the camera does not zoom
+- With Reduce motion on, the ship holds still over the planet instead of flying past, the camera does not zoom, and there are no explosions or patrols
 - The Credits have a new "Built with" section, with the logos of PixiJS and the other open-source projects behind the game and links to each, plus their full licence notices
 
 ## 2026-12-25

@@ -22,7 +22,7 @@ export const WING_ABOVE: readonly [number, number] = [430, 660];
 export const WING_BELOW: readonly [number, number] = [-820, -440];
 export const WING_SPEED: readonly [number, number] = [360, 520];
 /** Pair, vic, finger-four, echelon and a five-ship arrow. */
-const FORMATIONS: readonly Wing['slots'][] = [
+export const FORMATIONS: readonly Wing['slots'][] = [
   [[0, 0], [-90, 96]],
   [[0, 0], [-100, -92], [-100, 92]],
   [[0, 0], [-92, -88], [-92, 88], [-184, 176]],

@@ -1,14 +1,16 @@
 /**
  * The mothership on the menu: decides when it comes by, how the camera zooms on it (sometimes after a search: `search.ts`), and when to draw. The picture never cuts
  * to the ship: it always slides in from off the screen, and there are no cuts (`crossing`) until it has slid out again.
- * Frames are only drawn during a crossing: nothing runs otherwise, while the menu or the tab is hidden, or under Reduce
+ * Between crossings, or during them, small patrols pass far below (`patrol.ts`). Frames are only drawn while there is any of this to see: nothing runs otherwise, while the menu or the tab is hidden, or under Reduce
  * motion (a still picture). The ship itself is `ship.ts`.
  */
 import type { Point } from './builder';
 import { flickerAllowed, onReduceMotionChange, reduceMotion } from '../settings';
 import { BASE_ZOOM, ZOOM_STOPS, ZOOM_TOTAL_S, approach, centred, choosePass, nextZoom, passSpan, panAt, placeShip, shipScale, zoomAt, type Pass } from './flight';
+import { ContactHud } from './contactHud';
 import { POD_BAYS, SHIP_PARTS } from './model';
 import { POD_FLIGHT_S, podAt, seenAt } from './podFlight';
+import { choosePatrol, leaderAt, placePatrol, rangeOf, type Extent, type Patrol } from './patrol';
 import { planSearch, searchAt, type Search } from './search';
 import { Mothership, type Craft } from './ship';
 import { chooseWing, placeWing, viewCentre, wingReach, type Wing } from './wing';
@@ -41,6 +43,10 @@ const FIRST_WING_S: readonly [number, number] = [5, 12];
 /** Seconds between pods leaving or coming back, and before the first once the ship is in view. */
 const POD_GAP_S: readonly [number, number] = [14, 32];
 const FIRST_POD_S: readonly [number, number] = [4, 14];
+/** Seconds between patrols far below, and before the first; and how many of them the camera picks out. */
+const PATROL_GAP_S: readonly [number, number] = [22, 55];
+const FIRST_PATROL_S: readonly [number, number] = [3, 6];
+const CONTACT_CHANCE = 0.75;
 /** The fighters in the still picture: a vic over the pods. */
 const STILL_WING: Wing = { height: 480, heading: 0, speed: 0, lane: -0.62, slots: [[0, 0], [-100, -92], [-100, 92]] };
 const STILL_AT: readonly [number, number] = [620, 0];
@@ -64,6 +70,8 @@ export interface MenuShip {
   search(): void;
   /** Dev only: send a group of fighters past now, over and under the ship by turns. */
   fighters(): void;
+  /** Dev only: a patrol passes far below now, and the camera picks it out. */
+  patrol(): void;
   /** Dev only: a pod leaves, or the next time one comes back. */
   pod(): void;
 }
@@ -88,6 +96,7 @@ export function startMenuShip({ host, view, planet, onClear }: MenuShipParts): M
   canvas.hidden = true;
   view.append(canvas);
   const hud = new ZoomHud(host, view);
+  const contact = new ContactHud(host);
 
   let pass: Pass | undefined;
   let along = 0;
@@ -114,6 +123,11 @@ export function startMenuShip({ host, view, planet, onClear }: MenuShipParts): M
   /** The pod on the move: `t` is its place in the flight (`podAt`), which a return runs backwards. */
   let moving: { bay: number; t: number; back: boolean } | undefined;
   let podDue: number | undefined;
+  /** The patrol far below: `t` seconds on its way; `noticed` is when the camera picked it out, `pick` whether it will. */
+  let patrol: { of: Patrol; t: number; pick: boolean; noticed?: number } | undefined;
+  let patrolTimer: number | undefined;
+  let patrolled = false;
+  let lastWing: string | undefined;
   let devLaunch = true;
   const awake = (): boolean => !ship.lost && !host.hidden && !document.hidden;
 
@@ -130,16 +144,53 @@ export function startMenuShip({ host, view, planet, onClear }: MenuShipParts): M
   };
   /** How far along its course the ship seems to be, given where the camera looks. */
   const seenAlong = (of: Pass): number => along - aim[0] * Math.cos(of.heading) - aim[1] * Math.sin(of.heading);
-  const paint = (of: Pass, still: boolean): void => {
+  const paint = (of: Pass | undefined, still: boolean): void => {
     const w = window.innerWidth, h = window.innerHeight;
     canvas.hidden = false;
     const scale = shipScale(w, h) * zoom;
-    const pose = { ...shipAt(of, h, zoom), heading: of.heading, scale };
+    const pose = of ? { ...shipAt(of, h, zoom), heading: of.heading, scale } : { x: 0, y: 0, heading: 0, scale };
     if (still) placeWing(STILL_WING, STILL_AT, 0, h, scale, 0, flying);
     else if (wing) placeWing(wing.of, wing.from, wing.along, h, shipScale(w, h) * BASE_ZOOM, clock, flying);
     else flying.length = 0;
-    if (!still) addPods();
-    ship.draw(w, h, pose, { brightness: BRIGHTNESS, beacons: still || !flickerAllowed() ? 'steady' : clock }, flying);
+    if (!still && of) addPods();
+    if (!still && patrol) followPatrol(patrol, pose, w, h);
+    ship.draw(w, h, pose, { brightness: BRIGHTNESS, ship: of !== undefined, beacons: still || !flickerAllowed() ? 'steady' : clock }, flying);
+  };
+  /** Draws the patrol, and the brackets round it while the camera has noticed it. */
+  const followPatrol = (one: NonNullable<typeof patrol>, pose: { x: number; y: number; heading: number; scale: number }, w: number, h: number): void => {
+    // A zoom moves it as it moves the planet.
+    const [x, y] = leaderAt(one.of, one.t), k = (zoom / BASE_ZOOM) ** PLANET_SHARE;
+    const lead = [x * k - aim[0] * zoom * PLANET_PAN, y * k - aim[1] * zoom * PLANET_PAN] as const;
+    const seen: Extent = placePatrol(one.of, lead, pose, pose.heading, pose.scale, clock, flying);
+    const inside = Math.abs(seen.x) < w * 0.44 && Math.abs(seen.y) < h * 0.42;
+    // It is picked out on its way in, and never while a zoom has the brackets.
+    if (one.pick && one.noticed === undefined && inside && !move && one.t < one.of.lasts * 0.6) one.noticed = clock;
+    if (one.noticed === undefined) return;
+    if (move || !contact.update(clock - one.noticed, seen.x, seen.y, seen.half, one.of.name, one.of.slots.length, rangeOf(one.of, [x, y]))) {
+      contact.stop();
+      one.noticed = undefined;
+      one.pick = false;
+    }
+  };
+  const dropPatrol = (): void => {
+    patrol = undefined;
+    contact.stop();
+  };
+  const sendPatrol = (pick: boolean): void => {
+    contact.stop();
+    patrol = { of: choosePatrol(Math.random, window.innerWidth, window.innerHeight, lastWing), t: 0, pick };
+    lastWing = patrol.of.name;
+    run();
+  };
+  const schedulePatrol = (): void => {
+    if (patrolTimer !== undefined) return;
+    patrolTimer = window.setTimeout(() => {
+      patrolTimer = undefined;
+      if (!awake() || reduceMotion()) return; // wake() starts it again
+      if (!patrol) sendPatrol(Math.random() < CONTACT_CHANCE);
+      schedulePatrol();
+    }, between(patrolled ? PATROL_GAP_S : FIRST_PATROL_S) * 1000);
+    patrolled = true;
   };
   const addPods = (): void => {
     docked.forEach((there, i) => {
@@ -208,7 +259,7 @@ export function startMenuShip({ host, view, planet, onClear }: MenuShipParts): M
       }
     } else if (centred(now, seenAlong(now), w, h, ZOOM_TOTAL_S + 4)) {
       zoomDue ??= clock + between(FIRST_ZOOM_S);
-      if (clock < zoomDue || moving) return; // a zoom would lose the pod off the edge
+      if (clock < zoomDue || moving || patrol?.noticed !== undefined) return; // a zoom would lose the pod off the edge, or the contact
       const to = nextZoom(zoom, Math.random);
       startZoom(to, to === CLOSE && Math.random() < SEARCH_CHANCE ? search(now, w, h) : undefined);
     }
@@ -272,43 +323,59 @@ export function startMenuShip({ host, view, planet, onClear }: MenuShipParts): M
       else podDue = clock + 1;
     }
   };
-  const tick = (now: number): void => {
-    frame = undefined;
-    if (!pass || !awake() || reduceMotion()) return; // wake() carries on from here
-    const dt = Math.min(0.1, (now - last) / 1000); // a stalled tab does not make the ship leap
-    last = now;
-    clock += dt;
-    along += pass.speed * dt;
+  /** Moves the ship and everything about it on; returns whether there is anything of it to see. */
+  const cross = (of: Pass, dt: number): boolean => {
+    along += of.speed * dt;
     const w = window.innerWidth, h = window.innerHeight;
-    runZoom(pass, w, h);
-    const { from, to } = passSpan(pass, w, h, zoom);
-    const seen = seenAlong(pass);
+    runZoom(of, w, h);
+    const { from, to } = passSpan(of, w, h, zoom);
+    const seen = seenAlong(of);
     const here = seen >= from && seen <= to;
-    runWing(pass, w, h, dt, here);
-    runPods(pass, w, h, dt, here);
+    runWing(of, w, h, dt, here);
+    runPods(of, w, h, dt, here);
     // The last fighters and pods are let through before the cuts go on.
     if (!wing && !moving && seen > to) {
       clear();
       onClear();
-      return;
+      return false;
     }
-    if (here || wing || moving) paint(pass, false); // else it is still on its way in
+    return here || wing !== undefined || moving !== undefined;
+  };
+  const tick = (now: number): void => {
+    frame = undefined;
+    if (!(pass || patrol) || !awake() || reduceMotion()) return; // wake() carries on from here
+    const dt = Math.min(0.1, (now - last) / 1000); // a stalled tab does not make the ship leap
+    last = now;
+    clock += dt;
+    if (patrol) {
+      patrol.t += dt;
+      if (patrol.t > patrol.of.lasts) dropPatrol();
+    }
+    const ship = pass !== undefined && cross(pass, dt);
+    if (ship || patrol) paint(pass, false); // else it is still on its way in
+    else canvas.hidden = true;
+    if (!pass && !patrol) return;
+    frame = requestAnimationFrame(tick);
+  };
+  const run = (): void => {
+    if (frame !== undefined || !awake()) return;
+    last = performance.now();
     frame = requestAnimationFrame(tick);
   };
   const wake = (): void => {
     if (!awake()) return;
     if (reduceMotion()) {
+      dropPatrol();
       // A still picture: the ship parked with its pods in view, beacons steady.
       clear();
       setCamera(BASE_ZOOM, [0, 0]);
       along = 0;
       paint(STILL, true);
-    } else if (!pass) {
-      canvas.hidden = true;
-    } else if (frame === undefined) {
-      last = performance.now();
-      frame = requestAnimationFrame(tick);
+      return;
     }
+    schedulePatrol();
+    if (pass || patrol) run();
+    else canvas.hidden = true;
   };
   /** Dev only: gives up on a zoom and looks straight ahead again. */
   const straighten = (): void => {
@@ -326,6 +393,7 @@ export function startMenuShip({ host, view, planet, onClear }: MenuShipParts): M
   };
   ship.onLost = () => {
     const was = pass;
+    dropPatrol();
     clear();
     if (was) onClear();
   };
@@ -340,6 +408,7 @@ export function startMenuShip({ host, view, planet, onClear }: MenuShipParts): M
     crossing: () => pass !== undefined,
     nextView() {
       if (ship.lost || reduceMotion()) return undefined;
+      dropPatrol(); // another view: it is not there
       clear();
       setCamera(BASE_ZOOM, [0, 0]);
       if (!opened) {
@@ -371,6 +440,9 @@ export function startMenuShip({ host, view, planet, onClear }: MenuShipParts): M
       if (reduceMotion() || ship.lost) return;
       if (!pass) this.step();
       if (pass) sendWing(pass, window.innerWidth, window.innerHeight);
+    },
+    patrol() {
+      if (!reduceMotion() && !ship.lost) sendPatrol(true);
     },
     pod() {
       if (reduceMotion() || ship.lost) return;

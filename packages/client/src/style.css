@@ -292,6 +292,17 @@ body.spectating #build-section, body.spectating #buildmenu, body.spectating #uni
 .menu-bg-centre { position: absolute; inset: 0; z-index: 2; background: #000; opacity: 0; pointer-events: none; -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 20%, #000 80%, transparent 100%); mask-image: linear-gradient(to right, transparent 0%, #000 20%, #000 80%, transparent 100%); }
 .menu-bg-veil { position: absolute; inset: 0; z-index: 3; background: #000; pointer-events: none; }
 .menu-bg-glitch-bar { position: absolute; left: 0; right: 0; z-index: 1; opacity: 0; pointer-events: none; background: rgba(150, 210, 255, 0.5); mix-blend-mode: screen; }
+/* The same brackets, small, round a far-off patrol (mothership/contactHud.ts); --contact is their size. */
+.contact-hud { width: var(--contact, 80px); height: var(--contact, 80px); }
+.contact-hud i { width: 14px; height: 14px; }
+.contact-hud-label { position: absolute; left: 0; top: 100%; margin-top: 6px; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.contact-hud.left .contact-hud-label { left: auto; right: 0; align-items: flex-end; }
+.contact-hud b { position: static; white-space: pre; }
+.contact-hud b:first-child { font-size: 15px; }
+.contact-hud b[hidden] { display: none; }
+/* An explosion on the planet, or its light on the clouds (surfaceBlasts.ts). */
+.menu-bg-blast { position: absolute; pointer-events: none; }
+.menu-bg-blast[hidden] { display: none; }
 /* A spark: a short bright streak whose leading end is the head; positioned on a grid line and sized (--spark-tail) by menuBackground.ts. */
 .menu-bg-spark { position: absolute; pointer-events: none; opacity: 0; border-radius: 2px; box-shadow: 0 0 8px 2px rgba(120, 190, 255, 0.55); }
 .menu-bg-spark.h { width: var(--spark-tail, 48px); height: 2px; margin-top: -1px; }

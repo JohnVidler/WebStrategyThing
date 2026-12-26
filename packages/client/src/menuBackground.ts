@@ -12,12 +12,13 @@
  * animated elements, no per-frame work), and the timer is stopped whenever the backdrop is hidden.
  * The same texture also carries structures and crystal fields drawn with the game's art (still pictures:
  * no match, no sound), placed on clear ground as in the game. A CRT overlay of scanlines, strongest at the
- * edges, sits on top.
+ * edges, sits on top. Now and then something enormous blows up down there (`surfaceBlasts.ts`).
  * Layout lives in style.css under `#menu-bg`.
  */
 import { HQ_CLASS, LASER_TURRET_CLASS, RADAR_TOWER_CLASS, SOLAR_CLASS, VEHICLE_FACTORY_CLASS, WIND_CLASS } from '@wst/engine';
 import { onReduceMotionChange, reduceMotion } from './settings';
 import { glitch as glitchLayer, glitchBands } from './glitch';
+import { startSurfaceBlasts, type SurfaceBlasts } from './surfaceBlasts';
 import { startMenuShip, type MenuShip } from './mothership/menuShip';
 
 /**
@@ -478,7 +479,7 @@ function makeLayer(el: HTMLElement, tile: number, running: () => boolean): Layer
     x -= dx;
     y -= dy;
     if (dx || dy) {
-      for (const spark of el.querySelectorAll<HTMLElement>('.menu-bg-spark')) {
+      for (const spark of el.querySelectorAll<HTMLElement>('.menu-bg-spark, .menu-bg-blast')) {
         spark.style.left = `${parseFloat(spark.style.left) + dx}px`;
         spark.style.top = `${parseFloat(spark.style.top) + dy}px`;
       }
@@ -501,6 +502,8 @@ function makeLayer(el: HTMLElement, tile: number, running: () => boolean): Layer
 }
 
 interface Drift {
+  /** Current scroll offset of the lower cloud deck in px. */
+  cloudOffset(): { x: number; y: number };
   /** Current scroll offset of the ground in px. */
   offset(): { x: number; y: number };
   wake(): void;
@@ -513,7 +516,7 @@ interface Drift {
 /** What the drift asks of the ship. `nextView` picks what the next view shows and returns the ship's heading if it will come by. */
 type Visitor = Pick<MenuShip, 'nextView' | 'crossing'>;
 
-function startDrift(host: HTMLElement, view: HTMLElement, scroll: HTMLElement, clouds: readonly HTMLElement[], visitor: Visitor | undefined): Drift {
+function startDrift(host: HTMLElement, view: HTMLElement, scroll: HTMLElement, clouds: readonly HTMLElement[], visitor: Visitor | undefined, onCut: () => void): Drift {
   const running = (): boolean => !host.hidden && !document.hidden && !reduceMotion();
   const ground = makeLayer(scroll, SIZE, running);
   const decks = clouds.map((el, i) => makeLayer(el, CLOUD_DECKS[i].tile, running));
@@ -521,6 +524,7 @@ function startDrift(host: HTMLElement, view: HTMLElement, scroll: HTMLElement, c
   let timer: number | undefined;
   let started = false;
   const change = (): void => {
+    onCut();
     const heading = visitor?.nextView();
     // The planet slides back the way the ship is heading; with no ship, at least 60 degrees round from before.
     angle = heading === undefined ? angle + between(1.05, 5.2) : heading + Math.PI;
@@ -569,7 +573,7 @@ function startDrift(host: HTMLElement, view: HTMLElement, scroll: HTMLElement, c
     window.clearTimeout(timer);
     schedule(CLEAR_GAP_S);
   };
-  return { offset: ground.offset, wake, cut, resume };
+  return { offset: ground.offset, cloudOffset: decks[0].offset, wake, cut, resume };
 }
 
 /** Side of the cloud picture in px; it is soft, so it is painted small and shown larger. */
@@ -679,10 +683,16 @@ let backdrop: HTMLElement | undefined;
 let wakeSparks: () => void = () => undefined;
 let drift: Drift | undefined;
 let ship: MenuShip | undefined;
+let blasts: SurfaceBlasts | undefined;
 
 /** Dev only: glitch and cut to a new camera position now, without waiting for the random timer. */
 export function glitchMenuBackground(): void {
   drift?.cut();
+}
+
+/** Dev only: set off the next kind of explosion on the planet. */
+export function blastPlanet(): void {
+  blasts?.next();
 }
 
 /** Dev only: look at the next part of the mothership (fore section, pods, drive section). */
@@ -693,6 +703,11 @@ export function stepMothership(): void {
 /** Dev only: send a group of fighters past the mothership now. */
 export function sendFighters(): void {
   ship?.fighters();
+}
+
+/** Dev only: a patrol passes far below, and the camera picks it out. */
+export function sendPatrol(): void {
+  ship?.patrol();
 }
 
 /** Dev only: launch a pod from the mothership, or bring one back. */
@@ -758,6 +773,7 @@ export function startMenuBackground(root: HTMLElement): void {
     wakeSparks();
     drift?.wake();
     ship?.wake();
+    blasts?.wake();
     return;
   }
   if (starting) return;
@@ -795,7 +811,8 @@ async function begin(root: HTMLElement): Promise<void> {
     if (sky) deck.style.backgroundImage = i === 0 ? `url(${sky.cloud}), url(${sky.shadow})` : `url(${sky.cloud})`;
   });
   ship = startMenuShip({ host: el, view, planet: el.querySelector<HTMLElement>('.menu-bg-planet')!, onClear: () => drift?.resume() });
-  drift = startDrift(el, view, scroll, clouds, ship);
+  drift = startDrift(el, view, scroll, clouds, ship, () => blasts?.clear());
+  blasts = startSurfaceBlasts({ host: el, ground: scroll, clouds: clouds[0], cloudUrl: sky?.cloud, cloudTile: CLOUD_DECKS[0].tile, pad: PAD, groundOffset: drift.offset, cloudOffset: drift.cloudOffset });
   wakeSparks = startSparks(el, scroll, drift.offset);
   // The game takes over by hiding the lobby; follow that without polling.
   new MutationObserver(() => {
@@ -803,6 +820,7 @@ async function begin(root: HTMLElement): Promise<void> {
     wakeSparks();
     drift?.wake();
     ship?.wake();
+    blasts?.wake();
   }).observe(root, { attributes: true, attributeFilter: ['hidden'] });
   // Structures and crystals arrive once their pictures are drawn; the grid shows meanwhile.
   const artReady = renderArt();

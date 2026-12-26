@@ -9,7 +9,7 @@ import { CHANGELOG } from './changelog';
 import { playSound, sound } from './sound';
 import { fadeOutMusic, musicPlayer, placeMusic } from './music';
 import { fadeIn, growRow, isShown, setShown, shrinkRow, swapContent } from './transition';
-import { glitchMenuBackground, setMenuCentre, setMenuVeil, searchMothership, sendFighters, sendPod, startMenuBackground, stepMothership, zoomMothership } from './menuBackground';
+import { blastPlanet, glitchMenuBackground, setMenuCentre, setMenuVeil, searchMothership, sendFighters, sendPatrol, sendPod, startMenuBackground, stepMothership, zoomMothership } from './menuBackground';
 import { watchMenuIdle, type MenuGhost } from './menuGhost';
 import { glitchBuildUp } from './glitch';
 import { crtOff } from './crtOff';
@@ -678,6 +678,14 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
       searchBtn.textContent = 'Dev: search, then zoom on the mothership';
       searchBtn.style.cssText = 'position:fixed;left:8px;bottom:232px;z-index:5;font-size:11px;opacity:.7';
       searchBtn.onclick = () => searchMothership();
+      const blastBtn = document.createElement('button');
+      blastBtn.textContent = 'Dev: next explosion on the planet';
+      blastBtn.style.cssText = 'position:fixed;left:8px;bottom:260px;z-index:5;font-size:11px;opacity:.7';
+      blastBtn.onclick = () => blastPlanet();
+      const patrolBtn = document.createElement('button');
+      patrolBtn.textContent = 'Dev: distant patrol, picked out';
+      patrolBtn.style.cssText = 'position:fixed;left:8px;bottom:288px;z-index:5;font-size:11px;opacity:.7';
+      patrolBtn.onclick = () => sendPatrol();
       const chatterBtn = document.createElement('button');
       chatterBtn.textContent = 'Dev: radio chatter now';
       chatterBtn.style.cssText = 'position:fixed;left:8px;bottom:148px;z-index:5;font-size:11px;opacity:.7';
@@ -694,7 +702,7 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
       podBtn.textContent = 'Dev: pod leaves or returns to the mothership';
       podBtn.style.cssText = 'position:fixed;left:8px;bottom:120px;z-index:5;font-size:11px;opacity:.7';
       podBtn.onclick = () => sendPod();
-      devHost.append(glitchBtn, shipBtn, zoomBtn, wingBtn, podBtn, chatterBtn, ghostBtn, firstVisit, searchBtn);
+      devHost.append(glitchBtn, shipBtn, zoomBtn, wingBtn, podBtn, chatterBtn, ghostBtn, firstVisit, searchBtn, blastBtn, patrolBtn);
     }
     const designer = view.querySelector<HTMLButtonElement>('#menu-designer')!;
     designer.onclick = async () => {
