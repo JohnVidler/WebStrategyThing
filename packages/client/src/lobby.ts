@@ -10,6 +10,7 @@ import { playSound, sound } from './sound';
 import { fadeOutMusic, musicPlayer, placeMusic } from './music';
 import { fadeIn, growRow, isShown, setShown, shrinkRow, swapContent } from './transition';
 import { glitchMenuBackground, setMenuCentre, setMenuVeil, searchMothership, sendFighters, sendPod, startMenuBackground, stepMothership, zoomMothership } from './menuBackground';
+import { watchMenuIdle, type MenuGhost } from './menuGhost';
 import { glitchBuildUp } from './glitch';
 import { crtOff } from './crtOff';
 import { chatterNow, followRadioChatter } from './radioChatter';
@@ -480,6 +481,7 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
     }
   });
 
+  let menuGhost: MenuGhost | undefined;
   let stopCursorHiding = (): void => undefined;
   /** Hides the pointer once it has been still for CURSOR_IDLE_MS, and shows it again when it moves; undone by `stopCursorHiding`. */
   const hideCursorWhenIdle = () => {
@@ -544,6 +546,9 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
     musicPlayer()?.setContext(to === 'credits' ? 'credits' : 'menu'); // the credits have their own track
     lobbyDev?.dispose();
     lobbyDev = undefined;
+    menuGhost?.stop();
+    // Only the main menu ghosts, and not while the Designer or manual is over it.
+    menuGhost = to === 'main' ? watchMenuIdle(() => !root.hidden && !lobbyState()?.overlay) : undefined;
     clearInterval(refreshTimer);
     refreshTimer = undefined;
     // Going back to the main menu slides the other way from going deeper into it.
@@ -656,7 +661,7 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
       glitchBtn.onclick = () => glitchMenuBackground();
       const firstVisit = document.createElement('button');
       firstVisit.textContent = 'Dev: first visit again';
-      firstVisit.style.cssText = 'position:fixed;left:8px;bottom:176px;z-index:5;font-size:11px;opacity:.7';
+      firstVisit.style.cssText = 'position:fixed;left:8px;bottom:204px;z-index:5;font-size:11px;opacity:.7';
       firstVisit.onclick = () => {
         resetNotice();
         welcome();
@@ -671,12 +676,16 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
       zoomBtn.onclick = () => zoomMothership();
       const searchBtn = document.createElement('button');
       searchBtn.textContent = 'Dev: search, then zoom on the mothership';
-      searchBtn.style.cssText = 'position:fixed;left:8px;bottom:204px;z-index:5;font-size:11px;opacity:.7';
+      searchBtn.style.cssText = 'position:fixed;left:8px;bottom:232px;z-index:5;font-size:11px;opacity:.7';
       searchBtn.onclick = () => searchMothership();
       const chatterBtn = document.createElement('button');
       chatterBtn.textContent = 'Dev: radio chatter now';
       chatterBtn.style.cssText = 'position:fixed;left:8px;bottom:148px;z-index:5;font-size:11px;opacity:.7';
       chatterBtn.onclick = () => chatterNow();
+      const ghostBtn = document.createElement('button');
+      ghostBtn.textContent = 'Dev: ghost the menu (hold still 2s)';
+      ghostBtn.style.cssText = 'position:fixed;left:8px;bottom:176px;z-index:5;font-size:11px;opacity:.7';
+      ghostBtn.onclick = () => menuGhost?.ghostIn(2000);
       const wingBtn = document.createElement('button');
       wingBtn.textContent = 'Dev: fighters past the mothership';
       wingBtn.style.cssText = 'position:fixed;left:8px;bottom:92px;z-index:5;font-size:11px;opacity:.7';
@@ -685,7 +694,7 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
       podBtn.textContent = 'Dev: pod leaves or returns to the mothership';
       podBtn.style.cssText = 'position:fixed;left:8px;bottom:120px;z-index:5;font-size:11px;opacity:.7';
       podBtn.onclick = () => sendPod();
-      devHost.append(glitchBtn, shipBtn, zoomBtn, wingBtn, podBtn, firstVisit, chatterBtn, searchBtn);
+      devHost.append(glitchBtn, shipBtn, zoomBtn, wingBtn, podBtn, chatterBtn, ghostBtn, firstVisit, searchBtn);
     }
     const designer = view.querySelector<HTMLButtonElement>('#menu-designer')!;
     designer.onclick = async () => {

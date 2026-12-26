@@ -8655,6 +8655,96 @@
     "pitchVariance": 0.03
   },
   {
+    "filename": "sound/chatter-d-clamps.neutral.kokoro.drop.flat.1.mp3",
+    "name": "Voice: Clamps disengaging, starting the drop. (neutral, kokoro, drop, flat 1)",
+    "author": "Generated with Kokoro-82M",
+    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "tags": ["chatter.call"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter-d-locked.neutral.kokoro.drop.flat.1.mp3",
+    "name": "Voice: Locked in, back on board. (neutral, kokoro, drop, flat 1)",
+    "author": "Generated with Kokoro-82M",
+    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "tags": ["chatter.call"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter-d-away.neutral.kokoro.drop.flat.1.mp3",
+    "name": "Voice: Pod away, tracking clean. (neutral, kokoro, drop, flat 1)",
+    "author": "Generated with Kokoro-82M",
+    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "tags": ["chatter.call"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter-d-retro.neutral.kokoro.drop.flat.1.mp3",
+    "name": "Voice: Retro burn in three, two, one. (neutral, kokoro, drop, flat 1)",
+    "author": "Generated with Kokoro-82M",
+    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "tags": ["chatter.call"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter-d-atmo.neutral.kokoro.drop.flat.1.mp3",
+    "name": "Voice: Hitting atmosphere. Getting warm in here. (neutral, kokoro, drop, flat 1)",
+    "author": "Generated with Kokoro-82M",
+    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "tags": ["chatter.call"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter-d-down.neutral.kokoro.drop.flat.1.mp3",
+    "name": "Voice: Touchdown. Pod is down and safe. (neutral, kokoro, drop, flat 1)",
+    "author": "Generated with Kokoro-82M",
+    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "tags": ["chatter.call"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter-d-liftoff.neutral.kokoro.drop.flat.1.mp3",
+    "name": "Voice: Cargo secure, lifting off. (neutral, kokoro, drop, flat 1)",
+    "author": "Generated with Kokoro-82M",
+    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "tags": ["chatter.call"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter-d-approach.neutral.kokoro.drop.flat.1.mp3",
+    "name": "Voice: On final approach to the rail. (neutral, kokoro, drop, flat 1)",
+    "author": "Generated with Kokoro-82M",
+    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "tags": ["chatter.call"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter-d-welcome.neutral.kokoro.control.flat.1.mp3",
+    "name": "Voice: Docking clamps engaged. Welcome home. (neutral, kokoro, control, flat 1)",
+    "author": "Generated with Kokoro-82M",
+    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "tags": ["chatter.call"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
     "filename": "sound/chatter-y-copy.neutral.kokoro.wing.flat.1.mp3",
     "name": "Voice: Copy that. (neutral, kokoro, wing, flat 1)",
     "author": "Generated with Kokoro-82M",
@@ -8696,7 +8786,7 @@
   },
   {
     "filename": "sound/chatter-y-understood.neutral.kokoro.pod.flat.1.mp3",
-    "name": "Voice: Understood, control. (neutral, kokoro, pod, flat 1)",
+    "name": "Voice: Understood. (neutral, kokoro, pod, flat 1)",
     "author": "Generated with Kokoro-82M",
     "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
     "url": "https://huggingface.co/hexgrad/Kokoro-82M",

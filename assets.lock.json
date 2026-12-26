@@ -404,6 +404,96 @@
     {
       "tier": "core",
       "kind": "sound",
+      "file": "chatter-d-approach.neutral.kokoro.drop.flat.1.mp3",
+      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+      "download": null,
+      "sha256": "01ce6e4a14b7cc73bf2419a051c0d161a3f1094b09939a1132aab0ac8ebfebd0",
+      "bytes": 12960
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "chatter-d-atmo.neutral.kokoro.drop.flat.1.mp3",
+      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+      "download": null,
+      "sha256": "3214e552642d1388503ae997ab7baec056f2e3088ac9b91896cfb7f2cb2d2ebb",
+      "bytes": 17904
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "chatter-d-away.neutral.kokoro.drop.flat.1.mp3",
+      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+      "download": null,
+      "sha256": "f12e285e0f61b694007283d4bd6ef403a262512ba65963e4c33639fa0f8aafcf",
+      "bytes": 12360
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "chatter-d-clamps.neutral.kokoro.drop.flat.1.mp3",
+      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+      "download": null,
+      "sha256": "281a397d8332dce317f33b2974a532a3a0d584fbaa2b4d3842379277c9698425",
+      "bytes": 18000
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "chatter-d-down.neutral.kokoro.drop.flat.1.mp3",
+      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+      "download": null,
+      "sha256": "ce7885eff9082c7ce0abaef0e46ec44c501de657ff59582c3dc3c03623ac19e1",
+      "bytes": 15360
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "chatter-d-liftoff.neutral.kokoro.drop.flat.1.mp3",
+      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+      "download": null,
+      "sha256": "eada36b61708cc7388a1123f3f63215e0b32baaa620dd53f6a17f6793b75142c",
+      "bytes": 13008
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "chatter-d-locked.neutral.kokoro.drop.flat.1.mp3",
+      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+      "download": null,
+      "sha256": "5bb2fadc4049f53ad0dd64fd28e39b57ae34a95c1ecf3236ff40853349e5e1cf",
+      "bytes": 12360
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "chatter-d-retro.neutral.kokoro.drop.flat.1.mp3",
+      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+      "download": null,
+      "sha256": "444831ff20883053017acf5a8b100f0806cabac6e3080103a3fad1fb0b60d5cb",
+      "bytes": 14472
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "chatter-d-welcome.neutral.kokoro.control.flat.1.mp3",
+      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+      "download": null,
+      "sha256": "3d06675fedcde09e192f14ec7f86f285f61dc9463acf67548d8daf78bd6b4fc5",
+      "bytes": 25704
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
       "file": "chatter-y-ack.neutral.kokoro.dock.flat.1.mp3",
       "page": "https://huggingface.co/hexgrad/Kokoro-82M",
       "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
@@ -478,8 +568,8 @@
       "page": "https://huggingface.co/hexgrad/Kokoro-82M",
       "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
       "download": null,
-      "sha256": "d89b5346446ed44ecf3de2f90faf2fc97d8708d7bc6c9c9fb1de80b6f8122238",
-      "bytes": 14040
+      "sha256": "2bae42f91e9ccae8dddee12ac8d6c64bb8c3ee3987fc95eb20a44507f07c45d8",
+      "bytes": 9576
     },
     {
       "tier": "core",

@@ -55,6 +55,7 @@ profile:
   wing: {voice: "am_michael", radio: "field", speeds: [1.02]}
   pod: {voice: "bf_emma", radio: "battered", speeds: [1.03]}
   dock: {voice: "am_fenrir", radio: "battered", speeds: [0.96]}
+  drop: {voice: "am_puck", radio: "field", speeds: [1.02]}
 
 emotion:
   neutral: {}
@@ -75,12 +76,23 @@ line:
   - {id: "c-break", text: "Breaking left. Stay with me.", tags: ["chatter.call"], profiles: ["lead"]}
   - {id: "c-sweep", text: "One more sweep, then we head home.", tags: ["chatter.call"], profiles: ["lead"]}
 
+  # pod drops and recoveries: the drop crew's own voice, so a pod crew reply never answers itself
+  - {id: "d-clamps", text: "Clamps disengaging, starting the drop.", tags: ["chatter.call"], profiles: ["drop"]}
+  - {id: "d-locked", text: "Locked in, back on board.", tags: ["chatter.call"], profiles: ["drop"]}
+  - {id: "d-away", text: "Pod away, tracking clean.", tags: ["chatter.call"], profiles: ["drop"]}
+  - {id: "d-retro", text: "Retro burn in three, two, one.", tags: ["chatter.call"], profiles: ["drop"]}
+  - {id: "d-atmo", text: "Hitting atmosphere. Getting warm in here.", tags: ["chatter.call"], profiles: ["drop"], dropout: "weak"}
+  - {id: "d-down", text: "Touchdown. Pod is down and safe.", tags: ["chatter.call"], profiles: ["drop"]}
+  - {id: "d-liftoff", text: "Cargo secure, lifting off.", tags: ["chatter.call"], profiles: ["drop"]}
+  - {id: "d-approach", text: "On final approach to the rail.", tags: ["chatter.call"], profiles: ["drop"]}
+  - {id: "d-welcome", text: "Docking clamps engaged. Welcome home.", tags: ["chatter.call"], profiles: ["control"]}
+
   # ---- replies (must fit any call) ---------------------------------------------------------------------------------
   - {id: "y-copy", text: "Copy that.", tags: ["chatter.reply"], profiles: ["wing"]}
   - {id: "y-wilco", text: "Wilco. {roger}", tags: ["chatter.reply"], profiles: ["wing"]}
   - {id: "y-onit", text: "Roger, on it.", tags: ["chatter.reply"], profiles: ["wing"]}
   - {id: "y-again", text: "Say again? You're breaking up.", tags: ["chatter.reply"], profiles: ["wing"], dropout: "weak"}
-  - {id: "y-understood", text: "Understood, control.", tags: ["chatter.reply"], profiles: ["pod"]}
+  - {id: "y-understood", text: "Understood.", tags: ["chatter.reply"], profiles: ["pod"]}
   - {id: "y-standby", text: "Stand by one.", tags: ["chatter.reply"], profiles: ["pod"]}
   - {id: "y-workingit", text: "Yeah, working on it.", tags: ["chatter.reply"], profiles: ["pod"]}
   - {id: "y-ack", text: "Acknowledged.", tags: ["chatter.reply"], profiles: ["dock"]}

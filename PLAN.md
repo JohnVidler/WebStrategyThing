@@ -224,7 +224,7 @@ Goal: the same player on any server or device, holding as little about them as p
 
 Built so that it can grow: the player id is separate from the credential, each server can have its own token, `identify` names its kind, and the hub (not the server itself) says which servers are ours.
 
-Small follow-ups: a QR code beside the player code on the Player screen; replacing a leaked key without losing totals; showing a player their own totals on the Player screen. A lasting hash tied to play history is probably personal data under UK GDPR: the data notice (`dataNotice.ts`) has to stay accurate.
+Small follow-ups: replacing a leaked key without losing totals; showing a player their own totals on the Player screen. A lasting hash tied to play history is probably personal data under UK GDPR: the data notice (`dataNotice.ts`) has to stay accurate.
 
 **Before anyone else hosts a server** (not needed until then):
 
