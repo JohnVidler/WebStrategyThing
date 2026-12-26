@@ -91,6 +91,8 @@ export class MusicPlayer {
   private ticker: number | undefined;
   /** Timer for the silence before idle music starts. */
   private pause: number | undefined;
+  /** The newest track is faded out but kept, waiting to see whether a fight comes to anything. */
+  private held = false;
   private failures = 0;
   private lastNudge = 0;
   private gestured = false;
@@ -224,6 +226,21 @@ export class MusicPlayer {
     this.playNext(true);
   }
 
+  /**
+   * Fades the current track out without dropping it, or fades it back in. Does nothing where combat would not
+   * change the track anyway (a campaign's own track, or one that suits combat too).
+   */
+  hold(on: boolean): void {
+    const held = on && !this.preferredTrack() && !this.current?.tags.includes('combat');
+    if (held === this.held || this.leaving) return;
+    this.held = held;
+    const voice = this.voices[this.voices.length - 1];
+    // During the silence between idle tracks the newest voice is finished with: leave it fading.
+    if (!voice || this.pause !== undefined) return;
+    voice.target = held ? 0 : 1;
+    this.startTicker();
+  }
+
   setContext(context: MusicContext): void {
     this.nudge();
     if (context === this.context) return;
@@ -346,7 +363,7 @@ export class MusicPlayer {
     for (const v of this.voices) v.target = 0;
     const audio = new Audio(`${this.apiBase}/music/${encodeURIComponent(track.file)}${ASSET_QUERY}`);
     if (from > 0) audio.addEventListener('loadedmetadata', () => { if (from < audio.duration - 2) audio.currentTime = from; }, { once: true });
-    const voice: Voice = { audio, gain, target: 1, handedOver: false };
+    const voice: Voice = { audio, gain, target: this.held ? 0 : 1, handedOver: false };
     this.voices.push(voice);
     const handOver = () => {
       if (this.leaving || voice.handedOver || voice !== this.voices[this.voices.length - 1]) return;
@@ -429,7 +446,7 @@ export class MusicPlayer {
       for (const v of [...this.voices]) {
         if (v.gain < v.target) v.gain = Math.min(v.target, v.gain + step);
         else if (v.gain > v.target) v.gain = Math.max(v.target, v.gain - step);
-        if (v.target === 0 && v.gain === 0) this.drop(v);
+        if (v.target === 0 && v.gain === 0 && !(this.held && !this.leaving && v === this.voices[this.voices.length - 1])) this.drop(v);
       }
       this.applyVolume();
       if (this.voices.every((v) => v.gain === v.target)) {

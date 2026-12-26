@@ -2,6 +2,9 @@
 
 Changes to the codebase, grouped by day (newest first). Recent days are in detail; older days are summarised in "Earlier work". The full pre-2026-10-27 log is in git (commit `b449816`, `git show b449816:PROGRESS.md`).
 
+## 2026-12-26 (Combat music waits for a real fight)
+The first damage in a match now fades the current track out instead of switching to combat music (new `client/src/combatMusic.ts`, `MusicPlayer.hold`). After 3 s the combat track comes in if there was damage at least 1 s after the first; otherwise the same track fades back up. The 15 s linger and the combat ambient sound are unchanged. A lone weapon that reloads in more than 3 s (rail gun, howitzer) never counts as continuing by itself. Dev control: Dev Options > Combat, damage the selection once (fade and return) or again a second later (combat music). New test `combatMusic.test.ts`; `npm test` and `npm run typecheck` pass. Not heard in a browser.
+
 ## 2026-12-26 (Hide dev buttons)
 New `client/src/devUiToggle.ts` (dev builds only): a tiny "Hide dev buttons" switch at the bottom right of every screen. It hides Dev Options, Dev Rooms, the inline Dev panels, the main menu's Dev buttons and the level editor entry points, and remembers the choice. The switch is itself the dev control. Added `dev-ui-toggle` to the Dockerfile's dev-marker check. Not looked at in a browser (check in `TODO.md`).
 
