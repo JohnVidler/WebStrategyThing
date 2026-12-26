@@ -9,18 +9,19 @@ export default async function ({ match, js, look, sleep, size, dev }) {
   const r = 'game.internals.renderer';
   console.log('gpu', await js(`(() => { const gl=${r}.app.renderer.gl; const x=gl.getExtension('WEBGL_debug_renderer_info'); return gl.getParameter(x?x.UNMASKED_RENDERER_WEBGL:gl.RENDERER)+' | '+navigator.userAgent.slice(-14); })()`));
   await js(`(() => { const r=${r}; const app=r.app; const px=new Uint8Array(4);
-    window.cost=(n=40)=>{ app.ticker.stop(); const gl=app.renderer.gl, sg=r.match?.scene.gl; const fin=()=>{ if(sg) sg.readPixels(0,0,1,1,6408,5121,px); gl.readPixels(0,0,1,1,6408,5121,px); }; const out=[]; let cpu=0;
+    // The 3D view draws in Pixi's context: reading one pixel of the finished frame waits for all of it.
+    window.cost=(n=40)=>{ app.ticker.stop(); const gl=app.renderer.gl; const fin=()=>gl.readPixels(0,0,1,1,6408,5121,px); const out=[]; let cpu=0;
       for(let i=0;i<n+5;i++){ const t=performance.now(); r.frame(); app.renderer.render(app.stage); const c=performance.now(); fin(); if(i>=5){ out.push(performance.now()-t); cpu+=c-t; } }
       app.ticker.start(); out.sort((a,b)=>a-b); return 'median '+out[n>>1].toFixed(1)+' ms, 95% '+out[Math.floor(n*.95)].toFixed(1)+', cpu '+(cpu/n).toFixed(1); }; })()`);
   const run = async (name) => { await sleep(200); console.log(name.padEnd(34), await js('cost()')); };
   await run('start view');
   if (!Q) {
-    await js(`(() => { const m=${r}.match, s=m.scene; m.__u=m.upload; s.__p=s.paint; s.__s=s.drawShadows; s.__r=s.repaint; })()`);
+    await js(`(() => { const m=${r}.match, s=m.scene; s.__s=s.drawShadows; s.__r=s.repaint; m.__d=m.draw; })()`);
     const without = async (name, off, on) => { await js(`(() => { const m=${r}.match, s=m.scene; ${off} })()`); await run('  without ' + name); await js(`(() => { const m=${r}.match, s=m.scene; ${on} })()`); };
-    await without('upload', 'm.upload=()=>{}', 'm.upload=m.__u');
     await without('shadows', 's.drawShadows=()=>{}', 's.drawShadows=s.__s');
     await without('second picture', 's.repaint=()=>{}', 's.repaint=s.__r');
-    await without('any 3D', 's.paint=()=>{};s.drawShadows=()=>{};m.upload=()=>{}', 's.paint=s.__p;s.drawShadows=s.__s;m.upload=m.__u');
+    await without('any 3D', 'm.draw=()=>{}', 'm.draw=m.__d');
+    console.log('gl errors', await js(`(() => { const r=${r}, gl=r.app.renderer.gl; while (gl.getError()); r.frame(); const ours=gl.getError(); r.app.renderer.render(r.app.stage); return 'ours '+ours+', pixi '+gl.getError(); })()`));
   }
   const [x, y] = await js(`[${r}.camX, ${r}.camY]`);
   for (const z of [64, 24, 8]) { await look(x, y, z); await sleep(400); await run('zoom ' + z); }

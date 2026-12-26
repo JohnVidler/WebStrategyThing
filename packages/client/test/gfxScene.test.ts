@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { INSTANCE_FLOATS, SUN, emptyBounds, fitShadow, growBounds, inView, packInstances, placeChild, project, shadowArea, type Instance } from '../src/gfx/math';
+import { CASTER_FLOATS, INSTANCE_FLOATS, SUN, casterMoved, emptyBounds, fitShadow, growBounds, inView, packInstances, shadowPixelsFor, placeChild, project, shadowArea, type Instance } from '../src/gfx/math';
 import { GfxScene, mesh } from '../src/gfx/scene';
 import { addCrystalLayer } from '../src/gfx/terrain';
 
@@ -26,19 +26,25 @@ describe('gfx pieces', () => {
 });
 
 describe('gfx instance packing', () => {
-  it('groups by model and says when something moved', () => {
+  it('groups by model, with each model’s own numbers, and says when a caster moved', () => {
     const data = new Float32Array(3 * INSTANCE_FLOATS), counts = new Int32Array(2), starts = new Int32Array(2);
     const list = [at(1, 5), at(0, 6), at(1, 7)];
-    expect(packInstances(list, 3, data, counts, starts)).toBe(true);
+    packInstances(list, 3, data, counts, starts, [{ pattern: 0.5, top: 80 }, undefined]);
     expect([...counts]).toEqual([1, 2]);
     expect([...starts]).toEqual([0, 1]);
     expect([data[0], data[INSTANCE_FLOATS], data[2 * INSTANCE_FLOATS]]).toEqual([6, 5, 7]);
-    expect(data[6]).toBe(1);
-    expect(packInstances(list, 3, data, counts, starts)).toBe(false);
+    expect([data[6], data[9], data[10], data[INSTANCE_FLOATS + 9]]).toEqual([0xff8000, 0.5, 80, 1]);
+    const kept = new Float32Array(CASTER_FLOATS);
+    expect(casterMoved(list[0], 0, kept)).toBe(true);
+    expect(casterMoved(list[0], 0, kept)).toBe(false);
     list[0].team = 1;
-    expect(packInstances(list, 3, data, counts, starts)).toBe(false);
+    expect(casterMoved(list[0], 0, kept)).toBe(false);
     list[0].heading = 1;
-    expect(packInstances(list, 3, data, counts, starts)).toBe(true);
+    expect(casterMoved(list[0], 0, kept)).toBe(true);
+  });
+
+  it('keeps the shadow map small', () => {
+    expect([shadowPixelsFor(10), shadowPixelsFor(1100), shadowPixelsFor(2100), shadowPixelsFor(9000)]).toEqual([1024, 1280, 2048, 2048]);
   });
 });
 
@@ -158,6 +164,23 @@ describe('gfx scene', () => {
     expect(drawn.every((n) => n === 1)).toBe(true);
     scene.draw(200, 100, camera, items, { count: 0, clear: 0x101010 });
     expect(scene.stats.instances).toBe(0);
+  });
+
+  it('redraws the shadows only when something that casts has moved', () => {
+    const { canvas, drawn } = fakeCanvas();
+    const scene = GfxScene.create(canvas)!;
+    const solid = scene.add(square), flat = scene.add(square, { castShadow: false });
+    const items = [at(solid, 0), at(flat, 1)];
+    const draws = (): number => {
+      drawn.length = 0;
+      scene.draw(200, 100, camera, items);
+      return drawn.length;
+    };
+    expect([draws(), draws()]).toEqual([3, 2]);
+    items[1].x = 2;
+    expect(draws()).toBe(2);
+    items[0].x = 0.5;
+    expect(draws()).toBe(3);
   });
 
   it('draws a rotor disc after the solid things, with a shadow only if it casts one', () => {

@@ -1,4 +1,5 @@
-/** Draws the mothership, or another model made the same way, wherever it is wanted: one WebGL2 canvas, two calls per frame for each hull (the hull and its lights). */
+/** Draws the mothership, or another model made the same way, wherever it is wanted: on a WebGL2 canvas of its own or into a texture of a shared context, two calls per frame for each hull (the hull and its lights). */
+import { SharedTargets, yieldContext, type GlHost } from '../gfx/shared';
 import { STRIDE } from './builder';
 import { BEACON_STEADY, CAMERA, WELD_STEADY, beaconLevel, weldLevel } from './flight';
 import { buildFighter } from './fighter';
@@ -99,8 +100,8 @@ function compile(gl: WebGL2RenderingContext, vertex: string, fragment: string): 
 
 /**
  * A model as a thing to put on a screen: the menu flies the mothership behind its panels, a match brings down a drop pod, and
- * a cutscene can do the same with its own poses. It draws on its own transparent `canvas`, which the owner places in the page
- * (or uses as a texture), and it only draws when `draw` is called: motion, timing, Reduce motion and the flicker setting are
+ * a cutscene can do the same with its own poses. It draws on its own transparent `canvas`, which the owner places in the page,
+ * or, given a `GlHost`, into a texture (`picture`) of the host's context. It only draws when `draw` is called: motion, timing, Reduce motion and the flicker setting are
  * the owner's business. Make one with `Mothership.create()` or `createDropPod()`.
  */
 export class ShipView {
@@ -121,25 +122,46 @@ export class ShipView {
   private readonly at: Record<string, WebGLUniformLocation | null>;
   private litFor = NaN;
   private litRoll = NaN;
+  /** The picture in a shared context; none with a canvas of its own. */
+  private readonly targets?: SharedTargets;
+  /** What is drawn into: null for the canvas. */
+  private framebuffer: WebGLFramebuffer | null = null;
+  private readonly shadowMap: WebGLTexture;
+  private readonly arrays: WebGLVertexArrayObject[] = [];
+  private readonly buffers: WebGLBuffer[] = [];
 
-  /** Makes a view of a model, and of the small craft that may fly by it; undefined where WebGL2 is missing. */
-  static open(model: () => ShipModel, box: ShadowBox, craft: Partial<Record<Craft['kind'], () => ShipModel>> = {}): ShipView | undefined {
-    const canvas = document.createElement('canvas');
+  /**
+   * Makes a view of a model, and of the small craft that may fly by it; undefined where WebGL2 is missing. With `host` it
+   * draws in that context instead of on a canvas of its own.
+   */
+  static open(model: () => ShipModel, box: ShadowBox, craft: Partial<Record<Craft['kind'], () => ShipModel>> = {}, host?: GlHost): ShipView | undefined {
     try {
+      if (host) {
+        if (host.gl.isContextLost()) return undefined;
+        return new ShipView(host.gl.canvas as HTMLCanvasElement, host.gl, box, model(), craft, host);
+      }
+      const canvas = document.createElement('canvas');
       const gl = canvas.getContext('webgl2', { alpha: true, antialias: true, powerPreference: 'low-power' });
       return gl ? new ShipView(canvas, gl, box, model(), craft) : undefined;
     } catch (err) {
       console.warn('No ship:', err);
+      host?.resetState();
       return undefined;
     }
   }
 
-  private constructor(readonly canvas: HTMLCanvasElement, private readonly gl: WebGL2RenderingContext, private readonly box: ShadowBox, model: ShipModel, craft: Partial<Record<Craft['kind'], () => ShipModel>>) {
-    canvas.addEventListener('webglcontextlost', () => {
-      if (this.lost) return;
-      this.lost = true;
-      this.onLost?.();
-    });
+  private readonly lose = (): void => {
+    if (this.lost) return;
+    this.lost = true;
+    this.onLost?.();
+  };
+
+  private constructor(readonly canvas: HTMLCanvasElement, private readonly gl: WebGL2RenderingContext, private readonly box: ShadowBox, model: ShipModel, craft: Partial<Record<Craft['kind'], () => ShipModel>>, private readonly host?: GlHost) {
+    canvas.addEventListener('webglcontextlost', this.lose);
+    if (host) {
+      this.targets = new SharedTargets(host, 1);
+      this.targets.begin();
+    }
     this.hull = compile(gl, HULL_VERTEX, HULL_FRAGMENT);
     this.shadow = compile(gl, SHADOW_VERTEX, SHADOW_FRAGMENT);
     this.light = compile(gl, LIGHT_VERTEX, LIGHT_FRAGMENT);
@@ -150,7 +172,7 @@ export class ShipView {
     if (craft.fighter) this.craft.fighter = this.load(craft.fighter());
     if (craft.pod) this.craft.pod = this.load(craft.pod());
 
-    const map = gl.createTexture();
+    const map = (this.shadowMap = gl.createTexture());
     gl.bindTexture(gl.TEXTURE_2D, map);
     gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT16, box.pixels[0], box.pixels[1]);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
@@ -164,13 +186,27 @@ export class ShipView {
     gl.drawBuffers([gl.NONE]);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.enable(gl.DEPTH_TEST);
+    this.targets?.release();
+  }
+
+  /** In a shared context: the texture, once something has been drawn. It is replaced when the size changes. */
+  get picture(): WebGLTexture | undefined {
+    return this.targets?.textures[0];
+  }
+
+  get pictureWidth(): number {
+    return this.targets?.width ?? 0;
+  }
+
+  get pictureHeight(): number {
+    return this.targets?.height ?? 0;
   }
 
   private load(model: ShipModel): Loaded {
     const { gl } = this;
     const hull = gl.createVertexArray();
     gl.bindVertexArray(hull);
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer());
     gl.bufferData(gl.ARRAY_BUFFER, model.vertices, gl.STATIC_DRAW);
     const attributes: [number, number, boolean, number][] = [[3, gl.FLOAT, false, 0], [4, gl.BYTE, true, 12], [4, gl.BYTE, true, 16], [4, gl.UNSIGNED_BYTE, true, 20], [1, gl.FLOAT, false, 24], [2, gl.FLOAT, false, 28]];
     attributes.forEach(([size, type, norm, offset], i) => {
@@ -187,11 +223,11 @@ export class ShipView {
     beacons.forEach((b, i) => put(glows.length + i, b.at, b.colour, 0, b.radius ?? 120, 1, 0));
     const lit = gl.createVertexArray();
     gl.bindVertexArray(lit);
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer());
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-    const buffer = gl.createBuffer();
+    const buffer = this.buffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
     gl.bufferData(gl.ARRAY_BUFFER, lights, gl.DYNAMIC_DRAW);
     for (const [i, size, offset] of [[1, 3, 0], [2, 4, 12], [3, 3, 28]]) {
@@ -200,7 +236,14 @@ export class ShipView {
       gl.vertexAttribDivisor(i, 1);
     }
     gl.bindVertexArray(null);
+    this.arrays.push(hull, lit);
     return { model, hull, lit, buffer, lights };
+  }
+
+  private buffer(): WebGLBuffer {
+    const made = this.gl.createBuffer();
+    this.buffers.push(made);
+    return made;
   }
 
   /** Turns the sun into ship space for this heading and roll and draws what it cannot reach. */
@@ -227,7 +270,7 @@ export class ShipView {
     gl.uniformMatrix4fv(this.at.castShadow, false, this.shadowMatrix);
     gl.bindVertexArray(this.ship.hull);
     gl.drawArrays(gl.TRIANGLES, 0, this.ship.model.count);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.framebuffer);
   }
 
   /** Sets how bright each light burns this frame. */
@@ -263,7 +306,15 @@ export class ShipView {
     const { gl, canvas, at } = this;
     const density = Math.min(MAX_DENSITY, window.devicePixelRatio || 1);
     const cw = Math.round(width * density), ch = Math.round(height * density);
-    if (canvas.width !== cw || canvas.height !== ch) {
+    if (this.targets) {
+      // Another renderer's context: its state is whatever it last left.
+      this.targets.begin();
+      this.framebuffer = this.targets.framebuffer(cw, ch);
+      gl.enable(gl.DEPTH_TEST);
+      gl.depthFunc(gl.LESS);
+      gl.bindTexture(gl.TEXTURE_2D, this.shadowMap);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.framebuffer);
+    } else if (canvas.width !== cw || canvas.height !== ch) {
       canvas.width = cw;
       canvas.height = ch;
     }
@@ -272,7 +323,7 @@ export class ShipView {
     this.lightFor(heading, roll);
     const c = Math.cos(heading), s = Math.sin(heading);
     const camera = (pose.camera ?? CAMERA) * scale;
-    gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+    gl.viewport(0, 0, this.targets ? cw : gl.drawingBufferWidth, this.targets ? ch : gl.drawingBufferHeight);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.useProgram(this.hull);
@@ -333,11 +384,28 @@ export class ShipView {
     }
     gl.depthMask(true);
     gl.disable(gl.BLEND);
+    this.targets?.resolve(0);
+    this.targets?.release();
   }
 
-  /** Gives the graphics memory back and takes the canvas off the page. It cannot be drawn again. */
+  /** Gives the graphics memory back and takes the canvas off the page (a shared context is left to its owner). It cannot be drawn again. */
   dispose(): void {
+    // What a lost context held is gone with it, and may not be named once it is back.
+    const gone = this.lost;
     this.lost = true;
+    this.canvas.removeEventListener('webglcontextlost', this.lose);
+    if (this.host) {
+      const { gl } = this;
+      if (gone || gl.isContextLost()) return;
+      for (const a of this.arrays) gl.deleteVertexArray(a);
+      for (const b of this.buffers) gl.deleteBuffer(b);
+      for (const p of [this.hull, this.shadow, this.light]) gl.deleteProgram(p);
+      gl.deleteFramebuffer(this.shadowTarget);
+      gl.deleteTexture(this.shadowMap);
+      this.targets!.dispose();
+      yieldContext(this.host);
+      return;
+    }
     this.canvas.remove();
     this.gl.getExtension('WEBGL_lose_context')?.loseContext();
   }
@@ -349,5 +417,5 @@ export const Mothership = {
   create: (): ShipView | undefined => ShipView.open(buildMothership, { reach: [3300, 1000, 2600], pixels: [4096, 2048], worn: true }, { fighter: buildFighter, pod: () => ({ ...buildDropPod(), berth: POD_BERTH }) }),
 };
 
-/** One drop pod, `POD_LEN` ship pixels long. */
-export const createDropPod = (): ShipView | undefined => ShipView.open(buildDropPod, { reach: [200, 170, 300], pixels: [1024, 1024] });
+/** One drop pod, `POD_LEN` ship pixels long; with `host`, drawn in its context. */
+export const createDropPod = (host?: GlHost): ShipView | undefined => ShipView.open(buildDropPod, { reach: [200, 170, 300], pixels: [1024, 1024] }, {}, host);

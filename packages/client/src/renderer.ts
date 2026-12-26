@@ -47,7 +47,7 @@ import {
   type Terrain,
   type TickInfo,
 } from '@wst/engine';
-import { AlphaFilter, Application, Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
+import { AlphaFilter, Application, Container, Graphics, Sprite, Text, Texture, type WebGLRenderer } from 'pixi.js';
 import { DRONE_NOZZLE, cargoFillLevel, drawTruckHeap, isTruck, buildingHalf, dishAnchor, drawDish, drawLook, drawRotor, drawTurretSprite, drawWall, factoryAnchor, FOOTFALL_AT, GAIT_FRAMES, gaitLength, legFeet, headlampsOf, isWall, lookOf, turretAnchors, WALL_E, WALL_N, WALL_NE, WALL_NW, WALL_S, WALL_SE, WALL_SW, WALL_W, windAnchor, type Lamp, type Look } from './art';
 import { contourSegments } from './contours';
 import { buildLiquids, type Liquids, type Loop } from './liquids';
@@ -978,7 +978,11 @@ export class Renderer {
     if (on === !!this.match) return;
     const flat = [this.mapGeo, this.liquidFx, this.shadowLayer, this.fieldGlow, this.fieldShards, this.groundLayer, this.layer];
     if (on) {
-      this.match = MatchView.create(this.app, this.matchSource(), () => this.setScene(false));
+      this.match = MatchView.create(this.app, this.matchSource(), () => {
+        this.setScene(false);
+        // The context is Pixi's, and Pixi asks for it back: once it is there again, so is the 3D view (Pixi's own listener runs first).
+        this.app.canvas.addEventListener('webglcontextrestored', () => this.setScene(true), { once: true });
+      });
       if (!this.match) return;
       this.app.stage.addChildAt(this.match.ground, 0);
       this.app.stage.addChildAt(this.match.standing, this.app.stage.getChildIndex(this.steamLayer));
@@ -989,9 +993,7 @@ export class Renderer {
     } else {
       const gone = this.match!;
       this.match = undefined;
-      gone.ground.destroy();
-      gone.standing.destroy();
-      if (!gone.lost) gone.reset();
+      gone.dispose();
       this.zoneLayer.setMask({ mask: this.rockMask, inverse: true });
       this.rippleLayer.setMask({ mask: this.rockMask, inverse: true });
       this.laidOutFor = '';
@@ -1032,7 +1034,7 @@ export class Renderer {
 
   static async create(host: HTMLElement, state: ClientState, view: ViewState): Promise<Renderer> {
     const app = new Application();
-    // WebGL: the 3D view's canvas is uploaded to a texture the moment it is drawn, which is what has been tried.
+    // WebGL: the 3D view draws in this context.
     await app.init({ resizeTo: host, background: '#05070a', antialias: true, preference: 'webgl' });
     host.prepend(app.canvas); // first child: overlays inside #map stack above it
     // resizeTo only follows window resizes; the map area also changes size when the
@@ -1223,8 +1225,13 @@ export class Renderer {
       this.dropPod = undefined;
       return;
     }
+    // Lost with the context, and made anew once that is back.
+    if (this.dropPod && !this.dropPod.ok && !(this.app.renderer as WebGLRenderer).gl.isContextLost()) {
+      this.dropPod.dispose();
+      this.dropPod = undefined;
+    }
     if (this.dropPod === undefined) {
-      this.dropPod = DropPodView.create() ?? null;
+      this.dropPod = DropPodView.create(this.app.renderer) ?? null;
       if (this.dropPod) this.dropLayer.addChild(this.dropPod.sprite);
     }
     const pod = this.dropPod?.ok ? this.dropPod : undefined;
