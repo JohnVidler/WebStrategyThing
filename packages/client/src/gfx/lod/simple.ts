@@ -10,9 +10,9 @@ import type { Body, Drive, Size } from '../units/drives';
 import type { UnitModel, UnitPiece } from '../units/index';
 import { driveOf, frameOf } from './drive';
 
-/** Solar panels: near-black violet, so that they are never taken for the blue player's colour. */
-const PANEL = 0x231a36;
-const PANEL_EDGE = 0x6a4fa3;
+/** Solar panels: the same near-black violet as the full models'. */
+const PANEL = C.solar;
+const PANEL_EDGE = C.solarLine;
 
 type Piece = (kind: PieceKind, pivot: Point, build: (m: MeshBuilder) => void, glows?: GlowSpot[]) => void;
 interface Ctx {
@@ -117,6 +117,10 @@ function rotors(ctx: Ctx, b: Body, { r, tier }: Size): void {
     bar(m, [sx * b.halfL * 0.4, sy * b.halfW * 0.5, z], [x, y, z], r * 0.2, C.steel);
     slab(m, ring(x, y, r * 0.22, 4), z - r * 0.14, z + r * 0.14, owner);
     ctx.glows.push({ at: [x + sx * r * 0.16, y, z], colour: sx > 0 ? C.green : C.red, radius: r * 0.18, power: 0.8 });
+    // Turning, the disc; stopped, the blades.
+    ctx.piece('blur', [x, y, z + r * 0.2], (p) => {
+      p.face(ring(0, 0, r * 0.58, 8).map(([px, py]): Point => [px, py, 0]), [0, 0, 1], { colour: C.pale, rim: false });
+    });
     ctx.piece('rotor', [x, y, z + r * 0.18], (p) => {
       const blades = tier > 1 ? 3 : 2;
       for (let k = 0; k < blades; k++) {
@@ -435,12 +439,13 @@ function fixtures(parts: readonly string[], look: Look): Fixture[] {
     });
   }
   if (look.chargers > 0) {
+    // A wireless charging antenna: a mast with coils round it, narrowing upwards.
     out.push((ctx, { x, y, s }) => {
       const r = Math.min(s, 100) * 0.45;
-      slab(ctx.m, ring(x, y, r, 8), 9, 16, C.dark);
-      plate(ctx.m, x, y, r * 1.1, r * 0.3, 17, C.lens);
-      plate(ctx.m, x, y, r * 0.3, r * 1.1, 17.5, C.lens);
-      ctx.glows.push({ at: [x, y, 20], colour: C.lens, radius: r, power: 0.8 });
+      slab(ctx.m, ring(x, y, r, 8), 9, 16, owner);
+      bar(ctx.m, [x, y, 16], [x, y, 84], r * 0.22, C.pale);
+      for (const [z, k] of [[34, 0.72], [54, 0.52], [72, 0.34]]) slab(ctx.m, ring(x, y, r * k, 6), z, z + 4, C.lens);
+      ctx.glows.push({ at: [x, y, 88], colour: C.lens, radius: r, power: 0.9 });
     });
   }
   if (look.batteries >= 2 && look.weapon === 'none' && look.radar === false && look.shields === 0 && look.sensor === 'none') {
@@ -539,7 +544,8 @@ function topOf(of: Mesh): number {
   return top;
 }
 
-export function buildSimpleModel(parts: readonly string[]): UnitModel {
+/** `wreck` gives the cheap dead version: no lights, nothing that spins, and charred plates across it. */
+export function buildSimpleModel(parts: readonly string[], wreck = false): UnitModel {
   const look = lookOf(parts);
   const glows: GlowSpot[] = [];
   const pieces: UnitPiece[] = [];
@@ -548,11 +554,19 @@ export function buildSimpleModel(parts: readonly string[]): UnitModel {
       m,
       glows,
       piece: (kind, pivot, build, own = []) => {
-        pieces.push({ kind, pivot, glows: own, mesh: packed(mesh(build)) });
+        if (wreck && (kind === 'rotor' || kind === 'blur' || kind === 'dish')) return;
+        pieces.push({ kind, pivot, glows: wreck ? [] : own, mesh: packed(mesh(build)) });
       },
     };
     if (look.structure) building(ctx, parts, look);
     else vehicle(ctx, parts, look);
+    if (!wreck) return;
+    glows.length = 0;
+    const r = look.structure ? Math.max(1, look.size) * 42 : look.radius * 100;
+    const top = look.structure ? 42 : frameOf(look, driveOf(parts, look)).body.deck + r * 0.1;
+    plate(m, r * 0.2, -r * 0.18, r * 0.7, r * 0.5, top, C.tyre);
+    plate(m, -r * 0.34, r * 0.24, r * 0.5, r * 0.4, top + 1, C.dark);
+    bar(m, [-r * 0.6, -r * 0.5, top * 0.6], [r * 0.3, r * 0.55, top + r * 0.3], r * 0.14, C.tyre);
   }));
   let height = topOf(hullMesh);
   for (const p of pieces) height = Math.max(height, p.pivot[2] + topOf(p.mesh));

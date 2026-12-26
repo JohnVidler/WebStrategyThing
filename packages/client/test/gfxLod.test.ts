@@ -1,9 +1,14 @@
 import * as engine from '@wst/engine';
 import { describe, expect, it } from 'vitest';
-import { Clusters, CLUSTER_BELOW } from '../src/gfx/lod/cluster';
+import { Clusters, CLUSTER_BELOW, strengthOf } from '../src/gfx/lod/cluster';
 import { iconMesh, iconOf, iconSvg, type IconJob } from '../src/gfx/lod/icon';
-import { FULL_FROM, LodUnits, pickLevel, SIMPLE_FROM, type Level } from '../src/gfx/lod/pick';
+import { FULL_FROM, groupScale, LodUnits, pickLevel, SIMPLE_FROM, type Level } from '../src/gfx/lod/pick';
 import { buildSimpleModel } from '../src/gfx/lod/simple';
+import { mesh, type Instance, type Mesh } from '../src/gfx/scene';
+import type { UnitModel } from '../src/gfx/units/index';
+import type { PieceKind } from '../src/gfx/units/kit';
+
+const partsOf = (name: string): readonly string[] => classes.find((c) => c.name === name)!.parts;
 
 const classes = Object.entries(engine as Record<string, unknown>)
   .filter(([name]) => name.endsWith('_CLASS'))
@@ -82,7 +87,7 @@ describe('levels', () => {
 
   it('build each model once and reuse the instances', () => {
     let added = 0;
-    const units = new LodUnits({ add: () => added++ });
+    const units = new LodUnits({ add: () => added++, remove: () => {} });
     const parts = classes.find((c) => c.name === 'TANK_CLASS')!.parts;
     const frame = (level: Level): void => {
       units.begin(24, 0.35);
@@ -98,7 +103,8 @@ describe('levels', () => {
     units.begin(4, 0.35);
     units.unit(parts, 1, 1, 0, 1, 'icon');
     expect(units.count).toBe(1); // no pointer that far off
-    units.badge(7);
+    units.begin(4, 0.35);
+    units.group(parts, 1, 1, 0, 1, 7);
     expect(units.count).toBe(2);
   });
 });
@@ -117,5 +123,171 @@ describe('clusters', () => {
     for (const g of groups) expect(g.lead % 3).toBe(g.team);
     expect(groups.length).toBeLessThan(500);
     expect(run()).toEqual(groups);
+  });
+});
+
+describe('stock icons that must not look alike', () => {
+  const picture = (name: string): string => iconSvg(partsOf(name), 0x3b82f6);
+  it.each([
+    ['SOLAR_CLASS', 'WIND_CLASS', 'STEAM_CLASS'],
+    ['SILO_CLASS', 'HARVESTER_CLASS'],
+    ['SMOKE_CLASS', 'GUARDIAN_CLASS', 'SCOUT_CLASS', 'DART_CLASS'],
+    ['RADAR_TOWER_CLASS', 'SPOTLIGHT_TOWER_CLASS', 'PYLON_CLASS', 'CHARGING_PAD_CLASS'],
+    ['FLAK_TURRET_CLASS', 'POINT_DEFENCE_TOWER_CLASS'],
+    ['HEAVY_FACTORY_CLASS', 'TITAN_WORKS_CLASS', 'BOT_ASSEMBLER_CLASS'],
+  ])('%s and its neighbours', (...names) => {
+    const glyphs = names.map((name) => JSON.stringify(iconOf(partsOf(name)).glyph));
+    expect(new Set(names.map(picture)).size).toBe(names.length);
+    expect(new Set(glyphs).size).toBe(names.length);
+  });
+
+  it('show the big guns', () => {
+    expect(iconOf(partsOf('COLOSSUS_CLASS')).job).toBe('rotary');
+    expect(iconOf(partsOf('JUGGERNAUT_CLASS')).job).toBe('siege');
+  });
+});
+
+describe('group rules', () => {
+  const group = (members: readonly [kind: number, strength: number, building?: boolean][]) => {
+    const groups = new Clusters();
+    groups.begin(4);
+    members.forEach(([kind, strength, building], i) => groups.add(i, 1 + i * 0.01, 1, 7, kind, strength, building));
+    groups.finish();
+    return groups.list.slice(0, groups.count);
+  };
+
+  it('shows the strongest fighter when most are of one kind', () => {
+    const [g] = group([[1, 5], [1, 5], [2, 50], [1, 5]]);
+    expect([g.count, g.mixed, g.lead]).toEqual([4, false, 2]);
+    const [unarmed] = group([[3, 0], [1, 0], [1, 0]]);
+    expect([unarmed.mixed, unarmed.lead === 0]).toEqual([false, false]);
+  });
+
+  it('is mixed otherwise', () => {
+    expect(group([[1, 5], [2, 5], [1, 5], [2, 5]])[0].mixed).toBe(true);
+    expect(group([[1, 5], [2, 5], [3, 5]])[0].mixed).toBe(true);
+  });
+
+  it('never takes in a building', () => {
+    const list = group([[1, 5], [9, 0, true], [1, 5], [9, 0, true]]);
+    expect(list.map((g) => g.count)).toEqual([2, 1, 1]);
+  });
+
+  it('counts correctly across a grid line', () => {
+    const groups = new Clusters();
+    groups.begin(4);
+    [[8.5, 1], [8.8, 2], [9.2, 2], [9.5, 2]].forEach(([x, kind], i) => groups.add(i, x, 1, 0, kind));
+    groups.finish();
+    expect(groups.count).toBe(1);
+    expect([groups.list[0].count, groups.list[0].mixed, groups.list[0].kind]).toEqual([4, false, 2]);
+  });
+
+  it('joins groups on either side of a grid line left of the origin too', () => {
+    const groups = new Clusters();
+    groups.begin(4);
+    [-9.5, -9.2, -8.8, -8.5].forEach((x, i) => groups.add(i, x, -4, 0, 1));
+    groups.finish();
+    expect(groups.count).toBe(1);
+  });
+
+  it('are clearly bigger than a single icon and grow a little', () => {
+    expect(groupScale(1)).toBe(1);
+    expect(groupScale(2)).toBeGreaterThan(1.3);
+    expect(groupScale(20)).toBeGreaterThan(groupScale(5));
+    expect(groupScale(500)).toBeLessThanOrEqual(2);
+    expect(strengthOf(partsOf('TANK_CLASS'))).toBeGreaterThan(strengthOf(partsOf('SCOUT_CLASS')));
+    expect(strengthOf(partsOf('HARVESTER_CLASS'))).toBe(0);
+  });
+});
+
+describe('placing pieces', () => {
+  const tri = (): Mesh => {
+    const of = mesh((m) => m.face([[0, 0, 0], [10, 0, 0], [0, 10, 0]], [0, 0, 1], { colour: 0xffffff }));
+    return { vertices: of.vertices.slice(), count: of.count };
+  };
+  const model = (kinds: readonly PieceKind[]): UnitModel => ({
+    hull: tri(), glows: [], height: 80, pattern: 1, structure: false, flying: false,
+    pieces: kinds.map((kind, i) => ({ kind, mesh: tri(), glows: [], pivot: [0, i % 2 ? 30 : -30, 40], group: (i % 2) as 0 | 1 })),
+  });
+  /** A scene that remembers what is in it. */
+  const fake = () => {
+    const live = new Map<number, { blur?: boolean; castShadow?: boolean }>();
+    let id = 0;
+    return { live, add: (_: Mesh, options: { blur?: boolean; castShadow?: boolean } = {}) => (live.set(id, options), id++), remove: (i: number) => void live.delete(i) };
+  };
+  const drawn = (units: LodUnits): Instance[] => units.instances.slice(0, units.count).map((i) => ({ ...i }));
+
+  it('steps legs and never spins them', () => {
+    const units = new LodUnits(fake(), { full: () => model(['leg', 'leg']) });
+    const at = (spin: number, walk?: number) => {
+      units.begin(48, 0.35);
+      units.unit(['a'], 0, 0, 0, 1, 'full', 1, spin, { walk });
+      return drawn(units).slice(1);
+    };
+    expect(at(0)).toEqual(at(3));
+    expect(at(0).map((i) => i.heading)).toEqual([0, 0]);
+    const stepping = at(0, 0.4);
+    expect(stepping[0].heading).not.toBe(0);
+    expect(stepping[0].z).toBeGreaterThan(at(0)[0].z);
+  });
+
+  it('shows a blur while rotors turn and blades when they stop', () => {
+    const scene = fake();
+    const units = new LodUnits(scene, { full: () => model(['rotor', 'blur']) });
+    const shown = (stopped: boolean) => {
+      units.begin(48, 0.35);
+      units.unit(['a'], 0, 0, 0, 1, 'full', 0, 0, { stopped });
+      return drawn(units).slice(1).map((i) => scene.live.get(i.model)!);
+    };
+    expect(shown(false).map((o) => [o.blur, o.castShadow])).toEqual([[true, false]]);
+    expect(shown(true).map((o) => o.blur)).toEqual([false]);
+    const plain = new LodUnits(fake(), { full: () => model(['rotor']) });
+    plain.begin(48, 0.35);
+    plain.unit(['a'], 0, 0, 0, 1, 'full');
+    expect(plain.count).toBe(2);
+  });
+
+  it('builds by wear and seed only when seen, and passes the damage on', () => {
+    const asked: string[] = [];
+    const units = new LodUnits(fake(), { full: (_, wear) => (asked.push(wear ? `${wear.level}.${wear.seed}` : '0'), model([])) });
+    units.begin(48, 0.35);
+    for (const [damage, seed] of [[0, 1], [0.2, 2], [0.5, 1], [0.5, 5], [0.9, 2], [1, 3]]) units.unit(['a'], 0, 0, 0, 1, 'full', 0, 0, { damage, seed });
+    expect(asked).toEqual(['0', '1.1', '2.2', '3.3']);
+    expect(units.instances[2].damage).toBe(0.5);
+    units.begin(48, 0.35);
+    units.unit(['a'], 0, 0, 0, 1, 'full');
+    expect(units.instances[0].damage).toBe(0);
+  });
+
+  it('frees models past the limit, but not those just drawn, and on forget', () => {
+    const scene = fake();
+    const one = model(['turret']);
+    const size = one.hull.vertices.byteLength * 2;
+    const units = new LodUnits(scene, { limit: size * 3, full: () => model(['turret']) });
+    const draw = (...names: string[]) => {
+      units.begin(48, 0.35);
+      for (const n of names) units.unit([n], 0, 0, 0, 1, 'full');
+    };
+    draw('a', 'b', 'c', 'd', 'e');
+    draw('e');
+    expect(scene.live.size).toBe(10); // all drawn the frame before
+    draw('e');
+    expect(units.bytes).toBeLessThanOrEqual(size * 3);
+    expect(scene.live.size).toBe(units.bytes / size * 2);
+    units.begin(48, 0.35);
+    units.forget(['e']);
+    units.forget(['e']);
+    const left = scene.live.size;
+    draw('e');
+    expect(scene.live.size).toBe(left + 2);
+  });
+
+  it('keeps simple units under budget with a wreck version', () => {
+    for (const { name, parts } of classes) {
+      const whole = buildSimpleModel(parts), wreck = buildSimpleModel(parts, true);
+      expect(wreck.glows.length, name).toBe(0);
+      expect(wreck.pieces.some((p) => p.kind === 'blur' || p.kind === 'rotor'), name).toBe(false);
+      expect(whole.pieces.some((p) => p.kind === 'blur'), name).toBe(parts.includes('rotor') && !parts.includes('chassis.drone'));
+    }
   });
 });

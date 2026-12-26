@@ -4,9 +4,9 @@
  */
 import { placeChild, type GfxScene, type Instance, type Mesh, type Point } from '../scene';
 import { buildUnitModel, type UnitModel } from '../units/index';
-import type { PieceKind } from '../units/kit';
+import type { PieceKind, Wear } from '../units/kit';
 import { badgeMesh, badgeText, CLUSTER_BELOW } from './cluster';
-import { iconMesh, iconOf, pointerMesh } from './icon';
+import { iconMesh, iconOf, mixedIconMesh, notchMesh, pointerMesh, WRECK_DIM } from './icon';
 import { buildSimpleModel } from './simple';
 
 export type Level = 'full' | 'simple' | 'icon';
@@ -40,39 +40,123 @@ export const ICON_Z = 4;
 const ICON_STEPS = 64;
 const ICON_STEP = 0.05;
 
+/** The wear level for a unit that has lost this much of its health (`Instance.damage`, 0 to 1): 3 only when dead. */
+export function wearOf(damage: number): Wear['level'] {
+  return damage >= 1 ? 3 : damage > 2 / 3 ? 2 : damage > 1 / 3 ? 1 : 0;
+}
+
+/** How much bigger than a single icon a group's is: clearly, and a little more with the count. */
+export function groupScale(count: number): number {
+  return count < 2 ? 1 : Math.min(2, 1.35 + 0.13 * Math.log2(count));
+}
+
+/** How a unit stands this frame. Keep one and change it, rather than making one for every unit. */
+export interface UnitState {
+  /** The stride of walking legs, radians (one stride each 2π); left out, they stand. */
+  walk?: number;
+  /** 0 whole to 1 dead. */
+  damage?: number;
+  /** Which of the four ways it breaks: any whole number that stays with the unit, such as its id. */
+  seed?: number;
+  /** Its rotors are not turning: blades, not a blur. */
+  stopped?: boolean;
+}
+const STILL: UnitState = {};
+
+/** How far a stepping leg swings about its hip (radians) and how high it lifts (model units): as in `units/place.ts`. */
+const SWING = 0.3;
+const LIFT = 9;
+
+/** Vertex data kept for models before the least lately drawn are freed, bytes. */
+export const CACHE_BYTES = 64 * 1024 * 1024;
+
+/** One design at one level and wear, in graphics memory. */
 interface Built {
   readonly hull: number;
-  readonly pieces: readonly { readonly id: number; readonly kind: PieceKind; readonly pivot: Point }[];
+  readonly pieces: readonly { readonly id: number; readonly kind: PieceKind; readonly pivot: Point; readonly group: number }[];
+  readonly height: number;
+  /** It has blur discs to stand in for its blades. */
+  readonly blurred: boolean;
+  readonly bytes: number;
+  /** The last frame it was drawn in. */
+  used: number;
+  /** The list that holds it, and where. */
+  readonly slots: (Built | undefined)[];
+  readonly slot: number;
 }
 
 interface Entry {
   readonly parts: readonly string[];
-  full?: Built;
-  simple?: Built;
+  /** By wear: 0 whole, otherwise level * 4 + seed. */
+  readonly full: (Built | undefined)[];
+  /** Whole and wreck. */
+  readonly simple: (Built | undefined)[];
   icon?: { id: number; structure: boolean; footprint: number; size: number };
+}
+
+export interface LodOptions {
+  /** See `CACHE_BYTES`. */
+  readonly limit?: number;
+  /** The model builders, for tests. */
+  readonly full?: (parts: readonly string[], wear?: Wear) => UnitModel;
+  readonly simple?: (parts: readonly string[], wreck?: boolean) => UnitModel;
 }
 
 export class LodUnits {
   /** Pass to `scene.draw` with `{ count }`: only the first `count` are this frame's. */
   readonly instances: Instance[] = [];
   count = 0;
+  /** Vertex data now held for full and simple models, bytes. */
+  bytes = 0;
 
   private readonly byList = new WeakMap<readonly string[], Entry>();
   private readonly byKey = new Map<string, Entry>();
+  private readonly built = new Set<Built>();
   private readonly pointers = new Map<number, number>();
+  private readonly notches = new Map<number, number>();
   private readonly badges = new Map<string, number>();
+  private mixed: number | undefined;
+  private readonly child: Instance = { model: 0, x: 0, y: 0, z: 0, heading: 0, team: 0 };
+  private readonly hip: [number, number, number] = [0, 0, 0];
   private ppt = 48;
   private tilt = 0;
   private icons = 0;
+  private frame = 0;
 
-  constructor(private readonly scene: Pick<GfxScene, 'add'>) {}
+  constructor(private readonly scene: Pick<GfxScene, 'add' | 'remove'>, private readonly options: LodOptions = {}) {}
 
-  /** Starts a frame. */
+  /** Starts a frame. Models are only ever freed here and in `forget`, when no instance names them. */
   begin(ppt: number, tilt: number): void {
     this.ppt = ppt;
     this.tilt = tilt;
     this.count = 0;
     this.icons = 0;
+    const limit = this.options.limit ?? CACHE_BYTES;
+    if (this.bytes > limit) {
+      // Down to a little under the limit, so that this is not done every frame. What was just on screen stays.
+      for (const b of [...this.built].sort((a, c) => a.used - c.used)) {
+        if (this.bytes <= limit * 0.8 || b.used >= this.frame) break;
+        this.free(b);
+      }
+    }
+    this.frame++;
+  }
+
+  /** Frees a design's models, for when a player has changed or deleted it. Call between frames. */
+  forget(parts: readonly string[]): void {
+    const entry = this.byKey.get(parts.join(','));
+    if (!entry) return;
+    for (const list of [entry.full, entry.simple]) for (const b of list) if (b) this.free(b);
+    if (entry.icon) this.scene.remove(entry.icon.id);
+    entry.icon = undefined;
+  }
+
+  private free(b: Built): void {
+    this.scene.remove(b.hull);
+    for (const p of b.pieces) this.scene.remove(p.id);
+    b.slots[b.slot] = undefined;
+    this.built.delete(b);
+    this.bytes -= b.bytes;
   }
 
   /**
@@ -84,22 +168,39 @@ export class LodUnits {
     if (entry) return entry;
     const key = parts.join(',');
     entry = this.byKey.get(key);
-    if (!entry) this.byKey.set(key, (entry = { parts: [...parts] }));
+    if (!entry) this.byKey.set(key, (entry = { parts: [...parts], full: [], simple: [] }));
     this.byList.set(parts, entry);
     return entry;
   }
 
-  private add(model: UnitModel): Built {
-    const options = { pattern: model.pattern };
-    return {
-      hull: this.scene.add(model.hull, { ...options, glows: model.glows }),
-      pieces: model.pieces.map((p) => ({ id: this.scene.add(p.mesh as Mesh, { ...options, glows: p.glows }), kind: p.kind, pivot: p.pivot })),
+  private add(model: UnitModel, slots: (Built | undefined)[], slot: number): Built {
+    const pattern = model.pattern;
+    let bytes = model.hull.vertices.byteLength;
+    const pieces = model.pieces.map((p) => {
+      bytes += p.mesh.vertices.byteLength;
+      const blur = p.kind === 'blur';
+      const id = this.scene.add(p.mesh as Mesh, { pattern, glows: p.glows, blur, castShadow: !blur });
+      return { id, kind: p.kind, pivot: p.pivot, group: p.group ?? 0 };
+    });
+    const built: Built = {
+      hull: this.scene.add(model.hull, { pattern, glows: model.glows }),
+      pieces,
+      height: model.height,
+      blurred: pieces.some((p) => p.kind === 'blur'),
+      bytes,
+      used: this.frame,
+      slots,
+      slot,
     };
+    slots[slot] = built;
+    this.built.add(built);
+    this.bytes += bytes;
+    return built;
   }
 
   private next(model: number, x: number, y: number, z: number, heading: number, team: number, scale: number): Instance {
     let it = this.instances[this.count];
-    if (!it) this.instances[this.count] = it = { model, x, y, z, heading, team, scale, brightness: 1, lights: 1 };
+    if (!it) this.instances[this.count] = it = { model, x, y, z, heading, team, scale, brightness: 1, lights: 1, damage: 0 };
     this.count++;
     it.model = model;
     it.x = x;
@@ -110,36 +211,85 @@ export class LodUnits {
     it.scale = scale;
     it.brightness = 1;
     it.lights = 1;
+    it.damage = 0;
     return it;
   }
 
-  /** An instance that draws nothing but takes its place as given, for the pool: e.g. the ground, or a cluster's badge. */
+  /** An instance that draws nothing but takes its place as given, for the pool: e.g. the ground. */
   place(model: number, x: number, y: number, z: number, heading: number, team: number, scale = 1): Instance {
     return this.next(model, x, y, z, heading, team, scale);
   }
 
   /** Adds one unit or building. `aim` turns turrets (and arms) from the heading; `spin` turns dishes and rotors. */
-  unit(parts: readonly string[], x: number, y: number, heading: number, team: number, level: Level, aim = 0, spin = 0.5): void {
+  unit(parts: readonly string[], x: number, y: number, heading: number, team: number, level: Level, aim = 0, spin = 0.5, state: UnitState = STILL): void {
     const entry = this.entry(parts);
-    if (level === 'icon') return this.icon(entry, x, y, heading, team);
-    const built = level === 'full' ? (entry.full ??= this.add(buildUnitModel(entry.parts))) : (entry.simple ??= this.add(buildSimpleModel(entry.parts)));
+    const damage = state.damage ?? 0;
+    const wear = wearOf(damage);
+    if (level === 'icon') return this.icon(entry, x, y, heading, team, wear, 1);
+    const dead = wear === 3;
+    let built: Built;
+    if (level === 'full') {
+      const seed = (state.seed ?? 0) & 3;
+      const slot = wear ? wear * 4 + seed : 0;
+      built = entry.full[slot] ?? this.add((this.options.full ?? buildUnitModel)(entry.parts, wear ? { level: wear, seed } : undefined), entry.full, slot);
+    } else {
+      const slot = dead ? 1 : 0;
+      built = entry.simple[slot] ?? this.add((this.options.simple ?? buildSimpleModel)(entry.parts, dead), entry.simple, slot);
+    }
+    built.used = this.frame;
     const base = this.next(built.hull, x, y, 0, heading, team, 1);
+    base.damage = damage;
+    // The full wreck is its own model; the simple one only has its gun knocked round and is dulled.
+    const dull = dead && level === 'simple';
+    if (dull) base.brightness = WRECK_DIM + 0.2;
+    const turning = !dead && !state.stopped;
     for (let i = 0; i < built.pieces.length; i++) {
       const p = built.pieces[i];
-      const child = this.next(p.id, 0, 0, 0, 0, team, 1);
-      placeChild(base, p.pivot, child, p.kind === 'turret' ? aim : p.kind === 'arm' ? aim * 0.4 : spin + i * 0.8);
+      // Turning rotors are a blur; still ones, and those with no blur to show, are blades.
+      if (p.kind === 'blur' ? !turning : p.kind === 'rotor' && turning && built.blurred) continue;
+      let turn = 0, pivot = p.pivot;
+      if (p.kind === 'leg') {
+        if (state.walk !== undefined && !dead) {
+          const phase = state.walk + p.group * Math.PI;
+          turn = -Math.sign(pivot[1]) * SWING * Math.sin(phase);
+          this.hip[0] = pivot[0];
+          this.hip[1] = pivot[1];
+          this.hip[2] = pivot[2] + Math.max(0, Math.cos(phase)) * LIFT * Math.min(2.5, built.height / 80);
+          pivot = this.hip;
+        }
+      } else {
+        const at = dead ? (dull ? 1.9 : 0) : aim;
+        turn = p.kind === 'turret' ? at : p.kind === 'arm' ? at * 0.4 : (dead ? 0.5 : spin) + i * 0.8;
+      }
+      placeChild(base, pivot, this.child, turn);
+      const it = this.next(p.id, this.child.x, this.child.y, this.child.z, this.child.heading, team, 1);
+      it.damage = damage;
+      it.brightness = base.brightness;
     }
   }
 
-  /** Hangs a count on the icon added last (a group): nothing for one. Badges float over every icon. */
-  badge(count: number): void {
-    if (count < 2 || !this.count) return;
+  /**
+   * A group far off, after `Clusters.finish`: the icon of `parts` (its `lead`), or the mixed one if `parts` is left out,
+   * bigger than a single icon and with its count.
+   */
+  group(parts: readonly string[] | undefined, x: number, y: number, heading: number, team: number, count: number): void {
+    const grow = groupScale(count);
+    if (parts) this.icon(this.entry(parts), x, y, heading, team, 0, grow);
+    else {
+      const z = this.iconHeight();
+      this.mixed ??= this.scene.add(mixedIconMesh(), { castShadow: false });
+      this.next(this.mixed, x, y + z * this.tilt, z, 0, team, iconScale(this.ppt, false, 0) * grow);
+    }
+    if (count < 2) return;
     const under = this.instances[this.count - 1];
     const text = badgeText(count);
     let model = this.badges.get(text);
     if (model === undefined) this.badges.set(text, (model = this.scene.add(badgeMesh(count), { castShadow: false })));
+    // Badges float over every icon.
     const z = under.z + ICON_STEPS * ICON_STEP;
-    this.next(model, under.x, under.y + (z - under.z) * this.tilt, z, 0, under.team, under.scale ?? 1);
+    // The count keeps its size while the icon grows: it only moves out to the bigger corner.
+    const grown = under.scale ?? 1, plain = grown / grow, out = (grown - plain) * 0.4;
+    this.next(model, under.x + out, under.y + (z - under.z) * this.tilt + out, z, 0, under.team, plain * 1.15);
   }
 
   /** Where the next icon floats. Its `y` must be moved by `z * tilt` to show over its ground point. */
@@ -147,7 +297,7 @@ export class LodUnits {
     return ICON_Z + (this.icons++ % ICON_STEPS) * ICON_STEP;
   }
 
-  private icon(entry: Entry, x: number, y: number, heading: number, team: number): void {
+  private icon(entry: Entry, x: number, y: number, heading: number, team: number, wear: Wear['level'], grow: number): void {
     let icon = entry.icon;
     if (!icon) {
       const of = iconOf(entry.parts);
@@ -155,11 +305,19 @@ export class LodUnits {
       const footprint = structure ? (entry.parts.includes('frame.small') ? 1 : entry.parts.includes('frame.medium') ? 2 : 3) : 0;
       icon = entry.icon = { id: this.scene.add(iconMesh(entry.parts), { castShadow: false }), structure, footprint, size: of.size };
     }
-    const scale = iconScale(this.ppt, icon.structure, icon.footprint);
+    const scale = iconScale(this.ppt, icon.structure, icon.footprint) * grow;
     const z = this.iconHeight();
     const up = y + z * this.tilt;
-    this.next(icon.id, x, up, z, 0, team, scale);
-    if (icon.structure || this.ppt < POINTERS_FROM) return;
+    const it = this.next(icon.id, x, up, z, 0, team, scale);
+    if (wear === 3) it.brightness = WRECK_DIM;
+    if (wear) {
+      const key = icon.size * 4 + wear;
+      let notch = this.notches.get(key);
+      if (notch === undefined) this.notches.set(key, (notch = this.scene.add(notchMesh(wear, icon.size), { castShadow: false })));
+      this.next(notch, x, up, z, 0, team, scale);
+    }
+    // The arrow goes last only for singles: a group's badge is placed from its icon.
+    if (grow > 1 || wear === 3 || icon.structure || this.ppt < POINTERS_FROM) return;
     let pointer = this.pointers.get(icon.size);
     if (pointer === undefined) this.pointers.set(icon.size, (pointer = this.scene.add(pointerMesh(icon.size), { castShadow: false })));
     this.next(pointer, x, up, z, heading, team, scale);

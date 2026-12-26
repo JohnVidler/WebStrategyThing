@@ -1,4 +1,4 @@
-/** Every stock class as an SVG icon at 16, 24 and 48 px. Picture at w=1600&h=1000. */
+/** Every stock class as an SVG icon at 16, 24 and 48 px, then damage marks. Picture at w=1100&h=940. */
 import * as engine from '@wst/engine';
 import { iconSvg } from '../lod/icon';
 import type { Sheet } from '../review';
@@ -6,7 +6,7 @@ import { BLUE, RED } from '../units/ground';
 
 const sheet: Sheet = ({ width, height, label }) => {
   const classes = Object.entries(engine as unknown as Record<string, { name: string; parts: readonly string[] }>).filter(([key]) => key.endsWith('_CLASS'));
-  const columns = 6, rows = Math.ceil(classes.length / columns);
+  const columns = 6, rows = Math.ceil(classes.length / columns) + 1;
   const w = width / columns, h = (height - 10) / rows;
   const back = document.createElement('div');
   back.style.cssText = `position:absolute;left:0;top:0;width:${width}px;height:${height}px;background:#2a313b`;
@@ -25,6 +25,18 @@ const sheet: Sheet = ({ width, height, label }) => {
     }
     label(left + 80, top + 78, c.name);
   });
+  // Damage, on one unit at 16 and 24 px: whole, damaged, badly damaged, wreck.
+  const tank = classes.find(([key]) => key === 'TANK_CLASS')![1];
+  for (const wear of [0, 1, 2, 3] as const) {
+    for (const [px, dx] of [[16, 10], [24, 46], [48, 90]]) {
+      const box = Math.round(px * 1.5);
+      const div = document.createElement('div');
+      div.style.cssText = `position:absolute;left:${wear * w * 1.4 + dx}px;top:${(rows - 1) * h + 4 + (72 - box) / 2}px;width:${box}px;height:${box}px`;
+      div.innerHTML = iconSvg(tank.parts, BLUE, wear);
+      document.body.append(div);
+    }
+    label(wear * w * 1.4 + 80, (rows - 1) * h + 82, ['whole', 'damaged', 'badly damaged', 'wreck'][wear]);
+  }
 };
 
 export default sheet;
