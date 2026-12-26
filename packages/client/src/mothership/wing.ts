@@ -77,6 +77,7 @@ export function placeWing(wing: Wing, from: readonly [number, number], along: nu
     const u = along + back + Math.sin(sway * 0.7) * 7;
     const v = lane + side + Math.sin(sway) * 6;
     out.push({
+      kind: 'fighter',
       x: from[0] + u * c - v * s,
       y: from[1] + u * s + v * c,
       z: wing.height + Math.sin(sway * 1.3) * 5,

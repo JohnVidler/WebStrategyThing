@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { STRIDE, MeshBuilder, inset } from '../src/mothership/builder';
 import { BASE_ZOOM, BEACON_CYCLE_S, ZOOM_LOCK_S, ZOOM_STOPS, ZOOM_TOTAL_S, approach, beaconLevel, centred, choosePass, nextZoom, passSpan, placeShip, shipScale, zoomAt } from '../src/mothership/flight';
-import { SHIP_BOW, SHIP_HALF_BEAM, SHIP_STERN, buildMothership } from '../src/mothership/model';
-import { buildDropPod } from '../src/mothership/pod';
+import { POD_BAYS, SHIP_BOW, SHIP_HALF_BEAM, SHIP_STERN, buildMothership } from '../src/mothership/model';
+import { POD_TALL, buildDropPod } from '../src/mothership/pod';
+import { POD_FLIGHT_S, podAt, seenAt } from '../src/mothership/podFlight';
 import { MOST_CRAFT } from '../src/mothership/shaders';
 import { chooseWing, nearness, placeWing, viewCentre, wingReach } from '../src/mothership/wing';
 
@@ -142,6 +143,46 @@ describe('fighters going by', () => {
         expect(showing(-far)).toBe(false);
         expect(showing(far)).toBe(false);
         expect(showing(0)).toBe(true);
+      }
+    }
+  });
+});
+
+describe('a pod leaving the mothership', () => {
+  it('starts clamped in its cradle and drops clear below the ship before it moves sideways, then goes far out and down', () => {
+    expect(POD_BAYS.length).toBeGreaterThan(2);
+    for (const bay of POD_BAYS) {
+      const rest = podAt(bay, 0);
+      expect([rest.x, rest.y, rest.z]).toEqual([...bay.at]);
+      expect(rest.engines).toBe(0);
+      expect(rest.jets!.slice(1).every((j) => j === 0)).toBe(true);
+      let z = rest.z;
+      for (let t = 0; t <= POD_FLIGHT_S; t += 0.05) {
+        const pod = podAt(bay, t);
+        expect(pod.z).toBeLessThanOrEqual(z);
+        z = pod.z;
+        // Still level with the cradle: it may not have moved towards its neighbours yet.
+        if (pod.z > bay.at[2] - POD_TALL) expect(Math.hypot(pod.x - bay.at[0], pod.y - bay.at[1])).toBeLessThan(1);
+        expect((pod.y - bay.at[1]) * bay.side).toBeGreaterThanOrEqual(0);
+      }
+    }
+  });
+
+  it('is off the screen by the end of its flight at every zoom, and small by then', () => {
+    for (const [w, h] of [[1920, 1080], [1280, 800], [3440, 1440]]) {
+      for (const a of [0, 0.3, 0.6, 0.99]) {
+        const pass = choosePass(fixed(a, 0.9, 0.7, 0.2, 0.9));
+        for (const zoom of ZOOM_STOPS) {
+          for (const bay of POD_BAYS) {
+            const scale = shipScale(w, h) * zoom;
+            // The cradle in the middle of the screen: the longest way out.
+            const at = placeShip(pass, -bay.at[0] * shipScale(w, h), h, zoom);
+            const seen = seenAt(podAt(bay, POD_FLIGHT_S), at, pass.heading, scale);
+            const room = 200 * scale * seen.near;
+            expect(Math.abs(seen.x) > w / 2 + room || Math.abs(seen.y) > h / 2 + room).toBe(true);
+            expect(seen.near).toBeLessThan(0.4);
+          }
+        }
       }
     }
   });

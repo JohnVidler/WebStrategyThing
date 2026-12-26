@@ -5,7 +5,7 @@
  */
 import { MeshBuilder, Surface, type BlockPaint, type Flat, type Paint, type Point } from './builder';
 import { addFighter } from './fighter';
-import { POD_LEN, POD_WID, addPod } from './pod';
+import { POD_LEN, POD_TALL, POD_WID, addPod } from './pod';
 
 /** A light at one of the ship's extremities that flashes twice, then waits. */
 export interface Beacon {
@@ -26,6 +26,10 @@ export interface Glow {
   readonly stretch?: number;
   /** Burns with the engines (`ShipLook.engines`). */
   readonly engine?: boolean;
+  /** Direction a stretched light points, radians from astern. */
+  readonly turn?: number;
+  /** One of the small manoeuvring jets (`Jet`): lit only by `Craft.jets`. */
+  readonly jet?: number;
 }
 
 export interface ShipModel {
@@ -66,6 +70,21 @@ const PITCH = 320;
 const FIRST = -1280;
 /** Slots whose pod has already been dropped (row, side, station): only the cradle is left. */
 const EMPTY = new Set(['1,1,2', '1,-1,5', '0,1,6', '1,1,6', '1,-1,0']);
+
+/** Centre line and floor height of each row of pods: the outer one hangs lower. */
+const ROWS = [{ y: 104 + 44 + POD_WID / 2, z: -76 }, { y: 104 + 44 + POD_WID * 1.5 + 44, z: -118 }] as const;
+
+/** An empty cradle a pod can leave from or come back to. */
+export interface PodBay {
+  /** Middle of a pod clamped in it, in ship space. */
+  readonly at: Point;
+  /** The side of the ship it is on: 1 is starboard. */
+  readonly side: 1 | -1;
+}
+
+/** The empty cradles of the outer row, which have nothing outboard of them or below. */
+export const POD_BAYS: readonly PodBay[] = [...EMPTY].map((key) => key.split(',').map(Number)).filter(([row]) => row === 1)
+  .map(([row, side, i]) => ({ at: [FIRST + i * PITCH, side * ROWS[row].y, ROWS[row].z + POD_TALL / 2], side: side as 1 | -1 }));
 
 /** Small repeatable random numbers for the deck clutter, so the ship is the same ship every time. */
 function dice(seed: number): () => number {
@@ -133,8 +152,7 @@ export function buildMothership(): ShipModel {
   }
 
   // ---- Drop pods and gantries ----
-  /** Centre line and floor height of each row: the outer one hangs lower. */
-  const rows = [{ y: 104 + 44 + POD_WID / 2, z: -76 }, { y: 104 + 44 + POD_WID * 1.5 + 44, z: -118 }];
+  const rows = ROWS;
   const reach = rows[1].y + POD_WID / 2 + 26;
   for (const side of [-1, 1]) {
     for (let i = 0; i <= STATIONS; i++) {

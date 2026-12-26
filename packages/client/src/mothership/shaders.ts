@@ -11,11 +11,13 @@ uniform vec4 u_place;   // where the ship's middle is, px from the screen's; cos
 uniform vec4 u_view;    // screen width, height, ship scale, camera height
 uniform vec2 u_roll;    // cos and sin of its roll about its long axis
 uniform mat4 u_craft;   // from a small craft's own space to the ship's; the identity for the ship itself
+/** Depth: even for the ship and what flies near it, squeezed together far below. */
+float depth(float z) { return z > -800.0 ? -z / 1600.0 : 1.0 + 400.0 / z; }
 vec4 project(vec3 p) {
   p.yz = vec2(p.y * u_roll.x - p.z * u_roll.y, p.y * u_roll.y + p.z * u_roll.x);
   vec2 q = vec2(p.x * u_place.z - p.y * u_place.w, p.x * u_place.w + p.y * u_place.z) * u_view.z + u_place.xy;
   float w = 1.0 - p.z * u_view.z / u_view.w;
-  return vec4(q.x * 2.0 / u_view.x, -q.y * 2.0 / u_view.y, -p.z / 1600.0 * w, w);
+  return vec4(q.x * 2.0 / u_view.x, -q.y * 2.0 / u_view.y, depth(p.z) * w, w);
 }`;
 
 export const HULL_VERTEX = `#version 300 es
@@ -195,7 +197,7 @@ precision highp float;
 layout(location = 0) in vec2 a_corner;
 layout(location = 1) in vec3 a_at;
 layout(location = 2) in vec4 a_look;   // colour, power
-layout(location = 3) in vec2 a_size;   // radius, stretch
+layout(location = 3) in vec3 a_size;   // radius, stretch, which way it points
 out vec2 v_corner;
 out vec4 v_look;
 flat out int v_plume;
@@ -204,9 +206,10 @@ void main() {
   // A stretched light reaches astern from its point (an engine's plume).
   vec2 corner = a_size.y > 1.0 ? vec2(a_corner.x * 0.5 - 0.5, a_corner.y) : a_corner;
   vec2 off = corner * a_size.x * vec2(max(1.0, a_size.y), 1.0);
-  vec4 mid = project((u_craft * vec4(a_at, 1.0)).xyz);
+  off = vec2(off.x * cos(a_size.z) - off.y * sin(a_size.z), off.x * sin(a_size.z) + off.y * cos(a_size.z));
+  vec3 mid = (u_craft * vec4(a_at, 1.0)).xyz;
   gl_Position = project((u_craft * vec4(a_at + vec3(off, 0.0), 1.0)).xyz);
-  gl_Position.z = (mid.z / mid.w - 0.011) * gl_Position.w;
+  gl_Position.z = depth(mid.y * u_roll.y + mid.z * u_roll.x + 18.0) * gl_Position.w;
   v_corner = corner;
   v_look = a_look;
   v_plume = a_size.y > 1.0 ? 1 : 0;

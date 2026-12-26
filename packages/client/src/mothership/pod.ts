@@ -15,6 +15,10 @@ const WHITE = 0xaab4c2;
 const STEEL = 0x8b95a5;
 const HAZARD = 0xc9a227;
 
+/** Groups of the pod's manoeuvring jets, by which way they blow: up (which pushes it down), and out of either long side. */
+export const Jet = { Up: 0, Port: 1, Starboard: 2 } as const;
+const GAS = 0xdcecff;
+
 /** Adds a pod standing on height `z`: ribbed roof, two gold straps, doors at one end, thrusters on the corners. */
 export function addPod(m: MeshBuilder, cx: number, cy: number, z: number): void {
   const x0 = cx - POD_LEN / 2, y0 = cy - POD_WID / 2, x1 = cx + POD_LEN / 2, y1 = cy + POD_WID / 2;
@@ -68,6 +72,14 @@ export function buildDropPod(): ShipModel {
   for (const y of [-46, 46]) {
     m.box(-hx + 18, y - 10, -hx + 44, y + 10, top, top + 8, { colour: POD_COLOURS.dark, chamfer: 3 });
     m.drum(-hx + 31, y, 5, top + 8, top + 11, { colour: 0x7fd4ff, glow: 0.45 }, 10);
+  }
+  // Manoeuvring jets: a block of nozzles near each end of the roof edge.
+  for (const x of [-hx + 58, hx - 66]) {
+    for (const s of [-1, 1]) {
+      m.box(x - 8, s * (hy - 6) - 7, x + 8, s * (hy - 6) + 7, top - 4, top + 7, { colour: STEEL, chamfer: 2 });
+      glows.push({ at: [x, s * (hy - 6), top + 10], colour: GAS, radius: 34, power: 1.1, jet: Jet.Up });
+      glows.push({ at: [x, s * (hy + 3), top + 2], colour: GAS, radius: 20, power: 1.2, stretch: 7, turn: s > 0 ? -Math.PI / 2 : Math.PI / 2, jet: s > 0 ? Jet.Starboard : Jet.Port });
+    }
   }
   return { vertices: m.finish(), count: m.count, beacons, glows };
 }

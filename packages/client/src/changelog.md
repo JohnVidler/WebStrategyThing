@@ -9,7 +9,7 @@
 ### Meet the mothership, and find games on other servers
 Ever wondered where those drop pods come from? The main menu now joins the fleet in orbit, high above the planet. Wait a moment and your mothership glides into view: a vast, slow-moving giant with rows of drop pods slung along its spine. And there is more company out there too: where servers are linked together, the Multiplayer screen shows the games running on all of them in one list, and a new Stats tab has a leaderboard, recent results and the servers that are online.
 
-You are watching through the cameras of the ships flying alongside. As the mothership passes, the camera zooms in for a closer look or pulls back to take in more of it, so keep an eye out for the fighters parked in its hangars. Small groups of fighters race past in formation too, some sweeping close overhead and some slipping by far below. Once it has gone by, the picture glitches from one escort's view to the next, with clouds drifting over the planet far below, until the mothership comes round again.
+You are watching through the cameras of the ships flying alongside. As the mothership passes, the camera zooms in for a closer look or pulls back to take in more of it, so keep an eye out for the fighters parked in its hangars. Small groups of fighters race past in formation too, some sweeping close overhead and some slipping by far below. Watch the empty cradles, too: now and then a drop pod is nudged free by its little thruster jets and falls away towards the planet, or one comes home to dock. Once the mothership has gone by, the picture glitches from one escort's view to the next, with clouds drifting over the planet far below, until the mothership comes round again.
 
 The pods along its spine are the real thing, as well: the one that delivers your HQ at the start of a match is now the very same pod in full 3D, leaning back on its thrusters as it brakes and levelling out over the landing site.
 
@@ -23,6 +23,7 @@ One thing to know before you join a game elsewhere: your name, saved designs and
 - The mothership now flies by behind the main menu, sliding into view on a new course each time
 - The camera zooms in and out on it as it passes, complete with targeting brackets, a magnification readout and a lens hunting for focus
 - Fighters overtake the mothership in groups of two to five: the high ones loom large and cast shadows on its hull, the low ones pass behind it
+- Drop pods now and then leave the mothership or return to it, puffing small jets to ease in and out of their cradles
 - The drop pod that brings your HQ is now fully 3D, matching the ones on the mothership, with rounded thruster flames
 - Rows of drop pods hang from gantries along its spine, the same pods that deliver your HQ, and a few cradles are already empty
 - Look into the lit hangars near the bow to see fighters parked on the deck, with the bridge and crew decks alongside

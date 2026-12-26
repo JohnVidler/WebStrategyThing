@@ -2,6 +2,11 @@
 
 Changes to the codebase, grouped by day (newest first). Recent days are in detail; older days are summarised in "Earlier work". The full pre-2026-10-27 log is in git (commit `b449816`, `git show b449816:PROGRESS.md`).
 
+## 2026-12-26 (Pods leaving and returning to the mothership on the menu)
+- Now and then (first 4 to 14 s after the ship comes into view, then every 14 to 32 s) a drop pod leaves one of the empty cradles, or comes back to one. Small jets push it down out of the cradle, then clear of the ship's side; it leans over, lights its main engines and falls away below until it is off the screen, so no landing is drawn. A return is the same flight run backwards. The flight is `podAt` in `mothership/podFlight.ts` (pure); `POD_BAYS` in `model.ts` lists the four cradles used; `runPods` in `menuShip.ts` picks one that will be in view. The cuts wait for a pod on the move, as they do for fighters.
+- It is the same pod model as in a match, which gained manoeuvring jets (`Jet` in `pod.ts`). `ShipView.draw` now takes craft of two kinds (`Craft.kind`), each with its own engines and jets; lights can point any way (`turn`); depth is squeezed far below the ship so things can fall a long way.
+- Reduce motion: none. Dev control on the main menu: "Dev: pod leaves or returns to the mothership" (by turns). Tests: `mothership.test.ts`. Seen in screenshots; continuous motion not watched by a person.
+
 ## 2026-12-26 (Fighters past the mothership, and the 3D drop pod in matches)
 - **Fighters**: small groups (2 to 5, five formations, `mothership/wing.ts`, pure) overtake the mothership every 8 to 20 s while it is in view, by turns above and below it. They fly in the ship's own 3D space, so height shows by itself: high ones are 1.3 to 1.6 times as large and quick, throw a shadow on the hull and cover it; low ones are 0.67 to 0.8 times and go behind it. Low groups pass on the ship's open side or slant across underneath (straight along would hide them all the way). The cuts wait for the last group to leave. The craft in the hangars are the same model (`mothership/fighter.ts`). Reduce motion: three parked in the still picture.
 - **`ship.ts` now draws any model**: class `ShipView` (`draw(width, height, pose, look, craft)`; poses gained `roll`, lights gained `engine`, beacons a `radius`). `Mothership.create()` works as before; `createDropPod()` is new.

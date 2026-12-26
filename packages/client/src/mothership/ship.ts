@@ -10,8 +10,8 @@ import { HULL_FRAGMENT, HULL_VERTEX, LIGHT_FRAGMENT, LIGHT_VERTEX, MOST_CRAFT, S
 const MAX_DENSITY = 1.5;
 /** Towards the sun, on the screen: up and to the left, as the units' art is lit. */
 const SUN = [-0.46, -0.6, 0.655] as const;
-/** Floats per light instance: position, colour + power, radius + stretch. */
-const LIGHT_FLOATS = 9;
+/** Floats per light instance: position, colour + power, radius + stretch + direction. */
+const LIGHT_FLOATS = 10;
 
 /** Where the ship is. Its ends and landmarks, in ship pixels along its length, are in `model.ts` (`SHIP_BOW`, `SHIP_PARTS`...). */
 export interface ShipPose {
@@ -28,8 +28,9 @@ export interface ShipPose {
   readonly roll?: number;
 }
 
-/** A small craft flying by the ship, in the ship's own space: ship pixels from its middle, `z` up towards the camera (keep it within 1500 and below the camera). */
+/** A small craft flying by the ship, in the ship's own space: ship pixels from its middle, `z` up towards the camera (below the camera; as far down as you like). */
 export interface Craft {
+  readonly kind: 'fighter' | 'pod';
   readonly x: number;
   readonly y: number;
   readonly z: number;
@@ -39,6 +40,10 @@ export interface Craft {
   readonly roll: number;
   /** Times the ship's own brightness. */
   readonly brightness: number;
+  /** Its main engines, 0 to 1; as the ship's when left out. */
+  readonly engines?: number;
+  /** Each group of its manoeuvring jets (`Jet` in `pod.ts`), 0 to 1; off when left out. */
+  readonly jets?: readonly number[];
 }
 
 /** What the sun's shadow picture has to cover (half its length, half its width and depth, ship px), and its size in pixels. */
@@ -99,7 +104,7 @@ export class ShipView {
   private readonly shadow: WebGLProgram;
   private readonly light: WebGLProgram;
   private readonly ship: Loaded;
-  private readonly craft: Loaded | undefined;
+  private readonly craft: Partial<Record<Craft['kind'], Loaded>> = {};
   private readonly shadowTarget: WebGLFramebuffer;
   private readonly sun = new Float32Array(3);
   private readonly shadowMatrix = new Float32Array(16);
@@ -110,18 +115,18 @@ export class ShipView {
   private litRoll = NaN;
 
   /** Makes a view of a model, and of the small craft that may fly by it; undefined where WebGL2 is missing. */
-  static open(model: () => ShipModel, box: ShadowBox, craft?: () => ShipModel): ShipView | undefined {
+  static open(model: () => ShipModel, box: ShadowBox, craft: Partial<Record<Craft['kind'], () => ShipModel>> = {}): ShipView | undefined {
     const canvas = document.createElement('canvas');
     try {
       const gl = canvas.getContext('webgl2', { alpha: true, antialias: true, powerPreference: 'low-power' });
-      return gl ? new ShipView(canvas, gl, box, model(), craft?.()) : undefined;
+      return gl ? new ShipView(canvas, gl, box, model(), craft) : undefined;
     } catch (err) {
       console.warn('No ship:', err);
       return undefined;
     }
   }
 
-  private constructor(readonly canvas: HTMLCanvasElement, private readonly gl: WebGL2RenderingContext, private readonly box: ShadowBox, model: ShipModel, craft?: ShipModel) {
+  private constructor(readonly canvas: HTMLCanvasElement, private readonly gl: WebGL2RenderingContext, private readonly box: ShadowBox, model: ShipModel, craft: Partial<Record<Craft['kind'], () => ShipModel>>) {
     canvas.addEventListener('webglcontextlost', () => {
       if (this.lost) return;
       this.lost = true;
@@ -134,7 +139,8 @@ export class ShipView {
     for (const name of ['place', 'view', 'roll', 'craft', 'dim', 'sun', 'shadow', 'overs', 'over']) this.at[name] = gl.getUniformLocation(this.hull, `u_${name}`);
     for (const name of ['place', 'view', 'roll', 'craft']) this.at[`light_${name}`] = gl.getUniformLocation(this.light, `u_${name}`);
     this.ship = this.load(model);
-    this.craft = craft && this.load(craft);
+    if (craft.fighter) this.craft.fighter = this.load(craft.fighter());
+    if (craft.pod) this.craft.pod = this.load(craft.pod());
 
     const map = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, map);
@@ -166,11 +172,11 @@ export class ShipView {
 
     const { glows, beacons } = model;
     const lights = new Float32Array((glows.length + beacons.length) * LIGHT_FLOATS);
-    const put = (i: number, at: readonly number[], colour: number, power: number, radius: number, stretch: number): void => {
-      lights.set([at[0], at[1], at[2], ((colour >> 16) & 255) / 255, ((colour >> 8) & 255) / 255, (colour & 255) / 255, power, radius, stretch], i * LIGHT_FLOATS);
+    const put = (i: number, at: readonly number[], colour: number, power: number, radius: number, stretch: number, turn: number): void => {
+      lights.set([at[0], at[1], at[2], ((colour >> 16) & 255) / 255, ((colour >> 8) & 255) / 255, (colour & 255) / 255, power, radius, stretch, turn], i * LIGHT_FLOATS);
     };
-    glows.forEach((g, i) => put(i, g.at, g.colour, g.power, g.radius, g.stretch ?? 1));
-    beacons.forEach((b, i) => put(glows.length + i, b.at, b.colour, 0, b.radius ?? 120, 1));
+    glows.forEach((g, i) => put(i, g.at, g.colour, g.power, g.radius, g.stretch ?? 1, g.turn ?? 0));
+    beacons.forEach((b, i) => put(glows.length + i, b.at, b.colour, 0, b.radius ?? 120, 1, 0));
     const lit = gl.createVertexArray();
     gl.bindVertexArray(lit);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
@@ -180,7 +186,7 @@ export class ShipView {
     const buffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
     gl.bufferData(gl.ARRAY_BUFFER, lights, gl.DYNAMIC_DRAW);
-    for (const [i, size, offset] of [[1, 3, 0], [2, 4, 12], [3, 2, 28]]) {
+    for (const [i, size, offset] of [[1, 3, 0], [2, 4, 12], [3, 3, 28]]) {
       gl.enableVertexAttribArray(i);
       gl.vertexAttribPointer(i, size, gl.FLOAT, false, LIGHT_FLOATS * 4, offset);
       gl.vertexAttribDivisor(i, 1);
@@ -217,10 +223,13 @@ export class ShipView {
   }
 
   /** Sets how bright each light burns this frame. */
-  private setLights(of: Loaded, engines: number, time: number | 'steady' | 'off'): void {
+  private setLights(of: Loaded, engines: number, time: number | 'steady' | 'off', jets?: readonly number[]): void {
     const { gl } = this;
     const { beacons, glows } = of.model;
-    for (let i = 0; i < glows.length; i++) of.lights[i * LIGHT_FLOATS + 6] = glows[i].power * (glows[i].engine ? engines : 1);
+    for (let i = 0; i < glows.length; i++) {
+      const { power, engine, jet } = glows[i];
+      of.lights[i * LIGHT_FLOATS + 6] = power * (jet !== undefined ? jets?.[jet] ?? 0 : engine ? engines : 1);
+    }
     for (let i = 0; i < beacons.length; i++) {
       of.lights[(glows.length + i) * LIGHT_FLOATS + 6] = time === 'steady' ? BEACON_STEADY : time === 'off' ? 0 : beaconLevel(time, beacons[i].delay) * 1.6;
     }
@@ -251,7 +260,6 @@ export class ShipView {
     }
     const { x, y, heading, scale, roll = 0 } = pose;
     const { brightness = 1, engines = 1, beacons = 'steady' } = look;
-    const flying = this.craft ? Math.min(craft.length, MOST_CRAFT) : 0;
     this.lightFor(heading, roll);
     const c = Math.cos(heading), s = Math.sin(heading);
     const camera = (pose.camera ?? CAMERA) * scale;
@@ -266,27 +274,26 @@ export class ShipView {
     gl.uniform3fv(at.sun, this.sun);
     gl.uniformMatrix4fv(at.shadow, false, this.shadowMatrix);
     gl.uniformMatrix4fv(at.craft, false, IDENTITY);
-    gl.uniform1i(at.overs, flying);
-    if (flying) {
-      for (let i = 0; i < flying; i++) {
-        const o = craft[i];
-        this.overs[i * 4] = o.x;
-        this.overs[i * 4 + 1] = o.y;
-        this.overs[i * 4 + 2] = o.z;
-        this.overs[i * 4 + 3] = o.heading;
-      }
-      gl.uniform4fv(at.over, this.overs);
+    let overs = 0;
+    for (const o of craft) {
+      if (o.kind !== 'fighter' || overs === MOST_CRAFT) continue;
+      this.overs[overs * 4] = o.x;
+      this.overs[overs * 4 + 1] = o.y;
+      this.overs[overs * 4 + 2] = o.z;
+      this.overs[overs++ * 4 + 3] = o.heading;
     }
+    gl.uniform1i(at.overs, overs);
+    if (overs) gl.uniform4fv(at.over, this.overs);
     gl.bindVertexArray(this.ship.hull);
     gl.drawArrays(gl.TRIANGLES, 0, this.ship.model.count);
-    if (this.craft && flying) {
-      gl.uniform1i(at.overs, 0);
-      gl.bindVertexArray(this.craft.hull);
-      for (let i = 0; i < flying; i++) {
-        gl.uniform1f(at.dim, brightness * craft[i].brightness);
-        gl.uniformMatrix4fv(at.craft, false, this.matrixOf(craft[i]));
-        gl.drawArrays(gl.TRIANGLES, 0, this.craft.model.count);
-      }
+    gl.uniform1i(at.overs, 0);
+    for (const one of craft) {
+      const of = this.craft[one.kind];
+      if (!of) continue;
+      gl.bindVertexArray(of.hull);
+      gl.uniform1f(at.dim, brightness * one.brightness);
+      gl.uniformMatrix4fv(at.craft, false, this.matrixOf(one));
+      gl.drawArrays(gl.TRIANGLES, 0, of.model.count);
     }
 
     this.setLights(this.ship, engines, beacons);
@@ -301,13 +308,13 @@ export class ShipView {
     const lit = (of: Loaded): void => gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, of.model.glows.length + of.model.beacons.length);
     gl.bindVertexArray(this.ship.lit);
     lit(this.ship);
-    if (this.craft && flying) {
-      this.setLights(this.craft, engines, beacons);
-      gl.bindVertexArray(this.craft.lit);
-      for (let i = 0; i < flying; i++) {
-        gl.uniformMatrix4fv(at.light_craft, false, this.matrixOf(craft[i]));
-        lit(this.craft);
-      }
+    for (const one of craft) {
+      const of = this.craft[one.kind];
+      if (!of) continue;
+      this.setLights(of, one.engines ?? engines, beacons, one.jets);
+      gl.bindVertexArray(of.lit);
+      gl.uniformMatrix4fv(at.light_craft, false, this.matrixOf(one));
+      lit(of);
     }
     gl.depthMask(true);
     gl.disable(gl.BLEND);
@@ -321,10 +328,10 @@ export class ShipView {
   }
 }
 
-/** The mothership, with its fighters to fly by it. */
+/** The mothership, with its fighters and pods to fly by it. */
 export type Mothership = ShipView;
 export const Mothership = {
-  create: (): ShipView | undefined => ShipView.open(buildMothership, { reach: [3300, 1000, 2600], pixels: [4096, 2048] }, buildFighter),
+  create: (): ShipView | undefined => ShipView.open(buildMothership, { reach: [3300, 1000, 2600], pixels: [4096, 2048] }, { fighter: buildFighter, pod: buildDropPod }),
 };
 
 /** One drop pod, `POD_LEN` ship pixels long. */
