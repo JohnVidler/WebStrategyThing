@@ -1,0 +1,161 @@
+/**
+ * The pure sums of the scene renderer (`scene.ts`): projection, placing pieces on pieces, packing instances and fitting the
+ * sun's shadow map. World space is in tiles (x right, y down, z up); model space is 100 units to a tile (x forward, y right).
+ */
+
+export const UNITS_PER_TILE = 100;
+
+/** Towards the sun: up and to the left on the screen, as `mothership/ship.ts` has it. Normalised. */
+export const SUN: readonly [number, number, number] = (() => {
+  const l = Math.hypot(-0.46, -0.6, 0.655);
+  return [-0.46 / l, -0.6 / l, 0.655 / l];
+})();
+
+export interface Camera {
+  /** The ground point in the middle of the picture, tiles. */
+  readonly x: number;
+  readonly y: number;
+  /** CSS px per tile. */
+  readonly ppt: number;
+  /** How far up the screen height moves a point: 0 looks straight down. */
+  readonly tilt: number;
+}
+
+export interface Instance {
+  /** What `GfxScene.add` returned. */
+  model: number;
+  x: number;
+  y: number;
+  z: number;
+  /** 0 points right, positive turns clockwise. */
+  heading: number;
+  scale?: number;
+  /** Owner colour, 0xrrggbb, for faces painted with `team()`. */
+  team: number;
+  brightness?: number;
+  /** How strongly its glows burn: 0 (off) to 1. */
+  lights?: number;
+}
+
+/** Where a world point (tiles) lands, in CSS px from the top left of a `width` x `height` picture. */
+export function project(c: Camera, width: number, height: number, x: number, y: number, z: number): [number, number] {
+  return [(x - c.x) * c.ppt + width / 2, (y - z * c.tilt - c.y) * c.ppt + height / 2];
+}
+
+/** Puts `child` on `parent` at `pivot` (the parent's model units), turned `turn` from the parent's heading. */
+export function placeChild(parent: Instance, pivot: readonly [number, number, number], child: Instance, turn = 0): Instance {
+  const s = (parent.scale ?? 1) / UNITS_PER_TILE;
+  const c = Math.cos(parent.heading), n = Math.sin(parent.heading);
+  child.x = parent.x + (pivot[0] * c - pivot[1] * n) * s;
+  child.y = parent.y + (pivot[0] * n + pivot[1] * c) * s;
+  child.z = parent.z + pivot[2] * s;
+  child.heading = parent.heading + turn;
+  child.scale = parent.scale;
+  child.team = parent.team;
+  child.brightness = parent.brightness;
+  child.lights = parent.lights;
+  return child;
+}
+
+/** Floats per instance: position (3), cos, sin, scale, team rgb, brightness, lights. */
+export const INSTANCE_FLOATS = 11;
+
+/**
+ * Writes the first `count` instances into `out`, grouped by model. `counts` and `starts` (one per model) receive how many
+ * each model has and where its run begins. Returns true if anything that moves a shadow differs from what `out` held.
+ */
+export function packInstances(instances: readonly Instance[], count: number, out: Float32Array, counts: Int32Array, starts: Int32Array): boolean {
+  counts.fill(0);
+  for (let i = 0; i < count; i++) counts[instances[i].model]++;
+  let moved = false;
+  for (let m = 0, at = 0; m < counts.length; m++) {
+    // The last call's runs: one instance changing its model changes these even where no position does.
+    if (starts[m] !== at) moved = true;
+    starts[m] = at;
+    at += counts[m];
+    counts[m] = 0;
+  }
+  for (let i = 0; i < count; i++) {
+    const it = instances[i];
+    const o = (starts[it.model] + counts[it.model]++) * INSTANCE_FLOATS;
+    const x = Math.fround(it.x), y = Math.fround(it.y), z = Math.fround(it.z);
+    const c = Math.fround(Math.cos(it.heading)), s = Math.fround(Math.sin(it.heading)), k = Math.fround(it.scale ?? 1);
+    if (out[o] !== x || out[o + 1] !== y || out[o + 2] !== z || out[o + 3] !== c || out[o + 4] !== s || out[o + 5] !== k) moved = true;
+    out[o] = x;
+    out[o + 1] = y;
+    out[o + 2] = z;
+    out[o + 3] = c;
+    out[o + 4] = s;
+    out[o + 5] = k;
+    out[o + 6] = ((it.team >> 16) & 255) / 255;
+    out[o + 7] = ((it.team >> 8) & 255) / 255;
+    out[o + 8] = (it.team & 255) / 255;
+    out[o + 9] = it.brightness ?? 1;
+    out[o + 10] = it.lights ?? 1;
+  }
+  return moved;
+}
+
+/** The world box the shadow map has to cover, tiles. */
+export interface ShadowArea {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  /** The highest thing in the scene. */
+  top: number;
+}
+
+/** The ground that can be seen, stretched down the screen by what stands tall enough to lean into view. */
+export function shadowArea(c: Camera, width: number, height: number, top: number, out: ShadowArea): ShadowArea {
+  const hw = width / 2 / c.ppt, hh = height / 2 / c.ppt;
+  out.x0 = c.x - hw - 0.5;
+  out.x1 = c.x + hw + 0.5;
+  out.y0 = c.y - hh - 0.5;
+  out.y1 = c.y + hh + top * c.tilt + 0.5;
+  out.top = top;
+  return out;
+}
+
+// The sun camera's axes: across (level), up, and towards the sun.
+const LEVEL = Math.hypot(SUN[0], SUN[1]);
+const U = [-SUN[1] / LEVEL, SUN[0] / LEVEL, 0] as const;
+const V = [SUN[1] * U[2] - SUN[2] * U[1], SUN[2] * U[0] - SUN[0] * U[2], SUN[0] * U[1] - SUN[1] * U[0]] as const;
+
+/**
+ * Fills `matrix` (column major, world to shadow clip space) to fit the area, snapped to whole texels so edges do not crawl
+ * as the camera pans. Returns the size of a texel and the depth range, both in tiles.
+ */
+export function fitShadow(area: ShadowArea, pixels: number, matrix: Float32Array, out: { texel: number; depth: number }): { texel: number; depth: number } {
+  let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity, d0 = Infinity, d1 = -Infinity;
+  for (let i = 0; i < 8; i++) {
+    const x = i & 1 ? area.x1 : area.x0, y = i & 2 ? area.y1 : area.y0, z = i & 4 ? area.top : -0.5;
+    const u = x * U[0] + y * U[1] + z * U[2], v = x * V[0] + y * V[1] + z * V[2], d = x * SUN[0] + y * SUN[1] + z * SUN[2];
+    u0 = Math.min(u0, u);
+    u1 = Math.max(u1, u);
+    v0 = Math.min(v0, v);
+    v1 = Math.max(v1, v);
+    d0 = Math.min(d0, d);
+    d1 = Math.max(d1, d);
+  }
+  // Casters outside the box on the sun's side.
+  d1 += (area.top + 0.5) / SUN[2];
+  // One square map: the larger side decides, padded so that snapping cannot lose an edge.
+  const side = Math.ceil(Math.max(u1 - u0, v1 - v0)) + 1;
+  const texel = side / pixels;
+  const um = Math.round((u0 + u1) / 2 / texel) * texel, vm = Math.round((v0 + v1) / 2 / texel) * texel;
+  const h = side / 2, dh = (d1 - d0) / 2, dm = (d0 + d1) / 2;
+  for (let i = 0; i < 3; i++) {
+    matrix[i * 4] = U[i] / h;
+    matrix[i * 4 + 1] = V[i] / h;
+    matrix[i * 4 + 2] = -SUN[i] / dh;
+    matrix[i * 4 + 3] = 0;
+  }
+  matrix[12] = -um / h;
+  matrix[13] = -vm / h;
+  matrix[14] = dm / dh;
+  matrix[15] = 1;
+  out.texel = texel;
+  out.depth = d1 - d0;
+  return out;
+}

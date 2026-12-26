@@ -1,0 +1,316 @@
+/**
+ * Draws many models made with the mothership's `MeshBuilder` on one WebGL2 canvas in an oblique view, instanced, with one sun
+ * shadow map over what is visible and additive glows. Model space: 100 units to a tile, x forward, y right, z up, ground 0.
+ * Paint a face in the owner's colour with `colour: team(shade)`.
+ */
+import { MeshBuilder, STRIDE } from '../mothership/builder';
+import { INSTANCE_FLOATS, SUN, UNITS_PER_TILE, fitShadow, packInstances, shadowArea, type Camera, type Instance, type ShadowArea } from './math';
+import { GLOW_FRAGMENT, GLOW_VERTEX, MESH_FRAGMENT, MESH_VERTEX, SHADOW_FRAGMENT, SHADOW_VERTEX } from './shaders';
+
+export { MeshBuilder, Surface, type BlockPaint, type Flat, type Paint, type Point } from '../mothership/builder';
+export { SUN, UNITS_PER_TILE, placeChild, project, type Camera, type Instance } from './math';
+
+/** Drawn at most this many canvas px per CSS px. */
+const MAX_DENSITY = 1.5;
+/** Floats per glow vertex: corner, position, colour + power, radius. */
+const GLOW_FLOATS = 10;
+
+/** The owner's colour, darkened to `shade` (up to 1), for a `Paint.colour`. */
+export function team(shade = 1): number {
+  const v = Math.max(1, Math.round(shade * 255));
+  return (v << 16) | v;
+}
+
+export interface Mesh {
+  readonly vertices: Uint8Array<ArrayBuffer>;
+  readonly count: number;
+}
+
+/** Runs `build` on a new `MeshBuilder` and returns the finished mesh. */
+export function mesh(build: (m: MeshBuilder) => void): Mesh {
+  const m = new MeshBuilder();
+  build(m);
+  return { vertices: m.finish(), count: m.count };
+}
+
+export interface GlowSpot {
+  /** Model units. */
+  readonly at: readonly [number, number, number];
+  readonly colour: number;
+  readonly radius: number;
+  /** About 1; above it the middle goes white. */
+  readonly power?: number;
+}
+
+export interface ModelOptions {
+  /** Model units per unit of the surface patterns, whose sizes are the mothership's (ribs every 14, plates 46 wide): 1 by default, smaller for finer detail. */
+  readonly pattern?: number;
+  readonly glows?: readonly GlowSpot[];
+  /** False for flat ground that need not throw a shadow. */
+  readonly castShadow?: boolean;
+}
+
+export interface DrawOptions {
+  /** How many of the instances to draw, when the array is a reused pool. */
+  readonly count?: number;
+  /** 0 is night (deep blue, glows bright), 1 is full day. */
+  readonly day?: number;
+}
+
+interface Model {
+  readonly mesh: WebGLVertexArrayObject;
+  readonly vertices: number;
+  readonly glow?: WebGLVertexArrayObject;
+  readonly glows: number;
+  readonly pattern: number;
+  readonly casts: boolean;
+  /** Highest point, tiles. */
+  readonly top: number;
+}
+
+function compile(gl: WebGL2RenderingContext, vertex: string, fragment: string): WebGLProgram {
+  const program = gl.createProgram();
+  for (const [kind, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const) {
+    const shader = gl.createShader(kind)!;
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    gl.attachShader(program, shader);
+    gl.deleteShader(shader);
+  }
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+    const shaders = gl.getAttachedShaders(program) ?? [];
+    throw new Error(`gfx shader: ${gl.getProgramInfoLog(program)} ${shaders.map((s) => gl.getShaderInfoLog(s)).join(' ')}`);
+  }
+  return program;
+}
+
+export class GfxScene {
+  /** Set once the browser has taken the graphics context away: nothing draws any more. */
+  lost = false;
+
+  private readonly models: Model[] = [];
+  private readonly programs: { mesh: WebGLProgram; shadow: WebGLProgram; glow: WebGLProgram };
+  private readonly at: Record<string, WebGLUniformLocation | null> = {};
+  private readonly instanceBuffer: WebGLBuffer;
+  private data = new Float32Array(64 * INSTANCE_FLOATS);
+  private counts = new Int32Array(0);
+  private starts = new Int32Array(0);
+  private readonly shadowTarget: WebGLFramebuffer;
+  private shadowMap: WebGLTexture | null = null;
+  private shadowPixels = 0;
+  private readonly shadowMatrix = new Float32Array(16);
+  private readonly lastMatrix = new Float32Array(16);
+  private readonly area: ShadowArea = { x0: 0, y0: 0, x1: 0, y1: 0, top: 0 };
+  private readonly fit = { texel: 0, depth: 0 };
+  private lastCount = -1;
+  private stale = true;
+
+  /** A scene on `canvas` (a new one if none), or undefined where WebGL2 is missing. */
+  static create(canvas: HTMLCanvasElement = document.createElement('canvas')): GfxScene | undefined {
+    try {
+      const gl = canvas.getContext('webgl2', { alpha: true, antialias: true });
+      return gl ? new GfxScene(canvas, gl) : undefined;
+    } catch (err) {
+      console.warn('No scene:', err);
+      return undefined;
+    }
+  }
+
+  private constructor(readonly canvas: HTMLCanvasElement, private readonly gl: WebGL2RenderingContext) {
+    canvas.addEventListener('webglcontextlost', () => (this.lost = true));
+    this.programs = { mesh: compile(gl, MESH_VERTEX, MESH_FRAGMENT), shadow: compile(gl, SHADOW_VERTEX, SHADOW_FRAGMENT), glow: compile(gl, GLOW_VERTEX, GLOW_FRAGMENT) };
+    for (const name of ['camera', 'screen', 'shadow', 'offset', 'pattern', 'sun', 'bias', 'day']) this.at[name] = gl.getUniformLocation(this.programs.mesh, `u_${name}`);
+    this.at.cast = gl.getUniformLocation(this.programs.shadow, 'u_shadow');
+    for (const name of ['camera', 'screen', 'day']) this.at[`glow_${name}`] = gl.getUniformLocation(this.programs.glow, `u_${name}`);
+    this.instanceBuffer = gl.createBuffer();
+    this.shadowTarget = gl.createFramebuffer();
+  }
+
+  /** Takes a mesh into graphics memory and returns its id for `Instance.model`. */
+  add(of: Mesh, options: ModelOptions = {}): number {
+    const { gl } = this;
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, of.vertices, gl.STATIC_DRAW);
+    const attributes: [number, number, boolean, number][] = [[3, gl.FLOAT, false, 0], [4, gl.BYTE, true, 12], [4, gl.BYTE, true, 16], [4, gl.UNSIGNED_BYTE, true, 20], [1, gl.FLOAT, false, 24], [2, gl.FLOAT, false, 28]];
+    attributes.forEach(([size, type, norm, offset], i) => {
+      gl.enableVertexAttribArray(i);
+      gl.vertexAttribPointer(i, size, type, norm, STRIDE, offset);
+    });
+    this.instanced();
+
+    const view = new DataView(of.vertices.buffer, of.vertices.byteOffset);
+    let top = 0;
+    for (let i = 0; i < of.count; i++) top = Math.max(top, view.getFloat32(i * STRIDE + 8, true));
+
+    const spots = options.glows ?? [];
+    let glow: WebGLVertexArrayObject | undefined;
+    if (spots.length) {
+      const quads = new Float32Array(spots.length * 6 * GLOW_FLOATS);
+      let o = 0;
+      for (const g of spots) {
+        for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [-1, 1], [1, -1], [1, 1]]) {
+          quads.set([x, y, g.at[0], g.at[1], g.at[2], ((g.colour >> 16) & 255) / 255, ((g.colour >> 8) & 255) / 255, (g.colour & 255) / 255, g.power ?? 1, g.radius], o);
+          o += GLOW_FLOATS;
+        }
+      }
+      glow = gl.createVertexArray();
+      gl.bindVertexArray(glow);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ARRAY_BUFFER, quads, gl.STATIC_DRAW);
+      for (const [i, size, offset] of [[0, 2, 0], [1, 3, 8], [2, 4, 20], [3, 1, 36]]) {
+        gl.enableVertexAttribArray(i);
+        gl.vertexAttribPointer(i, size, gl.FLOAT, false, GLOW_FLOATS * 4, offset);
+      }
+      this.instanced();
+    }
+    gl.bindVertexArray(null);
+    this.models.push({ mesh: vao, vertices: of.count, glow, glows: spots.length, pattern: options.pattern ?? 1, casts: options.castShadow !== false, top: top / UNITS_PER_TILE });
+    this.counts = new Int32Array(this.models.length);
+    this.starts = new Int32Array(this.models.length);
+    this.stale = true;
+    return this.models.length - 1;
+  }
+
+  private instanced(): void {
+    for (let i = 6; i <= 9; i++) {
+      this.gl.enableVertexAttribArray(i);
+      this.gl.vertexAttribDivisor(i, 1);
+    }
+  }
+
+  /** Points the bound vertex array at this model's run of the instance buffer. */
+  private instancesAt(start: number): void {
+    const { gl } = this;
+    const stride = INSTANCE_FLOATS * 4, o = start * stride;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.instanceBuffer);
+    gl.vertexAttribPointer(6, 3, gl.FLOAT, false, stride, o);
+    gl.vertexAttribPointer(7, 3, gl.FLOAT, false, stride, o + 12);
+    gl.vertexAttribPointer(8, 4, gl.FLOAT, false, stride, o + 24);
+    gl.vertexAttribPointer(9, 1, gl.FLOAT, false, stride, o + 40);
+  }
+
+  private drawShadows(): void {
+    const { gl } = this;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadowTarget);
+    gl.viewport(0, 0, this.shadowPixels, this.shadowPixels);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.useProgram(this.programs.shadow);
+    gl.uniformMatrix4fv(this.at.cast, false, this.shadowMatrix);
+    for (let i = 0; i < this.models.length; i++) {
+      const m = this.models[i];
+      if (!this.counts[i] || !m.casts) continue;
+      gl.bindVertexArray(m.mesh);
+      this.instancesAt(this.starts[i]);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, m.vertices, this.counts[i]);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+
+  private sizeShadows(pixels: number): void {
+    if (pixels === this.shadowPixels) return;
+    const { gl } = this;
+    this.shadowPixels = pixels;
+    if (this.shadowMap) gl.deleteTexture(this.shadowMap);
+    this.shadowMap = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this.shadowMap);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, pixels, pixels);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadowTarget);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, this.shadowMap, 0);
+    gl.drawBuffers([gl.NONE]);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    this.stale = true;
+  }
+
+  /** Draws one frame for a canvas shown at `width` x `height` CSS px. */
+  draw(width: number, height: number, camera: Camera, instances: readonly Instance[], options: DrawOptions = {}): void {
+    if (this.lost) return;
+    const { gl, canvas, at } = this;
+    const count = options.count ?? instances.length;
+    const day = options.day ?? 1;
+    const density = Math.min(MAX_DENSITY, window.devicePixelRatio || 1);
+    const cw = Math.round(width * density), ch = Math.round(height * density);
+    if (canvas.width !== cw || canvas.height !== ch) {
+      canvas.width = cw;
+      canvas.height = ch;
+    }
+
+    if (count * INSTANCE_FLOATS > this.data.length) this.data = new Float32Array(count * 2 * INSTANCE_FLOATS);
+    let moved = packInstances(instances, count, this.data, this.counts, this.starts);
+    moved ||= this.stale || count !== this.lastCount;
+    this.lastCount = count;
+    this.stale = false;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.instanceBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, this.data, gl.DYNAMIC_DRAW, 0, count * INSTANCE_FLOATS);
+
+    let top = 0.5;
+    for (let i = 0; i < count; i++) top = Math.max(top, instances[i].z + this.models[instances[i].model].top * (instances[i].scale ?? 1));
+    shadowArea(camera, width, height, Math.ceil(top * 2) / 2, this.area);
+    // About one and a half texels to a canvas pixel, within what graphics cards manage comfortably.
+    const want = Math.max(this.area.x1 - this.area.x0, this.area.y1 - this.area.y0) * camera.ppt * density * 1.6;
+    this.sizeShadows(Math.min(4096, Math.max(1024, 2 ** Math.ceil(Math.log2(want)))));
+    fitShadow(this.area, this.shadowPixels, this.shadowMatrix, this.fit);
+    for (let i = 0; i < 16; i++) {
+      if (this.shadowMatrix[i] !== this.lastMatrix[i]) moved = true;
+      this.lastMatrix[i] = this.shadowMatrix[i];
+    }
+
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    if (moved) this.drawShadows();
+
+    gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.useProgram(this.programs.mesh);
+    gl.uniform4f(at.camera, camera.x, camera.y, camera.ppt, camera.tilt);
+    gl.uniform2f(at.screen, width, height);
+    gl.uniformMatrix4fv(at.shadow, false, this.shadowMatrix);
+    gl.uniform1f(at.offset, this.fit.texel * 1.5);
+    gl.uniform1f(at.bias, (this.fit.texel * 0.6) / this.fit.depth);
+    gl.uniform3f(at.sun, SUN[0], SUN[1], SUN[2]);
+    gl.uniform1f(at.day, day);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.shadowMap);
+    for (let i = 0; i < this.models.length; i++) {
+      const m = this.models[i];
+      if (!this.counts[i]) continue;
+      gl.uniform1f(at.pattern, m.pattern);
+      gl.bindVertexArray(m.mesh);
+      this.instancesAt(this.starts[i]);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, m.vertices, this.counts[i]);
+    }
+
+    gl.useProgram(this.programs.glow);
+    gl.uniform4f(at.glow_camera, camera.x, camera.y, camera.ppt, camera.tilt);
+    gl.uniform2f(at.glow_screen, width, height);
+    gl.uniform1f(at.glow_day, day);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    gl.depthMask(false);
+    for (let i = 0; i < this.models.length; i++) {
+      const m = this.models[i];
+      if (!this.counts[i] || !m.glow) continue;
+      gl.bindVertexArray(m.glow);
+      this.instancesAt(this.starts[i]);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, m.glows * 6, this.counts[i]);
+    }
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+    gl.bindVertexArray(null);
+  }
+
+  /** Gives the graphics memory back. It cannot be drawn again. */
+  dispose(): void {
+    this.lost = true;
+    this.canvas.remove();
+    this.gl.getExtension('WEBGL_lose_context')?.loseContext();
+  }
+}
