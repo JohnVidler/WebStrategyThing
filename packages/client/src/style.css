@@ -264,6 +264,15 @@ body.spectating #build-section, body.spectating #buildmenu, body.spectating #uni
 .menu-bg-scroll { position: absolute; inset: calc(var(--menu-bg-pad) * -1); background-repeat: repeat; background-size: var(--menu-bg-tile) var(--menu-bg-tile); }
 /* A bright bar that flickers across the screen during a camera-cut glitch. */
 /* Black down the middle, clear at each side (a plain linear ramp over the outer 20%): the credits' column. */
+/* Everything the camera sees; it reaches past the screen so a glitch's sideways jolt shows no edge. */
+.menu-bg-view { position: absolute; inset: -28px; overflow: hidden; }
+.menu-bg-cloud.low { background-position: 0 0, 70px 95px; }
+.menu-bg-cloud.high { opacity: 0.5; }
+/* Air between the planet and the ship: softens the ground so it reads as far below. */
+.menu-bg-haze { position: absolute; inset: 0; background: rgba(44, 72, 104, 0.32); }
+/* The mothership crossing in front of the planet (mothership/menuShip.ts). */
+.menu-bg-ship { position: absolute; left: 28px; top: 28px; width: calc(100% - 56px); height: calc(100% - 56px); }
+.menu-bg-ship[hidden] { display: none; }
 .menu-bg-centre { position: absolute; inset: 0; z-index: 2; background: #000; opacity: 0; pointer-events: none; -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 20%, #000 80%, transparent 100%); mask-image: linear-gradient(to right, transparent 0%, #000 20%, #000 80%, transparent 100%); }
 .menu-bg-veil { position: absolute; inset: 0; z-index: 3; background: #000; pointer-events: none; }
 .menu-bg-glitch-bar { position: absolute; left: 0; right: 0; z-index: 1; opacity: 0; pointer-events: none; background: rgba(150, 210, 255, 0.5); mix-blend-mode: screen; }
