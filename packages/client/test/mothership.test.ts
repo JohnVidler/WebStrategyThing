@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { STRIDE, MeshBuilder, inset } from '../src/mothership/builder';
-import { BASE_ZOOM, BEACON_CYCLE_S, ZOOM_LOCK_S, ZOOM_STOPS, ZOOM_TOTAL_S, approach, beaconLevel, centred, choosePass, nextZoom, passSpan, placeShip, shipScale, zoomAt } from '../src/mothership/flight';
+import { BASE_ZOOM, BEACON_CYCLE_S, ZOOM_LOCK_S, ZOOM_STOPS, ZOOM_TOTAL_S, approach, beaconLevel, centred, choosePass, nextZoom, panAt, passSpan, placeShip, shipScale, zoomAt } from '../src/mothership/flight';
 import { POD_BAYS, SHIP_BOW, SHIP_HALF_BEAM, SHIP_STERN, buildMothership } from '../src/mothership/model';
 import { POD_TALL, buildDropPod } from '../src/mothership/pod';
 import { POD_FLIGHT_S, podAt, seenAt } from '../src/mothership/podFlight';
+import { SEARCH_FRAME, SIGHTS, planSearch, searchAt } from '../src/mothership/search';
 import { MOST_CRAFT } from '../src/mothership/shaders';
 import { chooseWing, nearness, placeWing, viewCentre, wingReach } from '../src/mothership/wing';
 
@@ -107,6 +108,71 @@ describe('the camera zoom', () => {
 
   it('always goes to another stop', () => {
     for (const stop of ZOOM_STOPS) for (const r of [0, 0.5, 0.99]) expect(nextZoom(stop, () => r)).not.toBe(stop);
+  });
+});
+
+describe('the search before a zoom', () => {
+  const w = 1600, h = 900, share = 0.54;
+  /** The ship's middle 40 px a second to the right, seen flat. */
+  const see = ([x, y]: readonly number[], seconds: number) => ({ x: (x - 2100) * 0.8 + 40 * seconds, y: y * 0.8 });
+  /** A repeatable spread of random numbers. */
+  const dice = (seed: number): (() => number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+  it('looks at different things in turn, all of the frame on the screen, and settles off the middle on something worth it', () => {
+    const settled = new Set<string>();
+    for (let seed = 1; seed < 200; seed++) {
+      const search = planSearch(dice(seed * 7919), see, w, h, share, ([x]) => x < 2500);
+      if (!search) continue;
+      settled.add(search.name);
+      const { looks, hops, lasts } = search;
+      expect(looks.length).toBeGreaterThanOrEqual(2);
+      expect(new Set(looks).size).toBe(looks.length);
+      expect(hops).toHaveLength(looks.length);
+      expect(hops[0]).toBe(0);
+      expect(lasts).toBeLessThan(7);
+      looks.forEach((at, i) => {
+        const { x, y } = see(at, hops[i]);
+        expect(Math.abs(x) + (share * SEARCH_FRAME * w) / 2).toBeLessThanOrEqual(w / 2 + 1e-6);
+        expect(Math.abs(y) + (share * SEARCH_FRAME * h) / 2).toBeLessThanOrEqual(h / 2 + 1e-6);
+      });
+      const target = looks[looks.length - 1];
+      expect(target[0]).toBeLessThan(2500);
+      const end = see(target, lasts);
+      expect(Math.hypot(end.x, end.y)).toBeGreaterThan(80);
+    }
+    expect(settled.size).toBeGreaterThan(2);
+  });
+
+  it('gives up when nothing is worth it', () => {
+    expect(planSearch(dice(5), see, w, h, share, () => false)).toBeUndefined();
+  });
+
+  it('moves the frame without jumps and rests on the last look', () => {
+    const search = { looks: SIGHTS.slice(0, 3).map((s) => s.at), hops: [0, 1, 2.1], lasts: 3.4, name: '' };
+    const place = (t: number): number => {
+      const { from, to, p } = searchAt(search, t);
+      return from + (to - from) * p;
+    };
+    let before = 0;
+    for (let t = 0; t <= 6; t += 0.01) {
+      expect(place(t) - before).toBeGreaterThanOrEqual(-1e-9);
+      expect(place(t) - before).toBeLessThan(0.06);
+      before = place(t);
+    }
+    expect(place(search.lasts)).toBe(2);
+  });
+
+  it('moves the camera sideways in step with the lens, so one spot of the picture stays still', () => {
+    for (const [from, to] of [[0.56, 1.3], [0.8, 1.3], [1.3, 0.56]]) {
+      expect(panAt(from, from, to)).toBeCloseTo(0, 9);
+      expect(panAt(to, from, to)).toBeCloseTo(1, 9);
+      // The still spot, for a camera that ends up looking 300 px to the side.
+      const spot = 300 / (1 - from / to);
+      for (let t = 0; t <= ZOOM_TOTAL_S; t += 0.1) {
+        const z = zoomAt(t, from, to);
+        expect((spot - 300 * panAt(z, from, to)) * z).toBeCloseTo(spot * from, 6);
+      }
+    }
   });
 });
 

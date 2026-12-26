@@ -1,16 +1,18 @@
 /**
- * The mothership on the menu: decides when it comes by, how the camera zooms on it, and when to draw. The picture never cuts
+ * The mothership on the menu: decides when it comes by, how the camera zooms on it (sometimes after a search: `search.ts`), and when to draw. The picture never cuts
  * to the ship: it always slides in from off the screen, and there are no cuts (`crossing`) until it has slid out again.
  * Frames are only drawn during a crossing: nothing runs otherwise, while the menu or the tab is hidden, or under Reduce
  * motion (a still picture). The ship itself is `ship.ts`.
  */
+import type { Point } from './builder';
 import { flickerAllowed, onReduceMotionChange, reduceMotion } from '../settings';
-import { BASE_ZOOM, ZOOM_STOPS, ZOOM_TOTAL_S, approach, centred, choosePass, nextZoom, passSpan, placeShip, shipScale, zoomAt, type Pass } from './flight';
+import { BASE_ZOOM, ZOOM_STOPS, ZOOM_TOTAL_S, approach, centred, choosePass, nextZoom, passSpan, panAt, placeShip, shipScale, zoomAt, type Pass } from './flight';
 import { POD_BAYS, SHIP_PARTS } from './model';
 import { POD_FLIGHT_S, podAt, seenAt } from './podFlight';
+import { planSearch, searchAt, type Search } from './search';
 import { Mothership, type Craft } from './ship';
 import { chooseWing, placeWing, viewCentre, wingReach, type Wing } from './wing';
-import { ZoomHud } from './zoomHud';
+import { FULL, ZoomHud } from './zoomHud';
 
 /** The ship is dimmed, like the ground under it, so the menu stays the subject. */
 const BRIGHTNESS = 0.7;
@@ -24,6 +26,14 @@ const ZOOM_GAP_S: readonly [number, number] = [14, 28];
 const FIRST_ZOOM_S: readonly [number, number] = [4, 10];
 /** The planet is so far off that a zoom moves it less than the ship. */
 const PLANET_SHARE = 0.6;
+/** Likewise when the camera moves sideways towards something: about what keeps the ground growing out of the same spot as the ship. */
+const PLANET_PAN = 0.2;
+/** The closest stop: the only one the camera leaves the middle for. */
+const CLOSE = Math.max(...ZOOM_STOPS);
+/** How many of the zooms in to the closest stop start with a search. */
+const SEARCH_CHANCE = 0.6;
+/** What a search settles on must have ship round it for this long after the zoom, seconds. */
+const STAY_S = 4;
 const STILL: Pass = { heading: 0.2, offset: 0, speed: 0 };
 /** Seconds between groups of fighters going by, and before the first once the ship is in view. */
 const WING_GAP_S: readonly [number, number] = [8, 20];
@@ -50,6 +60,8 @@ export interface MenuShip {
   step(): void;
   /** Dev only: zoom now. */
   zoom(): void;
+  /** Dev only: search, then zoom in, now. */
+  search(): void;
   /** Dev only: send a group of fighters past now, over and under the ship by turns. */
   fighters(): void;
   /** Dev only: a pod leaves, or the next time one comes back. */
@@ -86,7 +98,10 @@ export function startMenuShip({ host, view, planet, onClear }: MenuShipParts): M
   let empty = 0;
   let stop = 0;
   let zoom = BASE_ZOOM;
-  let move: { from: number; to: number; start: number } | undefined;
+  /** How far the camera has moved off its course to look at something, screen px at zoom 1; not 0 only at or near the closest stop. */
+  let aim: readonly [number, number] = [0, 0];
+  /** `start` is when the frame locks on, after the search if there is one. */
+  let move: { from: number; to: number; start: number; aimFrom: readonly [number, number]; aimTo: readonly [number, number]; search?: Search } | undefined;
   /** `clock` time of the next zoom, once the ship has reached the middle of the screen. */
   let zoomDue: number | undefined;
   let wing: { of: Wing; from: readonly [number, number]; along: number } | undefined;
@@ -102,15 +117,24 @@ export function startMenuShip({ host, view, planet, onClear }: MenuShipParts): M
   let devLaunch = true;
   const awake = (): boolean => !ship.lost && !host.hidden && !document.hidden;
 
-  const setZoom = (to: number): void => {
+  const setCamera = (to: number, at: readonly [number, number]): void => {
     zoom = to;
+    aim = at;
     planet.style.scale = to === BASE_ZOOM ? '' : String((to / BASE_ZOOM) ** PLANET_SHARE);
+    planet.style.translate = at[0] || at[1] ? `${-at[0] * to * PLANET_PAN}px ${-at[1] * to * PLANET_PAN}px` : '';
   };
+  /** The ship's middle on the screen at a zoom, now or `seconds` from now. */
+  const shipAt = (of: Pass, h: number, at: number, seconds = 0): { x: number; y: number } => {
+    const { x, y } = placeShip(of, along + of.speed * seconds, h, at);
+    return { x: x - aim[0] * at, y: y - aim[1] * at };
+  };
+  /** How far along its course the ship seems to be, given where the camera looks. */
+  const seenAlong = (of: Pass): number => along - aim[0] * Math.cos(of.heading) - aim[1] * Math.sin(of.heading);
   const paint = (of: Pass, still: boolean): void => {
     const w = window.innerWidth, h = window.innerHeight;
     canvas.hidden = false;
     const scale = shipScale(w, h) * zoom;
-    const pose = { ...placeShip(of, along, h, zoom), heading: of.heading, scale };
+    const pose = { ...shipAt(of, h, zoom), heading: of.heading, scale };
     if (still) placeWing(STILL_WING, STILL_AT, 0, h, scale, 0, flying);
     else if (wing) placeWing(wing.of, wing.from, wing.along, h, shipScale(w, h) * BASE_ZOOM, clock, flying);
     else flying.length = 0;
@@ -135,37 +159,72 @@ export function startMenuShip({ host, view, planet, onClear }: MenuShipParts): M
     hud.stop();
     canvas.hidden = true;
   };
-  const startZoom = (): void => {
-    move = { from: zoom, to: nextZoom(zoom, Math.random), start: clock };
-    hud.play(move.from, move.to);
+  const startZoom = (to: number, search?: Search): void => {
+    const wait = search?.lasts ?? 0;
+    move = { from: zoom, to, start: clock + wait, aimFrom: aim, aimTo: [0, 0], search };
+    if (pass && search) {
+      // Aimed so that what was found is in the middle when the lens stops; the ship keeps its steady pace throughout.
+      const w = window.innerWidth, h = window.innerHeight;
+      const { x, y, near } = seenAt(pointOf(search.looks[search.looks.length - 1]), placeShip(pass, along + pass.speed * (wait + ZOOM_TOTAL_S), h, 1), pass.heading, shipScale(w, h));
+      move.aimTo = [x / near, y / near];
+    }
+    hud.play(move.from, move.to, wait);
+  };
+  const pointOf = ([x, y, z]: Point): { x: number; y: number; z: number } => ({ x, y, z });
+  /** Looks for something to zoom in on; undefined if nothing in view is worth it. */
+  const search = (of: Pass, w: number, h: number): Search | undefined => {
+    const scale = shipScale(w, h);
+    return planSearch(
+      Math.random,
+      (at, seconds) => seenAt(pointOf(at), shipAt(of, h, zoom, seconds), of.heading, scale * zoom),
+      w,
+      h,
+      (FULL * zoom) / CLOSE,
+      ([x]) => centred(of, -x * scale, w, h, STAY_S),
+    );
+  };
+  /** The frame's middle: on what is being looked at, or on what filled the screen when zooming out. */
+  const frameAt = (of: Pass, w: number, h: number, t: number): { x: number; y: number } => {
+    if (!move?.search) return { x: ((move?.aimFrom[0] ?? 0) - aim[0]) * zoom, y: ((move?.aimFrom[1] ?? 0) - aim[1]) * zoom };
+    const { looks, lasts } = move.search;
+    const { from, to, p } = searchAt(move.search, t + lasts);
+    const ship = shipAt(of, h, zoom), scale = shipScale(w, h) * zoom;
+    const a = seenAt(pointOf(looks[from]), ship, of.heading, scale), b = seenAt(pointOf(looks[to]), ship, of.heading, scale);
+    return { x: a.x + (b.x - a.x) * p, y: a.y + (b.y - a.y) * p };
   };
   const runZoom = (now: Pass, w: number, h: number): void => {
     if (move) {
+      const { from, to, aimFrom, aimTo } = move;
       const t = clock - move.start;
-      setZoom(zoomAt(t, move.from, move.to));
-      hud.update(t, zoom);
+      const next = zoomAt(t, from, to), k = panAt(next, from, to);
+      setCamera(next, [aimFrom[0] + (aimTo[0] - aimFrom[0]) * k, aimFrom[1] + (aimTo[1] - aimFrom[1]) * k]);
+      const { x, y } = frameAt(now, w, h, t);
+      hud.update(t, zoom, x, y, !move.search ? '' : t < 0 ? 'SEARCHING' : `LOCK: ${move.search.name}`);
       if (t >= ZOOM_TOTAL_S) {
+        setCamera(to, aimTo);
         move = undefined;
         hud.stop();
         zoomDue = clock + between(ZOOM_GAP_S);
       }
-    } else if (centred(now, along, w, h, ZOOM_TOTAL_S + 4)) {
+    } else if (centred(now, seenAlong(now), w, h, ZOOM_TOTAL_S + 4)) {
       zoomDue ??= clock + between(FIRST_ZOOM_S);
-      if (clock >= zoomDue && !moving) startZoom(); // a zoom would lose the pod off the edge
+      if (clock < zoomDue || moving) return; // a zoom would lose the pod off the edge
+      const to = nextZoom(zoom, Math.random);
+      startZoom(to, to === CLOSE && Math.random() < SEARCH_CHANCE ? search(now, w, h) : undefined);
     }
   };
-  /** Sends a group from astern: it starts off the screen however far out the camera zooms meanwhile. */
+  /** Sends a group from astern: it starts off the screen however far out the camera zooms meanwhile, and if it looks straight ahead again. */
   const sendWing = (of: Pass, w: number, h: number): void => {
     const next = chooseWing(Math.random, over, of.offset > 0 ? -1 : 1);
     over = !over;
-    const from = viewCentre(placeShip(of, along, h, zoom), of.heading, shipScale(w, h) * zoom);
-    wing = { of: next, from, along: -wingReach(next, of, w, h, shipScale(w, h) * ZOOM_STOPS[0]) };
+    const from = viewCentre(shipAt(of, h, zoom), of.heading, shipScale(w, h) * zoom);
+    wing = { of: next, from, along: -wingReach(next, of, w, h, shipScale(w, h) * ZOOM_STOPS[0]) - Math.hypot(...aim) / shipScale(w, h) };
   };
   const runWing = (of: Pass, w: number, h: number, dt: number, here: boolean): void => {
     if (wing) {
       wing.along += wing.of.speed * dt;
       const scale = shipScale(w, h) * zoom;
-      const [x, y] = viewCentre(placeShip(of, along, h, zoom), of.heading, scale);
+      const [x, y] = viewCentre(shipAt(of, h, zoom), of.heading, scale);
       const gone = (wing.from[0] - x) * Math.cos(wing.of.heading) + (wing.from[1] - y) * Math.sin(wing.of.heading) + wing.along;
       if (gone > wingReach(wing.of, of, w, h, scale)) {
         wing = undefined;
@@ -178,7 +237,7 @@ export function startMenuShip({ host, view, planet, onClear }: MenuShipParts): M
   };
   /** Whether a pod `t` seconds into its flight is off the screen, at this zoom. */
   const unseen = (of: Pass, bay: number, t: number, w: number, h: number, at: number): boolean => {
-    const { x, y, near } = seenAt(podAt(POD_BAYS[bay], t), placeShip(of, along, h, at), of.heading, shipScale(w, h) * at);
+    const { x, y, near } = seenAt(podAt(POD_BAYS[bay], t), shipAt(of, h, at), of.heading, shipScale(w, h) * at);
     const room = 200 * shipScale(w, h) * at * near;
     return Math.abs(x) > w / 2 + room || Math.abs(y) > h / 2 + room;
   };
@@ -193,7 +252,7 @@ export function startMenuShip({ host, view, planet, onClear }: MenuShipParts): M
   /** How far from the middle of the screen a cradle will be in `seconds`, as a share of the way to the edge (stricter towards the top and bottom, where pods head: they need room to be seen). */
   const bayAt = (of: Pass, bay: number, w: number, h: number, seconds: number): number => {
     const [x, y, z] = POD_BAYS[bay].at;
-    const later = placeShip(of, along + of.speed * seconds, h, zoom);
+    const later = shipAt(of, h, zoom, seconds);
     const seen = seenAt({ x, y, z }, later, of.heading, shipScale(w, h) * zoom);
     return Math.max(Math.abs(seen.x) / (w / 2), (Math.abs(seen.y) / (h / 2)) * 1.1);
   };
@@ -223,11 +282,12 @@ export function startMenuShip({ host, view, planet, onClear }: MenuShipParts): M
     const w = window.innerWidth, h = window.innerHeight;
     runZoom(pass, w, h);
     const { from, to } = passSpan(pass, w, h, zoom);
-    const here = along >= from && along <= to;
+    const seen = seenAlong(pass);
+    const here = seen >= from && seen <= to;
     runWing(pass, w, h, dt, here);
     runPods(pass, w, h, dt, here);
     // The last fighters and pods are let through before the cuts go on.
-    if (!wing && !moving && (pass.speed > 0 ? along > to : along < from)) {
+    if (!wing && !moving && (pass.speed > 0 ? seen > to : seen < from)) {
       clear();
       onClear();
       return;
@@ -240,7 +300,7 @@ export function startMenuShip({ host, view, planet, onClear }: MenuShipParts): M
     if (reduceMotion()) {
       // A still picture: the ship parked with its pods in view, beacons steady.
       clear();
-      setZoom(BASE_ZOOM);
+      setCamera(BASE_ZOOM, [0, 0]);
       along = 0;
       paint(STILL, true);
     } else if (!pass) {
@@ -249,6 +309,12 @@ export function startMenuShip({ host, view, planet, onClear }: MenuShipParts): M
       last = performance.now();
       frame = requestAnimationFrame(tick);
     }
+  };
+  /** Dev only: gives up on a zoom and looks straight ahead again. */
+  const straighten = (): void => {
+    if (move) hud.stop();
+    move = undefined;
+    setCamera(zoom, [0, 0]);
   };
   const bring = (seconds: number): number => {
     pass = choosePass(Math.random);
@@ -275,7 +341,7 @@ export function startMenuShip({ host, view, planet, onClear }: MenuShipParts): M
     nextView() {
       if (ship.lost || reduceMotion()) return undefined;
       clear();
-      setZoom(BASE_ZOOM);
+      setCamera(BASE_ZOOM, [0, 0]);
       if (!opened) {
         opened = true;
         return bring(FIRST_ARRIVAL_S);
@@ -289,10 +355,17 @@ export function startMenuShip({ host, view, planet, onClear }: MenuShipParts): M
     step() {
       if (reduceMotion() || ship.lost) return;
       if (!pass) bring(0);
+      straighten();
       along = -DEV_STOPS[stop++ % DEV_STOPS.length] * shipScale(window.innerWidth, window.innerHeight);
     },
     zoom() {
-      if (pass && !move) startZoom();
+      if (pass && !move) startZoom(nextZoom(zoom, Math.random));
+    },
+    search() {
+      if (reduceMotion() || ship.lost || move) return;
+      if (!pass) this.step();
+      if (zoom === CLOSE) setCamera(BASE_ZOOM, [0, 0]); // already as close as it gets
+      if (pass) startZoom(CLOSE, search(pass, window.innerWidth, window.innerHeight));
     },
     fighters() {
       if (reduceMotion() || ship.lost) return;
@@ -306,7 +379,10 @@ export function startMenuShip({ host, view, planet, onClear }: MenuShipParts): M
       const w = window.innerWidth, h = window.innerHeight;
       const of = pass;
       const bay = POD_BAYS.map((_, i) => i).sort((a, b) => bayAt(of, a, w, h, 5) - bayAt(of, b, w, h, 5))[0];
-      if (bayAt(of, bay, w, h, 5) > 0.8) along = -POD_BAYS[bay].at[0] * shipScale(w, h);
+      if (bayAt(of, bay, w, h, 5) > 0.8) {
+        straighten();
+        along = -POD_BAYS[bay].at[0] * shipScale(w, h);
+      }
       docked[bay] = devLaunch;
       devLaunch = !devLaunch;
       sendPod(of, bay, w, h);

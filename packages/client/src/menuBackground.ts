@@ -700,6 +700,11 @@ export function sendPod(): void {
   ship?.pod();
 }
 
+/** Dev only: search the mothership, then zoom in on what was found (straight ahead if nothing worth it is in view). */
+export function searchMothership(): void {
+  ship?.search();
+}
+
 /** Dev only: zoom the camera now, if the mothership is there. */
 export function zoomMothership(): void {
   ship?.zoom();

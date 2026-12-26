@@ -40,7 +40,7 @@ export interface ShipModel {
 }
 
 /** The ship's ends and half its beam (ship pixels): enough to know when it is out of sight. */
-export const SHIP_STERN = -3520;
+export const SHIP_STERN = -3880;
 export const SHIP_BOW = 3130;
 export const SHIP_HALF_BEAM = 820;
 /** Middles of the ship's sections along its length (ship pixels), to aim a view at. */
@@ -150,6 +150,12 @@ export function buildMothership(): ShipModel {
   for (const [y, r, colour] of [[-70, 7, STEEL], [70, 7, STEEL], [-14, 9, HULL_DEEP], [12, 6, FOIL]] as const) {
     m.lathe(y, Math.abs(y) > 40 ? 70 : 92, [[-1500, r], [spineEnd, r]], { colour }, 6);
   }
+  // Collars: solid blocks that flare out from the spine's ends into the drive section and the fore section, with a housing where the pipes go in.
+  for (const [thin, wide, broad] of [[-1450, -1530, 250], [1450, 1560, 230]] as const) {
+    m.prism([[thin, -124], [thin, 124], [wide, broad], [wide, -broad]], -140, 66, plates(HULL_DEEP, 10));
+    const mid = thin + Math.sign(thin) * 34;
+    m.box(mid - 32, -96, mid + 32, 96, 66, 110, plates(HULL_PALE, 8));
+  }
 
   // ---- Drop pods and gantries ----
   const rows = ROWS;
@@ -210,7 +216,8 @@ export function buildMothership(): ShipModel {
   // The shadow shield keeps the reactors' radiation off everything forward of it.
   m.prism([[-1580, -330], [-1520, -290], [-1520, 290], [-1580, 330]], -170, 96, plates(WHITE, 10));
   m.box(-1604, -350, -1580, 350, -180, 108, { colour: FRAME, chamfer: 6 });
-  // Propellant tanks in a cage.
+  // Propellant tanks in a cage, bedded in the solid keel that carries the thrust forward.
+  m.prism([[-2120, -340], [-2120, 340], [-1575, 320], [-1575, -320]], -176, -72, plates(HULL_DEEP, 8));
   for (const [y, z, r, colour] of [[-262, -40, 86, WHITE], [262, -40, 86, WHITE], [-90, 0, 84, FOIL], [90, 0, 84, FOIL]] as const) {
     const a = -2090, b = -1616;
     m.lathe(y, z, [[a, 10], [a + 16, r * 0.55], [a + 44, r * 0.86], [a + 80, r], [b - 80, r], [b - 44, r * 0.86], [b - 16, r * 0.55], [b, 10]], { colour, surface: Surface.Tube }, 18);
@@ -248,19 +255,38 @@ export function buildMothership(): ShipModel {
     beacon([-2590, s * 764, 8], s < 0 ? RED : 0x4aff7a, 1.75);
     beacon([-2120, s * 764, 8], s < 0 ? RED : 0x4aff7a, 1.55);
   }
-  // Thrust frame and engine bells.
-  m.box(-2700, -270, -2640, 270, -150, 30, { colour: FRAME, chamfer: 10, surface: Surface.Ribs });
-  for (const y of [-196, 0, 196]) {
-    m.lathe(y, -50, [[-2690, 62], [-2720, 62], [-2720, 44], [-2752, 44]], { colour: STEEL }, 18);
-    m.lathe(y, -50, [[-2752, 40], [-2790, 62], [-2850, 84], [-2930, 99], [-3000, 106]], { colour: HULL_DEEP, surface: Surface.Tube }, 24);
-    for (const [x, r] of [[-2800, 72], [-2866, 91], [-2990, 110]]) m.lathe(y, -50, [[x + 7, r], [x + 5, r + 5], [x - 5, r + 5], [x - 7, r]], { colour: STEEL }, 24);
-    for (const o of [-1, 1]) m.bar([-2690, y + o * 58, 20], [-2800, y + o * 34, 0], 9, { colour: HULL_PALE });
-    glows.push({ at: [-2996, y, -50], colour: DRIVE, radius: 104, power: 0.85, stretch: 5, engine: true });
+  // Thrust frame: a solid beam across the stern, wider than the block, that the engines push against.
+  const aft = -2800;
+  m.prism([[-2620, -290], [-2620, 290], [-2700, 560], [aft, 560], [aft, -560], [-2700, -560]], -180, 34, { ...plates(FRAME, 12), side: { colour: FRAME, surface: Surface.Ribs } });
+  m.box(aft + 24, -500, aft + 72, 500, 34, 58, plates(HULL_DEEP, 8));
+  // Main engines, far enough apart that no bell hides its neighbour from any view.
+  for (const y of [-420, 0, 420]) {
+    const z = -50;
+    m.box(aft + 14, y - 92, -2650, y + 92, 34, 74, plates(HULL, 10));
+    m.lathe(y, z, [[aft + 4, 112], [aft - 26, 112], [aft - 40, 84], [aft - 66, 68]], { colour: STEEL }, 24, true);
+    m.lathe(y, z, [[aft - 60, 66], [aft - 112, 96], [aft - 190, 128], [aft - 290, 151], [aft - 400, 164]], { colour: HULL_DEEP, surface: Surface.Tube }, 32, true);
+    // Inside: a hot lining, and the chamber at the bottom of it.
+    m.lathe(y, z, [[aft - 66, 60], [aft - 112, 90], [aft - 190, 122], [aft - 290, 145], [aft - 399, 158]], { colour: 0x35506a, glow: 0.35 }, 32, true);
+    m.face(Array.from({ length: 24 }, (_, i): Point => [aft - 80, y + Math.cos((i / 24) * Math.PI * 2) * 74, z + Math.sin((i / 24) * Math.PI * 2) * 74]), [-1, 0, 0], { colour: DRIVE, glow: 1 });
+    for (const [x, r] of [[aft - 120, 100], [aft - 210, 134], [aft - 392, 165]]) m.lathe(y, z, [[x + 9, r - 4], [x + 7, r + 7], [x - 7, r + 7], [x - 9, r - 4]], { colour: STEEL }, 32, true);
+    // Gimbal struts and feed lines.
+    for (const o of [-1, 1]) {
+      m.bar([aft + 8, y + o * 118, 20], [aft - 150, y + o * 84, 28], 13, { colour: HULL_PALE });
+      m.bar([aft + 20, y + o * 46, 66], [aft - 104, y + o * 30, 44], 10, { colour: FOIL });
+    }
+    // The exhaust starts well inside, where the bell hides its beginning from above.
+    glows.push({ at: [aft - 270, y, z], colour: DRIVE, radius: 138, power: 0.95, stretch: 5.6, engine: true });
   }
   for (const s of [-1, 1]) {
-    for (const dy of [0, 56]) m.lathe(s * (300 + dy), -30, [[-2630, 18], [-2660, 18], [-2700, 27], [-2726, 30]], { colour: STEEL }, 12);
-    m.bar([-2640, s * 250, 40], [-2860, s * 330, 60], 10, { colour: STEEL });
-    beacon([-2862, s * 331, 76], STROBE, 1.9);
+    // Manoeuvring thrusters: a pair a side in a housing bolted to the end of the thrust frame.
+    m.box(-2780, s > 0 ? 540 : -700, -2690, s > 0 ? 700 : -540, -110, 22, plates(HULL_PALE, 10));
+    m.box(-2766, s > 0 ? 566 : -676, -2704, s > 0 ? 676 : -566, 22, 36, { colour: DARK, surface: Surface.Ribs });
+    for (const y of [592, 656]) {
+      m.lathe(s * y, -40, [[-2774, 25], [-2794, 25], [-2800, 17], [-2812, 17], [-2850, 28], [-2884, 32]], { colour: STEEL }, 16, true);
+      m.lathe(s * y, -40, [[-2814, 13], [-2850, 24], [-2883, 28]], { colour: DARK }, 16, true);
+    }
+    m.bar([-2730, s * 690, 10], [-2900, s * 770, 50], 11, { colour: STEEL });
+    beacon([-2902, s * 771, 68], STROBE, 1.9);
   }
 
   // ---- Fore section ----

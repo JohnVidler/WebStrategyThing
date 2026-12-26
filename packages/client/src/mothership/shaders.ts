@@ -228,7 +228,7 @@ void main() {
     float across = abs(v_corner.y) / (1.0 - 0.55 * far);
     float body = (1.0 - smoothstep(0.35, 1.0, across)) * (1.0 - far) * (1.0 - far);
     float hot = (1.0 - smoothstep(0.0, 0.6, across)) * exp(-far * 5.0);
-    vec3 e = (v_look.rgb * body * 0.75 + vec3(hot)) * v_look.a;
+    vec3 e = (v_look.rgb * body * 0.75 + vec3(hot)) * v_look.a * smoothstep(0.0, 0.07, far + 0.02 * (1.0 - across * across));
     o_colour = vec4(e, max(max(e.r, e.g), e.b) * 0.5);
     return;
   }

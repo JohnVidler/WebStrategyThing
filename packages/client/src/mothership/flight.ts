@@ -63,7 +63,7 @@ export function approach(pass: Pass, width: number, height: number, zoom: number
 /** Whether the ship lies under the middle of the screen, and still will in `seconds`: there is something to zoom in on. */
 export function centred(pass: Pass, along: number, width: number, height: number, seconds: number): boolean {
   const s = shipScale(width, height);
-  const over = (at: number): boolean => -at / s > SHIP_STERN + 700 && -at / s < SHIP_BOW - 500;
+  const over = (at: number): boolean => -at / s > SHIP_STERN + 780 && -at / s < SHIP_BOW - 500;
   return over(along) && over(along + pass.speed * seconds);
 }
 
@@ -85,6 +85,12 @@ export function zoomAt(t: number, from: number, to: number): number {
   const p = Math.min(1, (into - step * ZOOM_STEP_S) / ZOOM_MOVE_S);
   return from * (to / from) ** ((step + p * p * (3 - 2 * p)) / ZOOM_STEPS);
 }
+
+/**
+ * How far the camera has moved sideways towards what it zooms on, 0..1, when the zoom has got to `zoom`: in step with the
+ * lens, so the picture grows out of (or shrinks back into) one spot and does not slide about.
+ */
+export const panAt = (zoom: number, from: number, to: number): number => (1 / from - 1 / zoom) / (1 / from - 1 / to);
 
 /** Another stop than the one the camera is at. */
 export function nextZoom(zoom: number, random: () => number): number {

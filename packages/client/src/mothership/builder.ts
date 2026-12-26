@@ -146,16 +146,17 @@ export class MeshBuilder {
     this.prism(outline, z0, z1, { ...paint, side: paint.side ?? { colour: paint.colour, rim: false } });
   }
 
-  /** A body of revolution lying along x: `profile` is [x, radius] from one end to the other. Only its upper half is built. */
-  lathe(y: number, z: number, profile: readonly Flat[], paint: Paint, sides = 12): void {
+  /** A body of revolution lying along x: `profile` is [x, radius] from one end to the other. Only its upper part is built, unless it is `whole`: for things seen from low down or end on, like an engine bell. */
+  lathe(y: number, z: number, profile: readonly Flat[], paint: Paint, sides = 12, whole = false): void {
+    const sweep = Math.PI * (whole ? 2 : 1.2), first = whole ? 0 : -Math.PI * 0.1;
     const ring = (x: number, r: number, i: number): Point => {
-      const a = (i / sides) * Math.PI * 1.2 - Math.PI * 0.1;
+      const a = first + (i / sides) * sweep;
       return [x, y + Math.cos(a) * r, z + Math.sin(a) * r];
     };
     for (let s = 0; s + 1 < profile.length; s++) {
       const [x0, r0] = profile[s], [x1, r1] = profile[s + 1];
       for (let i = 0; i < sides; i++) {
-        const a = ((i + 0.5) / sides) * Math.PI * 1.2 - Math.PI * 0.1;
+        const a = first + ((i + 0.5) / sides) * sweep;
         const lean = (r0 - r1) / (Math.abs(x1 - x0) + 1e-3) * Math.sign(x1 - x0 || 1);
         this.face([ring(x0, r0, i), ring(x1, r1, i), ring(x1, r1, i + 1), ring(x0, r0, i + 1)], [lean, Math.cos(a), Math.sin(a)], { ...paint, rim: false });
       }

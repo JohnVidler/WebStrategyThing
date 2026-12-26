@@ -9,7 +9,7 @@
 ### Meet the mothership, find games on other servers, and build a record that follows you
 Ever wondered where those drop pods come from? The main menu now joins the fleet in orbit, high above the planet. Wait a moment and your mothership glides into view: a vast, slow-moving giant with rows of drop pods slung along its spine. There is more company out there too: where servers are linked together, the Multiplayer screen shows the games running on all of them in one list, and a new Stats tab has a leaderboard, recent results and the servers that are online.
 
-You are watching through the cameras of the ships flying alongside, which zoom in for a closer look as the mothership passes or pull back to take in more of it. Look out for fighters racing past in formation, and for drop pods nudged free of their cradles by little thruster jets or coming home to dock. The pod that delivers your HQ is now that very same pod in full 3D. Listen closely, too, and you may catch faint radio chatter from flight control, fighter wings and deck crews. And the Credits now tip their hat to the open-source projects the game is built on.
+You are watching through the cameras of the ships flying alongside, which zoom in for a closer look as the mothership passes, sometimes searching along the hull for something interesting first, or pull back to take in more of it. Look out for fighters racing past in formation, and for drop pods nudged free of their cradles by little thruster jets or coming home to dock. The pod that delivers your HQ is now that very same pod in full 3D. Listen closely, too, and you may catch faint radio chatter from flight control, fighter wings and deck crews. And the Credits now tip their hat to the open-source projects the game is built on.
 
 A new Player screen is now the home for everything about you, including your name, which used to sit at the top of every menu. There you can also choose to have your stats kept, with no account, email or password. Your player code makes you the same player on another device, and your record comes along when you join a game on another linked server from the list. It is entirely up to you: unless you turn it on, finished matches simply list you as Guest.
 
@@ -30,6 +30,8 @@ Please save your player code somewhere safe and private, because it cannot be re
 - The Stats tab also shows which servers are online and how many players each has
 - The mothership now flies by behind the main menu, sliding into view on a new course each time
 - The camera zooms in and out on it as it passes, complete with targeting brackets, a magnification readout and a lens hunting for focus
+- Now and then the camera searches first: its brackets hop along the hull, lock on to a hangar, the bridge or the engines, and zoom in right there
+- Three enormous main engines push the mothership along, with glowing bells and a heavy frame to carry them
 - Fighters overtake the mothership in groups of two to five: the high ones loom large and cast shadows on its hull, the low ones pass behind it
 - Drop pods now and then leave the mothership or return to it, puffing small jets to ease in and out of their cradles
 - The drop pod that brings your HQ is now fully 3D, matching the ones on the mothership, with rounded thruster flames

@@ -274,8 +274,8 @@ body.spectating #build-section, body.spectating #buildmenu, body.spectating #uni
 /* The mothership crossing in front of the planet (mothership/menuShip.ts). */
 .menu-bg-ship { position: absolute; left: 28px; top: 28px; width: calc(100% - 56px); height: calc(100% - 56px); }
 .menu-bg-ship[hidden] { display: none; }
-/* The camera's frame during a zoom (mothership/zoomHud.ts); --frame is its share of the screen. */
-.zoom-hud { position: absolute; left: 50%; top: 50%; width: calc(var(--frame, 0.88) * 100%); height: calc(var(--frame, 0.88) * 100%); translate: -50% -50%; opacity: 0; color: #a9d8ff; font-size: 13px; letter-spacing: 0.12em; }
+/* The camera's frame during a zoom (mothership/zoomHud.ts); --frame is its share of the screen, --frame-x and --frame-y how far it is from the middle. */
+.zoom-hud { position: absolute; left: 50%; top: 50%; width: calc(var(--frame, 0.88) * 100%); height: calc(var(--frame, 0.88) * 100%); translate: calc(-50% + var(--frame-x, 0px)) calc(-50% + var(--frame-y, 0px)); opacity: 0; color: #a9d8ff; font-size: 13px; letter-spacing: 0.12em; }
 .zoom-hud[hidden] { display: none; }
 .zoom-hud i { position: absolute; width: 46px; height: 46px; border: solid currentColor; border-width: 0; filter: drop-shadow(0 0 4px rgba(120, 190, 255, 0.6)); }
 .zoom-hud .tl { left: 0; top: 0; border-width: 2px 0 0 2px; }
@@ -283,6 +283,8 @@ body.spectating #build-section, body.spectating #buildmenu, body.spectating #uni
 .zoom-hud .bl { left: 0; bottom: 0; border-width: 0 0 2px 2px; }
 .zoom-hud .br { right: 0; bottom: 0; border-width: 0 2px 2px 0; }
 .zoom-hud b { position: absolute; left: 10px; padding: 1px 6px; background: rgba(4, 9, 16, 0.55); font-weight: 400; white-space: nowrap; text-shadow: 0 0 6px #000, 0 0 2px #000; font-variant-numeric: tabular-nums; }
+.zoom-hud-task { top: 10px; }
+.zoom-hud-task[hidden] { display: none; }
 .zoom-hud-power { bottom: 30px; font-size: 20px; }
 .zoom-hud-range { bottom: 10px; }
 .zoom-hud-scale { position: absolute; right: 12px; top: 28%; bottom: 28%; width: 12px; border-right: 1px solid currentColor; background: repeating-linear-gradient(to bottom, currentColor 0 1px, transparent 1px 10%); opacity: 0.8; }

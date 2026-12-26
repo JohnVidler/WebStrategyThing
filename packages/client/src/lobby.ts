@@ -9,7 +9,7 @@ import { CHANGELOG } from './changelog';
 import { playSound, sound } from './sound';
 import { fadeOutMusic, musicPlayer, placeMusic } from './music';
 import { fadeIn, growRow, isShown, setShown, shrinkRow, swapContent } from './transition';
-import { glitchMenuBackground, setMenuCentre, setMenuVeil, sendFighters, sendPod, startMenuBackground, stepMothership, zoomMothership } from './menuBackground';
+import { glitchMenuBackground, setMenuCentre, setMenuVeil, searchMothership, sendFighters, sendPod, startMenuBackground, stepMothership, zoomMothership } from './menuBackground';
 import { glitchBuildUp } from './glitch';
 import { crtOff } from './crtOff';
 import { chatterNow, followRadioChatter } from './radioChatter';
@@ -669,6 +669,10 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
       zoomBtn.textContent = 'Dev: zoom on the mothership';
       zoomBtn.style.cssText = 'position:fixed;left:8px;bottom:64px;z-index:5;font-size:11px;opacity:.7';
       zoomBtn.onclick = () => zoomMothership();
+      const searchBtn = document.createElement('button');
+      searchBtn.textContent = 'Dev: search, then zoom on the mothership';
+      searchBtn.style.cssText = 'position:fixed;left:8px;bottom:204px;z-index:5;font-size:11px;opacity:.7';
+      searchBtn.onclick = () => searchMothership();
       const chatterBtn = document.createElement('button');
       chatterBtn.textContent = 'Dev: radio chatter now';
       chatterBtn.style.cssText = 'position:fixed;left:8px;bottom:148px;z-index:5;font-size:11px;opacity:.7';
@@ -681,7 +685,7 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
       podBtn.textContent = 'Dev: pod leaves or returns to the mothership';
       podBtn.style.cssText = 'position:fixed;left:8px;bottom:120px;z-index:5;font-size:11px;opacity:.7';
       podBtn.onclick = () => sendPod();
-      devHost.append(glitchBtn, shipBtn, zoomBtn, wingBtn, podBtn, firstVisit, chatterBtn);
+      devHost.append(glitchBtn, shipBtn, zoomBtn, wingBtn, podBtn, firstVisit, chatterBtn, searchBtn);
     }
     const designer = view.querySelector<HTMLButtonElement>('#menu-designer')!;
     designer.onclick = async () => {
