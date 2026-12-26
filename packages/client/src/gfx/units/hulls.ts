@@ -2,6 +2,7 @@
 import { Surface, type MeshBuilder } from '../scene';
 import { C, block, owner, wedge } from './kit';
 import type { Body, Drive, Size } from './drives';
+import { hole, stub, type Damage } from './damage';
 
 /** [from, to, half-width at from, at to], as fractions of the body: -1 is the stern, 1 the bow. */
 type Plan = readonly (readonly [number, number, number, number])[];
@@ -33,7 +34,7 @@ export function halfWidthAt(b: Body, tier: number, fx: number, airframe = false)
 const AIRFRAME: Plan = [[-1, -0.5, 0.55, 0.8], [-0.5, 0.35, 0.8, 0.8], [0.35, 1.2, 0.8, 0.2]];
 
 /** Seams, vents, bolted edges and hazard touches, to break up the colossus's big blocks. */
-function greeble(m: MeshBuilder, b: Body, r: number): void {
+function greeble(m: MeshBuilder, b: Body, r: number, lost: number): void {
   const seam = { colour: C.dark, rim: false } as const;
   const stud = (x: number, y: number, z: number): void => block(m, x, y, z - 1, z + r * 0.035, r * 0.055, r * 0.055, seam);
   for (const s of [-1, 1]) {
@@ -45,8 +46,10 @@ function greeble(m: MeshBuilder, b: Body, r: number): void {
     for (const x of [-0.26, 0.26]) block(m, x * b.halfL, s * b.halfW * 0.71, b.floor + r * 0.06, b.deck - r * 0.1, b.halfL * 0.36, r * 0.08, { colour: C.white, chamfer: 2 });
     block(m, 0, s * b.halfW * 0.71, b.deck - r * 0.14, b.deck - r * 0.04, b.halfL * 0.9, r * 0.07, { colour: C.gold, surface: Surface.Hazard });
   }
+  let tower = 0;
   for (const x of [-0.74, 0.74]) {
     for (const s of [-1, 1]) {
+      if (tower++ === lost) continue;
       const cx = x * b.halfL, cy = s * b.halfW * 0.82, top = b.deck + r * 0.38;
       // On each tower: a split roof, a vent, corner bolts and a hazard lip on the outer face.
       block(m, cx, cy, top - 1, top + r * 0.02, b.halfL * 0.305, r * 0.035, seam);
@@ -57,7 +60,8 @@ function greeble(m: MeshBuilder, b: Body, r: number): void {
   }
 }
 
-export function addHull(m: MeshBuilder, drive: Drive, b: Body, size: Size, airframe = false): void {
+export function addHull(m: MeshBuilder, drive: Drive, b: Body, size: Size, airframe = false, d?: Damage): void {
+  const level = d?.level ?? 0;
   const { r, tier } = size;
   const plan = airframe ? AIRFRAME : PLANS[tier];
   const flying = drive === 'rotor';
@@ -76,7 +80,9 @@ export function addHull(m: MeshBuilder, drive: Drive, b: Body, size: Size, airfr
   if (flying) return;
   // Headlamps and an engine grille astern.
   const bow = plan[plan.length - 1][1];
-  for (const s of [-1, 1]) block(m, bow * b.halfL - r * 0.04, s * halfWidthAt(b, tier, bow, airframe) * 0.62, b.floor + r * 0.08, b.floor + r * 0.22, r * 0.12, r * 0.16, { colour: C.amber, glow: 0.7, rim: false });
+  // Damaged, one of them is smashed.
+  const dead = level ? (d!.roll('lamp') < 0.5 ? -1 : 1) : 0;
+  for (const s of [-1, 1]) block(m, bow * b.halfL - r * 0.04, s * halfWidthAt(b, tier, bow, airframe) * 0.62, b.floor + r * 0.08, b.floor + r * 0.22, r * 0.12, r * 0.16, s === dead ? { colour: C.tyre, rim: false } : { colour: C.amber, glow: 0.7, rim: false });
   block(m, -b.halfL * 0.93, 0, b.deck - 1, b.deck + r * 0.05, b.halfL * 0.16, b.halfW * 0.9, { colour: C.dark, surface: Surface.Radiator });
   if (airframe) {
     // Small swept wings over the running gear, so that it is still plainly the drone.
@@ -85,12 +91,21 @@ export function addHull(m: MeshBuilder, drive: Drive, b: Body, size: Size, airfr
     }
   }
   if (tier === 5) {
-    greeble(m, b, r);
+    const lost = level > 1 ? Math.floor(d!.roll('bastion') * 4) : -1;
+    greeble(m, b, r, lost);
     // Owner-coloured decks fore and aft of the turret.
     for (const x of [-0.42, 0.56]) block(m, x * b.halfL, 0, b.deck - 1, b.deck + r * 0.07, b.halfL * 0.3, b.halfW * 0.95, { colour: owner, chamfer: r * 0.03 });
     // Bastions: tall armoured towers on the four corners.
+    let tower = 0;
     for (const x of [-0.74, 0.74]) {
       for (const s of [-1, 1]) {
+        if (tower++ === lost) {
+          // One tower blown down to a burnt-out stump.
+          block(m, x * b.halfL, s * b.halfW * 0.82, b.deck - 1, b.deck + r * 0.08, b.halfL * 0.42, b.halfW * 0.5, { colour: C.mid, chamfer: r * 0.03 });
+          hole(m, x * b.halfL, s * b.halfW * 0.82, b.deck + r * 0.09, b.halfL * 0.17, b.halfW * 0.22, d!.roll('stump'));
+          stub(m, x * b.halfL - b.halfL * 0.17, s * b.halfW * 0.98, b.deck, r * 0.22, r * 0.1);
+          continue;
+        }
         block(m, x * b.halfL, s * b.halfW * 0.82, b.deck - 1, b.deck + r * 0.3, b.halfL * 0.42, b.halfW * 0.5, { colour: C.white, surface: Surface.Plates, chamfer: r * 0.07 });
         block(m, x * b.halfL, s * b.halfW * 0.82, b.deck + r * 0.3 - 1, b.deck + r * 0.38, b.halfL * 0.3, b.halfW * 0.38, { colour: owner, chamfer: r * 0.04 });
       }
