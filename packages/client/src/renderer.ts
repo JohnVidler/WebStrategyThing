@@ -844,6 +844,8 @@ export class Renderer {
   private wrecks: Wreck[] = [];
   /** Dev tools: every shot-down flier crashes. */
   private alwaysCrash = false;
+  /** Units that fly: remembered while they live, since their stats are gone by the time they are seen to die. */
+  private readonly fliers = new Set<number>();
   /** Cargo a harvester held at its last Harvest event: the difference is what it just mined. */
   private readonly lastCargo = new Map<number, number>();
   private readonly textures = new Map<string, Texture>();
@@ -1481,6 +1483,7 @@ export class Renderer {
       this.blastCharge.clear();
       this.batteryDesign.clear();
       this.flying.clear();
+      this.fliers.clear();
       this.trails.clear();
       this.smokeBorn.clear();
       this.railBeams.length = 0;
@@ -1505,7 +1508,8 @@ export class Renderer {
       this.mudTracks.forget(e);
       this.mudOwed[e] = 0;
       const sprite = this.sprites.get(e);
-      const shadow = this.shadows.get(e);
+      // Under the 3D view no sprite has a shadow: a wreck gets an empty one to carry.
+      const shadow = this.shadows.get(e) ?? (this.match && sprite && dying.has(e) ? this.shadowLayer.addChild(new Sprite()) : undefined);
       const crashed = !!sprite && !!shadow && dying.has(e) && this.crashes(e, sprite);
       // What is seen to die throws its pieces; a falling flier when it lands.
       if (dying.has(e) && !crashed && sprite?.visible && !reduceMotion()) this.match?.died(e);
@@ -1523,6 +1527,7 @@ export class Renderer {
       this.routes.delete(e);
       this.facing.delete(e);
       this.flying.delete(e);
+      this.fliers.delete(e);
       this.smokeBorn.delete(e);
       this.ionHeld.delete(e);
       this.trails.delete(e);
@@ -1565,6 +1570,7 @@ export class Renderer {
       if (!unit.has(e)) continue;
       this.ensureSprite(e, this.skin(e));
       const st = this.state.stats(e);
+      if (st?.flying) this.fliers.add(e);
       this.blastRadius.set(e, st?.structure ? st.footprint * 0.75 : 0.9);
       this.blastKind.set(e, st?.structure ? (this.holdsBattery(unit.f.blueprint[e]) ? 'energy' : 'structure') : 'fire');
       this.syncHeap(e);
@@ -2628,7 +2634,7 @@ export class Renderer {
 
   /** Whether a shot-down unit crashes on instead of exploding where it was hit: some fliers, some of the time, in sight. */
   private crashes(e: number, sprite: Sprite): boolean {
-    return !reduceMotion() && sprite.visible && this.wrecks.length < MAX_WRECKS && !!this.state.stats(e)?.flying && (this.alwaysCrash || shouldCrash());
+    return !reduceMotion() && sprite.visible && this.wrecks.length < MAX_WRECKS && this.fliers.has(e) && (this.alwaysCrash || shouldCrash());
   }
 
   /** Moves each tumbling wreck along its fall, trailing fire, and sets it off where it comes down. */

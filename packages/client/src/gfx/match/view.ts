@@ -257,8 +257,7 @@ export class MatchView {
     const key = `${s.blueprint},${seed & 3},${broken}`;
     let ids = this.loose.get(key);
     if (!ids) {
-      const parts = looseParts as (parts: readonly string[], seed: number, broken?: number) => Mesh[];
-      this.loose.set(key, (ids = parts(s.parts, seed & 3, broken || undefined).map((m) => this.scene.add(m))));
+      this.loose.set(key, (ids = looseParts(s.parts, seed & 3, broken).map((m) => this.scene.add(m))));
     }
     const n = some ? Math.min(some, ids.length) : ids.length;
     for (let i = 0; i < n; i++) this.debris.throw(ids[(i + seed) % ids.length], s.team, x, y, s.up + s.height * 0.6, this.now);
