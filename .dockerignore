@@ -3,6 +3,7 @@
 .env.*
 **/node_modules
 **/dist
+packages/hub/data
 *.log
 npm-debug.log*
 # Licensed audio is mounted at run time, never built into an image.

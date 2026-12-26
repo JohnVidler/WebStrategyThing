@@ -5,6 +5,7 @@ COPY package.json package-lock.json ./
 COPY packages/client/package.json packages/client/package.json
 COPY packages/engine/package.json packages/engine/package.json
 COPY packages/server/package.json packages/server/package.json
+COPY packages/hub/package.json packages/hub/package.json
 RUN npm ci
 
 COPY . .
@@ -33,7 +34,24 @@ COPY package.json package-lock.json ./
 COPY packages/client/package.json packages/client/package.json
 COPY packages/engine/package.json packages/engine/package.json
 COPY packages/server/package.json packages/server/package.json
-RUN npm ci --omit=dev --workspace=@wst/engine --workspace=@wst/server
+COPY packages/hub/package.json packages/hub/package.json
+RUN npm ci --omit=dev --workspace=@wst/engine --workspace=@wst/server --workspace=@wst/hub
+
+# The global hub service (see docs/hub.md). Kept above the server, which stays the default target.
+FROM node:24-bookworm-slim AS hub
+WORKDIR /app
+ENV NODE_ENV=production PORT=8090 WST_HUB_DB=/app/data/hub.db
+
+COPY --from=server-deps /app/node_modules ./node_modules
+COPY package.json ./package.json
+COPY packages/hub/package.json ./packages/hub/package.json
+COPY packages/hub/src ./packages/hub/src
+# The database lives here; a new volume mounted on it takes this ownership.
+RUN mkdir data && chown node:node data
+
+USER node
+EXPOSE 8090
+CMD ["npm", "run", "start", "--workspace=@wst/hub"]
 
 FROM node:24-bookworm-slim AS server
 WORKDIR /app
@@ -45,6 +63,9 @@ COPY packages/engine/package.json ./packages/engine/package.json
 COPY packages/engine/src ./packages/engine/src
 COPY packages/server/package.json ./packages/server/package.json
 COPY packages/server/src ./packages/server/src
+# The server reports to the hub with the reporter in this package.
+COPY packages/hub/package.json ./packages/hub/package.json
+COPY packages/hub/src ./packages/hub/src
 # Campaign definitions (see campaigns/README.md) ship with the image, unlike the music and sound libraries.
 COPY campaigns ./campaigns
 # Redistributable (CC0) sound and music ship in the image. Licensed audio does not: docker-compose mounts

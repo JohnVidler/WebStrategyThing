@@ -5,6 +5,18 @@
 # one "- " line per change. Write for players: no file names or internals.
 # Other lines starting with # and blank lines are ignored.
 
+## 2026-12-26
+### Find games on other servers, and see who is winning
+Where servers are linked together, the Multiplayer screen now shows the games running on all of them in one list, and a new Stats tab has a leaderboard, recent results and the servers that are online.
+
+Your name, saved designs and settings are kept separately for each server's address, so they will not come with you when you join a game elsewhere.
+- Games on other linked servers now appear in the Multiplayer list beside this server's games
+- Each of those games is tagged with its server's address, and joining one takes you to that server
+- Servers being used for development show as "Development Instance" and are marked as possibly unavailable
+- New Stats tab under Multiplayer with a leaderboard of wins, matches, time played and destruction (totals go by the name you play under)
+- The Stats tab lists recent matches: the map, who played, who won and how long it took
+- The Stats tab also shows which servers are online and how many players each has
+
 ## 2026-12-25
 ### A minimap, power that flows where it is needed, and railguns that track their targets
 The left-hand pane now opens with a minimap showing the whole map as you know it, with your view marked as a rectangle, so you can see the shape of the battle and jump anywhere with a click. Charging pads and your other working buildings now get first call on your power, so units refill quickly even when you have built a lot of empty batteries. Long antenna links carry far more energy, which keeps outlying pads and factories running.

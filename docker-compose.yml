@@ -11,6 +11,11 @@ services:
       # Per client address, 0 = no limit. Behind a proxy that hides the real address, raise or disable these.
       WST_MAX_SOCKETS_PER_ADDRESS: ${WST_MAX_SOCKETS_PER_ADDRESS:-30}
       WST_MAX_ROOMS_PER_ADDRESS: ${WST_MAX_ROOMS_PER_ADDRESS:-5}
+      # Reporting to the hub: off unless both the URL and token are set (docs/hub.md).
+      WST_HUB_URL: ${WST_HUB_URL:-}
+      WST_HUB_TOKEN: ${WST_HUB_TOKEN:-}
+      WST_PUBLIC_URL: ${WST_PUBLIC_URL:-}
+      WST_INSTANCE_ID: ${WST_INSTANCE_ID:-}
     volumes:
       # Licensed audio is not in the image (its licences forbid redistribution): a folder with sound/ and music/
       # subfolders, each holding its manifest and audio files. Fill it with `npm run assets:fetch` / by hand.
@@ -49,3 +54,23 @@ services:
     ports:
       - "${CLIENT_PORT:-8081}:80"
     restart: unless-stopped
+
+  # Only started with `docker compose --profile hub up`; one of these serves any number of game servers.
+  hub:
+    profiles: [hub]
+    image: ghcr.io/johnvidler/webstrategything-hub:${IMAGE_TAG:-latest}
+    pull_policy: always
+    build:
+      context: .
+      target: hub
+    environment:
+      WST_HUB_TOKEN: ${WST_HUB_TOKEN:-}
+    volumes:
+      - hub-data:/app/data
+    ports:
+      # This machine only by default. Game servers elsewhere should reach it through a TLS proxy.
+      - "${HUB_BIND:-127.0.0.1}:${HUB_PORT:-8090}:8090"
+    restart: unless-stopped
+
+volumes:
+  hub-data:

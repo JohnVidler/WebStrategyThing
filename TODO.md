@@ -93,6 +93,8 @@ Also done and folded into this note on 2026-12-25 (wording in `git show 6079985:
 
 ## Look at in a browser
 
+- [ ] **Hub (2026-12-26)**: restart `npm run dev`. On Multiplayer: the Stats tab appears, and Dev Rooms > Hub shows sample games on other servers and sample stats. With a second real server (same `WST_HUB_URL` and token, its own `WST_PUBLIC_URL`), join one of its games from the list. Build the Docker images once (`docker compose --profile hub build`); they have not been built.
+
 - [ ] Fog fade: move units in a fogged match; the edge of vision should trail behind smoothly (about a second) rather than flicker, with Reduce motion on it should snap. Check frame rate on a big map while a group moves (the fog picture is rebuilt up to 20 times a second while fading); tune `FOG_FADE_SECONDS` in `fogmap.ts`.
 
 - [ ] **Level editor faction colours, overlays and cues (nothing seen in a browser)**: play a campaign level whose factions have distinct colours: your units, enemy units, the scoreboard dots and the lobby dots use the level's colours (a plain skirmish still uses the default palette after visiting a level in the same tab: reload to be sure); in the level editor the placed units show faction colours. In Dev Options > Mission > Overlay: Highlight here outlines a 6 by 6 region with a soft pulse, Arrow here shows a bobbing arrow, Clear all removes them, they sit above fog and night, reload keeps them, Reduce motion makes both static. Cue row: Explosion, Sparks, Smoke show at the target tile, Ping and Alarm are silent until `mission.ping` / `mission.alarm` entries exist in the sound manifest. In a script try `arrow(U_HERO)` (arrow follows the unit, disappears under fog and when it dies), `music(S_TRACK)` with a real track id and `musicClear()`.

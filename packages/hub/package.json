@@ -1,0 +1,23 @@
+{
+  "name": "@wst/hub",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Global hub service: the index of games across server instances, match history and player totals.",
+  "exports": {
+    "./protocol": "./src/protocol.ts",
+    "./reporter": "./src/reporter.ts",
+    "./service": "./src/service.ts"
+  },
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "start": "tsx src/index.ts",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "tsx": "^4.23.15"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.0"
+  }
+}

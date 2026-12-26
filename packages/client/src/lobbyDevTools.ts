@@ -3,6 +3,7 @@
  * list and its animations. The rooms exist only in this page (the server never hears of them) and their Join buttons
  * are disabled. Only in a client built with WST_DEV_TOOLS=1: lobby.ts imports this behind `__WST_DEV_TOOLS__`.
  */
+import type { HubRecords, RemoteGame } from '@wst/hub/protocol';
 import { GAME_MODES, MAPS, type GameMode } from '@wst/engine';
 import { make } from './devTools';
 import type { RoomInfo } from './lobby';
@@ -54,6 +55,35 @@ const randomRoom = (): RoomInfo => example(randomName(), pick(MODES), pick(MAPS)
 /** The example rooms, to be listed beside the real ones. */
 export const exampleRooms = (): RoomInfo[] => [...examples];
 
+let hubSample = false;
+
+/** Made-up games on other servers and made-up stats, to see them without running a second server. */
+export function exampleHub(): { games: RemoteGame[]; records: HubRecords } | undefined {
+  if (!hubSample) return undefined;
+  const game = (instance: string, url: string, dev: boolean, title: string, lobby: boolean): RemoteGame => ({
+    instance, url, dev, title, lobby, room: `room-${instance}`, mapId: MAPS[0].id, mapName: MAPS[0].name, mode: 'versus', scenario: 'standard',
+    players: 2, capacity: 4, over: false, paused: false, width: MAPS[0].width, height: MAPS[0].height, elapsed: lobby ? 0 : 640,
+  });
+  const player = (name: string, wins: number) => ({ name, wins, matches: wins + 3, seconds: wins * 900 + 500, destroyedUnits: wins * 40, destroyedBuildings: wins * 9, lostUnits: 20, lostBuildings: 4, lastPlayed: Date.now() });
+  return {
+    games: [game('eu', 'https://eu.example.com', false, 'Sample: European game', false), game('laptop', 'http://laptop.example:5173', true, 'Sample: someone’s dev server', true)],
+    records: {
+      configured: true,
+      reachable: true,
+      players: PLAYER_NAMES.map((n, i) => player(n, 12 - i * 3)),
+      matches: [
+        { endedAt: Date.now(), mode: 'versus', scenario: 'standard', mapId: MAPS[0].id, duration: 1260, winners: ['Ada'], players: ['Ada', 'Bo'] },
+        { endedAt: Date.now() - 86_400_000, mode: 'coop', scenario: 'horde', mapId: MAPS[0].id, duration: 2400, winners: [], players: ['Cy', 'Dee'] },
+      ],
+      servers: [
+        { url: location.origin, players: 2, dev: true, current: true },
+        { url: 'https://eu.example.com', players: 5, dev: false, current: false },
+        { url: 'http://laptop.example:5173', players: 1, dev: true, current: false },
+      ],
+    },
+  };
+}
+
 export class LobbyDevTools {
   private readonly toggle: HTMLButtonElement;
   private readonly panel: HTMLDivElement;
@@ -78,6 +108,7 @@ export class LobbyDevTools {
       make('div', { className: 'dev-note muted', textContent: 'Example rooms exist only in this page: they cannot be joined.' }),
       this.addSection(),
       this.manageSection(),
+      this.hubSection(),
       this.section('Example rooms', this.list),
     );
     document.body.append(this.toggle, this.panel);
@@ -165,6 +196,15 @@ export class LobbyDevTools {
       ),
       make('div', { className: 'dev-row' }, make('label', { className: 'dev-check' }, churn, `Churn: add or remove a room every ${CHURN_MS / 1000} s`)),
     );
+  }
+
+  private hubSection(): HTMLElement {
+    const sample = make('input', { type: 'checkbox', checked: hubSample });
+    sample.onchange = () => {
+      hubSample = sample.checked;
+      this.onChange();
+    };
+    return this.section('Hub', make('div', { className: 'dev-row' }, make('label', { className: 'dev-check' }, sample, 'Sample games on other servers and sample stats')));
   }
 
   private churnOnce(): void {

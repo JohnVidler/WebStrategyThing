@@ -13,6 +13,8 @@ import { crtOff } from './crtOff';
 import { AUTHOR_URL, REPO_URL } from './links';
 import { mountControlsEditor } from './controlsMenu';
 import { flashesAllowed, fullScreenFlashes, lightFlicker, reduceMotion, setFullScreenFlashes, setLightFlicker, setReduceMotion, setShowAlphaMaps, setWeatherDetail, showAlphaMaps, weatherDetail } from './settings';
+import type { HubGames, HubRecords, RemoteGame } from '@wst/hub/protocol';
+import { recordsHtml, remoteRooms } from './hubView';
 import { devMode, fetchCampaigns, showCampaigns, startCampaignLevel } from './campaignMenu';
 import { createRoom, roomUrl, type RoomSpec } from './roomApi';
 import { BOT_SKILLS, createMapTerrain, MAP_SIZES, mapSizeOf, DEFAULT_BOT_LEVEL, DEFAULT_MAP_ID, GAME_MODES, MAPS, parseGameMode, pickBotName, parseScenario, SCENARIOS, type GameMode, type MapDefinition, type Scenario } from '@wst/engine';
@@ -42,6 +44,8 @@ export interface RoomInfo {
   readonly scores: readonly { name: string; score: number; connected: boolean; eliminated: boolean }[];
   /** A made-up room from the dev tools (development builds only): it cannot be joined. */
   readonly example?: boolean;
+  /** A room on another server: joining goes to that server's page. */
+  remote?: { href: string; host: string; dev: boolean };
 }
 
 const clock = (seconds: number): string => {
@@ -927,9 +931,11 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
           : `<div class="glass-tabs"><div class="glass-tab-list" role="tablist" aria-label="Multiplayer">
           <button type="button" role="tab" id="tab-games" data-tab="games" aria-selected="true" aria-controls="panel-games" data-sound="menu.click">Games</button>
           <button type="button" role="tab" id="tab-create" data-tab="create" aria-selected="false" aria-controls="panel-create" tabindex="-1" data-sound="menu.click">Create a room</button>
+          <button type="button" role="tab" id="tab-records" data-tab="records" aria-selected="false" aria-controls="panel-records" tabindex="-1" data-sound="menu.click" hidden>Stats</button>
         </div>
         <div id="panel-games" class="glass-tab-panel lobby-panel" role="tabpanel" aria-labelledby="tab-games"><p id="lobby-online" class="lobby-online muted">Counting players…</p><div class="lobby-games"><p id="lobby-rooms-note" class="muted">Looking for rooms…</p><div id="lobby-rooms"></div></div></div>
-        <div id="panel-create" class="glass-tab-panel lobby-panel" role="tabpanel" aria-labelledby="tab-create" hidden>${form}</div></div>`
+        <div id="panel-create" class="glass-tab-panel lobby-panel" role="tabpanel" aria-labelledby="tab-create" hidden>${form}</div>
+        <div id="panel-records" class="glass-tab-panel lobby-panel" role="tabpanel" aria-labelledby="tab-records" hidden><div id="lobby-records" class="lobby-games"><p class="muted">Loading stats…</p></div></div></div>`
       }`;
     view.querySelector<HTMLButtonElement>('#lobby-back')!.onclick = () => up(() => go('main', false));
     const tabs = [...view.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
@@ -947,13 +953,18 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
         panel.hidden = !open;
         if (open && wasHidden) fadeIn(panel);
       }
+      if (id === 'records') onRecordsOpen();
     };
+    /** Set once the list below exists: opening the Stats tab loads it without waiting for the next refresh. */
+    let onRecordsOpen = (): void => {};
     tabs.forEach((tab, i) => {
       tab.onclick = () => pick(tab.dataset.tab!);
       tab.onkeydown = (ev) => {
         if (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight') return;
         ev.preventDefault();
-        pick(tabs[(i + (ev.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length].dataset.tab!, true);
+        // The Stats tab is hidden on a server with no hub.
+        const shown = tabs.filter((t) => !t.hidden);
+        pick(shown[(shown.indexOf(tabs[i]) + (ev.key === 'ArrowRight' ? 1 : shown.length - 1)) % shown.length].dataset.tab!, true);
       };
     });
     const error = view.querySelector<HTMLDivElement>('#lobby-error')!;
@@ -1122,7 +1133,8 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
       const scores = r.scores
         .map((p) => `${esc(p.name)} ${p.score}${p.connected ? '' : ' (away)'}${p.eliminated ? ' (out)' : ''}`)
         .join(' · ');
-      return `<span class="name">${esc(r.title || r.name)} <span class="mode-tag ${esc(r.mode)}">${esc(roomTypeName(r.mode, r.scenario))}</span><small>${esc(r.mapName)} · ${r.width} × ${r.height}<br>${scores || 'no players yet'}</small></span><span class="muted">${r.players}/${r.capacity} · ${state} · ${time}</span><button data-sound="ui.confirm" data-room="${esc(r.name)}" data-title="${esc(r.title ?? '')}" data-map="${esc(r.mapId)}" data-mode="${esc(r.mode)}"${locked ? ' disabled' : ''}${r.example ? ' title="Example room from the dev tools: not a real match"' : ''}>Join</button>`;
+      const away = r.remote ? ` <span class="mode-tag">${esc(r.remote.host)}</span>${r.remote.dev ? ' <span class="mode-tag unstable" title="This server is running in developer mode: you may not be able to reach it">may be unavailable</span>' : ''}` : '';
+      return `<span class="name">${esc(r.title || r.name)} <span class="mode-tag ${esc(r.mode)}">${esc(roomTypeName(r.mode, r.scenario))}</span>${away}<small>${esc(r.mapName)} · ${r.width} × ${r.height}<br>${r.remote ? 'on another server' : scores || 'no players yet'}</small></span><span class="muted">${r.players}/${r.capacity} · ${state} · ${time}</span><button data-sound="ui.confirm" data-room="${esc(r.name)}" data-title="${esc(r.title ?? '')}" data-map="${esc(r.mapId)}" data-mode="${esc(r.mode)}"${r.remote ? ` data-href="${esc(r.remote.href)}"` : ''}${locked ? ' disabled' : ''}${r.example ? ' title="Example room from the dev tools: not a real match"' : ''}>Join</button>`;
     };
     // One element per room, kept between refreshes: a new room grows in, a room that has gone collapses away.
     const rows = new Map<string, { el: HTMLElement; html: string }>();
@@ -1159,16 +1171,37 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
     };
     list.onclick = (ev) => {
       const b = (ev.target as Element).closest<HTMLButtonElement>('button[data-room]');
-      if (b && !b.disabled) join(b.dataset.room!, myName());
+      if (!b || b.disabled) return;
+      const href = b.dataset.href;
+      if (!href) return join(b.dataset.room!, myName());
+      setPlayerName(myName());
+      void fadeOutMusic().then(() => (location.href = href));
     };
     let devRooms: () => RoomInfo[] = () => [];
     let lastReal: RoomInfo[] = [];
     let lastInMenu = 0;
+    let hubGames: RemoteGame[] = [];
+    let hubConfigured = false;
+    let devHub: () => { games: RemoteGame[]; records: HubRecords } | undefined = () => undefined;
+    const recordsTab = view.querySelector<HTMLButtonElement>('#tab-records')!;
+    const recordsBox = view.querySelector<HTMLElement>('#lobby-records')!;
+    let records: HubRecords | undefined;
+    let recordsShown = '';
+    const renderRecords = () => {
+      const sample = devHub();
+      recordsTab.hidden = !hubConfigured && !sample;
+      const data = sample?.records ?? records;
+      const html = data ? recordsHtml(data) : '<p class="muted">Loading stats…</p>';
+      if (html !== recordsShown) recordsBox.innerHTML = recordsShown = html;
+    };
     const render = (real: RoomInfo[], inMenu: number) => {
       lastReal = real;
       lastInMenu = inMenu;
-      const all = [...real, ...devRooms()];
-      renderOnline(all, inMenu);
+      const here = [...real, ...devRooms()];
+      // The head count is this server's own; other servers' rooms only join the list.
+      renderOnline(here, inMenu);
+      const sample = devHub();
+      const all = [...here, ...remoteRooms(hubGames), ...(sample ? remoteRooms(sample.games, true) : [])];
       const active = all.filter((r) => r.players > 0 && r.mode !== 'solo');
       note.textContent = 'No active games. Create a room to invite others.';
       note.hidden = active.length > 0;
@@ -1186,17 +1219,40 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
         online.textContent = '';
       }
     };
+    /** Apart from `refresh`, so a slow or missing hub never holds up this server's own rooms. */
+    const refreshHub = async () => {
+      try {
+        const answer = (await (await fetch(`${apiBase}/hub/games`)).json()) as HubGames;
+        hubConfigured = answer.configured;
+        hubGames = answer.games;
+        if (hubConfigured && !view.querySelector<HTMLElement>('#panel-records')?.hidden) records = (await (await fetch(`${apiBase}/hub/records`)).json()) as HubRecords;
+      } catch {
+        hubGames = [];
+      }
+      renderRecords();
+      render(lastReal, lastInMenu);
+    };
+    onRecordsOpen = () => void refreshHub();
     void refresh();
+    void refreshHub();
     if (__WST_DEV_TOOLS__) {
-      void import('./lobbyDevTools').then(({ LobbyDevTools, exampleRooms }) => {
+      void import('./lobbyDevTools').then(({ LobbyDevTools, exampleRooms, exampleHub }) => {
         if (current !== 'multi') return;
         lobbyDev?.dispose();
-        lobbyDev = new LobbyDevTools(() => render(lastReal, lastInMenu));
+        lobbyDev = new LobbyDevTools(() => {
+          renderRecords();
+          render(lastReal, lastInMenu);
+        });
         devRooms = exampleRooms;
+        devHub = exampleHub;
+        renderRecords();
         render(lastReal, lastInMenu);
       });
     }
-    refreshTimer = setInterval(() => void refresh(), REFRESH_MS);
+    refreshTimer = setInterval(() => {
+      void refresh();
+      void refreshHub();
+    }, REFRESH_MS);
   };
 
   // A name typed here is remembered straight away, so every section joins under it.

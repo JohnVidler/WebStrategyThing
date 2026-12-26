@@ -7,6 +7,7 @@ A browser RTS where the player gives the orders and **programs decide the behavi
 - [Client and controls](docs/client.md): playing, the designer, saved designs and the docs overlay
 - [Game design and engine](docs/game.md): ECS, scripts, energy, construction, weapons, bots, language reference
 - [Server](docs/server.md): authority, rooms, fog of war, reconnecting, music streaming
+- [Hub service](docs/hub.md): listing games across servers, match history, player totals
 - [Deployment](docs/deployment.md): local running, Docker, CI images, music folder
 
 ## Quick start
@@ -43,6 +44,7 @@ packages/
               vision (line of sight), systems, map setup, scenarios (Classic, Horde, Surrounded, co-op), bot AI, Simulation, designer sandbox, design files
     net/      binary tick codec, JSON protocol + validation
   server/   authoritative match loop: command queue -> step -> broadcast delta
+  hub/      global hub service: games across server instances, match history, player totals
   client/   mirror World + PixiJS renderer + DOM play UI (action grid, info bar, fog, charging zones,
             selection sparklines, saved designs); designer overlay
             with a node-graph and a text editor over one program model, upload diffs and sandbox test runs (loaded on demand);

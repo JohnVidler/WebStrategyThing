@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@wst/engine": "*",
+    "@wst/hub": "*",
     "tsx": "^4.23.15",
     "ws": "^8.22.0"
   },

@@ -414,6 +414,11 @@ html[data-reduce-motion] .credits-gap { display: none; }
 .lobby-panel .map-preview { flex: 1.5; }
 .mode-tag { display: inline-block; margin-left: 4px; padding: 0 6px; font-size: 0.85em; font-weight: 500; border-radius: 8px; background: #26303c; color: var(--muted); vertical-align: middle; }
 .mode-tag.coop { background: #1d2b22; color: var(--good); }
+/* Something that may not work: a game on a developer's server. */
+.mode-tag.unstable { background: transparent; border: 1px dashed var(--bad); color: var(--bad); }
+.records-table { width: 100%; border-collapse: collapse; margin-bottom: 12px; font-size: 0.9em; }
+.records-table th { text-align: left; font-weight: 500; color: var(--muted); }
+.records-table th, .records-table td { padding: 3px 8px 3px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
 .lobby-view #lobby-create { width: 100%; }
 #lobby-docs { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; background: var(--panel); }
 #lobby-docs iframe { flex: 1; border: none; background: #fff; }

@@ -61,6 +61,7 @@ import {
   type MissionDirector,
   type ObjectiveState,
 } from '@wst/engine';
+import type { MatchReport, SideResult } from '@wst/hub/protocol';
 import { WebSocket } from 'ws';
 import { buildLevelRoom, HUMAN_OWNER, levelOutcome, missionResult, setUpHuman, setUpOpponent, successorOf, type LevelRoom } from './levelMatch';
 import { payloadBytes, traffic } from './traffic';
@@ -137,7 +138,12 @@ export interface MatchOptions {
   readonly devTools?: boolean;
   /** The editor's play-test: run this many game ticks (the world, bots and mission, scenes skipped) before the player sees anything. Dev tools only. */
   readonly fastForwardTicks?: number;
+  /** Called once when the match is decided, for the hub. Matches abandoned before then are not reported. */
+  readonly onOver?: (result: MatchResult) => void;
 }
+
+/** What a match knows about how it ended; the server adds the id, time, instance and level. */
+export type MatchResult = Pick<MatchReport, 'mode' | 'scenario' | 'mapId' | 'duration' | 'reason' | 'dev' | 'sides'>;
 
 /**
  * All mutations happen at tick boundaries via this queue, so the simulation
@@ -201,6 +207,11 @@ export class Match {
   private crashed = false;
   private fog: boolean;
   private readonly devTools: boolean;
+  private readonly onOver: MatchOptions['onOver'];
+  /** A developer command or fast forward has touched this match, so its result is not a fair one. */
+  private devUsed = false;
+  /** Players who left for good after fielding forces and before the end: they still count as having played. */
+  private readonly departed: Side[] = [];
   /** Set from the Dev Options menu: the simulation stands still, or shows the waiting-for-a-player notice. */
   private devPause: 'off' | 'dev' | 'disconnect' = 'off';
   readonly mode: GameMode;
@@ -233,6 +244,8 @@ export class Match {
     this.devTools = options.devTools ?? false;
     if (this.levelRoom) this.levelRoom.director.recording = this.devTools;
     if (this.devTools && this.levelRoom) this.fastForwardTo = Math.max(0, Math.min(18_000, Math.floor(options.fastForwardTicks ?? 0)));
+    this.devUsed = this.fastForwardTo > 0;
+    this.onOver = options.onOver;
     this.sim.requirePlacementVision = this.fog;
     this.difficulty = parseBotLevel(options.difficulty);
     // A level names its own opposition (their owner ids come from the level); they hold no seat.
@@ -924,6 +937,7 @@ export class Match {
       // A win in a campaign also says where the campaign goes next (the script's choice, else the campaign's order).
       const next = result.winners.includes(HUMAN_OWNER) ? successorOf(this.levelRoom) : undefined;
       this.broadcast({ t: 'matchOver', winner: result.winners[0] ?? 0, winners: result.winners, reason: 'eliminated', standings, ...(next !== undefined && { next }) });
+      this.report(result.winners, 'eliminated', standings);
       return;
     }
     if (this.botted) {
@@ -954,6 +968,8 @@ export class Match {
     this.over = true;
     const standings = sides.map((s) => s.e).sort((a, b) => Number(a.eliminated) - Number(b.eliminated) || b.score - a.score);
     this.broadcast({ t: 'matchOver', winner, reason, standings, ...(winners ? { winners } : {}) });
+    // Winner 0 is nobody (a draw), and no side has that id.
+    this.report(winners ?? [winner], reason, standings);
   }
 
   /**
@@ -976,6 +992,34 @@ export class Match {
     this.over = true;
     const standings = sides.map((s) => s.e).sort((a, b) => Number(a.eliminated) - Number(b.eliminated) || b.score - a.score);
     this.broadcast({ t: 'matchOver', winner: winners[0], winners, reason: 'eliminated', standings });
+    this.report(winners, 'eliminated', standings);
+  }
+
+  /** Hands the finished match to `onOver`. A match with no people in it is not worth keeping. */
+  private report(winners: readonly number[], reason: MatchEndReason, standings: readonly ScoreEntry[]): void {
+    if (!this.onOver) return;
+    const humans = new Set([...this.players.values(), ...[...this.away.values()].map((a) => a.player), ...this.departed].map((s) => s.id));
+    const gone = new Set(this.departed.map((s) => s.id));
+    const side = (id: number, name: string): SideResult => {
+      // Field by field: a tally may grow counters the hub does not know.
+      const t = this.sim.tally(id);
+      return {
+        name,
+        human: humans.has(id),
+        won: winners.includes(id),
+        left: gone.has(id),
+        score: this.sim.score(id),
+        createdUnits: t.createdUnits,
+        createdBuildings: t.createdBuildings,
+        lostUnits: t.lostUnits,
+        lostBuildings: t.lostBuildings,
+        destroyedUnits: t.destroyedUnits,
+        destroyedBuildings: t.destroyedBuildings,
+      };
+    };
+    const sides = [...standings.filter((s) => !gone.has(s.id)).map((s) => side(s.id, s.name)), ...this.departed.map((s) => side(s.id, s.name))].slice(0, 16);
+    if (!sides.some((s) => s.human)) return;
+    this.onOver({ mode: this.mode, scenario: this.scenario, mapId: this.map.id, duration: Math.floor(this.sim.tick / TICK_RATE), reason, dev: this.devUsed, sides });
   }
 
   /** Owner-only power network totals, sent when they change. */
@@ -1059,6 +1103,7 @@ export class Match {
         this.removeForces(player.id);
         return;
       case 'leave': {
+        if (!this.over && player.hadForces) this.departed.push(player);
         const opponents = this.bots.get(player.id);
         this.removeForces(player.id, ...(opponents ?? []).map((b) => b.id));
         const seat = this.corners.indexOf(player.id);
@@ -1354,6 +1399,7 @@ export class Match {
       note('No such player.', false);
       return;
     }
+    this.devUsed = true;
     switch (cmd.kind) {
       case 'fog':
         this.fog = cmd.on;
@@ -1611,6 +1657,7 @@ export class Match {
     this.over = true;
     const next = this.levelRoom && winners.includes(HUMAN_OWNER) ? successorOf(this.levelRoom) : undefined;
     this.broadcast({ t: 'matchOver', winner: winners[0] ?? 0, winners, reason, standings, ...(next !== undefined && { next }) });
+    this.report(winners, reason, standings);
   }
 
   private send(player: Player, msg: ServerMessage): void {

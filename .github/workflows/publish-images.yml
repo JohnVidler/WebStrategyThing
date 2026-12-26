@@ -48,6 +48,8 @@ jobs:
             image: client
           - target: server
             image: server
+          - target: hub
+            image: hub
     steps:
       - name: Check out source
         uses: actions/checkout@v7

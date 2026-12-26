@@ -21,6 +21,7 @@
     "@lezer/javascript": "1.5.6",
     "@retejs/lit-plugin": "2.0.8",
     "@wst/engine": "*",
+    "@wst/hub": "*",
     "lit": "3.3.3",
     "pixi.js": "8.21.0",
     "rete": "2.0.6",

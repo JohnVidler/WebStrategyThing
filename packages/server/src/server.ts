@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { mapById, parseClientMessage, parseBotLevel, parseGameMode, parseScenario } from '@wst/engine';
@@ -11,6 +11,8 @@ import { handleDevLevels } from './devLevels';
 import { handleDevTestLevels, parseTestOptions, startAtMarker, TEST_CAMPAIGN, testLevel } from './devTestLevels';
 import { loadTracks, sendTrack } from './music';
 import { loadSounds, sendSound } from './sound';
+import { connectHub, NO_HUB_GAMES, NO_HUB_RECORDS, type HubLink } from './hub';
+import type { Heartbeat } from '@wst/hub/protocol';
 
 const MAX_ROOMS = 20;
 const API_ROOT = '/api/v1';
@@ -20,6 +22,8 @@ const MUSIC_PATH = `${API_ROOT}/music`;
 const SOUND_PATH = `${API_ROOT}/sound`;
 const MENU_PATH = `${API_ROOT}/menu`;
 const CAMPAIGNS_PATH = `${API_ROOT}/campaigns`;
+const HUB_GAMES_PATH = `${API_ROOT}/hub/games`;
+const HUB_RECORDS_PATH = `${API_ROOT}/hub/records`;
 void refreshCampaigns();
 /** Presence sockets of players who are on the menu rather than in a match. */
 const menuSockets = new Set<unknown>();
@@ -183,9 +187,7 @@ const http = createServer((req, res) => {
     return;
   }
   if (req.method === 'GET' && path === ROOMS_PATH) {
-    const list = [...rooms]
-      // Single-player rooms are private: they never appear in the list.
-      .filter(([, { match }]) => match.playerCount > 0 && match.mode !== 'solo' && match.mode !== 'campaign')
+    const list = publicRooms()
       .map(([name, { match, title }]) => ({
       name,
       title: title || name,
@@ -215,6 +217,12 @@ const http = createServer((req, res) => {
     createRoom(req, res);
     return;
   }
+  if (req.method === 'GET' && (path === HUB_GAMES_PATH || path === HUB_RECORDS_PATH)) {
+    if (!hubRequestAllowed(clientAddress(req))) return reply(res, 429, { error: 'Too many requests' });
+    const answer = path === HUB_GAMES_PATH ? (hub?.games() ?? Promise.resolve(NO_HUB_GAMES)) : (hub?.records() ?? Promise.resolve(NO_HUB_RECORDS));
+    void answer.then((body) => reply(res, 200, body)).catch(() => failed(res));
+    return;
+  }
   // Dev-only level editor endpoints: false (a plain 404 below) unless dev tools are on.
   if (handleDevTestLevels(req, res, path, API_ROOT, clientAddress(req))) return;
   if (handleDevLevels(req, res, path, API_ROOT, clientAddress(req))) return;
@@ -237,6 +245,33 @@ interface Room {
   campaign?: { id: string; level: string; index: number };
 }
 const rooms = new Map<string, Room>();
+/** Rooms anyone may see: single-player rooms are private and never appear in a list. */
+const publicRooms = () => [...rooms].filter(([, { match }]) => match.playerCount > 0 && match.mode !== 'solo' && match.mode !== 'campaign');
+/** Set while listening, when a hub is configured. */
+let hub: HubLink | undefined;
+
+/** This instance as the hub's game index sees it; `listed` is false when players elsewhere have no address to reach it by. */
+function heartbeat(url: string, listed: boolean): Heartbeat {
+  let players = 0;
+  for (const { match } of rooms.values()) players += match.playerCount;
+  const games = (listed ? publicRooms() : []).map(([room, { match, title }]) => ({
+    room,
+    title: title || room,
+    mapId: match.map.id,
+    mapName: match.map.name,
+    mode: match.mode,
+    scenario: match.scenario,
+    players: match.playerCount,
+    capacity: match.capacity,
+    lobby: match.inLobby,
+    over: match.isOver,
+    paused: match.pauseReasons.length > 0,
+    width: match.map.width,
+    height: match.map.height,
+    elapsed: Math.floor(match.elapsedSeconds),
+  }));
+  return { url, dev: devToolsEnabled(), players, games };
+}
 /** Open sockets per client address. */
 const socketsByAddress = new Map<string, number>();
 
@@ -268,6 +303,17 @@ function roomRequestAllowed(address: string): boolean {
   return allowance.take(1);
 }
 
+/** The hub pass-through has its own allowance, so polling it never uses up a player's room requests. */
+const hubRequests = new Map<string, Allowance>();
+function hubRequestAllowed(address: string): boolean {
+  let allowance = hubRequests.get(address);
+  if (!allowance) {
+    if (hubRequests.size >= MAX_TRACKED_ADDRESSES) hubRequests.clear();
+    hubRequests.set(address, (allowance = new Allowance(ROOM_REQUEST_BURST, ROOM_REQUESTS_PER_SECOND)));
+  }
+  return allowance.take(1);
+}
+
 /** Opens a room from a create request (the only way a room comes to exist); the id is chosen here, never by the client. */
 function openRoom(address: string, spec: Record<string, unknown>): { id: string; room: Room } | { status: number; error: string } {
   if (rooms.size >= MAX_ROOMS) return { status: 503, error: 'The server is full' };
@@ -292,7 +338,7 @@ function openRoom(address: string, spec: Record<string, unknown>): { id: string;
   while (rooms.has(id));
   const index = Number(spec.index);
   const room: Room = {
-    match: new Match({ fog: process.env.FOG !== 'off' && !testOptions?.fogOff, mapId: mapById(mapId).id, mode, scenario: parseScenario(text(spec.scenario)), bots: parseBotList(spec.bots), difficulty: parseBotLevel(Number(spec.difficulty)), level: played, devTools: devToolsEnabled(), fastForwardTicks: testOptions?.fastForwardTicks }),
+    match: new Match({ fog: process.env.FOG !== 'off' && !testOptions?.fogOff, mapId: mapById(mapId).id, mode, scenario: parseScenario(text(spec.scenario)), bots: parseBotList(spec.bots), difficulty: parseBotLevel(Number(spec.difficulty)), level: played, devTools: devToolsEnabled(), fastForwardTicks: testOptions?.fastForwardTicks, onOver: (result) => hub?.match({ ...result, id: randomUUID(), endedAt: Date.now(), ...(mode === 'campaign' && { level: `${campaignId}/${levelId}` }), dev: result.dev || testing }) }),
     emptySince: undefined,
     creator: address,
     title: cleanTitle(text(spec.title) ?? null),
@@ -500,17 +546,21 @@ export function startServer(port: number): Promise<RunningServer> {
       http.off('error', reject);
       const actual = (http.address() as AddressInfo).port;
       console.log(`WebStrategyThing server listening on ws://localhost:${actual}`);
+      hub = connectHub(actual, heartbeat);
       resolve({
         port: actual,
-        close: () =>
-          new Promise<void>((done) => {
+        close: async () => {
+          await hub?.close();
+          hub = undefined;
+          await new Promise<void>((done) => {
             for (const client of wss.clients) client.terminate();
             for (const { match } of rooms.values()) match.stop();
             rooms.clear();
             menuSockets.clear();
             wss.close(() => http.close(() => done()));
             http.closeAllConnections();
-          }),
+          });
+        },
       });
     });
   });

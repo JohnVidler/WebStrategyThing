@@ -209,6 +209,13 @@ Tier is `size` 0 Micro, 1 Light, 2 Medium, 3 Heavy, 4 Super-heavy, 5 Colossus. `
 
 ---
 
+# Hub: next steps (first cut 2026-12-26, see `docs/hub.md`)
+
+1. Carry a player's name and designs to another server when they join a game there (today browser storage is per address).
+2. Real player identity (totals are by typed name today, so they can be impersonated).
+3. Record abandoned single-player and campaign games, if wanted.
+4. Keep the unsent queue on disk, and trim old match history.
+
 # Playtest phases P1 to P4 (decided 2026-10-26, after playtesting with other players)
 
 Findings: (1) the in-game UI is too complex and inconsistent; (2) units are almost impossible to tell apart; (3) multiplayer performs well, but weapons and armour need balancing, because mass-producing basic units is a viable strategy; (4) new players have no reason to use the designer.

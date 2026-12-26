@@ -8,6 +8,8 @@ node_modules/
 tools/voice/models/
 tools/voice/out/
 dist/
+# The hub's database when run from a checkout
+packages/hub/data/
 *.log
 .DS_Store
 
