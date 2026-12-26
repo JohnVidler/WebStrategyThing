@@ -1,0 +1,38 @@
+# Graphics update: brief and plan
+
+Branch `graphics-update`. Goal: units, buildings and terrain drawn in the style of the menu's mothership and drop pod. This file is the whole brief for an agent working on it: **you do not need `PROGRESS.md`, `TODO.md`, `PLAN.md` or `STYLE.md`** (the coordinating session keeps those), nor the big `renderer.ts` unless your task names it.
+
+## The style
+
+Source of truth: `packages/client/src/mothership/` (`builder.ts` the mesh builder, `pod.ts` the best small example, `shaders.ts` the hull shader).
+
+- Solid industrial hardware built from flat, convex, chamfered blocks. Dark ink rim on each face, one lit edge towards the sun (up and to the left of the screen), real cast shadows.
+- Muted greys (`0xaab4c2` white, `0x8b95a5` steel, `0x20262e` dark), hazard gold `0xc9a227`, small glowing accents. Surface patterns (plates, ribs, hazard, tubes) instead of textures.
+- Worn, functional, nothing floating: every piece touches the rest. No smooth blobs, no neon outlines.
+- The owner's colour is on large, clearly seen panels (about a third of what shows from above), never a tint over everything. Friend or foe must be obvious at the smallest zoom.
+- Units must read at 24 px per tile (silhouette, colour, gun direction), look good at 48 and hold up at 120.
+
+## Decisions
+
+- **View**: an oblique projection. The ground stays the square, undistorted grid it is now, and height moves a point up the screen: `screen = (x, y - z * tilt)`. Picking, fog, overlays and liquids keep working unchanged, and south-facing walls show. For one screen point the higher `z` is always nearer, so depth is just `z`. `tilt` is a parameter (0 = straight down); its value is for the user to choose from the renders.
+- **Model space**: 100 units to a tile, `x` forward, `y` right, `z` up, ground at `z = 0`. Buildings: the footprint's middle at the origin.
+- **Sun** fixed on the screen as in `mothership/ship.ts` (`SUN`), so a turning unit is relit, not rotated as a picture.
+- **Models are assembled from parts.** The input is a design's part list through `lookOf(parts)` in `art.ts`; any legal combination must give a sensible model. Pure functions of their input (no DOM, no `Math.random`), testable in Node. Moving pieces (turret, dish, rotor blades) are separate meshes with a pivot.
+- **Owner colour** is applied when drawing, so one mesh serves every player.
+- New code lives in `packages/client/src/gfx/`. The mothership's own look must not change. No new dependencies.
+- Budget: about 1,500 triangles for a light unit, 4,000 for a colossus or a 3x3 building. A match may show several hundred units at 60 fps, so draw instanced.
+
+## Steps
+
+1. **Foundation**: scene renderer, review page, screenshot script.
+2. **Style review**: a few units, a few buildings and one piece of terrain, as review images. **Stop for the user's comments.**
+3. All modules, chassis and buildings.
+4. In the match: replace the unit sprites and the terrain backdrop in `renderer.ts`; measure the frame time; keep a fallback without WebGL2.
+5. Designer previews, build menu icons and the manual's pictures.
+
+## Working rules for agents
+
+- Work only in the worktree you are given. Commit there with a short message; never push.
+- Read only the files your task names, and only the parts you need. Look at few screenshots, small ones, one contact sheet rather than many pictures.
+- Before finishing: `npm run typecheck -w @wst/client` and the client tests you touched (`npx vitest run packages/client/test/<file>`), not the whole suite.
+- Final report under 150 words: what exists, how to run it, image paths, what is weak or unverified. No code listings.
