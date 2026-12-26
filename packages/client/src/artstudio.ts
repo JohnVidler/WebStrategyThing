@@ -1,5 +1,6 @@
 import { Graphics, Sprite, type Renderer } from 'pixi.js';
 import { drawLook, lookOf } from './art';
+import { pictureUrl } from './gfx/picture';
 
 /** Class art is drawn at this many pixels per tile, then scaled. */
 export const TEX = 32;
@@ -7,8 +8,8 @@ export const TEX = 32;
 export const TEX_RESOLUTION = 2;
 
 /**
- * A class's art as a PNG data URL, drawn exactly like its in-game sprite.
- * `scaleFor` gets the sprite's natural size and returns the scale to draw it at.
+ * A class's picture as a data URL, twice as many px as it is to be shown at (`gfx/picture.ts`; without WebGL2 the flat art).
+ * `scaleFor` gets the picture's natural size, at `TEX` px to a tile, and returns the scale to draw it at.
  */
 export async function renderClassImage(
   renderer: Renderer,
@@ -16,6 +17,8 @@ export async function renderClassImage(
   colour: number,
   scaleFor: (width: number, height: number) => number,
 ): Promise<string> {
+  const made = pictureUrl(parts, colour, (w, h) => scaleFor(w * TEX, h * TEX) * TEX, `s${scaleFor(TEX, TEX)},${scaleFor(TEX * 4, TEX * 4)}`);
+  if (made !== undefined) return made;
   const g = new Graphics();
   drawLook(g, lookOf(parts), colour, TEX, true);
   // A big enlargement needs a finer texture to stay sharp (the image is extracted at 2x), within a sane texture size.

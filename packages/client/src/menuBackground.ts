@@ -68,11 +68,14 @@ const noise = (x: number, y: number, period: number): number => {
   return top * (1 - fy) + bottom * fy;
 };
 
-/** A picture of a game class, drawn by the game's own art code: `w` x `h` CSS pixels. */
+/** A picture of a game class: `w` x `h` CSS pixels, its footprint `size` cells square with its middle `dx`, `dy` px into the picture. */
 interface Picture {
   readonly url: string;
   readonly w: number;
   readonly h: number;
+  readonly dx: number;
+  readonly dy: number;
+  readonly size: number;
 }
 
 /** Structures standing on the tile; each is put on the first clear ground found from its own starting point. */
@@ -158,24 +161,32 @@ interface Art {
 }
 
 /**
- * Draws the menu's structures with the game's own art code (so they look like the ones in a match)
- * on a throwaway offscreen renderer that is destroyed again once the pictures exist. These are only
- * pictures: no match, no audio, nothing that makes a sound. Returns undefined if drawing is not possible
- * (the backdrop is then just the grid).
+ * Draws the menu's structures with the game's own models (`gfx/picture.ts`, so they look like the ones in a match), or
+ * without WebGL2 with the flat art on a throwaway offscreen renderer that is destroyed again once the pictures exist. These
+ * are only pictures: no match, no audio, nothing that makes a sound. Returns undefined if drawing is not possible (the
+ * backdrop is then just the grid).
  */
 async function renderArt(): Promise<Art | undefined> {
   let renderer: import('pixi.js').Renderer | undefined;
   try {
-    const [pixi, art, game] = await Promise.all([import('pixi.js'), import('./art'), import('./renderer')]);
-    renderer = await pixi.autoDetectRenderer({ width: 8, height: 8, backgroundAlpha: 0, preference: 'webgl' });
+    const [pixi, art, game, picture] = await Promise.all([import('pixi.js'), import('./art'), import('./renderer'), import('./gfx/picture')]);
     const draw = async (parts: readonly string[], colour: number): Promise<Picture> => {
+      const size = Math.max(1, art.lookOf(parts).size);
+      // Drawn finer than the cell it lands in, as the flat art is. Always the model: at this height an icon would be a sign on the ground.
+      const made = picture.drawPicture(parts, colour, () => ART_CELL);
+      if (made) {
+        const k = CELL / ART_CELL / made.density;
+        return { url: made.canvas.toDataURL('image/png'), w: made.width * k, h: made.height * k, dx: made.anchorX * k, dy: made.anchorY * k, size };
+      }
+      renderer ??= await pixi.autoDetectRenderer({ width: 8, height: 8, backgroundAlpha: 0, preference: 'webgl' });
       const g = new pixi.Graphics();
       art.drawLook(g, art.lookOf(parts), colour, ART_CELL, true);
       const tex = renderer!.generateTexture({ target: g, resolution: 2 });
       g.destroy();
       const sprite = new pixi.Sprite(tex);
       try {
-        return { url: await renderer!.extract.base64({ target: sprite, resolution: 2 }), w: (sprite.width * CELL) / ART_CELL, h: (sprite.height * CELL) / ART_CELL };
+        const w = (sprite.width * CELL) / ART_CELL, h = (sprite.height * CELL) / ART_CELL;
+        return { url: await renderer!.extract.base64({ target: sprite, resolution: 2 }), w, h, dx: w / 2, dy: h / 2, size };
       } finally {
         sprite.destroy();
         tex.destroy(true);
@@ -403,12 +414,12 @@ async function paintTexture(art?: Art): Promise<string | undefined> {
       for (let i = 0; i < PROPS.length; i++) {
         const pic = art.props[i];
         if (!pic) continue;
-        const size = Math.max(1, Math.round(pic.w / CELL));
+        const { size } = pic;
         const spot = findSpot(size, i + copy * PROPS.length, taken);
         if (!spot) continue;
         const img = await loadImage(pic.url);
-        // The art is centred on the middle of the building's tiles.
-        ctx.drawImage(img, (spot[0] + size / 2) * CELL - pic.w / 2, (spot[1] + size / 2) * CELL - pic.h / 2, pic.w, pic.h);
+        // Placed by the middle of the building's tiles.
+        ctx.drawImage(img, (spot[0] + size / 2) * CELL - pic.dx, (spot[1] + size / 2) * CELL - pic.dy, pic.w, pic.h);
       }
     }
     ctx.globalAlpha = 1;

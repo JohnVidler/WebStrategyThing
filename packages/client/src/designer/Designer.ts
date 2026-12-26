@@ -367,7 +367,7 @@ export class Designer implements DesignerModel {
     this.classChip.querySelector('.class-chip-name')!.textContent = name;
     const img = this.classChip.querySelector('img')!;
     img.hidden = !bp;
-    if (bp) this.actions.iconFor(bp.id).then((src) => (img.src = src)).catch(() => (img.hidden = true));
+    if (bp) this.actions.iconFor(bp.id, 22).then((src) => (img.src = src)).catch(() => (img.hidden = true));
   }
 
   private renderLibrary(): void {

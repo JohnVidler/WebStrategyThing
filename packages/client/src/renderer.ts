@@ -76,6 +76,8 @@ import { DAMAGE_SMOKE_BELOW, drawDamage, drawFire, drawFireball, MAX_TONGUES, se
 import { landWrecks, wreckFireMs, wreckFlameSize, wreckThrowsFragments, MAX_WRECKS, shouldCrash, SMOKE_EVERY_MS, startWreck, wreckGround, wreckHeight, wreckProgress, wreckRotation, type Wreck } from './wrecks';
 import { drawShrapnel, emberChance, emberLife, landShrapnel, throwShrapnel, type Shrapnel } from './shrapnel';
 import { renderClassImage, TEX, TEX_RESOLUTION } from './artstudio';
+import { GhostArt } from './gfx/ghost';
+import { pictureUrl } from './gfx/picture';
 import type { ClientState } from './state';
 
 /** Textures are drawn at this many pixels per tile, then scaled to the current zoom. */
@@ -1219,10 +1221,13 @@ export class Renderer {
     return Math.min(width / t.width, height / t.height) * 0.96;
   }
 
-  /** Small image of a class (same art as its sprites), for the build bar. */
-  async iconFor(bp: Blueprint): Promise<string> {
+  /** Small image of a class, `size` CSS px across, for the build bar. */
+  async iconFor(bp: Blueprint, size = 36): Promise<string> {
+    const made = pictureUrl(bp.parts, ownerColour(bp.owner), { fit: size });
+    if (made !== undefined) return made;
+    // Without WebGL2: the sprite's art.
     const sprite = new Sprite(this.unitTexture(bp, bp.owner));
-    const s = 36 / Math.max(sprite.width, sprite.height);
+    const s = size / Math.max(sprite.width, sprite.height);
     // In the game the turrets and a wind turbine's rotor are sprites of their own on top of this texture, so add them here too.
     const look = lookOf(bp.parts);
     const cx = sprite.width / 2, cy = sprite.height / 2;
@@ -3069,11 +3074,20 @@ export class Renderer {
     this.ghost.visible = p !== null && p.line.length === 0;
     this.drawLineGhosts(p);
     if (!p) return;
-    this.ghost.texture = this.unitTexture(p.bp, p.bp.owner);
+    this.skinGhost(this.ghost, p.bp);
     const size = p.bp.stats.footprint;
     this.ghost.position.set(this.offX + (p.x + size / 2) * this.scale, this.offY + (p.y + size / 2) * this.scale);
-    this.ghost.scale.set(this.scale / TEX);
     this.ghost.tint = p.valid ? 0xffffff : 0xff6060;
+  }
+
+  private readonly ghostArt = new GhostArt();
+
+  /** A ghost's picture, its origin on the ground at the footprint's middle; the sprite art without WebGL2. */
+  private skinGhost(s: Sprite, bp: Blueprint): void {
+    if (this.ghostArt.apply(s, bp.parts, ownerColour(bp.owner), this.scale)) return;
+    s.texture = this.unitTexture(bp, bp.owner);
+    s.anchor.set(0.5);
+    s.scale.set(this.scale / TEX);
   }
 
   /** One ghost per spot of a dragged line of buildings. */
@@ -3087,16 +3101,14 @@ export class Renderer {
       }
       if (!s) {
         s = new Sprite();
-        s.anchor.set(0.5);
         s.alpha = 0.55;
         this.lineGhosts.push(s);
         this.app.stage.addChild(s);
       }
       const size = p!.bp.stats.footprint;
       s.visible = true;
-      s.texture = this.unitTexture(p!.bp, p!.bp.owner);
+      this.skinGhost(s, p!.bp);
       s.position.set(this.offX + (spots[i].x + size / 2) * this.scale, this.offY + (spots[i].y + size / 2) * this.scale);
-      s.scale.set(this.scale / TEX);
       s.tint = spots[i].valid ? 0xffffff : 0xff6060;
     }
   }
@@ -4937,6 +4949,9 @@ export class Renderer {
    * `owner` picks the team colour (default: the local player).
    */
   async previewImage(parts: readonly string[], pxPerTile: number, owner = this.state.myId, fit?: number): Promise<string> {
+    // A small one is the flat icon; without WebGL2 this is undefined and the art below is drawn.
+    const made = fit === undefined ? undefined : pictureUrl(parts, ownerColour(owner), { fit });
+    if (made !== undefined) return made;
     return renderClassImage(this.app.renderer, parts, ownerColour(owner), fit ? (w, h) => fit / Math.max(w, h, 1) : () => pxPerTile / TEX);
   }
 
