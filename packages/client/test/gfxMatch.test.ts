@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { packInstances, INSTANCE_FLOATS, type Instance } from '../src/gfx/math';
+import { casterMoved, packInstances, CASTER_FLOATS, INSTANCE_FLOATS, type Instance } from '../src/gfx/math';
 import { anchorsOf, builtOf, damageOf, Debris, headingOf, liftPx, MAX_PIECES, muzzleAt, PIECE_MS, TILT } from '../src/gfx/match/pure';
 import { oreHeap, scrapHeap } from '../src/gfx/match/props';
 import { buildUnitModel } from '../src/gfx/units/index';
@@ -67,10 +67,12 @@ describe('the match view sums', () => {
     const data = new Float32Array(INSTANCE_FLOATS), counts = new Int32Array(1), starts = new Int32Array(1);
     packInstances([it0], 1, data, counts, starts);
     expect([data[13], data[14]]).toEqual([1, 0]);
-    expect(packInstances([it0], 1, data, counts, starts)).toBe(false);
+    const kept = new Float32Array(CASTER_FLOATS);
+    casterMoved(it0, 0, kept);
     it0.built = 0.5;
     it0.top = 2;
-    expect(packInstances([it0], 1, data, counts, starts)).toBe(true);
+    expect(casterMoved(it0, 0, kept)).toBe(true);
+    packInstances([it0], 1, data, counts, starts);
     expect([data[13], data[14]]).toEqual([0.5, 2]);
   });
 

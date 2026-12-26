@@ -67,20 +67,26 @@ export function placeChild(parent: Instance, pivot: readonly [number, number, nu
   return child;
 }
 
-/** Floats per instance: position (3), cos, sin, scale, team rgb, brightness, lights, damage, seed. */
-export const INSTANCE_FLOATS = 15;
+/**
+ * Floats per instance, four texels of the instance texture: position (3), cos, sin, scale, team (0xrrggbb), brightness,
+ * lights, the model's pattern scale, the model's height (model units), damage, seed, built, top, unused.
+ */
+export const INSTANCE_FLOATS = 16;
+
+/** What of a model goes along with each of its instances. */
+export interface ModelNumbers {
+  readonly pattern: number;
+  readonly top: number;
+}
 
 /**
  * Writes the first `count` instances into `out`, grouped by model. `counts` and `starts` (one per model) receive how many
- * each model has and where its run begins. Returns true if anything that moves a shadow differs from what `out` held.
+ * each model has and where its run begins. `models` gives their numbers; left out, pattern 1 and height 0.
  */
-export function packInstances(instances: readonly Instance[], count: number, out: Float32Array, counts: Int32Array, starts: Int32Array): boolean {
+export function packInstances(instances: readonly Instance[], count: number, out: Float32Array, counts: Int32Array, starts: Int32Array, models?: readonly (ModelNumbers | undefined)[]): void {
   counts.fill(0);
   for (let i = 0; i < count; i++) counts[instances[i].model]++;
-  let moved = false;
   for (let m = 0, at = 0; m < counts.length; m++) {
-    // The last call's runs: one instance changing its model changes these even where no position does.
-    if (starts[m] !== at) moved = true;
     starts[m] = at;
     at += counts[m];
     counts[m] = 0;
@@ -88,29 +94,53 @@ export function packInstances(instances: readonly Instance[], count: number, out
   for (let i = 0; i < count; i++) {
     const it = instances[i];
     const o = (starts[it.model] + counts[it.model]++) * INSTANCE_FLOATS;
-    const x = Math.fround(it.x), y = Math.fround(it.y), z = Math.fround(it.z);
-    const c = Math.fround(Math.cos(it.heading)), s = Math.fround(Math.sin(it.heading)), k = Math.fround(it.scale ?? 1);
-    if (out[o] !== x || out[o + 1] !== y || out[o + 2] !== z || out[o + 3] !== c || out[o + 4] !== s || out[o + 5] !== k) moved = true;
-    out[o] = x;
-    out[o + 1] = y;
-    out[o + 2] = z;
-    out[o + 3] = c;
-    out[o + 4] = s;
-    out[o + 5] = k;
-    out[o + 6] = ((it.team >> 16) & 255) / 255;
-    out[o + 7] = ((it.team >> 8) & 255) / 255;
-    out[o + 8] = (it.team & 255) / 255;
-    out[o + 9] = it.brightness ?? 1;
-    out[o + 10] = it.lights ?? 1;
+    const model = models?.[it.model];
+    out[o] = it.x;
+    out[o + 1] = it.y;
+    out[o + 2] = it.z;
+    out[o + 3] = Math.cos(it.heading);
+    out[o + 4] = Math.sin(it.heading);
+    out[o + 5] = it.scale ?? 1;
+    out[o + 6] = it.team & 0xffffff;
+    out[o + 7] = it.brightness ?? 1;
+    out[o + 8] = it.lights ?? 1;
+    out[o + 9] = model?.pattern ?? 1;
+    out[o + 10] = model?.top ?? 0;
     out[o + 11] = it.damage ?? 0;
     out[o + 12] = it.seed ?? it.model;
-    const built = Math.fround(it.built ?? 1), top = Math.fround(it.top ?? 0);
-    // The cut moves the shadow too.
-    if (out[o + 13] !== built || out[o + 14] !== top) moved = true;
-    out[o + 13] = built;
-    out[o + 14] = top;
+    out[o + 13] = it.built ?? 1;
+    out[o + 14] = it.top ?? 0;
   }
-  return moved;
+}
+
+/** Floats kept of each caster to tell whether its shadow has moved. */
+export const CASTER_FLOATS = 8;
+
+/** Writes what a caster's shadow depends on into `kept` at caster `i`; true if that differs from what was there. */
+export function casterMoved(it: Instance, i: number, kept: Float32Array): boolean {
+  const o = i * CASTER_FLOATS;
+  const x = Math.fround(it.x), y = Math.fround(it.y), z = Math.fround(it.z), h = Math.fround(it.heading), k = Math.fround(it.scale ?? 1);
+  const built = Math.fround(it.built ?? 1), top = Math.fround(it.top ?? 0);
+  if (kept[o] === it.model && kept[o + 1] === x && kept[o + 2] === y && kept[o + 3] === z && kept[o + 4] === h && kept[o + 5] === k && kept[o + 6] === built && kept[o + 7] === top) return false;
+  kept[o] = it.model;
+  kept[o + 1] = x;
+  kept[o + 2] = y;
+  kept[o + 3] = z;
+  kept[o + 4] = h;
+  kept[o + 5] = k;
+  kept[o + 6] = built;
+  kept[o + 7] = top;
+  return true;
+}
+
+/** Shadow maps grow in these steps, px, between the two bounds: a finer fit than the next power of two. */
+const SHADOW_STEP = 256;
+const SHADOW_LEAST = 1024;
+const SHADOW_MOST = 2048;
+
+/** The side of the shadow map for an area of `want` px. */
+export function shadowPixelsFor(want: number): number {
+  return Math.min(SHADOW_MOST, Math.max(SHADOW_LEAST, Math.ceil(want / SHADOW_STEP) * SHADOW_STEP));
 }
 
 /** How far a shadow falls across the ground, tiles for each tile of height. */

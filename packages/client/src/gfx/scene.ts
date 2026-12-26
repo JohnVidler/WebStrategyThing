@@ -6,15 +6,17 @@
  * A scene draws on a WebGL2 canvas of its own (`create`), or into textures in another renderer's context (`shared`).
  */
 import { MeshBuilder, STRIDE } from '../mothership/builder';
-import { INSTANCE_FLOATS, SUN, UNITS_PER_TILE, emptyBounds, fitShadow, growBounds, inView, packInstances, shadowArea, type Bounds, type Camera, type Instance, type ShadowArea } from './math';
+import { CASTER_FLOATS, INSTANCE_FLOATS, SUN, UNITS_PER_TILE, casterMoved, emptyBounds, fitShadow, growBounds, inView, packInstances, shadowArea, shadowPixelsFor, type Bounds, type Camera, type Instance, type ShadowArea } from './math';
 import { SharedTargets, yieldContext, type GlHost } from './shared';
-import { BLUR_FRAGMENT, BLUR_VERTEX, GLOW_FRAGMENT, GLOW_VERTEX, MESH_FRAGMENT, MESH_VERTEX, SHADOW_FRAGMENT, SHADOW_VERTEX } from './shaders';
+import { BLUR_FRAGMENT, BLUR_VERTEX, DATA_WIDTH, GLOW_FRAGMENT, GLOW_VERTEX, MESH_FRAGMENT, MESH_VERTEX, SHADOW_FRAGMENT, SHADOW_VERTEX } from './shaders';
 
 export { MeshBuilder, Surface, type BlockPaint, type Flat, type Paint, type Point } from '../mothership/builder';
 export { SUN, UNITS_PER_TILE, placeChild, project, type Camera, type Instance } from './math';
 
 /** Drawn at most this many canvas px per CSS px. */
 const MAX_DENSITY = 1.5;
+/** Instances in one row of the instance texture, four texels each. */
+const PER_ROW = DATA_WIDTH / 4;
 /** Floats per glow vertex: corner, position, colour + power, radius. */
 const GLOW_FLOATS = 10;
 
@@ -153,8 +155,15 @@ export class GfxScene {
   };
   private readonly programs: { mesh: WebGLProgram; shadow: WebGLProgram; glow: WebGLProgram; blur: WebGLProgram };
   private readonly at: Record<string, WebGLUniformLocation | null> = {};
-  private readonly instanceBuffer: WebGLBuffer;
-  private data = new Float32Array(64 * INSTANCE_FLOATS);
+  /** The instances, as the vertex shaders read them (unit 1), and its size in rows. */
+  private dataTexture: WebGLTexture | null = null;
+  private dataRows = 0;
+  private data = new Float32Array(0);
+  /** What the shadow map holds: the casters' places, and how many. */
+  private casters = new Float32Array(0);
+  private casterCount = -1;
+  /** For each model, the highest its instances reach this frame, tiles. */
+  private tall = new Float32Array(0);
   private counts = new Int32Array(0);
   private starts = new Int32Array(0);
   private readonly shadowTarget: WebGLFramebuffer;
@@ -162,9 +171,15 @@ export class GfxScene {
   private shadowPixels = 0;
   private readonly shadowMatrix = new Float32Array(16);
   private readonly lastMatrix = new Float32Array(16);
+  /** The last values given to uniforms that a second picture of the same frame may or may not change. */
+  private shownDay = NaN;
+  private shownTime = NaN;
+  private shownAbove = NaN;
+  /** Which programs have had this frame's camera. */
+  private glowSet = false;
+  private blurSet = false;
   private readonly area: ShadowArea = { x0: 0, y0: 0, x1: 0, y1: 0, top: 0 };
   private readonly fit = { texel: 0, depth: 0 };
-  private lastCount = -1;
   private width = 0;
   private height = 0;
   private camera: Camera | undefined;
@@ -200,12 +215,21 @@ export class GfxScene {
   private constructor(readonly canvas: HTMLCanvasElement, private readonly gl: WebGL2RenderingContext, private readonly options: SceneOptions, private readonly host?: GlHost) {
     canvas.addEventListener('webglcontextlost', this.lose);
     this.programs = { mesh: compile(gl, MESH_VERTEX, MESH_FRAGMENT), shadow: compile(gl, SHADOW_VERTEX, SHADOW_FRAGMENT), glow: compile(gl, GLOW_VERTEX, GLOW_FRAGMENT), blur: compile(gl, BLUR_VERTEX, BLUR_FRAGMENT) };
-    for (const name of ['camera', 'screen', 'shadow', 'offset', 'pattern', 'sun', 'bias', 'day', 'time', 'top', 'above']) this.at[name] = gl.getUniformLocation(this.programs.mesh, `u_${name}`);
-    this.at.cast = gl.getUniformLocation(this.programs.shadow, 'u_shadow');
-    this.at.cast_top = gl.getUniformLocation(this.programs.shadow, 'u_top');
-    for (const name of ['camera', 'screen', 'day']) this.at[`glow_${name}`] = gl.getUniformLocation(this.programs.glow, `u_${name}`);
-    for (const name of ['camera', 'screen', 'day', 'sun', 'ground', 'radius']) this.at[`blur_${name}`] = gl.getUniformLocation(this.programs.blur, `u_${name}`);
-    this.instanceBuffer = gl.createBuffer();
+    for (const name of ['camera', 'screen', 'shadow', 'offset', 'sun', 'bias', 'day', 'time', 'above', 'base', 'data', 'shade']) this.at[name] = gl.getUniformLocation(this.programs.mesh, `u_${name}`);
+    for (const name of ['shadow', 'base', 'data']) this.at[`cast_${name}`] = gl.getUniformLocation(this.programs.shadow, `u_${name}`);
+    for (const name of ['camera', 'screen', 'day', 'base', 'data']) this.at[`glow_${name}`] = gl.getUniformLocation(this.programs.glow, `u_${name}`);
+    for (const name of ['camera', 'screen', 'day', 'sun', 'ground', 'radius', 'base', 'data']) this.at[`blur_${name}`] = gl.getUniformLocation(this.programs.blur, `u_${name}`);
+    // What never changes is set once: the samplers' units and the sun.
+    for (const [program, prefix] of [[this.programs.mesh, ''], [this.programs.shadow, 'cast_'], [this.programs.glow, 'glow_'], [this.programs.blur, 'blur_']] as const) {
+      gl.useProgram(program);
+      gl.uniform1i(this.at[`${prefix}data`], 1);
+    }
+    gl.useProgram(this.programs.mesh);
+    gl.uniform1i(this.at.shade, 0);
+    gl.uniform3f(this.at.sun, SUN[0], SUN[1], SUN[2]);
+    gl.useProgram(this.programs.blur);
+    gl.uniform3f(this.at.blur_sun, SUN[0], SUN[1], SUN[2]);
+    gl.useProgram(null);
     this.shadowTarget = gl.createFramebuffer();
     if (host) {
       this.targets = new SharedTargets(host, 2);
@@ -240,7 +264,6 @@ export class GfxScene {
       gl.enableVertexAttribArray(i);
       gl.vertexAttribPointer(i, size, type, norm, STRIDE, offset);
     });
-    this.instanced();
 
     const view = new DataView(of.vertices.buffer, of.vertices.byteOffset);
     const bounds = emptyBounds();
@@ -273,7 +296,6 @@ export class GfxScene {
         gl.enableVertexAttribArray(i);
         gl.vertexAttribPointer(i, size, gl.FLOAT, false, GLOW_FLOATS * 4, offset);
       }
-      this.instanced();
     }
     gl.bindVertexArray(null);
     if (this.host) yieldContext(this.host);
@@ -283,6 +305,7 @@ export class GfxScene {
     if (this.models.length > this.counts.length) {
       this.counts = new Int32Array(this.models.length * 2);
       this.starts = new Int32Array(this.models.length * 2);
+      this.tall = new Float32Array(this.models.length * 2);
     }
     this.stale = true;
     return id;
@@ -301,41 +324,45 @@ export class GfxScene {
     this.stale = true;
   }
 
-  private instanced(): void {
-    for (let i = 6; i <= 10; i++) {
-      this.gl.enableVertexAttribArray(i);
-      this.gl.vertexAttribDivisor(i, 1);
-    }
-  }
-
-  /** Points the bound vertex array at this model's run of the instance buffer. */
-  private instancesAt(start: number): void {
-    const { gl } = this;
-    const stride = INSTANCE_FLOATS * 4, o = start * stride;
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.instanceBuffer);
-    gl.vertexAttribPointer(6, 3, gl.FLOAT, false, stride, o);
-    gl.vertexAttribPointer(7, 3, gl.FLOAT, false, stride, o + 12);
-    gl.vertexAttribPointer(8, 4, gl.FLOAT, false, stride, o + 24);
-    gl.vertexAttribPointer(9, 3, gl.FLOAT, false, stride, o + 40);
-    gl.vertexAttribPointer(10, 2, gl.FLOAT, false, stride, o + 52);
-  }
-
   private drawShadows(): void {
-    const { gl } = this;
+    const { gl, at } = this;
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadowTarget);
     gl.viewport(0, 0, this.shadowPixels, this.shadowPixels);
     gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.useProgram(this.programs.shadow);
-    gl.uniformMatrix4fv(this.at.cast, false, this.shadowMatrix);
+    gl.uniformMatrix4fv(at.cast_shadow, false, this.shadowMatrix);
     for (let i = 0; i < this.models.length; i++) {
       const m = this.models[i];
       if (!this.counts[i] || !m?.casts || m.blur !== undefined) continue;
-      gl.uniform1f(this.at.cast_top, m.top);
+      gl.uniform1i(at.cast_base, this.starts[i]);
       gl.bindVertexArray(m.mesh);
-      this.instancesAt(this.starts[i]);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, m.vertices, this.counts[i]);
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.framebuffer);
+  }
+
+  /** Packs the frame's instances into the instance texture, on unit 1, which grows to hold them. */
+  private upload(count: number): void {
+    const { gl } = this;
+    const rows = Math.ceil(count / PER_ROW);
+    gl.activeTexture(gl.TEXTURE1);
+    const grown = rows > this.dataRows || !this.dataTexture;
+    if (grown) {
+      // Room for twice as many, so it is seldom made anew.
+      this.dataRows = Math.max(8, rows * 2);
+      this.data = new Float32Array(this.dataRows * PER_ROW * INSTANCE_FLOATS);
+      if (this.dataTexture) gl.deleteTexture(this.dataTexture);
+      this.dataTexture = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, this.dataTexture);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, DATA_WIDTH, this.dataRows);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    } else gl.bindTexture(gl.TEXTURE_2D, this.dataTexture);
+    packInstances(this.shown, count, this.data, this.counts, this.starts, this.models);
+    // A new texture is filled whole, so that none of it is left for the browser to clear.
+    const used = grown ? this.dataRows : rows;
+    if (used) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, DATA_WIDTH, used, gl.RGBA, gl.FLOAT, this.data);
+    gl.activeTexture(gl.TEXTURE0);
   }
 
   private sizeShadows(pixels: number): void {
@@ -391,29 +418,35 @@ export class GfxScene {
     } else this.backing(width, height, density);
 
     const halfWidth = width / 2 / camera.ppt, halfHeight = height / 2 / camera.ppt;
-    let count = 0, triangles = 0, top = 0.5;
+    let count = 0, triangles = 0, top = 0.5, casting = 0, moved = this.stale;
+    this.stale = false;
+    this.tall.fill(0);
+    if (given * CASTER_FLOATS > this.casters.length) {
+      this.casters = new Float32Array(given * 2 * CASTER_FLOATS);
+      moved = true;
+    }
     for (let i = 0; i < given; i++) {
       const it = instances[i], m = this.models[it.model];
       if (!m || !inView(m.bounds, it, camera, halfWidth, halfHeight)) continue;
       shown[count++] = it;
       triangles += m.vertices / 3;
-      top = Math.max(top, it.z + m.bounds.z1 * (it.scale ?? 1));
+      const k = it.scale ?? 1;
+      top = Math.max(top, it.z + m.bounds.z1 * k);
+      this.tall[it.model] = Math.max(this.tall[it.model], it.z + (m.top * k) / UNITS_PER_TILE);
+      if (m.casts && m.blur === undefined && casterMoved(it, casting++, this.casters)) moved = true;
     }
     this.stats.instances = count;
     this.stats.triangles = triangles;
-
-    if (count * INSTANCE_FLOATS > this.data.length) this.data = new Float32Array(count * 2 * INSTANCE_FLOATS);
-    let moved = packInstances(shown, count, this.data, this.counts, this.starts);
-    moved ||= this.stale || count !== this.lastCount;
-    this.lastCount = count;
-    this.stale = false;
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.instanceBuffer);
-    gl.bufferData(gl.ARRAY_BUFFER, this.data, gl.DYNAMIC_DRAW, 0, count * INSTANCE_FLOATS);
+    moved ||= casting !== this.casterCount;
+    this.casterCount = casting;
+    this.upload(count);
 
     shadowArea(camera, width, height, Math.ceil(top * 2) / 2, this.area);
-    // About one and a half texels to a canvas pixel, within what graphics cards manage comfortably.
+    // About one and a half texels to a picture pixel, up to the largest map.
     const want = Math.max(this.area.x1 - this.area.x0, this.area.y1 - this.area.y0) * camera.ppt * density * 1.6;
-    this.sizeShadows(Math.min(4096, Math.max(1024, 2 ** Math.ceil(Math.log2(want)))));
+    this.sizeShadows(shadowPixelsFor(want));
+    moved ||= this.stale;
+    this.stale = false;
     fitShadow(this.area, this.shadowPixels, this.shadowMatrix, this.fit);
     for (let i = 0; i < 16; i++) {
       if (this.shadowMatrix[i] !== this.lastMatrix[i]) moved = true;
@@ -427,6 +460,15 @@ export class GfxScene {
     this.width = width;
     this.height = height;
     this.camera = camera;
+
+    gl.useProgram(this.programs.mesh);
+    gl.uniform4f(at.camera, camera.x, camera.y, camera.ppt, camera.tilt);
+    gl.uniform2f(at.screen, width, height);
+    gl.uniformMatrix4fv(at.shadow, false, this.shadowMatrix);
+    gl.uniform1f(at.offset, this.fit.texel * 1.5);
+    gl.uniform1f(at.bias, (this.fit.texel * 0.6) / this.fit.depth);
+    this.shownDay = this.shownTime = this.shownAbove = NaN;
+    this.glowSet = this.blurSet = false;
     this.paint(options);
     this.finish(options);
   }
@@ -445,8 +487,12 @@ export class GfxScene {
   repaint(options: DrawOptions = NO_OPTIONS): void {
     if (this.lost || !this.camera) return;
     if (this.targets) {
+      const { gl } = this;
       this.targets.begin();
-      this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, this.framebuffer);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.framebuffer);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, this.dataTexture);
+      gl.activeTexture(gl.TEXTURE0);
     }
     this.paint(options);
     this.finish(options);
@@ -465,15 +511,10 @@ export class GfxScene {
     else gl.clearColor(((clear >> 16) & 255) / 255, ((clear >> 8) & 255) / 255, (clear & 255) / 255, 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.useProgram(this.programs.mesh);
-    gl.uniform4f(at.camera, camera.x, camera.y, camera.ppt, camera.tilt);
-    gl.uniform2f(at.screen, width, height);
-    gl.uniformMatrix4fv(at.shadow, false, this.shadowMatrix);
-    gl.uniform1f(at.offset, this.fit.texel * 1.5);
-    gl.uniform1f(at.bias, (this.fit.texel * 0.6) / this.fit.depth);
-    gl.uniform3f(at.sun, SUN[0], SUN[1], SUN[2]);
-    gl.uniform1f(at.day, day);
-    gl.uniform1f(at.time, options.time ?? 0);
-    gl.uniform1f(at.above, above);
+    const time = options.time ?? 0;
+    if (day !== this.shownDay) gl.uniform1f(at.day, (this.shownDay = day));
+    if (time !== this.shownTime) gl.uniform1f(at.time, (this.shownTime = time));
+    if (above !== this.shownAbove) gl.uniform1f(at.above, (this.shownAbove = above));
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.shadowMap);
     let blurred = false, decals = false;
@@ -488,13 +529,13 @@ export class GfxScene {
         decals = true;
         continue;
       }
-      gl.uniform1f(at.pattern, m.pattern);
-      gl.uniform1f(at.top, m.top);
+      // A picture of what stands has nothing to draw of a model that does not reach that high.
+      if (this.tall[i] <= above) continue;
+      gl.uniform1i(at.base, this.starts[i]);
       gl.bindVertexArray(m.mesh);
-      this.instancesAt(this.starts[i]);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, m.vertices, this.counts[i]);
     }
-    if (decals) this.drawDecals();
+    if (decals) this.drawDecals(above);
     if (blurred) this.drawBlurs(width, height, camera, day, above > -1e3);
     if (options.glows === false) {
       gl.bindVertexArray(null);
@@ -502,8 +543,12 @@ export class GfxScene {
     }
 
     gl.useProgram(this.programs.glow);
-    gl.uniform4f(at.glow_camera, camera.x, camera.y, camera.ppt, camera.tilt);
-    gl.uniform2f(at.glow_screen, width, height);
+    // Once a frame: a scene's two pictures have one camera, and the glows go into only one of them.
+    if (!this.glowSet) {
+      gl.uniform4f(at.glow_camera, camera.x, camera.y, camera.ppt, camera.tilt);
+      gl.uniform2f(at.glow_screen, width, height);
+      this.glowSet = true;
+    }
     gl.uniform1f(at.glow_day, day);
     gl.enable(gl.BLEND);
     // Added light only, where asked: a picture laid over others then brightens them without hiding them.
@@ -513,8 +558,8 @@ export class GfxScene {
     for (let i = 0; i < this.models.length; i++) {
       const m = this.models[i];
       if (!this.counts[i] || !m?.glow) continue;
+      gl.uniform1i(at.glow_base, this.starts[i]);
       gl.bindVertexArray(m.glow);
-      this.instancesAt(this.starts[i]);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, m.glows * 6, this.counts[i]);
     }
     gl.depthMask(true);
@@ -523,18 +568,16 @@ export class GfxScene {
   }
 
   /** See-through ground layers, with the mesh program still bound. No depth written, so units stand over them. */
-  private drawDecals(): void {
+  private drawDecals(above: number): void {
     const { gl, at } = this;
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(false);
     for (let i = 0; i < this.models.length; i++) {
       const m = this.models[i];
-      if (!this.counts[i] || !m?.decal) continue;
-      gl.uniform1f(at.pattern, m.pattern);
-      gl.uniform1f(at.top, m.top);
+      if (!this.counts[i] || !m?.decal || this.tall[i] <= above) continue;
+      gl.uniform1i(at.base, this.starts[i]);
       gl.bindVertexArray(m.mesh);
-      this.instancesAt(this.starts[i]);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, m.vertices, this.counts[i]);
     }
     gl.depthMask(true);
@@ -545,10 +588,12 @@ export class GfxScene {
   private drawBlurs(width: number, height: number, camera: Camera, day: number, noShadows: boolean): void {
     const { gl, at } = this;
     gl.useProgram(this.programs.blur);
-    gl.uniform4f(at.blur_camera, camera.x, camera.y, camera.ppt, camera.tilt);
-    gl.uniform2f(at.blur_screen, width, height);
-    gl.uniform1f(at.blur_day, day);
-    gl.uniform3f(at.blur_sun, SUN[0], SUN[1], SUN[2]);
+    if (!this.blurSet) {
+      gl.uniform4f(at.blur_camera, camera.x, camera.y, camera.ppt, camera.tilt);
+      gl.uniform2f(at.blur_screen, width, height);
+      gl.uniform1f(at.blur_day, day);
+      this.blurSet = true;
+    }
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(false);
@@ -558,8 +603,8 @@ export class GfxScene {
         const m = this.models[i];
         if (!this.counts[i] || m?.blur === undefined || (ground && !m.casts)) continue;
         gl.uniform1f(at.blur_radius, m.blur);
+        gl.uniform1i(at.blur_base, this.starts[i]);
         gl.bindVertexArray(m.mesh);
-        this.instancesAt(this.starts[i]);
         gl.drawArraysInstanced(gl.TRIANGLES, 0, m.vertices, this.counts[i]);
       }
     }
@@ -591,7 +636,7 @@ export class GfxScene {
     if (gl.isContextLost()) return;
     for (let i = 0; i < this.models.length; i++) this.remove(i);
     for (const program of Object.values(this.programs)) gl.deleteProgram(program);
-    gl.deleteBuffer(this.instanceBuffer);
+    if (this.dataTexture) gl.deleteTexture(this.dataTexture);
     gl.deleteFramebuffer(this.shadowTarget);
     if (this.shadowMap) gl.deleteTexture(this.shadowMap);
     this.targets?.dispose();

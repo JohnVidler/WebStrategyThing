@@ -7,15 +7,40 @@ import { UNITS_PER_TILE } from './math';
 /** Depth is height alone: this many tiles above or below the ground fit in it. */
 const DEPTH_RANGE = 64;
 
+/**
+ * The instances are read from a float texture, four texels each (`packInstances`): the run of one model starts at `u_base`.
+ * `place()` must be the first thing a vertex shader does.
+ */
+export const DATA_WIDTH = 1024;
+
 const PLACE = `
-layout(location = 6) in vec3 i_at;     // tiles
-layout(location = 7) in vec3 i_turn;   // cos, sin of the heading; scale
-layout(location = 8) in vec4 i_team;   // owner colour, brightness
-layout(location = 9) in vec3 i_wear;   // how strongly its glows burn, damage, seed
-layout(location = 10) in vec2 i_built; // share built (1 all), the height it is a share of (tiles; 0 the model's own)
-uniform float u_top;                   // the model's own height, model units
+uniform highp sampler2D u_data;
+uniform int u_base;
+vec3 i_at;       // tiles
+vec3 i_turn;     // cos, sin of the heading; scale
+vec4 i_team;     // owner colour, brightness
+vec3 i_wear;     // how strongly its glows burn, damage, seed
+vec2 i_built;    // share built (1 all), the height it is a share of (tiles; 0 the model's own)
+float i_pattern; // model units per pattern unit
+float i_top;     // the model's own height, model units
+void place() {
+  int at = (u_base + gl_InstanceID) * 4;
+  ivec2 p = ivec2(at % ${DATA_WIDTH}, at / ${DATA_WIDTH});
+  vec4 a = texelFetch(u_data, p, 0);
+  vec4 b = texelFetch(u_data, p + ivec2(1, 0), 0);
+  vec4 c = texelFetch(u_data, p + ivec2(2, 0), 0);
+  vec4 d = texelFetch(u_data, p + ivec2(3, 0), 0);
+  i_at = a.xyz;
+  i_turn = vec3(a.w, b.xy);
+  int team = int(b.z + 0.5);
+  i_team = vec4(vec3(float(team >> 16), float((team >> 8) & 255), float(team & 255)) / 255.0, b.w);
+  i_wear = vec3(c.x, c.w, d.x);
+  i_pattern = c.y;
+  i_top = c.z;
+  i_built = d.yz;
+}
 /** Nothing above this height (tiles) is there yet. */
-float cut() { return i_built.x >= 1.0 ? 1e4 : i_built.y > 0.0 ? i_built.x * i_built.y : i_at.z + i_built.x * u_top * i_turn.z / ${UNITS_PER_TILE.toFixed(1)}; }
+float cut() { return i_built.x >= 1.0 ? 1e4 : i_built.y > 0.0 ? i_built.x * i_built.y : i_at.z + i_built.x * i_top * i_turn.z / ${UNITS_PER_TILE.toFixed(1)}; }
 vec3 turned(vec3 p) { return vec3(p.x * i_turn.x - p.y * i_turn.y, p.x * i_turn.y + p.y * i_turn.x, p.z); }
 vec3 world(vec3 p) { return i_at + turned(p) * (i_turn.z / ${UNITS_PER_TILE.toFixed(1)}); }`;
 
@@ -39,7 +64,6 @@ ${PLACE}
 ${PROJECT}
 uniform mat4 u_shadow;
 uniform float u_offset;   // tiles along the normal, against acne
-uniform float u_pattern;  // model units per pattern unit
 out vec3 v_normal;
 out vec3 v_edge;
 out vec4 v_colour;
@@ -53,6 +77,7 @@ out vec3 v_model;          // model units: wear stays put on the model
 flat out vec2 v_damage;    // damage, seed
 flat out float v_cut;
 void main() {
+  place();
   vec3 at = world(a_pos);
   vec3 normal = turned(a_normal.xyz);
   gl_Position = project(at);
@@ -61,7 +86,7 @@ void main() {
   v_edge = turned(a_edge.xyz);
   v_colour = a_colour;
   v_dist = a_dist;
-  v_uv = a_uv / u_pattern;
+  v_uv = a_uv / i_pattern;
   v_team = i_team;
   v_model = a_pos;
   v_damage = i_wear.yz;
@@ -417,6 +442,7 @@ layout(location = 0) in vec3 a_pos;
 ${PLACE}
 uniform mat4 u_shadow;
 void main() {
+  place();
   vec3 at = world(a_pos);
   at.z = min(at.z, cut());
   gl_Position = u_shadow * vec4(at, 1.0);
@@ -441,6 +467,7 @@ out vec2 v_out;          // world direction from the middle
 out vec3 v_colour;
 flat out vec2 v_dim;     // brightness, is an up-facing face
 void main() {
+  place();
   vec3 at = world(a_pos);
   if (u_ground > 0.5) at = vec3(at.xy - u_sun.xy / u_sun.z * at.z, 0.008);
   gl_Position = project(at);
@@ -498,6 +525,7 @@ ${PROJECT}
 out vec2 v_corner;
 out vec4 v_look;
 void main() {
+  place();
   vec3 at = world(a_at);
   float r = a_radius * i_turn.z / ${UNITS_PER_TILE.toFixed(1)};
   gl_Position = project(at);
