@@ -1,8 +1,8 @@
 /**
  * Main-menu backdrop: a fake map painted in the game's own style (ground, grid and contour lines, water, lava
  * and tiered rock with outlined edges), drifting slowly, with the edges darkened. At rare random moments it
- * glitches and cuts to a new camera position and heading. It stands for a planet seen from low orbit: every so often the
- * mothership (`mothership/`) flies slowly across in front of it, and there are no cuts while it does.
+ * glitches and cuts to a new camera position and heading. It stands for a planet seen from orbit, under drifting cloud,
+ * with the mothership (`mothership/`) in front of it: each cut is a swap to another escort's view of the ship.
  *
  * It is deliberately cheap: one seamless texture is painted once, then the browser's compositor
  * scrolls it (a transform animation). The ground needs no per-frame JavaScript or canvas drawing (the ship does, while it
@@ -18,20 +18,20 @@
 import { HQ_CLASS, LASER_TURRET_CLASS, RADAR_TOWER_CLASS, SOLAR_CLASS, VEHICLE_FACTORY_CLASS, WIND_CLASS } from '@wst/engine';
 import { onReduceMotionChange, reduceMotion } from './settings';
 import { glitch as glitchLayer, glitchBands } from './glitch';
-import { startMothership, type Mothership } from './mothership/view';
+import { startMenuShip, type MenuShip } from './mothership/menuShip';
 
 /**
- * Cell edge length in texture pixels, and cells per texture side (the texture repeats seamlessly). Cells are half the size
- * they are in a match: the planet is far below the mothership.
+ * Cell edge length in texture pixels, and cells per texture side (the texture repeats seamlessly). Cells are a quarter
+ * of the size they are in a match: the planet is far below the mothership.
  */
-const CELL = 16;
-const CELLS = 128;
+const CELL = 8;
+const CELLS = 256;
 const SIZE = CELL * CELLS;
 /** The game's art is drawn at this many pixels per cell and scaled down to CELL, so its fine lines stay fine. */
 const ART_CELL = 32;
 /** Noise lattice periods in cells: the terrain blobs repeat every CELLS, so these must divide it. */
 const NOISE_CELLS = 16;
-const DETAIL_CELLS = 32;
+const DETAIL_CELLS = 64;
 const FILL_THRESHOLD = 0.6;
 /** Water and lava fields (on open ground): where each noise passes these, there is liquid; the deeper thresholds give deeper tiers. */
 const WATER_THRESHOLD = 0.68;
@@ -84,8 +84,8 @@ const PROPS: readonly { parts: readonly string[] }[] = [
   { parts: RADAR_TOWER_CLASS.parts },
 ];
 /** How many crystal clusters lie on the tile, and how many times each structure is placed (the tile is big: few repeats). */
-const CRYSTAL_FIELDS = 36;
-const PROP_COPIES = 10;
+const CRYSTAL_FIELDS = 70;
+const PROP_COPIES = 18;
 
 const wrap = (n: number): number => ((n % CELLS) + CELLS) % CELLS;
 /** A tiling noise field sampled at a cell: `period` lattice steps per tile, shifted by `shift` lattice steps so each field differs. */
@@ -230,8 +230,8 @@ function paintCrystals(ctx: CanvasRenderingContext2D, cx: number, cy: number): v
   }
 }
 
-/** Grid lines are drawn (and sparks run) every this many cells, like the game's 8-tile grid. */
-const GRID_EVERY = 8;
+/** Grid lines are drawn (and sparks run) every this many cells. */
+const GRID_EVERY = 16;
 /** Contour sampling step in px and the levels drawn: faint height lines on open ground, as in the game. */
 const CONTOUR_STEP = 8;
 const CONTOUR_LEVELS = [0.4, 0.5, 0.6];
@@ -285,7 +285,7 @@ function fillShape(ctx: CanvasRenderingContext2D, inShape: (x: number, y: number
 function contourPath(): Path2D {
   const path = new Path2D();
   const n = SIZE / CONTOUR_STEP;
-  const period = 32;
+  const period = 64;
   const sample = new Float32Array(n * n);
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) sample[j * n + i] = noise((i / n) * period + 2.3, (j / n) * period + 7.1, period);
   const s = (i: number, j: number): number => sample[(j % n) * n + (i % n)];
@@ -394,7 +394,7 @@ async function paintTexture(art?: Art): Promise<string | undefined> {
     const taken = new Uint8Array(CELLS * CELLS);
     for (let i = 0; i < taken.length; i++) taken[i] = rock[i] || liquid[i] ? 1 : 0;
     for (let i = 0; i < CRYSTAL_FIELDS; i++) {
-      const spot = findSpot(1, 100 + i, taken);
+      const spot = findSpot(1, 1000 + i, taken);
       if (spot) paintCrystals(ctx, (spot[0] + 0.5) * CELL, (spot[1] + 0.6) * CELL);
     }
     ctx.globalAlpha = 0.8;
@@ -403,7 +403,7 @@ async function paintTexture(art?: Art): Promise<string | undefined> {
         const pic = art.props[i];
         if (!pic) continue;
         const size = Math.max(1, Math.round(pic.w / CELL));
-        const spot = findSpot(size, i + copy * 10, taken);
+        const spot = findSpot(size, i + copy * PROPS.length, taken);
         if (!spot) continue;
         const img = await loadImage(pic.url);
         // The art is centred on the middle of the building's tiles.
@@ -423,138 +423,182 @@ const MAX_SPARKS = 30;
 const SPARK_GAP_MS: [number, number] = [80, 220];
 /** Travel speed in px/s and run length in cells. */
 const SPARK_SPEED = 90;
-const SPARK_CELLS: [number, number] = [10, 25];
+const SPARK_CELLS: [number, number] = [20, 50];
 /** Length of a spark's fading tail in px (its whole visible length; the bright end is the head). */
 const SPARK_TAIL = 74;
 
 const between = (lo: number, hi: number): number => lo + Math.random() * (hi - lo);
 
 /**
- * Camera cuts: at random intervals the view glitches and jumps to a new offset and a new drift direction,
- * as if the camera had moved. The scrolling layer is one compositor-animated segment at a time (a straight
- * slide); a jump replaces it. The texture tiles every SIZE px, so any offset looks like a new place.
- * The layer extends PAD past the screen on every side, which covers offsets of up to PAD either way:
- * a segment starts within +-SIZE/2 and slides at most SPEED max x SEGMENT_S (a cut always comes before it ends).
+ * Camera cuts: we look down from one of the escorts flying with the mothership, and at random intervals the picture glitches
+ * and swaps to another escort's: a new place over the planet, a new heading and a new look at the ship (`nextView`).
+ * Every layer is one compositor-animated straight slide at a time; a cut replaces it. A layer's picture tiles, so any offset
+ * looks like a new place, and a slide that ends before the next cut carries on from the same spot, whole tiles back.
+ * Layers extend PAD past the screen on every side: a slide starts within half a tile and covers at most speed x SEGMENT_S.
  */
 const SEGMENT_S = 32;
-const SPEED: [number, number] = [14, 26];
+const SPEED: [number, number] = [11, 19];
 /** Cuts are rare: a glitch repaints most of the screen at once, so never closer than 10 s, often much longer. */
-const JUMP_GAP_S: [number, number] = [10, 30];
-/** How far the scrolling layer reaches past the screen on every side, in px. */
+const JUMP_GAP_S: [number, number] = [12, 30];
+/** The opening view of the ship coming in is left alone for longer. */
+const FIRST_GAP_S: [number, number] = [24, 34];
+/** How far the scrolling layers reach past the screen on every side, in px. */
 const PAD = SIZE * 2;
 /** The cut happens this far into the glitch, while the picture is scrambled. */
 const CUT_AT_MS = 150;
 const GLITCH_BARS = 6;
+/**
+ * The cloud decks between the planet and the ship, lowest first: tile size in px, speed as a multiple of the ground's (nearer
+ * things pass faster) and how far their course is turned from the ground's (radians: they have a wind of their own).
+ */
+const CLOUD_DECKS: readonly { tile: number; speed: number; turn: number }[] = [
+  { tile: 1300, speed: 1.7, turn: 0.75 },
+  { tile: 2100, speed: 2.6, turn: -0.6 },
+];
 
-interface Drift {
-  /** Current scroll offset of the layer in px (it follows the running segment). */
+interface Layer {
+  /** Current offset in px (it follows the running slide). */
   offset(): { x: number; y: number };
-  wake(): void;
-  /** Glitches and cuts right now (used by the dev button). */
-  cut(): void;
-  /** Slides the ground this way (radians on the screen) with no more cuts, until `release`: the mothership is crossing. */
-  hold(angle: number): void;
-  release(): void;
+  /** Starts a new slide at `vx`, `vy` px per second, from a random place when `jump` is set, else from where it is. */
+  go(vx: number, vy: number, jump: boolean): void;
+  stop(): void;
 }
 
-function startDrift(host: HTMLElement, scroll: HTMLElement): Drift {
-  let seg = { x: 0, y: 0, vx: 16, vy: 16, anim: undefined as Animation | undefined };
-  let angle = Math.PI / 4;
-  let timer: number | undefined;
-  let started = false;
-  let held = false;
-  const running = (): boolean => !host.hidden && !document.hidden && !reduceMotion();
+function makeLayer(el: HTMLElement, tile: number, running: () => boolean): Layer {
+  let seg = { x: 0, y: 0, vx: 0, vy: 0, anim: undefined as Animation | undefined };
   const offset = (): { x: number; y: number } => {
-    const t = seg.anim ? Math.min(1, Number(seg.anim.currentTime ?? 0) / (SEGMENT_S * 1000)) * SEGMENT_S : 0;
+    const t = seg.anim ? Math.min(SEGMENT_S, Number(seg.anim.currentTime ?? 0) / 1000) : 0;
     return { x: seg.x + seg.vx * t, y: seg.y + seg.vy * t };
   };
-  /** Starts a new straight slide; a jump also picks a new offset, direction and speed. */
-  const segment = (jump: boolean): void => {
-    let { x, y, vx, vy } = seg;
-    if (jump) {
-      x = between(-SIZE / 2, SIZE / 2);
-      y = between(-SIZE / 2, SIZE / 2);
-      if (!held) angle += between(1.05, 5.2); // at least 60 degrees round, so the heading visibly changes
-      const speed = between(...SPEED);
-      vx = Math.cos(angle) * speed;
-      vy = Math.sin(angle) * speed;
-    } else {
-      ({ x, y } = offset());
-      // A held slide can outlast a segment: step back by whole tiles (which looks the same) to stay inside the layer, sparks and all.
-      const dx = Math.round(x / SIZE) * SIZE;
-      const dy = Math.round(y / SIZE) * SIZE;
-      x -= dx;
-      y -= dy;
-      if (dx || dy) {
-        for (const spark of scroll.querySelectorAll<HTMLElement>('.menu-bg-spark')) {
-          spark.style.left = `${parseFloat(spark.style.left) + dx}px`;
-          spark.style.top = `${parseFloat(spark.style.top) + dy}px`;
-        }
+  const go = (vx: number, vy: number, jump: boolean): void => {
+    let { x, y } = jump ? { x: between(-tile / 2, tile / 2), y: between(-tile / 2, tile / 2) } : offset();
+    const dx = Math.round(x / tile) * tile;
+    const dy = Math.round(y / tile) * tile;
+    x -= dx;
+    y -= dy;
+    if (dx || dy) {
+      for (const spark of el.querySelectorAll<HTMLElement>('.menu-bg-spark')) {
+        spark.style.left = `${parseFloat(spark.style.left) + dx}px`;
+        spark.style.top = `${parseFloat(spark.style.top) + dy}px`;
       }
     }
     seg.anim?.cancel();
-    const anim = scroll.animate(
+    const anim = el.animate(
       [{ transform: `translate(${x}px, ${y}px)` }, { transform: `translate(${x + vx * SEGMENT_S}px, ${y + vy * SEGMENT_S}px)` }],
       { duration: SEGMENT_S * 1000, easing: 'linear', fill: 'forwards' },
     );
     anim.onfinish = () => {
-      if (seg.anim === anim && running()) segment(false);
+      if (seg.anim === anim && running()) go(vx, vy, false);
     };
     seg = { x, y, vx, vy, anim };
   };
-  /** The glitch: the layer stutters and shifts colour, and a few bright bars flicker across the screen. */
-  const glitch = (): void => {
-    glitchLayer(scroll);
-    glitchBands(host, GLITCH_BARS);
+  const stop = (): void => {
+    seg.anim?.cancel();
+    seg.anim = undefined;
   };
+  return { offset, go, stop };
+}
+
+interface Drift {
+  /** Current scroll offset of the ground in px. */
+  offset(): { x: number; y: number };
+  wake(): void;
+  /** Glitches and cuts right now (used by the dev button). */
+  cut(): void;
+}
+
+/** `nextView` switches the ship to another view and returns its heading, or undefined when it is not in the picture. */
+function startDrift(host: HTMLElement, view: HTMLElement, scroll: HTMLElement, clouds: readonly HTMLElement[], nextView: () => number | undefined): Drift {
+  const running = (): boolean => !host.hidden && !document.hidden && !reduceMotion();
+  const ground = makeLayer(scroll, SIZE, running);
+  const decks = clouds.map((el, i) => makeLayer(el, CLOUD_DECKS[i].tile, running));
+  let angle = Math.PI / 4;
+  let timer: number | undefined;
+  let started = false;
+  const change = (): void => {
+    const heading = nextView();
+    // The planet slides back the way the ship is heading; with no ship, at least 60 degrees round from before.
+    angle = heading === undefined ? angle + between(1.05, 5.2) : heading + Math.PI;
+    const speed = between(...SPEED);
+    ground.go(Math.cos(angle) * speed, Math.sin(angle) * speed, true);
+    decks.forEach((deck, i) => {
+      const { speed: faster, turn } = CLOUD_DECKS[i];
+      deck.go(Math.cos(angle + turn) * speed * faster, Math.sin(angle + turn) * speed * faster, true);
+    });
+  };
+  /** The glitch: the whole view stutters and shifts colour, and a few bright bars flicker across the screen. */
   const cut = (): void => {
     if (!running()) return;
-    glitch();
+    glitchLayer(view);
+    glitchBands(host, GLITCH_BARS);
     window.setTimeout(() => {
-      if (running()) segment(true);
+      if (running()) change();
     }, CUT_AT_MS);
   };
-  const schedule = (): void => {
+  const schedule = (gap: [number, number]): void => {
     timer = window.setTimeout(() => {
       timer = undefined;
-      if (!running() || held) return; // wake() or release() restarts it
+      if (!running()) return; // wake() restarts it when the menu shows again
       cut();
-      schedule();
-    }, between(...JUMP_GAP_S) * 1000);
+      schedule(JUMP_GAP_S);
+    }, between(...gap) * 1000);
   };
   const wake = (): void => {
     if (reduceMotion()) {
-      seg.anim?.cancel(); // static backdrop
-      seg.anim = undefined;
+      ground.stop(); // static backdrop
+      for (const deck of decks) deck.stop();
+      window.clearTimeout(timer);
+      timer = undefined;
       started = false;
     }
     if (timer !== undefined || !running()) return;
-    if (held && started) return; // the slide under the mothership just carries on
-    segment(started); // a first start continues the old diagonal drift; coming back from hidden is a quiet cut
+    change(); // coming back from hidden is a quiet cut
+    schedule(started ? JUMP_GAP_S : FIRST_GAP_S);
     started = true;
-    schedule();
   };
   document.addEventListener('visibilitychange', wake);
   onReduceMotionChange(wake);
   wake();
-  const hold = (to: number): void => {
-    held = true;
-    angle = to;
-    window.clearTimeout(timer);
-    timer = undefined;
-    if (!running()) return;
-    if (started) cut();
-    else {
-      seg = { ...seg, vx: Math.cos(to) * SPEED[0], vy: Math.sin(to) * SPEED[0] };
-      segment(false);
-      started = true;
+  return { offset: ground.offset, wake, cut };
+}
+
+/** Side of the cloud picture in px; it is soft, so it is painted small and shown larger. */
+const CLOUD_PX = 512;
+
+/** Paints a tiling field of broken cloud, lit from the upper left like the ship, and the shadow it throws. */
+function paintClouds(): { cloud: string; shadow: string } | undefined {
+  const n = CLOUD_PX;
+  const thick = new Float32Array(n * n);
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      let v = 0;
+      for (let period = 6, amp = 0.5; period <= 96; period *= 2, amp /= 2) v += amp * noise((x / n) * period + period * 0.37, (y / n) * period, period);
+      thick[y * n + x] = smooth(Math.max(0, Math.min(1, (v - 0.5) / 0.15)));
     }
+  }
+  const paint = (pixel: (i: number, x: number, y: number, out: Uint8ClampedArray) => void): string | undefined => {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = n;
+    const ctx = cv.getContext('2d');
+    if (!ctx) return undefined;
+    const img = ctx.createImageData(n, n);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) pixel(y * n + x, x, y, img.data);
+    ctx.putImageData(img, 0, 0);
+    return cv.toDataURL('image/png');
   };
-  const release = (): void => {
-    held = false;
-    if (timer === undefined && running()) schedule();
-  };
-  return { offset, wake, cut, hold, release };
+  const cloud = paint((i, x, y, out) => {
+    // Thinner towards the sun means a lit slope; thicker means the far side.
+    const sunward = thick[((y + n - 7) % n) * n + ((x + n - 5) % n)];
+    const lit = Math.max(0, Math.min(1, 0.55 + (thick[i] - sunward) * 0.9));
+    out[i * 4] = 92 + 104 * lit;
+    out[i * 4 + 1] = 108 + 100 * lit;
+    out[i * 4 + 2] = 128 + 92 * lit;
+    out[i * 4 + 3] = thick[i] * 185;
+  });
+  const shadow = paint((i, _x, _y, out) => {
+    out[i * 4 + 3] = thick[i] * 150;
+  });
+  return cloud && shadow ? { cloud, shadow } : undefined;
 }
 
 /**
@@ -624,14 +668,14 @@ function startSparks(host: HTMLElement, scroll: HTMLElement, offset: () => { x: 
 let backdrop: HTMLElement | undefined;
 let wakeSparks: () => void = () => undefined;
 let drift: Drift | undefined;
-let ship: Mothership | undefined;
+let ship: MenuShip | undefined;
 
 /** Dev only: glitch and cut to a new camera position now, without waiting for the random timer. */
 export function glitchMenuBackground(): void {
   drift?.cut();
 }
 
-/** Dev only: jump the mothership to the next stop along its crossing (fore section, pods, drive section, bow entering). */
+/** Dev only: look at the next part of the mothership (fore section, pods, drive section, the bow coming in). */
 export function stepMothership(): void {
   ship?.step();
 }
@@ -701,8 +745,8 @@ async function begin(root: HTMLElement): Promise<void> {
   el.setAttribute('aria-hidden', 'true');
   el.style.setProperty('--menu-bg-tile', `${SIZE}px`);
   el.style.setProperty('--menu-bg-pad', `${PAD}px`);
-  el.innerHTML = '<div class="menu-bg-scroll"></div><div class="menu-bg-haze"></div><div class="menu-bg-crt"></div><div class="menu-bg-centre"></div><div class="menu-bg-veil"></div>';
-  const scroll = el.querySelector<HTMLElement>('.menu-bg-scroll')!;
+  el.innerHTML = '<div class="menu-bg-view"><div class="menu-bg-scroll menu-bg-ground"></div><div class="menu-bg-haze"></div><div class="menu-bg-scroll menu-bg-cloud low"></div><div class="menu-bg-scroll menu-bg-cloud high"></div></div><div class="menu-bg-crt"></div><div class="menu-bg-centre"></div><div class="menu-bg-veil"></div>';
+  const scroll = el.querySelector<HTMLElement>('.menu-bg-ground')!;
   scroll.style.backgroundImage = `url(${url})`;
   el.hidden = root.hidden;
   document.body.prepend(el);
@@ -712,10 +756,17 @@ async function begin(root: HTMLElement): Promise<void> {
   veil.style.opacity = String(veilLevel);
   centre = el.querySelector<HTMLElement>('.menu-bg-centre')!;
   centre.style.opacity = String(centreLevel);
-  drift = startDrift(el, scroll);
+  const view = el.querySelector<HTMLElement>('.menu-bg-view')!;
+  const clouds = [...el.querySelectorAll<HTMLElement>('.menu-bg-cloud')];
+  const sky = paintClouds();
+  clouds.forEach((deck, i) => {
+    deck.style.backgroundSize = `${CLOUD_DECKS[i].tile}px ${CLOUD_DECKS[i].tile}px`;
+    // Only the lower deck is near enough to the ground to shade it.
+    if (sky) deck.style.backgroundImage = i === 0 ? `url(${sky.cloud}), url(${sky.shadow})` : `url(${sky.cloud})`;
+  });
+  ship = startMenuShip(el, view);
+  drift = startDrift(el, view, scroll, clouds, () => ship?.nextView());
   wakeSparks = startSparks(el, scroll, drift.offset);
-  // The mothership overtakes the planet: the ground slides back the way it came while it crosses.
-  ship = startMothership(el, el.querySelector<HTMLElement>('.menu-bg-haze')!, { onPass: (heading) => drift?.hold(heading + Math.PI), onClear: () => drift?.release() });
   // The game takes over by hiding the lobby; follow that without polling.
   new MutationObserver(() => {
     el.hidden = root.hidden;

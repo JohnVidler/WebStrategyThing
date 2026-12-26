@@ -34,6 +34,8 @@ export interface ShipModel {
 export const SHIP_STERN = -3520;
 export const SHIP_BOW = 3130;
 export const SHIP_HALF_BEAM = 820;
+/** Middles of the ship's sections along its length (ship pixels), to aim a view at. */
+export const SHIP_PARTS = { drive: -2350, podsAft: -900, podsForward: 500, fore: 2100 } as const;
 
 const DARK = 0x141920;
 const FRAME = 0x2b333e;

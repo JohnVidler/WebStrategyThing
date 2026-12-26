@@ -1,4 +1,4 @@
-/** WebGL2 shaders for the mothership (`view.ts`). Lighting is done in ship space; the sun is fixed on the screen. */
+/** WebGL2 shaders for the mothership (`ship.ts`). Lighting is done in ship space; the sun is fixed on the screen. */
 
 /** Where a ship-space point lands on the canvas: a camera looking straight down, so higher parts are larger and lean outwards. */
 const PROJECT = `
@@ -53,12 +53,11 @@ in vec3 v_shadow;
 flat in int v_surface;
 uniform vec3 u_sun;     // towards the sun, ship space
 uniform sampler2DShadow u_shade;
+uniform float u_dim;    // brightness of the whole ship
 out vec4 o_colour;
 
 const vec3 INK = vec3(0.055, 0.067, 0.086);
 const vec3 LAMP = vec3(1.0, 0.83, 0.56);
-/** The whole ship is dimmed, like the ground under it, so the menu stays the subject. */
-const float DIM = 0.7;
 
 float hash(vec2 p) {
   p = fract(p * vec2(0.1031, 0.1030));
@@ -150,7 +149,7 @@ void main() {
   vec3 fill = mix(vec3(0.20, 0.25, 0.32), vec3(0.38, 0.41, 0.46), height_) * (0.75 + 0.25 * n.z);
   vec3 light = fill + vec3(0.92, 0.88, 0.80) * direct * sun;
   vec3 c = mix(base, INK, ink) * light + shine;
-  o_colour = vec4(c * DIM, 1.0);
+  o_colour = vec4(c * u_dim, 1.0);
 }`;
 
 export const SHADOW_VERTEX = `#version 300 es

@@ -1,13 +1,6 @@
-/**
- * The mothership over the menu's planet: one WebGL2 canvas between the scrolling ground and the scanlines. The mesh is
- * built once and drawn with a single call per frame (plus one for the lights); the sun's shadows are drawn once per
- * crossing, since ship and sun do not turn against each other within one. Frames are only drawn while the ship is in
- * view: nothing runs between crossings, while the menu or the tab is hidden, or under Reduce motion (a still picture).
- * Without WebGL2 there is simply no ship.
- */
-import { flickerAllowed, onReduceMotionChange, reduceMotion } from '../settings';
+/** Draws the mothership wherever it is wanted: one WebGL2 canvas, one call per frame for the hull and one for its lights. */
 import { STRIDE } from './builder';
-import { BEACON_STEADY, CAMERA, CLEAR_S, SHIP_SPEED, beaconLevel, choosePass, passSpan, placeShip, shipScale, type Pass } from './flight';
+import { BEACON_STEADY, CAMERA, beaconLevel } from './flight';
 import { buildMothership, type ShipModel } from './model';
 import { HULL_FRAGMENT, HULL_VERTEX, LIGHT_FRAGMENT, LIGHT_VERTEX, SHADOW_FRAGMENT, SHADOW_VERTEX } from './shaders';
 
@@ -19,22 +12,27 @@ const SHADOW_H = 2048;
 const SUN = [-0.46, -0.6, 0.655] as const;
 /** Floats per light instance: position, colour + power, radius + stretch. */
 const LIGHT_FLOATS = 9;
-/** The menu opens with the bow this far (px) into the picture, so the ship is not a long wait away. */
-const OPENING_LEAD = 560;
-/** Points of a crossing the dev button steps through (0 = bow about to enter, 1 = stern gone). */
-const DEV_STOPS = [0.27, 0.5, 0.76, 0.05] as const;
 
-export interface MothershipHooks {
-  /** A crossing begins, heading this way (radians on the screen): the planet should slide the other way until `onClear`. */
-  onPass(heading: number): void;
-  onClear(): void;
+/** Where the ship is. Its ends and landmarks, in ship pixels along its length, are in `model.ts` (`SHIP_BOW`, `SHIP_PARTS`...). */
+export interface ShipPose {
+  /** The ship's middle, CSS px from the middle of the canvas (y points down). */
+  readonly x: number;
+  readonly y: number;
+  /** Where the bow points: 0 is to the right, positive turns clockwise. A new heading redraws the shadows, so a turning ship costs a little more per frame. */
+  readonly heading: number;
+  /** CSS px per ship pixel. */
+  readonly scale: number;
+  /** Height of the camera above the middle of the ship, in ship pixels: lower means more perspective. */
+  readonly camera?: number;
 }
 
-export interface Mothership {
-  /** Call after the menu was hidden or shown. */
-  wake(): void;
-  /** Dev only: jump to the next stop along a crossing. */
-  step(): void;
+export interface ShipLook {
+  /** 1 is full daylight; the menu dims it so its text stands out. */
+  readonly brightness?: number;
+  /** Exhaust from the main engines: 0 is off, 1 is cruising. */
+  readonly engines?: number;
+  /** Seconds into the beacons' flashing, or a fixed state. Pass `'steady'` (the default) unless `flickerAllowed()`. */
+  readonly beacons?: number | 'steady' | 'off';
 }
 
 function compile(gl: WebGL2RenderingContext, vertex: string, fragment: string): WebGLProgram {
@@ -54,8 +52,16 @@ function compile(gl: WebGL2RenderingContext, vertex: string, fragment: string): 
   return program;
 }
 
-/** Draws the ship; knows nothing about when. */
-class Painter {
+/**
+ * The mothership as a thing to put on a screen: the menu flies it behind its panels, and a cutscene can do the same with its
+ * own poses. It draws on its own transparent `canvas`, which the owner places in the page (or uses as a texture), and it
+ * only draws when `draw` is called: motion, timing, Reduce motion and the flicker setting are the owner's business.
+ */
+export class Mothership {
+  /** Set once the browser has taken the graphics context away: nothing draws any more. */
+  lost = false;
+  onLost: (() => void) | undefined;
+
   private readonly hull: WebGLProgram;
   private readonly shadow: WebGLProgram;
   private readonly light: WebGLProgram;
@@ -69,13 +75,31 @@ class Painter {
   private readonly at: Record<string, WebGLUniformLocation | null>;
   private litFor = NaN;
 
-  constructor(private readonly gl: WebGL2RenderingContext, private readonly model: ShipModel) {
+  /** Makes the ship, or returns undefined where WebGL2 is missing. */
+  static create(): Mothership | undefined {
+    const canvas = document.createElement('canvas');
+    try {
+      const gl = canvas.getContext('webgl2', { alpha: true, antialias: true, powerPreference: 'low-power' });
+      return gl ? new Mothership(canvas, gl, buildMothership()) : undefined;
+    } catch (err) {
+      console.warn('No mothership:', err);
+      return undefined;
+    }
+  }
+
+  private constructor(readonly canvas: HTMLCanvasElement, private readonly gl: WebGL2RenderingContext, private readonly model: ShipModel) {
+    canvas.addEventListener('webglcontextlost', () => {
+      if (this.lost) return;
+      this.lost = true;
+      this.onLost?.();
+    });
     this.hull = compile(gl, HULL_VERTEX, HULL_FRAGMENT);
     this.shadow = compile(gl, SHADOW_VERTEX, SHADOW_FRAGMENT);
     this.light = compile(gl, LIGHT_VERTEX, LIGHT_FRAGMENT);
     this.at = {
       place: gl.getUniformLocation(this.hull, 'u_place'),
       view: gl.getUniformLocation(this.hull, 'u_view'),
+      dim: gl.getUniformLocation(this.hull, 'u_dim'),
       sun: gl.getUniformLocation(this.hull, 'u_sun'),
       shadow: gl.getUniformLocation(this.hull, 'u_shadow'),
       castShadow: gl.getUniformLocation(this.shadow, 'u_shadow'),
@@ -157,28 +181,37 @@ class Painter {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
-  /** `width` and `height` are in CSS px; `t` is seconds, or undefined for steady beacons. */
-  draw(width: number, height: number, pass: Pass, along: number, t: number | undefined): void {
-    const { gl } = this;
-    this.lightFor(pass.heading);
-    const { x, y } = placeShip(pass, along, height);
-    const c = Math.cos(pass.heading), s = Math.sin(pass.heading);
-    const scale = shipScale(width, height);
-    const camera = CAMERA * scale;
+  /** Draws one frame for a canvas shown at `width` x `height` CSS px. */
+  draw(width: number, height: number, pose: ShipPose, look: ShipLook = {}): void {
+    if (this.lost) return;
+    const { gl, canvas } = this;
+    const density = Math.min(MAX_DENSITY, window.devicePixelRatio || 1);
+    const cw = Math.round(width * density), ch = Math.round(height * density);
+    if (canvas.width !== cw || canvas.height !== ch) {
+      canvas.width = cw;
+      canvas.height = ch;
+    }
+    const { x, y, heading, scale } = pose;
+    const { brightness = 1, engines = 1, beacons: time = 'steady' } = look;
+    this.lightFor(heading);
+    const c = Math.cos(heading), s = Math.sin(heading);
+    const camera = (pose.camera ?? CAMERA) * scale;
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.useProgram(this.hull);
     gl.uniform4f(this.at.place, x, y, c, s);
     gl.uniform4f(this.at.view, width, height, scale, camera);
+    gl.uniform1f(this.at.dim, brightness);
     gl.uniform3fv(this.at.sun, this.sun);
     gl.uniformMatrix4fv(this.at.shadow, false, this.shadowMatrix);
     gl.bindVertexArray(this.hullArray);
     gl.drawArrays(gl.TRIANGLES, 0, this.model.count);
 
     const { beacons, glows } = this.model;
+    for (let i = 0; i < glows.length; i++) this.lights[i * LIGHT_FLOATS + 6] = glows[i].power * (glows[i].stretch ? engines : 1);
     for (let i = 0; i < beacons.length; i++) {
-      this.lights[(glows.length + i) * LIGHT_FLOATS + 6] = t === undefined ? BEACON_STEADY : beaconLevel(t, beacons[i].delay) * 1.6;
+      this.lights[(glows.length + i) * LIGHT_FLOATS + 6] = time === 'steady' ? BEACON_STEADY : time === 'off' ? 0 : beaconLevel(time, beacons[i].delay) * 1.6;
     }
     gl.bindBuffer(gl.ARRAY_BUFFER, this.lightBuffer);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.lights);
@@ -193,117 +226,10 @@ class Painter {
     gl.depthMask(true);
     gl.disable(gl.BLEND);
   }
-}
-
-/** Puts the ship in `host` (`#menu-bg`), just in front of `ground`. Returns undefined where WebGL2 is missing. */
-export function startMothership(host: HTMLElement, ground: HTMLElement, hooks: MothershipHooks): Mothership | undefined {
-  const canvas = document.createElement('canvas');
-  canvas.className = 'menu-bg-ship';
-  canvas.hidden = true;
-  let painter: Painter;
-  try {
-    const gl = canvas.getContext('webgl2', { alpha: true, antialias: true, powerPreference: 'low-power' });
-    if (!gl) return undefined;
-    painter = new Painter(gl, buildMothership());
-  } catch (err) {
-    console.warn('No mothership on the menu:', err);
-    return undefined;
+  /** Gives the graphics memory back and takes the canvas off the page. The ship cannot be drawn again. */
+  dispose(): void {
+    this.lost = true;
+    this.canvas.remove();
+    this.gl.getExtension('WEBGL_lose_context')?.loseContext();
   }
-  ground.after(canvas);
-
-  let pass: Pass | undefined;
-  let along = 0;
-  let clock = 0;
-  let last = 0;
-  let frame: number | undefined;
-  let wait: number | undefined;
-  let stop = 0;
-  let lost = false;
-  const awake = (): boolean => !lost && !host.hidden && !document.hidden;
-
-  const paint = (still: boolean): void => {
-    if (!pass) return;
-    const w = window.innerWidth, h = window.innerHeight;
-    const density = Math.min(MAX_DENSITY, window.devicePixelRatio || 1);
-    const cw = Math.round(w * density), ch = Math.round(h * density);
-    if (canvas.width !== cw || canvas.height !== ch) {
-      canvas.width = cw;
-      canvas.height = ch;
-    }
-    painter.draw(w, h, pass, along, still || !flickerAllowed() ? undefined : clock);
-  };
-  const tick = (now: number): void => {
-    frame = undefined;
-    if (!pass || !awake() || reduceMotion()) return; // wake() carries on from here
-    const dt = Math.min(0.1, (now - last) / 1000); // a stalled tab does not make the ship leap
-    last = now;
-    clock += dt;
-    along += SHIP_SPEED * dt;
-    if (along > passSpan(pass, window.innerWidth, window.innerHeight).to) {
-      pass = undefined;
-      canvas.hidden = true;
-      hooks.onClear();
-      wake();
-      return;
-    }
-    paint(false);
-    frame = requestAnimationFrame(tick);
-  };
-  const begin = (lead: number): void => {
-    window.clearTimeout(wait);
-    wait = undefined;
-    pass = choosePass(Math.random(), Math.random());
-    along = passSpan(pass, window.innerWidth, window.innerHeight).from + lead;
-    canvas.hidden = false;
-    hooks.onPass(pass.heading);
-  };
-  const wake = (): void => {
-    if (!awake()) return;
-    if (reduceMotion()) {
-      // A still picture: the ship parked with its pods in view, beacons steady.
-      window.clearTimeout(wait);
-      wait = undefined;
-      pass ??= choosePass(0.2, 0.7);
-      along = 0;
-      canvas.hidden = false;
-      paint(true);
-      return;
-    }
-    if (pass) {
-      if (frame === undefined) {
-        last = performance.now();
-        frame = requestAnimationFrame(tick);
-      }
-    } else if (wait === undefined) {
-      wait = window.setTimeout(() => {
-        wait = undefined;
-        if (!awake() || reduceMotion()) return;
-        begin(0);
-        wake();
-      }, (CLEAR_S[0] + Math.random() * (CLEAR_S[1] - CLEAR_S[0])) * 1000);
-    }
-  };
-  canvas.addEventListener('webglcontextlost', () => {
-    lost = true;
-    canvas.hidden = true;
-    if (pass) hooks.onClear();
-    pass = undefined;
-  });
-  document.addEventListener('visibilitychange', wake);
-  window.addEventListener('resize', () => {
-    if (reduceMotion()) wake();
-  });
-  onReduceMotionChange(wake);
-  if (!reduceMotion()) begin(OPENING_LEAD);
-  wake();
-  return {
-    wake,
-    step() {
-      if (reduceMotion() || lost) return;
-      if (!pass) begin(0);
-      const { from, to } = passSpan(pass!, window.innerWidth, window.innerHeight);
-      along = from + (to - from) * DEV_STOPS[stop++ % DEV_STOPS.length];
-      wake();
-    },
-  };
 }

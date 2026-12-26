@@ -580,7 +580,7 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
     root.style.pointerEvents = 'none';
     try {
       if (flashesAllowed()) {
-        await glitchBuildUp([root, ...document.querySelectorAll('#menu-bg .menu-bg-scroll')], 1000);
+        await glitchBuildUp([root, ...document.querySelectorAll('#menu-bg .menu-bg-view')], 1000);
         if (!alive()) return; // left again during the glitch: no white flash
         await crtOff(() => {
           if (!alive()) return;

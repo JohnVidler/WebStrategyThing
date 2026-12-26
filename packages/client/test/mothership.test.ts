@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { STRIDE, MeshBuilder, inset } from '../src/mothership/builder';
-import { BEACON_CYCLE_S, beaconLevel, choosePass, passSpan, placeShip, shipScale } from '../src/mothership/flight';
-import { SHIP_BOW, SHIP_HALF_BEAM, SHIP_STERN, buildMothership } from '../src/mothership/model';
+import { BEACON_CYCLE_S, beaconLevel, choosePass, openOn, passSpan, placeShip, shipScale } from '../src/mothership/flight';
+import { SHIP_BOW, SHIP_HALF_BEAM, SHIP_PARTS, SHIP_STERN, buildMothership } from '../src/mothership/model';
 
 /** Counts separate flashes over some seconds of a beacon. */
 function flashes(delay: number, seconds: number): number[] {
@@ -34,14 +34,20 @@ describe('mothership beacons', () => {
   });
 });
 
-describe('mothership crossing', () => {
+/** Random numbers that follow a fixed list, round and round. */
+const fixed = (...list: number[]): (() => number) => {
+  let i = 0;
+  return () => list[i++ % list.length];
+};
+
+describe('mothership views', () => {
   it('starts and ends with the whole ship off the screen, for any window and heading', () => {
     for (const [w, h] of [[1920, 1080], [900, 800], [3440, 1440], [800, 1400]]) {
       for (const a of [0, 0.3, 0.6, 0.99]) {
         for (const b of [0, 0.4, 0.6, 0.99]) {
-          const pass = choosePass(a, b);
+          const pass = choosePass(fixed(a, b, 0.7, 0.2));
           const { from, to } = passSpan(pass, w, h);
-          const s = shipScale(w, h);
+          const s = shipScale(w, h) * pass.zoom;
           const c = Math.cos(pass.heading), d = Math.sin(pass.heading);
           // Sample the outline of the ship's box; none of it may lie inside the screen.
           const showing = (along: number): boolean => {
@@ -57,6 +63,25 @@ describe('mothership crossing', () => {
           expect(showing(from)).toBe(false);
           expect(showing(to)).toBe(false);
           expect(showing(0)).toBe(true);
+        }
+      }
+    }
+  });
+});
+
+describe('an escort view', () => {
+  it('opens with the ship in the picture and keeps it there for a while, overtaking or not', () => {
+    for (const overtaking of [0, 0.9]) {
+      for (const a of [0, 0.5, 0.99]) {
+        const pass = choosePass(fixed(a, a, a, a, overtaking, a, 1 - a));
+        expect(pass.speed < 0).toBe(overtaking < 0.35);
+        for (const sight of Object.values(SHIP_PARTS)) {
+          const { from, to } = passSpan(pass, 1920, 1080);
+          const at = openOn(pass, sight, 1920, 1080);
+          for (const t of [0, 9, 15]) {
+            expect(at + pass.speed * t).toBeGreaterThan(from);
+            expect(at + pass.speed * t).toBeLessThan(to);
+          }
         }
       }
     }

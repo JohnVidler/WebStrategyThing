@@ -7,14 +7,14 @@
 
 ## 2026-12-26
 ### Meet the mothership
-Ever wondered where those drop pods come from? The main menu now looks down on the planet from low orbit, and every so often your mothership glides across in front of it: a vast, slow-moving giant with rows of drop pods slung along its spine, blotting out the world below as it passes. Keep an eye out for the shuttles parked in its hangars.
-- The mothership now flies slowly across the main menu, bow to stern, blotting out the planet below as it goes
+Ever wondered where those drop pods come from? The main menu now joins the fleet in orbit, looking down on your mothership from the ships flying alongside: a vast, slow-moving giant with rows of drop pods slung along its spine, blotting out the clouds and the planet far below. Every so often the picture glitches and swaps to another ship's camera, so keep an eye out for the shuttles parked in its hangars.
+- The mothership now flies behind the main menu, seen from a new part, angle and distance each time the camera glitches over to another escort
 - Rows of drop pods hang from gantries along its spine, the same pods that deliver your HQ, and a few cradles are already empty
 - Look into the lit hangars near the bow to see shuttles parked on the deck, with the bridge and crew decks alongside
-- Bring up the rear with the drive section: propellant tanks, glowing reactors, hot radiators and three huge engines
+- At the rear is the drive section: propellant tanks, glowing reactors, hot radiators and three huge engines
+- The planet is now seen from orbit, with clouds drifting over it and casting shadows on the ground
+- Beacons at the tips of the ship double-flash; they stay steadily lit with Reduce motion on or light flicker turned off
 - With Reduce motion on, the ship holds still over the planet instead of flying past
-- Beacons at the tips of the ship double-flash as it passes; they stay steadily lit with Reduce motion on or light flicker turned off
-- The planet behind the menu is now seen from much higher up, so there is more of it to look at
 
 ## 2026-12-25
 ### A minimap, power that flows where it is needed, and railguns that track their targets
