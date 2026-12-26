@@ -49,7 +49,9 @@ export function wearOf(damage: number): Wear['level'] {
 }
 
 /** How much of a vehicle's damage its surface shows. */
-export const VEHICLE_WEAR = 0.5;
+export const VEHICLE_WEAR = 0.35;
+/** A wrecked vehicle is darker, but its shape must still be made out. */
+export const WRECK_SHADE = 0.75;
 
 const wearFor = (level: Wear['level'], seed: number, broken: number): Wear | undefined =>
   broken ? { level, seed: level ? seed : 0, broken } : level ? { level, seed } : undefined;
@@ -280,8 +282,8 @@ export class LodUnits {
     }
     // Vehicles are marked more lightly than buildings, so that the owner's colour stays clean; a wreck is darker besides.
     const marks = entry.structure ? damage : damage * VEHICLE_WEAR;
-    const dull = dead && (level === 'simple' || !entry.structure);
-    this.stand(built, x, y, heading, team, marks, dull ? WRECK_DIM + 0.2 : 1, state, dead, aim, spin);
+    const shade = !dead ? 1 : !entry.structure ? WRECK_SHADE : level === 'simple' ? WRECK_DIM + 0.2 : 1;
+    this.stand(built, x, y, heading, team, marks, shade, state, dead, aim, spin);
   }
 
   /** The instances of a cached model: its hull and, unless it is dead, its pieces as they are this frame. */

@@ -2,7 +2,7 @@ import * as engine from '@wst/engine';
 import { describe, expect, it } from 'vitest';
 import { Clusters, CLUSTER_BELOW } from '../src/gfx/lod/cluster';
 import { iconMesh, iconOf, iconSvg, type IconJob } from '../src/gfx/lod/icon';
-import { FULL_FROM, groupScale, LodUnits, pickLevel, SIMPLE_FROM, type Level } from '../src/gfx/lod/pick';
+import { FULL_FROM, groupScale, LodUnits, pickLevel, SIMPLE_FROM, VEHICLE_WEAR, type Level } from '../src/gfx/lod/pick';
 import { buildSimpleModel } from '../src/gfx/lod/simple';
 import { mesh, type Instance, type Mesh } from '../src/gfx/scene';
 import type { UnitModel } from '../src/gfx/units/index';
@@ -250,7 +250,7 @@ describe('placing pieces', () => {
     for (const [damage, seed] of [[0, 1], [0.2, 2], [0.5, 1], [0.5, 5], [0.9, 2], [1, 3]]) units.unit(['a'], 0, 0, 0, 1, 'full', 0, 0, { damage, seed });
     // Every wreck of a design is the same bare hull, whatever its seed; a vehicle is marked half as much as it is hurt.
     expect(asked).toEqual(['0', '1.1', '2.2', '3.0']);
-    expect(units.instances[2].damage).toBe(0.25);
+    expect(units.instances[2].damage).toBe(0.5 * VEHICLE_WEAR);
     units.begin(48, 0.35);
     units.unit(['a'], 0, 0, 0, 1, 'full');
     expect(units.instances[0].damage).toBe(0);
