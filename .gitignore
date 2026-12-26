@@ -12,6 +12,7 @@ dist/
 packages/hub/data/
 *.log
 .DS_Store
+.claude/
 
 # tools/voice: generated voice-cloning references (made by make_refs.py)
 tools/voice/refs/

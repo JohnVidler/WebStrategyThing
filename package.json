@@ -35,5 +35,10 @@
     "@codemirror/commands": "6.11.1",
     "@lezer/highlight": "1.2.5",
     "@lezer/lr": "1.4.10"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "fsevents@2.3.3": true,
+    "rete@2.0.6": true
   }
 }
