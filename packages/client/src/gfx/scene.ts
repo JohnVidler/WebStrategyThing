@@ -1,10 +1,13 @@
 /**
- * Draws many models made with the mothership's `MeshBuilder` on one WebGL2 canvas in an oblique view, instanced, with one sun
- * shadow map over what is visible and additive glows. Model space: 100 units to a tile, x forward, y right, z up, ground 0.
+ * Draws many models made with the mothership's `MeshBuilder` in an oblique view, instanced, with one sun shadow map over what
+ * is visible and additive glows. Model space: 100 units to a tile, x forward, y right, z up, ground 0.
  * Paint a face in the owner's colour with `colour: team(shade)`.
+ *
+ * A scene draws on a WebGL2 canvas of its own (`create`), or into textures in another renderer's context (`shared`).
  */
 import { MeshBuilder, STRIDE } from '../mothership/builder';
 import { INSTANCE_FLOATS, SUN, UNITS_PER_TILE, emptyBounds, fitShadow, growBounds, inView, packInstances, shadowArea, type Bounds, type Camera, type Instance, type ShadowArea } from './math';
+import { SharedTargets, yieldContext, type GlHost } from './shared';
 import { BLUR_FRAGMENT, BLUR_VERTEX, GLOW_FRAGMENT, GLOW_VERTEX, MESH_FRAGMENT, MESH_VERTEX, SHADOW_FRAGMENT, SHADOW_VERTEX } from './shaders';
 
 export { MeshBuilder, Surface, type BlockPaint, type Flat, type Paint, type Point } from '../mothership/builder';
@@ -74,6 +77,8 @@ export interface DrawOptions {
   readonly glows?: boolean;
   /** Glows add light to the picture without making it any more solid. */
   readonly additive?: boolean;
+  /** A shared scene's picture to draw into, 0 or 1 (`picture`); 0 by default. */
+  readonly into?: number;
 }
 
 export interface SceneOptions {
@@ -137,6 +142,10 @@ export class GfxScene {
   private readonly free: number[] = [];
   private readonly shown: Instance[] = [];
   private disposed = false;
+  /** The pictures of a shared scene; a scene with a canvas of its own has none. */
+  private readonly targets?: SharedTargets;
+  /** What is drawn into: null for the canvas. */
+  private framebuffer: WebGLFramebuffer | null = null;
   private readonly lose = (): void => {
     if (this.disposed || this.lost) return;
     this.lost = true;
@@ -172,7 +181,23 @@ export class GfxScene {
     }
   }
 
-  private constructor(readonly canvas: HTMLCanvasElement, private readonly gl: WebGL2RenderingContext, private readonly options: SceneOptions) {
+  /**
+   * A scene that draws into two textures of the host's own context, to be shown with no copy. Its graphics state is put back
+   * after every call. Undefined where it cannot be made.
+   */
+  static shared(host: GlHost, options: SceneOptions = {}): GfxScene | undefined {
+    const { gl } = host;
+    if (gl.isContextLost()) return undefined;
+    try {
+      return new GfxScene(gl.canvas as HTMLCanvasElement, gl, options, host);
+    } catch (err) {
+      console.warn('No scene:', err);
+      host.resetState();
+      return undefined;
+    }
+  }
+
+  private constructor(readonly canvas: HTMLCanvasElement, private readonly gl: WebGL2RenderingContext, private readonly options: SceneOptions, private readonly host?: GlHost) {
     canvas.addEventListener('webglcontextlost', this.lose);
     this.programs = { mesh: compile(gl, MESH_VERTEX, MESH_FRAGMENT), shadow: compile(gl, SHADOW_VERTEX, SHADOW_FRAGMENT), glow: compile(gl, GLOW_VERTEX, GLOW_FRAGMENT), blur: compile(gl, BLUR_VERTEX, BLUR_FRAGMENT) };
     for (const name of ['camera', 'screen', 'shadow', 'offset', 'pattern', 'sun', 'bias', 'day', 'time', 'top', 'above']) this.at[name] = gl.getUniformLocation(this.programs.mesh, `u_${name}`);
@@ -182,6 +207,24 @@ export class GfxScene {
     for (const name of ['camera', 'screen', 'day', 'sun', 'ground', 'radius']) this.at[`blur_${name}`] = gl.getUniformLocation(this.programs.blur, `u_${name}`);
     this.instanceBuffer = gl.createBuffer();
     this.shadowTarget = gl.createFramebuffer();
+    if (host) {
+      this.targets = new SharedTargets(host, 2);
+      host.resetState();
+    }
+  }
+
+  /** A shared scene's picture `i`: the texture, once something has been drawn into it. It is replaced when the size changes. */
+  picture(i: number): WebGLTexture | undefined {
+    return this.targets?.textures[i];
+  }
+
+  /** The size of those textures, px. */
+  get pictureWidth(): number {
+    return this.targets?.width ?? 0;
+  }
+
+  get pictureHeight(): number {
+    return this.targets?.height ?? 0;
   }
 
   /** Takes a mesh into graphics memory and returns its id for `Instance.model`. */
@@ -233,6 +276,7 @@ export class GfxScene {
       this.instanced();
     }
     gl.bindVertexArray(null);
+    if (this.host) yieldContext(this.host);
     const id = this.free.pop() ?? this.models.length;
     this.models[id] = { mesh: vao, vertices: of.count, glow, glows: spots.length, pattern: options.pattern ?? 1, casts: options.castShadow !== false && !options.decal, decal: !!options.decal, blur: options.blur ? radius : undefined, bounds, buffers, top };
     // Room for twice as many, so adding one does not reallocate every time.
@@ -291,7 +335,7 @@ export class GfxScene {
       this.instancesAt(this.starts[i]);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, m.vertices, this.counts[i]);
     }
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.framebuffer);
   }
 
   private sizeShadows(pixels: number): void {
@@ -310,7 +354,6 @@ export class GfxScene {
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadowTarget);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, this.shadowMap, 0);
     gl.drawBuffers([gl.NONE]);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     this.stale = true;
   }
 
@@ -342,7 +385,10 @@ export class GfxScene {
     const given = options.count ?? instances.length;
     const day = options.day ?? 1;
     const density = this.density();
-    this.backing(width, height, density);
+    if (this.targets) {
+      this.targets.begin();
+      this.framebuffer = this.targets.framebuffer(Math.round(width * density), Math.round(height * density));
+    } else this.backing(width, height, density);
 
     const halfWidth = width / 2 / camera.ppt, halfHeight = height / 2 / camera.ppt;
     let count = 0, triangles = 0, top = 0.5;
@@ -377,10 +423,19 @@ export class GfxScene {
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
     if (moved) this.drawShadows();
+    else gl.bindFramebuffer(gl.FRAMEBUFFER, this.framebuffer);
     this.width = width;
     this.height = height;
     this.camera = camera;
     this.paint(options);
+    this.finish(options);
+  }
+
+  /** A shared scene: what was painted goes into its picture, and the context back to its owner. */
+  private finish(options: DrawOptions): void {
+    if (!this.targets) return;
+    this.targets.resolve(options.into ?? 0);
+    this.targets.release();
   }
 
   /**
@@ -388,7 +443,13 @@ export class GfxScene {
    * of one frame; call it after `draw`, once the first has been copied off the canvas.
    */
   repaint(options: DrawOptions = NO_OPTIONS): void {
-    if (!this.lost && this.camera) this.paint(options);
+    if (this.lost || !this.camera) return;
+    if (this.targets) {
+      this.targets.begin();
+      this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, this.framebuffer);
+    }
+    this.paint(options);
+    this.finish(options);
   }
 
   private paint(options: DrawOptions): void {
@@ -398,7 +459,7 @@ export class GfxScene {
     const above = options.above ?? -1e4;
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
-    gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+    gl.viewport(0, 0, this.targets?.width ?? gl.drawingBufferWidth, this.targets?.height ?? gl.drawingBufferHeight);
     const clear = options.clear;
     if (clear === undefined) gl.clearColor(0, 0, 0, 0);
     else gl.clearColor(((clear >> 16) & 255) / 255, ((clear >> 8) & 255) / 255, (clear & 255) / 255, 1);
@@ -506,15 +567,34 @@ export class GfxScene {
     gl.disable(gl.BLEND);
   }
 
-  /** Gives the graphics memory back and takes the canvas off the page. Neither can be used again. */
+  /**
+   * Gives the graphics memory back; a scene with its own canvas takes it off the page, a shared one leaves the context to
+   * its owner. The scene cannot be used again.
+   */
   dispose(): void {
+    if (this.disposed) return;
     this.disposed = true;
-    this.lost = true;
     this.canvas.removeEventListener('webglcontextlost', this.lose);
+    if (this.host) this.deleteAll();
+    this.lost = true;
     this.models.length = 0;
     this.free.length = 0;
     this.shown.length = 0;
+    if (this.host) return;
     this.canvas.remove();
     this.gl.getExtension('WEBGL_lose_context')?.loseContext();
+  }
+
+  /** Everything of ours in a shared context; after a loss there is nothing left to delete. */
+  private deleteAll(): void {
+    const { gl } = this;
+    if (gl.isContextLost()) return;
+    for (let i = 0; i < this.models.length; i++) this.remove(i);
+    for (const program of Object.values(this.programs)) gl.deleteProgram(program);
+    gl.deleteBuffer(this.instanceBuffer);
+    gl.deleteFramebuffer(this.shadowTarget);
+    if (this.shadowMap) gl.deleteTexture(this.shadowMap);
+    this.targets?.dispose();
+    yieldContext(this.host!);
   }
 }
