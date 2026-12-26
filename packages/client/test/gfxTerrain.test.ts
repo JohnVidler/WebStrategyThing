@@ -1,0 +1,54 @@
+import { describe, expect, it } from 'vitest';
+import { Rng, Terrain, generateTerrain } from '@wst/engine';
+import { STRIDE } from '../src/mothership/builder';
+import { buildTerrainModel, levelHeight, rockLevel, type TerrainModel } from '../src/gfx/terrain/model';
+
+const big = (): Terrain => generateTerrain(128, 128, new Rng(11), [{ x: 12, y: 12, r: 8 }, { x: 64, y: 64, r: 6 }], 'standard', 2.5, false, { lakes: 2, lava: 1, chasms: 1 });
+
+/** Every vertex as [x, y, z] in tiles of the map. */
+function* vertices(model: TerrainModel): Generator<[number, number, number]> {
+  for (const c of model.chunks) {
+    const view = new DataView(c.mesh.vertices.buffer, c.mesh.vertices.byteOffset);
+    for (let i = 0; i < c.mesh.count; i++) {
+      const at = (k: number) => view.getFloat32(i * STRIDE + k * 4, true) / 100;
+      yield [c.x + at(0), c.y + at(1), at(2)];
+    }
+  }
+}
+
+describe('gfx terrain', () => {
+  it('is finite, on the map and within its triangle budget', () => {
+    const model = buildTerrainModel(big(), 11);
+    expect(model.chunks).toHaveLength(16);
+    expect(model.triangles).toBeGreaterThan(1000);
+    expect(model.triangles).toBeLessThan(150_000);
+    let bad = 0;
+    for (const [x, y, z] of vertices(model)) if (!(x >= -0.5 && x <= 128.5 && y >= -0.5 && y <= 128.5 && z > -1.5 && z < 1.6)) bad++;
+    expect(bad).toBe(0);
+  });
+
+  it('gives the same bytes for the same input', () => {
+    const a = buildTerrainModel(big(), 11), b = buildTerrainModel(big(), 11);
+    expect(a.chunks.length).toBe(b.chunks.length);
+    expect(a.chunks.every((c, i) => Buffer.from(c.mesh.vertices).equals(Buffer.from(b.chunks[i].mesh.vertices)))).toBe(true);
+  });
+
+  it('raises rock and sinks liquid where the grid says', () => {
+    const t = new Terrain(12, 6);
+    for (let y = 1; y < 5; y++) {
+      for (let x = 1; x < 5; x++) t.setElevation(x, y, 1);
+      for (let x = 7; x < 11; x++) t.setElevation(x, y, -1);
+    }
+    // The heights drawn well inside each block of cells.
+    const rock: number[] = [], water: number[] = [];
+    for (const [x, y, z] of vertices(buildTerrainModel(t, 1))) {
+      if (y < 1.9 || y > 4.1) continue;
+      if (x > 1.9 && x < 4.1) rock.push(z);
+      if (x > 7.9 && x < 10.1) water.push(z);
+    }
+    expect(Math.min(...rock)).toBeGreaterThan(0);
+    expect(Math.max(...water)).toBeCloseTo(levelHeight(-2));
+    expect(levelHeight(-2)).toBeLessThan(0);
+    expect(levelHeight(rockLevel(9))).toBeLessThanOrEqual(1.2);
+  });
+});

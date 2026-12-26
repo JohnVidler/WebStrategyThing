@@ -55,6 +55,8 @@ export interface DrawOptions {
   readonly count?: number;
   /** 0 is night (deep blue, glows bright), 1 is full day. */
   readonly day?: number;
+  /** Seconds, for moving surfaces (liquids): 0 (the default) holds them still. */
+  readonly time?: number;
 }
 
 interface Model {
@@ -120,7 +122,7 @@ export class GfxScene {
   private constructor(readonly canvas: HTMLCanvasElement, private readonly gl: WebGL2RenderingContext) {
     canvas.addEventListener('webglcontextlost', () => (this.lost = true));
     this.programs = { mesh: compile(gl, MESH_VERTEX, MESH_FRAGMENT), shadow: compile(gl, SHADOW_VERTEX, SHADOW_FRAGMENT), glow: compile(gl, GLOW_VERTEX, GLOW_FRAGMENT) };
-    for (const name of ['camera', 'screen', 'shadow', 'offset', 'pattern', 'sun', 'bias', 'day']) this.at[name] = gl.getUniformLocation(this.programs.mesh, `u_${name}`);
+    for (const name of ['camera', 'screen', 'shadow', 'offset', 'pattern', 'sun', 'bias', 'day', 'time']) this.at[name] = gl.getUniformLocation(this.programs.mesh, `u_${name}`);
     this.at.cast = gl.getUniformLocation(this.programs.shadow, 'u_shadow');
     for (const name of ['camera', 'screen', 'day']) this.at[`glow_${name}`] = gl.getUniformLocation(this.programs.glow, `u_${name}`);
     this.instanceBuffer = gl.createBuffer();
@@ -277,6 +279,7 @@ export class GfxScene {
     gl.uniform1f(at.bias, (this.fit.texel * 0.6) / this.fit.depth);
     gl.uniform3f(at.sun, SUN[0], SUN[1], SUN[2]);
     gl.uniform1f(at.day, day);
+    gl.uniform1f(at.time, options.time ?? 0);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.shadowMap);
     for (let i = 0; i < this.models.length; i++) {
