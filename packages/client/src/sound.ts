@@ -34,6 +34,10 @@ export interface PlayOptions {
   fadeInMs?: number;
   /** Where in the sound's volume range to play it, 0 (its min) to 1 (its max), instead of a random level. Adjustable later with `SoundHandle.setLevel`. */
   level?: number;
+  /** Stereo position, -1 (left) to 1 (right), for a sound with no place on the map. */
+  pan?: number;
+  /** Low-pass cutoff in Hz, to sound far off. */
+  muffle?: number;
 }
 
 /** A looping sound that can be stopped. */
@@ -42,6 +46,8 @@ export interface SoundHandle {
   setLevel(level: number): void;
   /** Stops it, fading out over `fadeMs` if given. */
   stop(fadeMs?: number): void;
+  /** Seconds the clip takes to play through once. */
+  readonly duration: number;
   /** Set once it has stopped for any reason. */
   readonly ended: boolean;
 }
@@ -183,8 +189,8 @@ export class SoundPlayer {
     if (pool.maxVoices > 0 && pool.voices >= pool.maxVoices) return undefined;
 
     let gain = options?.volume ?? 1;
-    let pan = 0;
-    let cutoff = 0;
+    let pan = options?.pan ?? 0;
+    let cutoff = options?.muffle ?? 0;
     if (pool.positional && options?.x !== undefined && options.y !== undefined) {
       const heard = spatialise(options.x - this.listener.x, options.y - this.listener.y, this.listener.radius);
       if (!heard) return undefined;
@@ -195,9 +201,15 @@ export class SoundPlayer {
 
     const sound = pick(pool);
     if (!sound) return undefined;
+    const name = sound.file.split('/').pop() ?? '';
+    // Background chatter is unit talk: it follows the unit voice volume.
+    if (name.startsWith('chatter-')) {
+      if (this.saved.voice <= 0) return undefined;
+      gain *= this.saved.voice;
+    }
     // Spoken lines (the generated `voice-*` clips) have their own volumes: the unit voices (played on `voice.*` tags)
     // and the operator's announcements (the same clips on the alert, building and match tags).
-    if ((sound.file.split('/').pop() ?? '').startsWith('voice-')) {
+    if (name.startsWith('voice-')) {
       const level = tag.startsWith('voice.') ? this.saved.voice : this.saved.operator;
       if (level <= 0) return undefined;
       gain *= level;
@@ -298,6 +310,7 @@ export class SoundPlayer {
     };
     source.start();
     const handle = {
+      duration: buffer.duration / source.playbackRate.value,
       get ended() {
         return ended;
       },

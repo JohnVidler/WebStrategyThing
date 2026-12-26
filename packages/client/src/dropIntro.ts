@@ -1,3 +1,4 @@
+import { setChatterScene } from './radioChatter';
 import { reduceMotion } from './settings';
 
 /**
@@ -20,6 +21,7 @@ export function showDropIntro(): void {
   root.hidden = false;
   root.classList.remove('leaving');
   setDropCaption(0);
+  setChatterScene('drop', true);
 }
 
 /** Picks the caption: 0 falling, 1 unloading. */
@@ -32,6 +34,7 @@ export function setDropCaption(stage: 0 | 1): void {
 export function hideDropIntro(): void {
   if (!root || root.hidden) return;
   const el = root;
+  setChatterScene('drop', false);
   if (reduceMotion()) {
     el.hidden = true;
     return;

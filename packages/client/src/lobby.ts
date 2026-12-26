@@ -12,6 +12,7 @@ import { fadeIn, growRow, isShown, setShown, shrinkRow, swapContent } from './tr
 import { glitchMenuBackground, setMenuCentre, setMenuVeil, startMenuBackground, stepMothership, zoomMothership } from './menuBackground';
 import { glitchBuildUp } from './glitch';
 import { crtOff } from './crtOff';
+import { chatterNow, followRadioChatter } from './radioChatter';
 import { AUTHOR_URL, REPO_URL } from './links';
 import { ALSO_BUILT_WITH, BUILT_WITH } from './builtWith';
 import { mountControlsEditor } from './controlsMenu';
@@ -413,6 +414,7 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
   document.getElementById('stage')!.hidden = true;
   root.hidden = false;
   startMenuBackground(root);
+  followRadioChatter(root);
   announceMenuPresence(apiBase);
   rememberedMap = preferredMapId;
   rememberedType = preferredMode === 'coop' ? 'coop' : 'versus';
@@ -667,7 +669,11 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
       zoomBtn.textContent = 'Dev: zoom on the mothership';
       zoomBtn.style.cssText = 'position:fixed;left:8px;bottom:64px;z-index:5;font-size:11px;opacity:.7';
       zoomBtn.onclick = () => zoomMothership();
-      devHost.append(glitchBtn, shipBtn, zoomBtn, firstVisit);
+      const chatterBtn = document.createElement('button');
+      chatterBtn.textContent = 'Dev: radio chatter now';
+      chatterBtn.style.cssText = 'position:fixed;left:8px;bottom:148px;z-index:5;font-size:11px;opacity:.7';
+      chatterBtn.onclick = () => chatterNow();
+      devHost.append(glitchBtn, shipBtn, zoomBtn, firstVisit, chatterBtn);
     }
     const designer = view.querySelector<HTMLButtonElement>('#menu-designer')!;
     designer.onclick = async () => {

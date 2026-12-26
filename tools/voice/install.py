@@ -74,8 +74,10 @@ def tag_entry_text(tag: str, use: list[str], positional: bool = True) -> str:
     return '  {"tag": %s, "use": [%s]%s}' % (json.dumps(tag), ", ".join(json.dumps(u) for u in use), pos)
 
 
-def install(out: Path, assets: Path, speakers: list[str], default: str = "marine") -> dict:
-    """Copy the clips and rewrite the manifest. Returns counts for the log."""
+def install(out: Path, assets: Path, speakers: list[str], default: str = "marine", prefix: str = PREFIX) -> dict:
+    """Copy the clips and rewrite the manifest. Returns counts for the log.
+
+    `prefix` names the set of files owned; with no `speakers` there are no tag entries to write (background chatter)."""
     fragment = json.loads((out / "sound_manifest.fragment.json").read_text(encoding="utf8"))
     manifest_path = assets / "sound_manifest.json"
     text = manifest_path.read_bytes().decode("utf8")
@@ -86,11 +88,11 @@ def install(out: Path, assets: Path, speakers: list[str], default: str = "marine
     clips: list[dict] = []
     for e in fragment:
         base = Path(e["filename"].replace("\\", "/")).name
-        clip = base[len(PREFIX):] if base.startswith(PREFIX) else base  # out/ holds the clip without the prefix
+        clip = base[len(PREFIX):] if base.startswith(PREFIX) else base  # the generator lists `voice-<clip>`; out/ holds <clip>
         src = out / clip
         if not src.is_file():
             continue
-        installed = PREFIX + clip
+        installed = prefix + clip
         clips.append({**e, "filename": f"sound/{installed}", "_src": src, "_dst": assets / installed})
     names = {c["_dst"].name for c in clips}
 
@@ -105,12 +107,12 @@ def install(out: Path, assets: Path, speakers: list[str], default: str = "marine
                 continue
             if tag.startswith("voice.") and tag.split(".")[1] not in spk:
                 generic_lines.add(tag[len("voice."):])  # the old generic entries list every line
-        elif isinstance(filename, str) and Path(filename.replace("\\", "/")).name.startswith(PREFIX):
+        elif isinstance(filename, str) and Path(filename.replace("\\", "/")).name.startswith(prefix):
             continue
         keep.append((sep, t))
 
     # Files: replace what changed, drop stale ones.
-    for f in assets.glob(PREFIX + "*"):
+    for f in assets.glob(prefix + "*"):
         if f.is_file() and f.name not in names:
             f.unlink()
     copied = 0
@@ -122,8 +124,8 @@ def install(out: Path, assets: Path, speakers: list[str], default: str = "marine
 
     # Tag entries: every speaker x line. A speaker without clips for a line plays the default speaker's.
     have = {t for c in clips for t in c["tags"]}
-    prefix_re = re.compile(r"^voice\.(%s)\.(.+)$" % "|".join(re.escape(s) for s in speakers))
-    lines = set(generic_lines) | {m.group(2) for t in have if (m := prefix_re.match(t))}
+    speaker_re = re.compile(r"^voice\.(%s)\.(.+)$" % "|".join(re.escape(s) for s in speakers))
+    lines = set(generic_lines) | {m.group(2) for t in have if (m := speaker_re.match(t))}
     tag_lines, fallbacks, empty = [], 0, 0
     for s in speakers:
         for line in sorted(lines):
@@ -149,11 +151,17 @@ def install(out: Path, assets: Path, speakers: list[str], default: str = "marine
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--out", type=Path, default=HERE / "out")
+    ap.add_argument("--out", type=Path, default=None)
     ap.add_argument("--assets", type=Path, default=ROOT / "assets" / "core" / "sound")
     ap.add_argument("--config", type=Path, default=HERE / "voices.yaml")
     ap.add_argument("--default-speaker", default="marine")
+    ap.add_argument("--chatter", action="store_true", help="install the background chatter (chatter.yaml, out/chatter)")
     args = ap.parse_args()
+    args.out = args.out or (HERE / "out" / "chatter" if args.chatter else HERE / "out")
+    if args.chatter:
+        r = install(args.out, args.assets, [], prefix="chatter-")
+        print(f"{r['files']} chatter clips installed ({r['copied']} copied). Now run `npm run assets:lock`.")
+        return 0
     import yaml
     cfg = yaml.safe_load(args.config.read_text(encoding="utf8"))
     speakers = list(cfg["profile"])

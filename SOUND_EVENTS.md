@@ -223,6 +223,16 @@ Spoken by the unit's own program (`voice(VOICE_ORDER_MOVE)`, see `engine/src/gam
 
 Chances, cooldowns and the speaker rules are in `voice.ts` (`VOICE_CHANCE_PERCENT`, `LINE_RULES`, `OWNER_COOLDOWN`): tune them there.
 
+### Background radio chatter (`chatter.*`)
+
+| Tag | When |
+|---|---|
+| `chatter.call` | Flight control or the wing leader, on the menus and during the drop-in |
+| `chatter.reply` | A crew answering a call (must fit any call) |
+| `chatter.aside` | Someone talking to nobody in particular, sometimes over another channel |
+
+Clips come from `tools/voice/chatter.yaml`; timing, distance and stereo position from `client/src/radioChatter.ts`.
+
 ## Implementation notes
 
 - **Low overhead:** all resolution happens once, when the manifest loads. Each tag is flattened into a plain array of ready sounds (own sounds + references + parent-tag fallback, de-duplicated) and stored in a `Map<string, Sound[]>` (or an object keyed by tag id). Triggering is one lookup, one `Math.random()` index and one play call, with no string splitting or manifest walking at event time. Tags with no sound at all resolve to an empty array, so an unused event costs a single failed lookup. Audio files are decoded once into `AudioBuffer`s (Web Audio) on first use or idle preload and reused, so repeated plays don't make new elements.

@@ -8522,5 +8522,346 @@
   {"tag": "voice.drone.revived", "use": [], "positional": false},
   {"tag": "voice.drone.select", "use": [], "positional": false},
   {"tag": "voice.drone.select_spam", "use": [], "positional": false},
-  {"tag": "voice.drone.spawn", "use": [], "positional": false}
+  {"tag": "voice.drone.spawn", "use": [], "positional": false},
+
+  {
+    "filename": "sound/chatter-c-bay-clear.neutral.kokoro.control.flat.1.mp3",
+    "name": "Voice: Bay three, you are clear to drop. (neutral, kokoro, control, flat 1)",
+    "author": "Generated with Kokoro-82M",
+    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "tags": ["chatter.call"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter-c-hold.neutral.kokoro.control.flat.1.mp3",
+    "name": "Voice: All pods, hold at the rail until my mark. (neutral, kokoro, control, flat 1)",
+    "author": "Generated with Kokoro-82M",
+    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "tags": ["chatter.call"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter-c-window.neutral.kokoro.control.flat.1.mp3",
+    "name": "Voice: Drop window opens in two minutes. (neutral, kokoro, control, flat 1)",
+    "author": "Generated with Kokoro-82M",
+    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "tags": ["chatter.call"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter-c-traffic.neutral.kokoro.control.flat.1.mp3",
+    "name": "Voice: {beep} Be advised, traffic crossing below the keel. (neutral, kokoro, control, flat 1)",
+    "author": "Generated with Kokoro-82M",
+    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "tags": ["chatter.call"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter-c-vector.neutral.kokoro.control.flat.1.mp3",
+    "name": "Voice: Come right two zero degrees and hold that. (neutral, kokoro, control, flat 1)",
+    "author": "Generated with Kokoro-82M",
+    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "tags": ["chatter.call"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter-c-status.neutral.kokoro.control.flat.1.mp3",
+    "name": "Voice: Hangar deck, give me a status. (neutral, kokoro, control, flat 1)",
+    "author": "Generated with Kokoro-82M",
+    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "tags": ["chatter.call"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter-c-beacon.neutral.kokoro.control.flat.1.mp3",
+    "name": "Voice: Your beacon is weak. Check your transponder. (neutral, kokoro, control, flat 1)",
+    "author": "Generated with Kokoro-82M",
+    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "tags": ["chatter.call"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter-c-weather.neutral.kokoro.control.flat.1.mp3",
+    "name": "Voice: Surface reports cloud over the landing zone. (neutral, kokoro, control, flat 1)",
+    "author": "Generated with Kokoro-82M",
+    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "tags": ["chatter.call"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter-c-form.neutral.kokoro.lead.flat.1.mp3",
+    "name": "Voice: Wing two, form up on me. (neutral, kokoro, lead, flat 1)",
+    "author": "Generated with Kokoro-82M",
+    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "tags": ["chatter.call"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter-c-fuel.neutral.kokoro.lead.flat.1.mp3",
+    "name": "Voice: Call your fuel state. (neutral, kokoro, lead, flat 1)",
+    "author": "Generated with Kokoro-82M",
+    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "tags": ["chatter.call"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter-c-tight.neutral.kokoro.lead.flat.1.mp3",
+    "name": "Voice: Keep it tight going past the drive section. (neutral, kokoro, lead, flat 1)",
+    "author": "Generated with Kokoro-82M",
+    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "tags": ["chatter.call"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter-c-break.neutral.kokoro.lead.flat.1.mp3",
+    "name": "Voice: Breaking left. Stay with me. (neutral, kokoro, lead, flat 1)",
+    "author": "Generated with Kokoro-82M",
+    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "tags": ["chatter.call"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter-c-sweep.neutral.kokoro.lead.flat.1.mp3",
+    "name": "Voice: One more sweep, then we head home. (neutral, kokoro, lead, flat 1)",
+    "author": "Generated with Kokoro-82M",
+    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "tags": ["chatter.call"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter-y-copy.neutral.kokoro.wing.flat.1.mp3",
+    "name": "Voice: Copy that. (neutral, kokoro, wing, flat 1)",
+    "author": "Generated with Kokoro-82M",
+    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "tags": ["chatter.reply"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter-y-wilco.neutral.kokoro.wing.flat.1.mp3",
+    "name": "Voice: Wilco. {roger} (neutral, kokoro, wing, flat 1)",
+    "author": "Generated with Kokoro-82M",
+    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "tags": ["chatter.reply"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter-y-onit.neutral.kokoro.wing.flat.1.mp3",
+    "name": "Voice: Roger, on it. (neutral, kokoro, wing, flat 1)",
+    "author": "Generated with Kokoro-82M",
+    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "tags": ["chatter.reply"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter-y-again.neutral.kokoro.wing.flat.1.mp3",
+    "name": "Voice: Say again? You're breaking up. (neutral, kokoro, wing, flat 1)",
+    "author": "Generated with Kokoro-82M",
+    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "tags": ["chatter.reply"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter-y-understood.neutral.kokoro.pod.flat.1.mp3",
+    "name": "Voice: Understood, control. (neutral, kokoro, pod, flat 1)",
+    "author": "Generated with Kokoro-82M",
+    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "tags": ["chatter.reply"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter-y-standby.neutral.kokoro.pod.flat.1.mp3",
+    "name": "Voice: Stand by one. (neutral, kokoro, pod, flat 1)",
+    "author": "Generated with Kokoro-82M",
+    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "tags": ["chatter.reply"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter-y-workingit.neutral.kokoro.pod.flat.1.mp3",
+    "name": "Voice: Yeah, working on it. (neutral, kokoro, pod, flat 1)",
+    "author": "Generated with Kokoro-82M",
+    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "tags": ["chatter.reply"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter-y-ack.neutral.kokoro.dock.flat.1.mp3",
+    "name": "Voice: Acknowledged. (neutral, kokoro, dock, flat 1)",
+    "author": "Generated with Kokoro-82M",
+    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "tags": ["chatter.reply"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter-y-gotit.neutral.kokoro.dock.flat.1.mp3",
+    "name": "Voice: Got it. Give us a minute. (neutral, kokoro, dock, flat 1)",
+    "author": "Generated with Kokoro-82M",
+    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "tags": ["chatter.reply"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter-y-heard.neutral.kokoro.dock.flat.1.mp3",
+    "name": "Voice: Heard you the first time. (neutral, kokoro, dock, flat 1)",
+    "author": "Generated with Kokoro-82M",
+    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "tags": ["chatter.reply"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter-a-coffee.neutral.kokoro.dock.flat.1.mp3",
+    "name": "Voice: Who took the last of the coffee? (neutral, kokoro, dock, flat 1)",
+    "author": "Generated with Kokoro-82M",
+    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "tags": ["chatter.aside"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter-a-clamp.neutral.kokoro.dock.flat.1.mp3",
+    "name": "Voice: Clamp four is sticking again. (neutral, kokoro, dock, flat 1)",
+    "author": "Generated with Kokoro-82M",
+    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "tags": ["chatter.aside"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter-a-crate.neutral.kokoro.dock.flat.1.mp3",
+    "name": "Voice: That crate is not going to load itself. (neutral, kokoro, dock, flat 1)",
+    "author": "Generated with Kokoro-82M",
+    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "tags": ["chatter.aside"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter-a-view.neutral.kokoro.wing.flat.1.mp3",
+    "name": "Voice: You never get used to that view. (neutral, kokoro, wing, flat 1)",
+    "author": "Generated with Kokoro-82M",
+    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "tags": ["chatter.aside"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter-a-rattle.neutral.kokoro.wing.flat.1.mp3",
+    "name": "Voice: Something's rattling back here. (neutral, kokoro, wing, flat 1)",
+    "author": "Generated with Kokoro-82M",
+    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "tags": ["chatter.aside"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter-a-strapped.neutral.kokoro.pod.flat.1.mp3",
+    "name": "Voice: Strapped in. Still waiting. (neutral, kokoro, pod, flat 1)",
+    "author": "Generated with Kokoro-82M",
+    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "tags": ["chatter.aside"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter-a-hate.neutral.kokoro.pod.flat.1.mp3",
+    "name": "Voice: I really hate the drop. (neutral, kokoro, pod, flat 1)",
+    "author": "Generated with Kokoro-82M",
+    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "tags": ["chatter.aside"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter-a-channel.neutral.kokoro.control.flat.1.mp3",
+    "name": "Voice: This channel's still open, people. (neutral, kokoro, control, flat 1)",
+    "author": "Generated with Kokoro-82M",
+    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "tags": ["chatter.aside"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter-a-shift.neutral.kokoro.control.flat.1.mp3",
+    "name": "Voice: Shift change in ten. Log your positions. (neutral, kokoro, control, flat 1)",
+    "author": "Generated with Kokoro-82M",
+    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "tags": ["chatter.aside"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter-a-ghost.neutral.kokoro.lead.flat.1.mp3",
+    "name": "Voice: {static} Anyone else getting that signal? (neutral, kokoro, lead, flat 1)",
+    "author": "Generated with Kokoro-82M",
+    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "tags": ["chatter.aside"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter-a-quiet.neutral.kokoro.lead.flat.1.mp3",
+    "name": "Voice: Too quiet out here. (neutral, kokoro, lead, flat 1)",
+    "author": "Generated with Kokoro-82M",
+    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "tags": ["chatter.aside"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  }
 ]

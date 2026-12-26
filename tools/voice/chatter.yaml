@@ -1,0 +1,101 @@
+# Background radio chatter for the menu and other in-space scenes. Same format as voices.yaml (see README.md), kept
+# apart so it can be made and installed without remaking the unit voice clips:
+#
+#   npm run voice -- --config tools/voice/chatter.yaml --out tools/voice/out/chatter
+#   npm run voice:install -- --chatter
+#   npm run assets:lock
+#
+# Tags: `chatter.call` (flight control and the wing leader), `chatter.reply` (crews answering; different voices from
+# the callers, so nobody answers themselves) and `chatter.aside` (someone talking to nobody in particular). Calls and
+# replies are paired at random, so any reply must make sense after any call. Distance, stereo position and overlap are
+# added by the game (packages/client/src/radioChatter.ts), so the clips themselves stay fairly clean.
+
+meta:
+  author: "Generated with Kokoro-82M"
+  license: "Apache 2.0 (Kokoro-82M model and voices); generated audio"
+  url: "https://huggingface.co/hexgrad/Kokoro-82M"
+  language: "en-gb"
+  sample_rate: 24000
+  format: "mp3"
+  volume: { min: 0.8, max: 1.0 }
+  pitchVariance: 0.03
+  peak_db: -3.0
+  engines: ["kokoro"]
+  inflections: ["flat"]
+  inflect_mode: "pitch"
+  inflect_semitones: 2.0
+  inflect_ms: 300
+  inflect_hold_ms: 120
+  voiced_db: -30
+  tempo_jitter: 0.04
+
+event:
+  beep:
+    freqs_hz: [1000]
+  squelch: {}
+  static: {}
+  roger:
+    kind: "beep"
+    freqs_hz: [1500, 1100]
+    ms: 80
+    gap_ms: 20
+
+dropout:
+  weak: {rate_hz: 2.5, depth: 0.7, static_db: -12, bed_db: -26, tail_ms: 200}
+  failing: {rate_hz: 3.5, depth: 0.9, static_db: -8, bed_db: -20, tail_ms: 400}
+
+radio:
+  comms: {highpass_hz: 400, lowpass_hz: 4600, drive: 1.4, noise_db: -44, squelch_ms: 50, keyclick_ms: 12}
+  field: {highpass_hz: 350, lowpass_hz: 3200, drive: 2.2, noise_db: -38, squelch_ms: 70, keyclick_ms: 18}
+  battered: {highpass_hz: 450, lowpass_hz: 2800, drive: 3.5, noise_db: -30, squelch_ms: 110, keyclick_ms: 25}
+
+profile:
+  control: {voice: "af_nicole", radio: "comms", speeds: [1.0]}
+  lead: {voice: "bm_george", radio: "field", speeds: [1.0]}
+  wing: {voice: "am_michael", radio: "field", speeds: [1.02]}
+  pod: {voice: "bf_emma", radio: "battered", speeds: [1.03]}
+  dock: {voice: "am_fenrir", radio: "battered", speeds: [0.96]}
+
+emotion:
+  neutral: {}
+
+line:
+  # ---- calls -------------------------------------------------------------------------------------------------------
+  - {id: "c-bay-clear", text: "Bay three, you are clear to drop.", tags: ["chatter.call"], profiles: ["control"]}
+  - {id: "c-hold", text: "All pods, hold at the rail until my mark.", tags: ["chatter.call"], profiles: ["control"]}
+  - {id: "c-window", text: "Drop window opens in two minutes.", tags: ["chatter.call"], profiles: ["control"]}
+  - {id: "c-traffic", text: "{beep} Be advised, traffic crossing below the keel.", tags: ["chatter.call"], profiles: ["control"]}
+  - {id: "c-vector", text: "Come right two zero degrees and hold that.", tags: ["chatter.call"], profiles: ["control"]}
+  - {id: "c-status", text: "Hangar deck, give me a status.", tags: ["chatter.call"], profiles: ["control"]}
+  - {id: "c-beacon", text: "Your beacon is weak. Check your transponder.", tags: ["chatter.call"], profiles: ["control"]}
+  - {id: "c-weather", text: "Surface reports cloud over the landing zone.", tags: ["chatter.call"], profiles: ["control"]}
+  - {id: "c-form", text: "Wing two, form up on me.", tags: ["chatter.call"], profiles: ["lead"]}
+  - {id: "c-fuel", text: "Call your fuel state.", tags: ["chatter.call"], profiles: ["lead"]}
+  - {id: "c-tight", text: "Keep it tight going past the drive section.", tags: ["chatter.call"], profiles: ["lead"]}
+  - {id: "c-break", text: "Breaking left. Stay with me.", tags: ["chatter.call"], profiles: ["lead"]}
+  - {id: "c-sweep", text: "One more sweep, then we head home.", tags: ["chatter.call"], profiles: ["lead"]}
+
+  # ---- replies (must fit any call) ---------------------------------------------------------------------------------
+  - {id: "y-copy", text: "Copy that.", tags: ["chatter.reply"], profiles: ["wing"]}
+  - {id: "y-wilco", text: "Wilco. {roger}", tags: ["chatter.reply"], profiles: ["wing"]}
+  - {id: "y-onit", text: "Roger, on it.", tags: ["chatter.reply"], profiles: ["wing"]}
+  - {id: "y-again", text: "Say again? You're breaking up.", tags: ["chatter.reply"], profiles: ["wing"], dropout: "weak"}
+  - {id: "y-understood", text: "Understood, control.", tags: ["chatter.reply"], profiles: ["pod"]}
+  - {id: "y-standby", text: "Stand by one.", tags: ["chatter.reply"], profiles: ["pod"]}
+  - {id: "y-workingit", text: "Yeah, working on it.", tags: ["chatter.reply"], profiles: ["pod"]}
+  - {id: "y-ack", text: "Acknowledged.", tags: ["chatter.reply"], profiles: ["dock"]}
+  - {id: "y-gotit", text: "Got it. Give us a minute.", tags: ["chatter.reply"], profiles: ["dock"]}
+  - {id: "y-heard", text: "Heard you the first time.", tags: ["chatter.reply"], profiles: ["dock"]}
+
+  # ---- asides ------------------------------------------------------------------------------------------------------
+  - {id: "a-coffee", text: "Who took the last of the coffee?", tags: ["chatter.aside"], profiles: ["dock"]}
+  - {id: "a-clamp", text: "Clamp four is sticking again.", tags: ["chatter.aside"], profiles: ["dock"]}
+  - {id: "a-crate", text: "That crate is not going to load itself.", tags: ["chatter.aside"], profiles: ["dock"]}
+  - {id: "a-view", text: "You never get used to that view.", tags: ["chatter.aside"], profiles: ["wing"]}
+  - {id: "a-rattle", text: "Something's rattling back here.", tags: ["chatter.aside"], profiles: ["wing"]}
+  - {id: "a-strapped", text: "Strapped in. Still waiting.", tags: ["chatter.aside"], profiles: ["pod"]}
+  - {id: "a-hate", text: "I really hate the drop.", tags: ["chatter.aside"], profiles: ["pod"]}
+  - {id: "a-channel", text: "This channel's still open, people.", tags: ["chatter.aside"], profiles: ["control"]}
+  - {id: "a-shift", text: "Shift change in ten. Log your positions.", tags: ["chatter.aside"], profiles: ["control"]}
+  - {id: "a-ghost", text: "{static} Anyone else getting that signal?", tags: ["chatter.aside"], profiles: ["lead"], dropout: "failing"}
+  - {id: "a-quiet", text: "Too quiet out here.", tags: ["chatter.aside"], profiles: ["lead"]}

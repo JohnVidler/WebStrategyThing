@@ -246,6 +246,16 @@ itself), `ring` (`hz`, `mix`) and `comb` (`ms`, `feedback`). The built-in events
 gliding tone, with `f0_hz`, `f1_hz`, `ms`, `wobble_hz`, `wobble_depth`) and `{ping}` give the robots their own blips. The starting values
 and the two Kokoro voices (`am_onyx`, `af_sky`) are untuned: nothing was listened to, so audition (`--list-voices`) and adjust.
 
+## Background chatter
+
+The radio traffic behind the menus is a separate set (`chatter.yaml`, Kokoro only, files `chatter-*`), so it can be remade without the unit voices:
+
+```
+npm run voice -- --config tools/voice/chatter.yaml --out tools/voice/out/chatter
+npm run voice:install -- --chatter
+npm run assets:lock
+```
+
 ## Adding clips to the game
 
 ```

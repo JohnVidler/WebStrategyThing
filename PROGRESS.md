@@ -2,6 +2,9 @@
 
 Changes to the codebase, grouped by day (newest first). Recent days are in detail; older days are summarised in "Earlier work". The full pre-2026-10-27 log is in git (commit `b449816`, `git show b449816:PROGRESS.md`).
 
+## 2026-12-26 (Radio chatter on the menus and drop-in)
+Distant radio traffic now plays behind the menus and while the pod delivers the HQ. New `tools/voice/chatter.yaml` (34 Kokoro clips, 640 KB: calls, replies, asides; callers and repliers use different voices), installed as `chatter-*` files with `npm run voice:install -- --chatter`, which leaves the `voice-*` unit clips alone. New `client/src/radioChatter.ts` plans each exchange: distance (volume and low-pass), stereo position, a delayed reply and now and then a second channel over the first. `sound.ts` gained `pan` and `muffle` play options and `duration` on the handle. It follows the unit voice volume and mute, and runs no timer while off screen, in a hidden tab or with Reduce motion. Dev control: main menu, bottom left, "Dev: radio chatter now". The clips were made with Python 3.14 (the pinned packages have no 3.15 build). Nothing has been listened to or tried in a browser.
+
 ## 2026-12-26 (Docker: the in-game manual can open)
 `docker/nginx.conf` sent `X-Frame-Options: DENY`, which also blocks the game's own frame around `docs.html`, so the Manual would have been blank in the Docker image. Now `SAMEORIGIN`; other sites still cannot frame the game. Both headers were tried in headless Chromium with a small test page (blank, then shown). The Docker image itself was not built or run. No dev control needed.
 
