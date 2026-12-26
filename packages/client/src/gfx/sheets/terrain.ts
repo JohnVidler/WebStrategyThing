@@ -1,9 +1,10 @@
 /** A hand-made patch of every kind of ground, at `?x=&y=` (tiles, default the middle). */
-import { Terrain } from '@wst/engine';
+import { Terrain, HARVESTER_CLASS, HAWK_CLASS, LASER_TURRET_CLASS, LIGHT_FACTORY_CLASS, SCOUT_CLASS, SKIMMER_CLASS, TANK_CLASS, WALKER_CLASS, type ClassTemplate } from '@wst/engine';
 import type { Sheet } from '../review';
 import type { Instance } from '../scene';
 import { addTerrain, buildTerrainModel, crystals, ruin, steamVent, tank, type Scenery } from '../terrain';
-import { BLUE, RED, addVehicles } from '../terrain/demo';
+import { BLUE, RED } from '../units/ground';
+import { addUnit } from '../units/place';
 
 // # rock, ^ cliff, ~ water, l lava, v chasm.
 const MAP = [
@@ -63,9 +64,12 @@ const sheet: Sheet = ({ scene, ppt, tilt, width, height, view }) => {
   put(add(steamVent()), 10.5, 7.5);
   put(add(tank()), 20, 7);
   put(add(ruin()), 13.6, 8.8);
-  const vehicle = addVehicles(scene);
-  for (const [x, y, heading] of [[2.5, 7.4, 0], [4.2, 7.9, 0.1], [6, 7.3, -0.2], [11.2, 5.4, 1.2]]) items.push(...vehicle(x, y, heading, BLUE));
-  for (const [x, y, heading] of [[16.5, 6.8, 3.1], [18.3, 12.3, 3.6], [15.8, 13.6, 3.3], [20.3, 10.5, 2.6]]) items.push(...vehicle(x, y, heading, RED));
+  const cast: [ClassTemplate, number, number, number, number, number][] = [
+    [LIGHT_FACTORY_CLASS, 8.5, 9.5, 0, BLUE, 0], [LASER_TURRET_CLASS, 11.5, 9.5, 0, BLUE, 0.5], [SCOUT_CLASS, 2.5, 7.4, 0, BLUE, 0.3], [TANK_CLASS, 4.4, 7.9, 0.1, BLUE, -0.2],
+    [HARVESTER_CLASS, 12.7, 3.9, -2, BLUE, 0], [WALKER_CLASS, 11.2, 5.6, 0.9, BLUE, -0.5], [HAWK_CLASS, 13.4, 6.2, 0.4, BLUE, 0], [SKIMMER_CLASS, 5.6, 11.4, 0.3, BLUE, 0.2],
+    [TANK_CLASS, 16.5, 6.9, 3.1, RED, 0.2], [SCOUT_CLASS, 18.3, 12.3, 3.6, RED, 0], [WALKER_CLASS, 15.8, 13.6, 3.3, RED, 0.3], [TANK_CLASS, 20.3, 10.5, 2.6, RED, 0.5],
+  ];
+  for (const [c, x, y, heading, team, aim] of cast) items.push(...addUnit(scene, c.parts).at(x, y, heading, team, aim));
   view(0, 0, width, height, { x: Number(query.get('x') ?? 11), y: Number(query.get('y') ?? 7.5), ppt, tilt }, items);
 };
 
