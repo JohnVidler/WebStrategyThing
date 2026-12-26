@@ -142,6 +142,15 @@ The user plays in **Firefox**, which is the main browser to support; Chrome seco
 - Rail beams, impact sparks, shield hits, and the factory's door and stack effects meet the models (heights as the other effects do with `lift` and `muzzle`).
 - Badly damaged Laser Turret: its gun must be made out.
 
+### 6d. Power cables (after 6a and 6b are merged)
+
+The cables come from the `power-cables` branch (another agent's work; bring it in only once the user agrees).
+
+- Near: the 3D cables and poles as built there.
+- Where units are icons (below 22 px per tile): **plain straight lines between the buildings** (the user's decision, 2026-12-26), in the owner's colour. No cable or pole models, bends or poles are drawn there. Energy flow and the selected network must still be readable on the straight lines.
+- The glow and moving dots are redrawn as flat graphics every frame for each loaded cable in view: measure in Firefox, and move them into the scene if they cost too much.
+- Building cable models must not cause a long frame when a building is placed.
+
 ## Steps
 
 1. Foundation: done. 2. Style review: done. 3. All models, levels of detail and icons, and 3b: done.
