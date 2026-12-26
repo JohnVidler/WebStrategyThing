@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { Rng, Terrain, generateTerrain } from '@wst/engine';
 import { STRIDE } from '../src/mothership/builder';
 import { buildTerrainModel, levelHeight, rockLevel, terrainDetail, type TerrainModel } from '../src/gfx/terrain/model';
-import { crystals, hall, ruin, shack, steamVent, tank, type Scenery } from '../src/gfx/terrain/scenery';
+import { buildCrystalField } from '../src/gfx/terrain/crystalGround';
+import { CRYSTAL_VARIANTS, crystals, hall, ruin, shack, steamVent, tank, type Scenery } from '../src/gfx/terrain/scenery';
 
 const big = (size = 128): Terrain => generateTerrain(size, size, new Rng(11), [{ x: 12, y: 12, r: 8 }, { x: 64, y: 64, r: 6 }], 'standard', 2.5, false, { lakes: 2, lava: 1, chasms: 1 });
 
@@ -112,5 +113,44 @@ describe('gfx scenery', () => {
     const [full, half, gone] = [1, 0.5, 0].map((fill) => extent(crystals(fill)).top);
     expect(half).toBeLessThan(full);
     expect(gone).toBeLessThan(half);
+  });
+});
+
+describe('gfx crystal ground', () => {
+  const xs = [10.5, 13.5, 16.5, 40.5], ys = [10.5, 11.5, 10.5, 40.5];
+  const top = (m: { vertices: Uint8Array; count: number }): number => {
+    const view = new DataView(m.vertices.buffer, m.vertices.byteOffset);
+    let z = 0;
+    for (let i = 0; i < m.count; i++) z = Math.max(z, view.getFloat32(i * STRIDE + 8, true));
+    return z;
+  };
+
+  it('is the same for the same input, low enough to drive over, and keeps what has not changed', () => {
+    const a = buildCrystalField(xs, ys, [1, 1, 1, 1], 5), b = buildCrystalField(xs, ys, [1, 1, 1, 1], 5);
+    expect(a.chunks.map((c) => c.key)).toEqual(b.chunks.map((c) => c.key));
+    expect(a.chunks.every((c, i) => Buffer.from(c.ground.vertices).equals(Buffer.from(b.chunks[i].ground.vertices)) && Buffer.from(c.litter.vertices).equals(Buffer.from(b.chunks[i].litter.vertices)))).toBe(true);
+    for (const c of a.chunks) {
+      expect(top(c.ground)).toBeLessThan(2);
+      expect(top(c.litter)).toBeLessThanOrEqual(12);
+    }
+    // Mining the far crystal leaves the chunks of the field as they were.
+    const mined = buildCrystalField(xs, ys, [1, 1, 1, 0.5], 5, { previous: a });
+    const kept = mined.chunks.filter((c) => a.chunks.includes(c));
+    expect(kept.length).toBeGreaterThan(0);
+    expect(mined.chunks.length).toBeGreaterThan(kept.length);
+  });
+
+  it('keeps off tiles that are not open, and keeps dead ground when mined out', () => {
+    expect(buildCrystalField(xs, ys, [1, 1, 1, 1], 5, { open: () => false }).chunks.every((c) => c.ground.count === 0 && c.litter.count === 0)).toBe(true);
+    const dead = buildCrystalField([8], [8], [0], 5);
+    expect(dead.chunks.some((c) => c.ground.count > 0)).toBe(true);
+    expect(dead.chunks.every((c) => c.glows.length === 0)).toBe(true);
+  });
+
+  it('gives six main clusters that differ', () => {
+    const all = Array.from({ length: CRYSTAL_VARIANTS }, (_, v) => Buffer.from(crystals(1, v).mesh.vertices).toString('base64'));
+    expect(CRYSTAL_VARIANTS).toBeGreaterThanOrEqual(5);
+    expect(new Set(all).size).toBe(CRYSTAL_VARIANTS);
+    expect(crystals(0).glows).toHaveLength(0);
   });
 });

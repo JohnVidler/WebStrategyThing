@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { INSTANCE_FLOATS, SUN, emptyBounds, fitShadow, growBounds, inView, packInstances, placeChild, project, shadowArea, type Instance } from '../src/gfx/math';
 import { GfxScene, mesh } from '../src/gfx/scene';
+import { addCrystalLayer } from '../src/gfx/terrain';
 
 const at = (model: number, x: number): Instance => ({ model, x, y: 0, z: 0, heading: 0, team: 0xff8000 });
 
@@ -38,6 +39,16 @@ describe('gfx instance packing', () => {
     expect(packInstances(list, 3, data, counts, starts)).toBe(false);
     list[0].heading = 1;
     expect(packInstances(list, 3, data, counts, starts)).toBe(true);
+  });
+});
+
+describe('gfx damage', () => {
+  it('is packed with its seed (the model id by default) and carried to pieces', () => {
+    const data = new Float32Array(2 * INSTANCE_FLOATS), counts = new Int32Array(4), starts = new Int32Array(4);
+    packInstances([{ ...at(2, 0), damage: 0.5, seed: 9 }, at(3, 0)], 2, data, counts, starts);
+    expect([data[11], data[12], data[INSTANCE_FLOATS + 11], data[INSTANCE_FLOATS + 12]]).toEqual([0.5, 9, 0, 3]);
+    const child = placeChild({ ...at(0, 0), damage: 0.75, seed: 4 }, [0, 0, 0], at(1, 0));
+    expect([child.damage, child.seed]).toEqual([0.75, 4]);
   });
 });
 
@@ -149,6 +160,19 @@ describe('gfx scene', () => {
     expect(scene.stats.instances).toBe(0);
   });
 
+  it('draws a rotor disc after the solid things, with a shadow only if it casts one', () => {
+    const run = (castShadow: boolean): number[] => {
+      const { canvas, drawn } = fakeCanvas();
+      const scene = GfxScene.create(canvas)!;
+      const disc = scene.add(square, { blur: true, castShadow }), solid = scene.add(square);
+      scene.draw(200, 100, camera, [at(disc, 0), at(disc, 1), at(solid, 2)]);
+      return drawn;
+    };
+    // Shadow map and colour for the solid one; then the ground shadow and the disc itself.
+    expect(run(true)).toEqual([1, 1, 2, 2]);
+    expect(run(false)).toEqual([1, 1, 2]);
+  });
+
   it('says once when the context is lost, and not when disposed of', () => {
     let lost = 0;
     const one = fakeCanvas();
@@ -163,5 +187,24 @@ describe('gfx scene', () => {
     other.dispose();
     late();
     expect(lost).toBe(1);
+  });
+});
+
+describe('gfx crystal layer', () => {
+  it('uploads again only what changed, and gives everything back', () => {
+    const { canvas, live } = fakeCanvas();
+    const scene = GfxScene.create(canvas)!;
+    const before = { ...live };
+    const layer = addCrystalLayer(scene, 3);
+    layer.update([8, 40], [8, 40], [1, 1]);
+    const first = [...layer.instances];
+    layer.update([8, 40], [8, 40], [1, 1]);
+    expect(layer.instances).toEqual(first);
+    layer.update([8, 40], [8, 40], [1, 0.5]);
+    expect(layer.instances.length).toBe(first.length);
+    expect(layer.instances.filter((i) => i.x === 0 && i.y === 0).every((i) => first.includes(i))).toBe(true);
+    layer.remove();
+    expect(layer.instances).toHaveLength(0);
+    for (const k of ['VertexArray', 'Buffer']) expect(live[k]).toBe(before[k] ?? 0);
   });
 });
