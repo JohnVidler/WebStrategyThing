@@ -69,6 +69,7 @@ How a player is the same player on every server and device, with no account. **K
 
 - **Joining a match**: the browser sends the key in an `identify` message. The game server hashes it at once (SHA-256) and only the hash goes to the hub.
 - **Another device**: the player copies the key as a 28-character code, which has a check for typing mistakes.
+- **By QR code**: the Player screen shows the same key as a QR code of a link to that server's menu, with the key after the `#` as below (`client/src/qr.ts`, our own small encoder). The browser that opens it keeps the key.
 - **Another server**: joining a game from the list passes the key after the `#` of the address, which browsers do not send in the request. The page takes it out of the address before anything else runs, and asks before replacing a different key. It is only passed to servers the hub marks as yours, and never from an https page to an http one.
 - **What the hub stores**: a random player id, the last name used, and the key's hash in a separate table, so another way of signing in can be added later without losing totals.
 - **Delete my stats** removes the player and changes their name to `Guest` in old matches. The bare hash stays, linked to nothing, so that a device still holding the key does not start a new record.

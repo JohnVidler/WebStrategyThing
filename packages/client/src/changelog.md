@@ -18,7 +18,7 @@ Please save your player code somewhere safe and private, because it cannot be re
 - A new welcome form greets first-time players with everything in one place: pick a name, decide whether to keep stats, and see plainly what the game stores. Existing players will see it once too, with their name already filled in
 - New Player screen, from the main menu or Multiplayer: your name, your stats, your player code and what is stored about you. Your name is changed here now, which leaves more room on every other menu screen
 - New "Keep my stats" choice on the Player screen: your wins, matches and time played add up under one record, even if you change your name
-- Your player code brings your record to another device: show it on one, enter it on the other
+- Your player code brings your record to another device: show it on one, then enter it on the other or scan its QR code
 - Joining a game on another linked server from the list takes your record with you
 - "Delete my stats" removes your record and takes your name off past matches whenever you like
 - Players who share a name now have a short tag beside it on the leaderboard, so you can tell them apart
