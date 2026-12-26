@@ -70,6 +70,8 @@ const AIR = 0.5;
 const DRONE = 0.7;
 /** The least height the standing picture shows, tiles. */
 const GROUND_SKIN = 0.02;
+/** The least time between rebuilds of the ground, ms. */
+const REBUILD_MS = 150;
 const RESOURCE_STAGES = 8;
 const FLYER_HURT = 0.6;
 
@@ -100,8 +102,8 @@ export class MatchView {
   private readonly clustered: number[] = [];
 
   private terrain: Terrain | undefined;
-  private terrainVersion = -1;
   private terrainShape = -1;
+  private terrainBuilt = 0;
   private seed = -1;
   private full: TerrainInstances | undefined;
   private coarse: TerrainInstances | undefined;
@@ -285,13 +287,16 @@ export class MatchView {
 
   private ensureTerrain(): void {
     const { terrain, seed } = this.source.state;
-    if (terrain !== this.terrain || terrain.version !== this.terrainVersion || terrain.shape !== this.terrainShape || seed !== this.seed) {
+    // By `shape`, not `version`: that also moves with every building footprint, many times a second in a fight. While the
+    // ground is being painted the old picture stands for a moment between rebuilds.
+    const painted = terrain.shape !== this.terrainShape && this.now - this.terrainBuilt >= REBUILD_MS;
+    if (terrain !== this.terrain || painted || seed !== this.seed) {
       // A new map is a new match as far as anything remembered goes.
       if (this.terrain && (seed !== this.seed || terrain.width !== this.terrain.width || terrain.height !== this.terrain.height)) this.reset();
       else this.dropTerrain();
       this.terrain = terrain;
-      this.terrainVersion = terrain.version;
       this.terrainShape = terrain.shape;
+      this.terrainBuilt = this.now;
       this.seed = seed;
       this.fieldStale = !!this.field;
     }
