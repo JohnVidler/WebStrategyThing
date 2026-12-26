@@ -22,6 +22,18 @@ Source of truth: `packages/client/src/mothership/` (`builder.ts` the mesh builde
 - New code lives in `packages/client/src/gfx/`. The mothership's own look must not change. No new dependencies.
 - Budget: about 1,500 triangles for a light unit, 4,000 for a colossus or a 3x3 building. A match may show several hundred units at 60 fps, so draw instanced.
 
+## The renderer (step 1, done)
+
+Import from `packages/client/src/gfx/scene`. Example: `gfx/sheets/pod.ts`.
+
+- `mesh((m) => ...)` gives a mesh made with `MeshBuilder` (`../mothership/builder`); `Surface` is re-exported; `colour: team(shade <= 1)` is the owner's colour.
+- `scene.add(mesh, { pattern?, glows?: { at, colour, radius, power? }[], castShadow? })` returns a model id. `pattern`: model units per pattern unit, below 1 is finer.
+- `scene.draw(cssW, cssH, { x, y, ppt, tilt }, instances, { count?, day? })`. `GfxScene.create(canvas?)` may return undefined (no WebGL2).
+- `Instance { model, x, y, z, heading, team, scale?, brightness?, lights? }`: x, y, z in tiles; heading 0 is right, clockwise.
+- `placeChild(parent, pivot, child, turn)` mounts a turret; `project(camera, w, h, x, y, z)` gives screen px.
+- A review sheet is `gfx/sheets/NAME.ts`: `export default ((ctx) => { ... }) satisfies Sheet` (type from `../review`). `ctx`: `scene, ppt, tilt, day, width, height, view(l, t, w, h, camera, instances, day?), label(l, t, text), labelAt(camera, x, y, z, text)` (`labelAt` assumes a view that fills the page).
+- Pictures: `node scripts/gfx-shots.mjs OUT_DIR "sheet=NAME&ppt=48&tilt=0.35&day=1&w=960&h=640" ...`. This is the only way to start Chrome; pass several shots per run. Never write in `/Applications` or install software.
+
 ## Steps
 
 1. **Foundation**: scene renderer, review page, screenshot script.
