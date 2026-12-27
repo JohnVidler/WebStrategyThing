@@ -5,6 +5,7 @@ import { mapById, PLAYER_KEY, parseClientMessage, parseBotLevel, parseGameMode, 
 import { WebSocketServer, type WebSocket } from 'ws';
 import type { MatchOptions } from './match';
 import { localRoom, type Room as MatchRoom } from './room';
+import { maxWorkers, WorkerPool } from './workerPool';
 import { traffic } from './traffic';
 import { campaignLevel, campaignMap, refreshCampaigns, sendCampaignImage } from './campaign';
 import { devToolsEnabled } from './devTools';
@@ -264,6 +265,8 @@ const isPrivate = ({ info }: MatchRoom) => info.mode === 'solo' || info.mode ===
 const publicRooms = () => [...rooms].filter(([, { match }]) => match.summary.playerCount > 0 && !isPrivate(match));
 /** Set while listening, when a hub is configured. */
 let hub: HubLink | undefined;
+/** Set while listening, unless matches run on this thread (see workerPool.ts). */
+let pool: WorkerPool | undefined;
 
 /** This instance as the hub's game index sees it; `listed` is false when players elsewhere have no address to reach it by. */
 function heartbeat(url: string, listed: boolean): Heartbeat {
@@ -353,8 +356,12 @@ function openRoom(address: string, spec: Record<string, unknown>): { id: string;
   while (rooms.has(id));
   const index = Number(spec.index);
   const options: MatchOptions = { fog: process.env.FOG !== 'off' && !testOptions?.fogOff, mapId: mapById(mapId).id, mode, scenario: parseScenario(text(spec.scenario)), bots: parseBotList(spec.bots), difficulty: parseBotLevel(Number(spec.difficulty)), level: played, devTools: devToolsEnabled(), fastForwardTicks: testOptions?.fastForwardTicks, onOver: (result) => hub?.match({ ...result, id: randomUUID(), endedAt: Date.now(), ...(mode === 'campaign' && { level: `${campaignId}/${levelId}` }), dev: result.dev || testing }) };
+  const lost = () => {
+    if (rooms.delete(id)) events.closed++;
+    console.log(`room "${id}" lost`);
+  };
   const room: Room = {
-    match: localRoom(options),
+    match: pool ? pool.open(options, lost) : localRoom(options),
     emptySince: undefined,
     creator: address,
     title: cleanTitle(text(spec.title) ?? null),
@@ -571,14 +578,24 @@ export interface RunningServer {
   close(): Promise<void>;
 }
 
+export interface ServerOptions {
+  /** Match workers at most; 0 runs matches on the main thread. Default: from `WST_WORKERS` and the CPUs (`maxWorkers`). */
+  workers?: number;
+  /** For tests: the workers' entry file. */
+  workerEntry?: URL;
+}
+
 /** Listens on `port` (0 picks a free one). */
-export function startServer(port: number): Promise<RunningServer> {
+export function startServer(port: number, options: ServerOptions = {}): Promise<RunningServer> {
   return new Promise((resolve, reject) => {
     http.once('error', reject);
     http.listen(port, () => {
       http.off('error', reject);
       const actual = (http.address() as AddressInfo).port;
       console.log(`WebStrategyThing server listening on ws://localhost:${actual}`);
+      const workers = options.workers ?? maxWorkers();
+      if (workers > 0) pool = new WorkerPool({ max: workers, entry: options.workerEntry });
+      console.log(workers > 0 ? `matches run in up to ${workers} worker threads` : 'matches run on the main thread');
       hub = connectHub(actual, heartbeat);
       resolve({
         port: actual,
@@ -593,6 +610,8 @@ export function startServer(port: number): Promise<RunningServer> {
             wss.close(() => http.close(() => done()));
             http.closeAllConnections();
           });
+          await pool?.stop();
+          pool = undefined;
         },
       });
     });
