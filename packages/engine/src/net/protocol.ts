@@ -145,6 +145,12 @@ export type ServerMessage =
    * Only ever sent to the owner.
    */
   | { t: 'tasks'; updates: number[][] }
+  /**
+   * The way ahead of the player's own ground units whose next waypoints changed: [entity, more (1: the route goes on past these), x, y, ...]
+   * per unit in sub-tile units, at most `ROUTE_WAYPOINTS` waypoints and none for a unit that has stopped. The client draws units along it
+   * while a tick is late. Only ever sent to the owner: a route tells where a unit is going.
+   */
+  | { t: 'routes'; updates: number[][] }
   /** The player's own power networks (sent only to the owner, when they change). */
   | { t: 'networks'; list: NetworkInfo[] }
   /**

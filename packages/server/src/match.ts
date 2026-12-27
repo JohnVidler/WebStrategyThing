@@ -35,6 +35,7 @@ import {
   type Scenario,
   type GameMode,
   encodeTick,
+  ROUTE_WAYPOINTS,
   Interest,
   MAX_CLASSES_PER_PLAYER,
   MAX_UNITS_PER_PLAYER,
@@ -71,6 +72,8 @@ import { payloadBytes, traffic } from './traffic';
 const RECONNECT_GRACE_MS = 60_000;
 /** How often (ticks) power network totals are reported to their owners. */
 const NETWORK_REPORT_TICKS = 5;
+/** What is remembered of the route last sent for each unit: its length, next waypoint and goal. */
+const ROUTE_SIGNATURE = 5;
 /** Messages that command units or buildings: ignored until the player's pod has landed and unloaded. */
 const DROP_LOCKED = new Set<ClientMessage['t']>(['order', 'stop', 'command', 'button', 'control', 'produce', 'dequeue', 'setModule', 'demolish', 'place']);
 
@@ -509,6 +512,8 @@ export class Match {
       if (q) updates.push([e, ...q.toWire((h) => this.sim.world.resolve(h))]);
     }
     if (updates.length) this.send(player, { t: 'tasks', updates });
+    // Forget what was sent of this player's routes: the next tick sends them again.
+    for (const e of this.sim.unit.dense) if (this.sim.unit.f.owner[e] === player.id) this.routeSent[e * ROUTE_SIGNATURE] = 0;
     this.sendDrop(player);
     this.lastScoreboard = '';
   }
@@ -619,6 +624,7 @@ export class Match {
     let unfiltered = shared;
     const teamSight = new Map<number, Set<number>>();
     const tasks = this.collectTaskUpdates();
+    const routes = this.collectRouteUpdates();
     // Energy moved per building, summed over the report window (single ticks are too jumpy to animate).
     for (const net of paused ? [] : this.sim.networks) {
       net.members.forEach((e, i) => this.flowSums.set(e, (this.flowSums.get(e) ?? 0) + (net.flow[i] ?? 0)));
@@ -651,6 +657,8 @@ export class Match {
       for (const v of this.sim.voices.cues) if (v.owner === p.id) this.send(p, { t: 'voice', line: v.line, speaker: v.speaker, unit: v.unit, x: v.x, y: v.y });
       const updates = tasks.get(p.id);
       if (updates) this.send(p, { t: 'tasks', updates });
+      const ways = routes.get(p.id);
+      if (ways) this.send(p, { t: 'routes', updates: ways });
       if (this.sim.tick % NETWORK_REPORT_TICKS === 0) this.reportNetworks(p);
     }
     if (this.sim.tick % NETWORK_REPORT_TICKS === 0) this.flowSums.clear();
@@ -1087,6 +1095,46 @@ export class Match {
       let list = byOwner.get(owner);
       if (!list) byOwner.set(owner, (list = []));
       list.push([e, ...q.toWire(resolve)]);
+    }
+    return byOwner;
+  }
+
+  /** The routes last sent (`ROUTE_SIGNATURE` numbers a unit), and this tick's players to send them to. */
+  private routeSent = new Int32Array(0);
+  private readonly routeOwners = new Set<number>();
+
+  /** The next waypoints of each connected player's own ground units, for the units where they changed (see the `routes` message). */
+  private collectRouteUpdates(): Map<number, number[][]> {
+    const byOwner = new Map<number, number[][]>();
+    const { motion, unit, paths } = this.sim;
+    const need = this.sim.world.capacity * ROUTE_SIGNATURE;
+    if (this.routeSent.length < need) {
+      const more = new Int32Array(need);
+      more.set(this.routeSent);
+      this.routeSent = more;
+    }
+    this.routeOwners.clear();
+    for (const p of this.players.values()) if (!p.spectating) this.routeOwners.add(p.id);
+    const sent = this.routeSent;
+    for (const e of motion.dense) {
+      if (!unit.has(e) || !this.routeOwners.has(unit.f.owner[e])) continue;
+      const path = motion.f.moving[e] ? paths[e] : undefined;
+      const n = path ? path.length : 0;
+      // A route is told by its length, next waypoint and goal: comparing those spares building the message for every unit every tick.
+      const at = e * ROUTE_SIGNATURE;
+      const x = n ? path![0] : 0, y = n ? path![1] : 0, gx = n ? path![n - 2] : 0, gy = n ? path![n - 1] : 0;
+      if (sent[at] === n && sent[at + 1] === x && sent[at + 2] === y && sent[at + 3] === gx && sent[at + 4] === gy) continue;
+      sent[at] = n;
+      sent[at + 1] = x;
+      sent[at + 2] = y;
+      sent[at + 3] = gx;
+      sent[at + 4] = gy;
+      if (this.sim.stats(e).flying) continue; // drawn straight on
+      let list = byOwner.get(unit.f.owner[e]);
+      if (!list) byOwner.set(unit.f.owner[e], (list = []));
+      const update = [e, n > ROUTE_WAYPOINTS * 2 ? 1 : 0];
+      for (let i = 0; i < n && i < ROUTE_WAYPOINTS * 2; i++) update.push(path![i]);
+      list.push(update);
     }
     return byOwner;
   }

@@ -22,7 +22,7 @@ import { smokeBlocks, smokeCrosses } from './smoke';
 import { startRail } from './rail';
 import { ionStrike } from './ion';
 import type { Simulation } from './simulation';
-import { liquidKind } from './terrain';
+import { liquidKind, type Terrain } from './terrain';
 
 /** Energy a storage building keeps back from discharging (and refills first), so its script can always run. */
 const reserveOf = (capacity: number): number => Math.max(1, Math.ceil(capacity * STORAGE_RESERVE_FRACTION));
@@ -498,7 +498,7 @@ function accelOf(top: number, radius: number): number {
  * is held down by corners: a turn away from its direction of travel caps the speed (CORNER_MIN_SPEED at 90 degrees or more), and it
  * starts braking early enough to take the next waypoint's turn at the right speed.
  */
-function throttle(sim: Simulation, e: number, radius: number, top: number, cap: number, cur: number, x: number, y: number, path: number[]): number {
+export function throttle(radius: number, top: number, cap: number, cur: number, x: number, y: number, headX: number | undefined, headY: number | undefined, path: readonly number[]): number {
   const accel = accelOf(top, radius);
   if (cur > 0) {
     const dx = path[0] - x;
@@ -507,8 +507,8 @@ function throttle(sim: Simulation, e: number, radius: number, top: number, cap: 
     if (d > 0) {
       const ux = dx / d;
       const uy = dy / d;
-      const hx = sim.headX[e] ?? ux;
-      const hy = sim.headY[e] ?? uy;
+      const hx = headX ?? ux;
+      const hy = headY ?? uy;
       cap = Math.min(cap, Math.floor(top * Math.max(CORNER_MIN_SPEED, hx * ux + hy * uy)));
       if (path.length >= 4) {
         const ex = path[2] - path[0];
@@ -524,6 +524,16 @@ function throttle(sim: Simulation, e: number, radius: number, top: number, cap: 
   }
   if (cur > cap) return Math.max(cap, cur - accel * BRAKE_FACTOR);
   return Math.min(cap, cur + accel);
+}
+
+/** A ground unit's top speed where it stands: legs are slower on rock than on open ground, and wading through water or lava is slower, except on a hover drive. */
+export function groundSpeed(t: Terrain, s: { speed: number; climb: number; hover: boolean }, x: number, y: number): number {
+  if (s.climb > 0 && t.heightAt(Math.floor(x / TILE), Math.floor(y / TILE)) > 0) return Math.floor((s.speed * CLIMB_SPEED_PERMILLE) / 1000);
+  if (t.hasLiquid && !s.hover) {
+    const d = t.depthAt(Math.floor(x / TILE), Math.floor(y / TILE));
+    if (d > 0) return Math.floor((s.speed * WADE_SPEED_PERMILLE[liquidKind(d)]) / 1000);
+  }
+  return s.speed;
 }
 
 /** Follows each unit's waypoints. Units that stop making progress near the goal count as arrived. */
@@ -566,19 +576,12 @@ export function movementSystem(sim: Simulation): void {
       if (arrived) arrive(sim, e);
       continue;
     }
-    let budget = s.speed;
     let x = p.x[e];
     let y = p.y[e];
-    // Legs are slower on rock than on open ground.
-    if (s.climb > 0 && !s.flying && sim.terrain.heightAt(Math.floor(x / TILE), Math.floor(y / TILE)) > 0) budget = Math.floor((budget * CLIMB_SPEED_PERMILLE) / 1000);
-    // Wading through water or lava is slower, except on a hover drive.
-    else if (sim.terrain.hasLiquid && !s.hover) {
-      const d = sim.terrain.depthAt(Math.floor(x / TILE), Math.floor(y / TILE));
-      if (d > 0) budget = Math.floor((budget * WADE_SPEED_PERMILLE[liquidKind(d)]) / 1000);
-    }
+    let budget = groundSpeed(sim.terrain, s, x, y);
     const ox = x;
     const oy = y;
-    budget = throttle(sim, e, s.radius, s.speed, budget, Math.min(budget, sim.speedNow[e] ?? 0), x, y, path); // slower ground (rock, water) takes effect at once
+    budget = throttle(s.radius, s.speed, budget, Math.min(budget, sim.speedNow[e] ?? 0), x, y, sim.headX[e], sim.headY[e], path); // slower ground (rock, water) takes effect at once
     sim.speedNow[e] = budget;
     if (!s.flying && path.length >= 2 && budget > 0 && sidestep(sim, e, s, x, y, path[0], path[1], budget)) {
       x = p.x[e];

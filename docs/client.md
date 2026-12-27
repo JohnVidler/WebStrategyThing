@@ -25,3 +25,13 @@ The **programming docs** open with the Docs button (or F1) as an overlay while t
 ## Sound effects
 
 Sounds are picked by event tag from the server's sound manifest (see [SOUND_EVENTS.md](../SOUND_EVENTS.md) for every tag and the manifest format). `soundbank.ts` resolves the manifest once on load (own sounds, `use` references, parent-tag fallback) so playing is a map lookup and a random pick; `sound.ts` plays them with Web Audio (positional sounds fade with distance from the view and pan left/right, with per-tag cooldowns and voice limits, and looping ambient beds on layers). `uiSounds.ts` gives every button, select, slider, checkbox and text box on the page its sound, overridden with `data-sound="some.tag"` (`none` to play nothing). `input.ts` plays the selection, order and building sounds; `gameSounds.ts` turns server messages and each tick's world changes (shots, deaths, damage, new units, finished buildings, cargo, charge, power and credit alerts) into tags. Nothing plays before the first click or key press (a browser rule), and a tag with no sound costs a failed lookup. The speaker button mutes effects as well as music, and the music widget has a separate effects volume slider.
+
+## Movement between ticks
+
+The server sends ten positions a second and they arrive unevenly. `client/src/prediction.ts` decides where things are drawn (no Pixi in it, so tests replay real matches through it):
+
+- **Clock** (`TickClock`): estimates when each tick was due from the quickest of the last 20 arrivals, so one late tick moves nothing. It follows a server that is slow for good, sets itself again when the server loses time, and stands still while the match is paused.
+- **Guess** (`unitPlan`, `engine/src/game/predict.ts`): while a tick is late, a unit goes on for at most 2 ticks. Own ground units follow the waypoints the server sent (`routes`), slowing for corners by the simulation's own `throttle`; one stepping round another goes straight on. Everyone else goes straight, never into ground they cannot enter. Missiles, shells and anything else are only eased, not guessed.
+- **Correction**: when the real position differs, the difference fades over about 80 ms; over 3 tiles it is not eased.
+
+It is drawing only. `net.graph = true` shows how it is doing: the share of frames drawn on a guess, and how far off units were (tiles) when the late tick came. Dev Options, World, "Simulate network" holds messages up both ways; `scripts/match-motion.mjs` measures it in a real match.

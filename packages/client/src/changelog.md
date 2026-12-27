@@ -5,6 +5,12 @@
 # one "- " line per change. Write for players: no file names or internals.
 # Other lines starting with # and blank lines are ignored.
 
+## 2026-12-27
+### Smoother movement, even on a patchy connection
+Units now glide across the battlefield even when your connection does not! When an update from the server runs late, your units carry on along their way and settle gently into place, so a patchy connection is much less likely to make them stop and jump. It works in solo games as well, and your orders reach the server just as quickly as before.
+- Units keep moving smoothly through short connection hiccups, and your own follow their route round corners while they do.
+- Curious about your connection? The network graph in the console now marks each figure as good, fair or poor, and shows how closely movement on your screen matches the server.
+
 ## 2026-12-26
 ### A whole new look in 3D, meet the mothership, and build a record that follows you
 The battlefield has a whole new look! Every unit, building and stretch of ground is now a solid 3D model with real light and shadow, built from the very parts in your design, and damage shows: guns, plates and wheels are blown clean off and tumble across the ground. Shields look the part as well: fire they turn away now stops on the arc and glances off. And if you have power to spare, the new Dome Projector can cover a whole base in one shield. Your bases are properly wired up, too: power now runs through cables that are laid out from one building to the next, snaking round obstacles and striding over water and rock on poles.

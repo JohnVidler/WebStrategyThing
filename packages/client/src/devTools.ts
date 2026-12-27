@@ -6,6 +6,9 @@
  * obeys it only when started with WST_DEV_TOOLS=1 (npm run dev does that); otherwise it answers that the tools are off.
  */
 import { DEV_TEMPLATES, MAX_UNITS_PER_PLAYER, NEUTRAL, Sky, VOICE_LINE_TAGS, VOICE_SPEAKER_NAMES, VoiceLine, type ClientMessage, type DevCommand, type DevOutcome, type ScoreEntry, type ServerMessage } from '@wst/engine';
+import { BadNetwork, LINKS } from './badNetwork';
+import type { Hold } from './connection';
+import { net } from './netStats';
 import { gallerySections } from './devGallery';
 import { barrage, EFFECT_GROUPS, spawnAll, type EffectOptions, type EffectSinks } from './devEffects';
 import { ownerColour } from './renderer';
@@ -18,6 +21,8 @@ export interface DevToolsActions {
   view(): { x: number; y: number; radius: number };
   /** Cut the connection so the client's reconnect logic runs. */
   drop(): void;
+  /** Holds messages up both ways, as a bad network does; undefined lets them pass. */
+  hold(hold: Hold | undefined): void;
   /** The map canvas, where a target is picked. */
   canvas(): HTMLCanvasElement;
   /** Canvas CSS pixels to tiles, and back. */
@@ -342,6 +347,7 @@ export class DevTools {
         pauseButton('Fake disconnect', 'disconnect', 'Show the “waiting for a player” pause, as when someone drops'),
       ),
       this.row(this.button('Drop my connection', () => this.actions.drop(), 'Close the socket so the client reconnects with its token')),
+      this.row(this.labelled('Simulate network', this.linkSelect()), this.labelled('Network graph', this.graphBox())),
       this.row(
         this.button('Designer pause label on', () => this.designerLabel(true), 'Shows the label the open Designer gets while the server holds time still for it (open the Designer first, F2; client only, the simulation is not paused)'),
         this.button('off', () => this.designerLabel(false)),
@@ -351,6 +357,24 @@ export class DevTools {
         make('span', { className: 'muted', textContent: 'Input is held and the Designer refuses to open, as in a cutscene (client only; untick to release)' }),
       ),
     );
+  }
+
+  /** Picks a simulated link: messages are held up both ways by its delay, jitter and spikes. */
+  private linkSelect(): HTMLSelectElement {
+    const select = make('select', { title: 'Holds messages up both ways (client only). Watch moving units, with the network graph on' }, ...LINKS.map((l, i) => make('option', { value: String(i), textContent: l.name })));
+    const bad = new BadNetwork();
+    select.onchange = () => {
+      bad.link = LINKS[Number(select.value)];
+      // Set from the first use on: what is still held must come out before anything newer.
+      this.actions.hold(bad.hold);
+    };
+    return select;
+  }
+
+  private graphBox(): HTMLInputElement {
+    const box = make('input', { type: 'checkbox', checked: net.graph, onchange: () => (net.graph = box.checked) });
+    net.onGraph((on) => (box.checked = on));
+    return box;
   }
 
   private spawnSection(): HTMLElement {

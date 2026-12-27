@@ -22,6 +22,7 @@ export * from './game/events';
 export * from './game/tasks';
 export * from './game/terrain';
 export * from './game/path';
+export * from './game/predict';
 export * from './game/power';
 export * from './game/rules';
 export * from './game/api';

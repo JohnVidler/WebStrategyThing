@@ -20,7 +20,7 @@ export function installConsole(): void {
   installed = true;
   initConsoleScope();
   // Always there, in every build: the player's own connection figures (and `net.graph = true` for the panel).
-  exposeToConsole('net', net, 'network figures (net.graph stays on until you set it false): bytesIn/Out, rateIn/Out, tickMs, drops, missedTicks, summary(), reset(); net.graph = true shows the graph');
+  exposeToConsole('net', net, 'network figures (net.graph stays on until you set it false): bytesIn/Out, rateIn/Out, tickMs, jitter, prediction, drops, missedTicks, summary(), reset(); net.graph = true shows the graph');
   installNetGraph(net);
   exposeToConsole('graphics', graphics, 'frame figures (graphics.graph stays on until you set it false): fps, frameMs, jitter, slowFrames, stalls, summary(), reset(); graphics.graph = true shows the graphs');
   installFrameGraph(graphics);

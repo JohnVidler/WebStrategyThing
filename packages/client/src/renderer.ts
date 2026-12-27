@@ -59,7 +59,9 @@ import { BEAM_H, BEAM_LAMP_Y, GLOW_SIZE, lampDaylight, lampLevel, makeBeamTextur
 import { unit as hash01 } from './precipitation';
 import { fogFade, fogFieldImage, fogImage, fogScale } from './fogmap';
 import { FogMesh } from './fogShader';
+import { net } from './netStats';
 import { poiBob } from './poi';
+import { Motion, unitPlan } from './prediction';
 import { edgeSpot, type EdgeSpot } from './edgeArrow';
 import { arrowBob, highlightPulse } from './overlays';
 import { Precipitation, type SkyProbe } from './precipitation';
@@ -886,10 +888,17 @@ export class Renderer {
   /** A lobbed shell's progress along its arc, the last two replicated values, eased between so it climbs and falls smoothly. */
   private shellArcPrev = new Float32Array(1024);
   private shellArcCur = new Float32Array(1024);
-  private prevX = new Float32Array(1024);
-  private prevY = new Float32Array(1024);
-  private curX = new Float32Array(1024);
-  private curY = new Float32Array(1024);
+  /** Where moving things are drawn between ticks, and while a tick is late (prediction.ts). */
+  private readonly motion = new Motion(unitPlan({
+    terrain: () => this.state.terrain,
+    stats: (e) => this.state.stats(e),
+    route: (e) => this.state.routeOf(e),
+  }), (count, sum, worst) => net.corrected(count, sum, worst));
+  /** Tile positions at the tick before the latest, and at the latest. */
+  private get prevX(): Float32Array { return this.motion.prevX; }
+  private get prevY(): Float32Array { return this.motion.prevY; }
+  private get curX(): Float32Array { return this.motion.curX; }
+  private get curY(): Float32Array { return this.motion.curY; }
   private shots: Shot[] = [];
   /** Launcher entities that just fired a missile, with the time of the launch. */
   private launches: { e: number; born: number }[] = [];
@@ -920,7 +929,6 @@ export class Renderer {
   private readonly batteryDesign = new Map<number, boolean>();
   private repairs = new Map<string, Repair>();
   private buildBeams = new Map<string, BuildBeam>();
-  private lastTickAt = 0;
   private alpha = 1;
   private tickMs = 100;
   private scale = 10;
@@ -1079,7 +1087,8 @@ export class Renderer {
   }
 
   configure(tickRate: number): void {
-    this.tickMs = 1000 / tickRate;
+    this.tickMs = this.motion.clock.tickMs = 1000 / tickRate;
+    this.motion.clock.reset();
     this.mudTracks.clear();
     this.footsteps.clear();
     this.laidOutFor = '';
@@ -1415,11 +1424,11 @@ export class Renderer {
   }
 
   private tileX(e: number): number {
-    return this.prevX[e] + (this.curX[e] - this.prevX[e]) * this.alpha;
+    return this.motion.x(e);
   }
 
   private tileY(e: number): number {
-    return this.prevY[e] + (this.curY[e] - this.prevY[e]) * this.alpha;
+    return this.motion.y(e);
   }
 
   /** Interpolated screen position of an entity. */
@@ -1602,30 +1611,33 @@ export class Renderer {
       }
     }
 
-    // Last tick's target becomes this tick's interpolation origin.
-    for (const e of this.sprites.keys()) {
-      this.prevX[e] = this.curX[e];
-      this.prevY[e] = this.curY[e];
-    }
-    for (const e of this.flying) {
-      this.prevX[e] = this.curX[e];
-      this.prevY[e] = this.curY[e];
-    }
+    // Last tick's target becomes this tick's origin; where things are drawn now is kept, so that a difference can fade.
+    const arrived = performance.now();
+    const motion = this.motion;
+    if (info.full) motion.clock.reset();
+    motion.begin(arrived);
+    for (const e of this.sprites.keys()) motion.leave(e);
+    for (const e of this.flying) motion.leave(e);
 
     const pos = world.store(Position);
     for (const e of pos.changed) {
       if (!pos.has(e)) continue;
+      if (!this.sprites.has(e) && !this.flying.has(e)) {
+        motion.start(e, pos.f.x[e] / TILE, pos.f.y[e] / TILE);
+        continue;
+      }
       this.curX[e] = pos.f.x[e] / TILE;
       this.curY[e] = pos.f.y[e] / TILE;
       const dx = this.curX[e] - this.prevX[e], dy = this.curY[e] - this.prevY[e];
       if (this.sprites.has(e) && dx * dx + dy * dy > 1e-6 && this.state.world.store(Unit).has(e) && !this.state.stats(e)?.structure) {
         this.facing.set(e, Math.atan2(dy, dx) + Math.PI / 2);
       }
-      if (!this.sprites.has(e) && !this.flying.has(e)) {
-        this.prevX[e] = this.curX[e];
-        this.prevY[e] = this.curY[e];
-      }
     }
+    motion.settle(info.tick, arrived);
+    for (const e of this.sprites.keys()) motion.join(e);
+    for (const e of this.flying) motion.join(e);
+    motion.end(arrived);
+    this.alpha = motion.alpha;
 
     const unit = world.store(Unit);
     for (const e of unit.changed) {
@@ -1940,7 +1952,6 @@ export class Renderer {
       this.fireShot(shotKindOf(weapon?.kind), weapon?.damage ?? 5, a, info.events[i + 2], undefined, undefined, ownerColour(unit.f.owner[a]), now, end);
     }
     for (const a of info.alerts) this.showBubble(a.e, a.text, now + a.ticks * (1000 / TICK_RATE));
-    this.lastTickAt = now;
   }
 
   /**
@@ -3032,7 +3043,9 @@ export class Renderer {
     this.followCombat(now);
     this.stepSceneCamera(now);
     this.layout();
-    this.alpha = Math.min(1, (now - this.lastTickAt) / this.tickMs);
+    this.motion.frame(now);
+    this.alpha = this.motion.alpha;
+    net.frame(this.motion.phase > 1 && !this.motion.clock.held);
     const k = this.scale / TEX;
     const turn = 1 - Math.exp(-((now - (this.lastFrameAt || now)) / 1000) * 12);
     const spin = ((now - (this.lastFrameAt || now)) / 1000) * (this.state.wind / 100) * ROTOR_MAX_SPEED;
@@ -3049,7 +3062,8 @@ export class Renderer {
       s.scale.set(this.state.isDrone(e) ? k * 0.7 : k); // drones in flight are small marks
       if (this.dustTiles) this.kickDust(e, s, dt, now);
       if (this.mudWet >= TRACK_MIN_WET) this.layMud(e, s, dt, now);
-      const want = this.facing.get(e);
+      const guessed = this.motion.heading(e); // round a corner while a tick is late
+      const want = guessed !== undefined ? guessed + Math.PI / 2 : this.facing.get(e);
       if (want !== undefined) {
         // Shortest way round.
         const diff = Math.atan2(Math.sin(want - s.rotation), Math.cos(want - s.rotation));
@@ -5357,10 +5371,7 @@ export class Renderer {
       b.set(a);
       return b;
     };
-    this.prevX = grow(this.prevX);
-    this.prevY = grow(this.prevY);
-    this.curX = grow(this.curX);
-    this.curY = grow(this.curY);
+    this.motion.ensure(n);
     this.shadowLift = grow(this.shadowLift);
     this.flameArcPrev = grow(this.flameArcPrev);
     this.flameDirX = grow(this.flameDirX);

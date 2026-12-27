@@ -2,6 +2,25 @@
 
 Changes to the codebase, grouped by day (newest first). Recent days are in detail; older days are summarised in "Earlier work". The full pre-2026-10-27 log is in git (commit `b449816`, `git show b449816:PROGRESS.md`).
 
+## 2026-12-27 (Units glide through late ticks: movement prediction, and graded network graphs)
+Asked for by John: movement stuttered from the network, in single player too. `REVIEW.md` P1. No buffer, so nothing is shown later than before.
+- `client/src/prediction.ts` (new): things are drawn against a steady estimate of the server's clock, units go on for up to 2 ticks when one is late, and corrections fade. `renderer.ts` draws from it. How it works: `docs/client.md`.
+- `engine/src/game/predict.ts` (new) guesses with the simulation's own rules; `throttle` and `groundSpeed` in `systems.ts` are now exported for it, movement unchanged.
+- New `routes` message (`Match.collectRouteUpdates`): the next 3 waypoints of a player's own ground units, to the owner only. 230 units on the move: 0.004 ms a tick (0.04 at most) and 56 bytes a tick beside 928 of tick frames; the largest message was 1.7 kB.
+- `net` in the console: `jitter`, `prediction` (share of frames guessed, how far off), `BANDS` with ideal, good and fair for each figure. `net.graph` grades and shades them; jitter in ms replaces variance on the chart. The bands are first guesses.
+
+Measured step by step on recorded engine matches (132 units, 60 fps; percent of moving units' frames that stood still / mean distance from the ideal in tiles, own ground units, great-plains):
+| | Wi-Fi (20 ms, 2% +120) | Poor (40 ms, 5% +200) | Server at 8 ticks/s |
+|---|---|---|---|
+| Before | 3.5 / 0.046 | 15.4 / 0.116 | 9.6 / 0.019 |
+| 1. Clock and straight on, 1.5 ticks | 0.1 / 0.0065 | 3.5 / 0.031 | 0.0 / 0.011 |
+| 2. Own routes | 0.1 / 0.0058 | 3.5 / 0.029 | 0.0 / 0.011 |
+| 2 ticks for everyone (shipped) | 0.1 / 0.0058 | 1.2 / 0.020 | 0.0 / 0.011 |
+Step 3 as planned did not pay: following a flyer's curve was no better than straight on (removed), and guessing less far for enemies froze them more (5.6% against 3.4%), so they get 2 ticks as well. Keeping units out of ground they cannot enter changed no figure; kept so that none is drawn inside a wall.
+In a real match in headless Firefox (41 units, 8 s a link, `scripts/match-motion.mjs`, new), still / leapt frames before and after: Wi-Fi 3.9 / 2.4 to 0.0 / 0.1; poor 27.0 / 3.8 to 1.7 / 1.9; awful (80 ms, 10% +400) 42.5 / 3.2 to 14.8 / 9.0, where more frames leap than before. `sync` took 0.03 to 0.26 ms.
+All tests, the performance tests and the type check pass. Not watched in motion by a person, not tried in Chrome or on the live server.
+Dev control: Dev Options, World, "Simulate network" and "Network graph".
+
 ## 2026-12-26 (Dome Projector: a full-circle shield building)
 Branch `graphics-update`. A power stress test asked for by John.
 - New part `shield.dome` (buildings only): 360 degrees, 12 tiles, 60 energy a tick. 12 keeps it inside a long sensor's 14.

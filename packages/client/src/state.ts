@@ -2,6 +2,7 @@ import { CombatLog } from './combatFocus';
 import type { DropState } from './dropPod';
 import type { OverlayInfo } from '@wst/engine';
 import type { Poi } from './poi';
+import type { UnitRoute } from './prediction';
 import {
   BlueprintRegistry,
   Caps,
@@ -105,6 +106,8 @@ export class ClientState {
   overlays: readonly OverlayInfo[] = [];
   /** Own units' task queues: entity -> [type, x, y, targetEntity, ...]. */
   readonly tasks = new Map<number, number[]>();
+  /** The next waypoints of own units on the move (sent by the server as they change), for drawing them while a tick is late. */
+  private readonly routes = new Map<number, UnitRoute>();
   /** The last two CPU profile answers per own unit (cumulative counters at a server tick), so the panel can show rates. */
   readonly cpuProfiles = new Map<number, { readonly now: { tick: number; profile: CpuProfile | null }; readonly before?: { tick: number; profile: CpuProfile | null } }>();
   /** Power links as entity pairs. */
@@ -438,6 +441,7 @@ export class ClientState {
     this.drop = null;
     this.sceneOn = false;
     this.tasks.clear();
+    this.routes.clear();
     this.cpuProfiles.clear();
     this.controlValues.clear();
     this.lastHp.clear();
@@ -453,6 +457,19 @@ export class ClientState {
     for (const [e, ...queue] of updates) this.tasks.set(e, queue);
   }
 
+  applyRoutes(updates: number[][]): void {
+    for (const [e, more, ...points] of updates) {
+      if (points.length >= 2) this.routes.set(e, { points, more: more === 1 });
+      else this.routes.delete(e);
+    }
+  }
+
+  /** An own ground unit's route, null when it has none; undefined for units whose routes the server does not tell. */
+  routeOf(e: number): UnitRoute | null | undefined {
+    if (this.spectating || this.unit.f.owner[e] !== this.myId) return undefined;
+    return this.routes.get(e) ?? null;
+  }
+
   applyCpuProfile(unit: number, tick: number, profile: CpuProfile | null): void {
     const have = this.cpuProfiles.get(unit);
     // A new program (or a unit that reused the slot) starts its counters again: forget the old answer.
@@ -464,6 +481,7 @@ export class ClientState {
   afterTick(): void {
     for (const e of this.world.despawned) {
       this.tasks.delete(e);
+      this.routes.delete(e);
       this.cpuProfiles.delete(e);
       this.lastHp.delete(e);
     }
