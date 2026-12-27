@@ -13,7 +13,7 @@ import { GameSounds } from './gameSounds';
 import type { Designer } from './designer';
 import type { DevTools } from './devTools';
 import { Input } from './input';
-import { showLobby } from './lobby';
+import { showLobby, TUTORIAL_CAMPAIGN } from './lobby';
 import { MusicPlayer } from './music';
 import { CombatMusic, LINGER_SECONDS } from './combatMusic';
 import { getPlayerKey, takeHandedOverKey } from './playerKey';
@@ -34,7 +34,7 @@ import { uiPartsOf, UiPointer } from './uiPoint';
 import { UiUsage, watchTopBar } from './uiUsed';
 import { ClientState } from './state';
 import { showToast } from './toast';
-import { Ui } from './ui';
+import { Ui, type StartDialog } from './ui';
 import { askSkip, briefingUrl, canSkip, fetchCampaigns, startCampaignLevel } from './campaignMenu';
 import { createRoom, fetchRoom, roomUrl } from './roomApi';
 import { completeLevel } from './campaignProgress';
@@ -118,9 +118,15 @@ async function main(): Promise<void> {
   const combatMusic = new CombatMusic();
   // A campaign level plays its own music, or its campaign's (existing tracks only; unknown ids are ignored).
   let levelTrack: string | undefined;
+  let missionName = '';
+  /** Draws the Start dialog again, while it is up. */
+  let showStart: (() => void) | undefined;
   if (mode === 'campaign' && campaignId !== 'test') void musicLoaded.then(() => fetchCampaigns(apiBase)).then((all) => {
     const c = all?.find((x) => x.id === campaignId);
-    if (c) music.prefer((levelTrack = levelMusic(music.trackIds, c, c.levels.find((l) => l.id === levelId))));
+    const level = c?.levels.find((l) => l.id === levelId);
+    if (c) music.prefer((levelTrack = levelMusic(music.trackIds, c, level)));
+    if (level) missionName = `Mission ${levelIndex + 1}: ${level.name}`;
+    showStart?.();
   });
   // Sound effects: the manifest loads in the background, and every button on the page gets its click sound.
   installUiSounds();
@@ -236,6 +242,19 @@ async function main(): Promise<void> {
   let pausedByPlayer = false;
   const togglePause = () => {
     if (canPause) send({ t: 'pause', on: !pausedByPlayer });
+  };
+  // A voiced mission waits for its Start button: the click is what lets the browser play sound. The button waits for the voices, but not for ever.
+  const START_WAIT_MS = 10_000;
+  let voicesReady: boolean | undefined;
+  const startDialog = (voices: readonly string[]): StartDialog => {
+    if (voicesReady === undefined) {
+      voicesReady = false;
+      void Promise.race([sound.prepare(voices), new Promise((done) => setTimeout(done, START_WAIT_MS))]).catch(() => undefined).then(() => {
+        voicesReady = true;
+        showStart?.();
+      });
+    }
+    return { title: missionName || 'Ready to begin?', label: campaignId === TUTORIAL_CAMPAIGN ? 'Start tutorial' : 'Start mission', ready: voicesReady };
   };
   const pauseToggle = document.getElementById('pause-toggle') as HTMLButtonElement;
   pauseToggle.hidden = !canPause;
@@ -504,7 +523,9 @@ async function main(): Promise<void> {
         logLine('event', msg.reasons.length ? `Game paused: ${msg.reasons.join('; ')}` : 'Game resumed.');
         pausedByPlayer = msg.byPlayer === true;
         pauseToggle.textContent = pausedByPlayer ? 'Resume game' : 'Pause game';
-        ui.showPause(msg.reasons, msg.away, msg.reasons.some((reason) => reason.includes('Waiting for another player')) ? location.href : undefined, pausedByPlayer);
+        showStart = () => ui.showPause(msg.reasons, msg.away, msg.reasons.some((reason) => reason.includes('Waiting for another player')) ? location.href : undefined, pausedByPlayer, msg.start && startDialog(msg.start));
+        showStart();
+        if (!msg.start) showStart = undefined;
         break;
       case 'closing':
         ui.setClosing(msg.why, msg.inMs);

@@ -36,6 +36,7 @@ function inOrder(t: Training) {
   silo(t);
   till(t, 'silo', 900);
   t.run(60);
+  // One order is enough, whatever the Harvester is carrying: a full one unloads first and then goes.
   reassign(t);
   till(t, 'reassign', 300);
   return three;
@@ -48,7 +49,7 @@ describe('Groundwork', () => {
     till(t, 'bank', 3000);
     const banked = t.sim.tick;
     expect(t.runUntil(() => t.d.outcome === 'won', 300)).toBe(true);
-    expect(t.heard()).toEqual(['welcome', 'matter_tile', 'first_load', 'grow', 'grow_done', 'look', 'tully_go', 'tully_there', 'silo', 'tully_silo', 'reassign', 'reassign_done', 'bank', 'tully_done', 'done']);
+    expect(t.heard()).toEqual(['welcome', 'harvester', 'matter_tile', 'first_load', 'grow', 'grow_done', 'builder', 'look', 'tully_go', 'tully_there', 'silo', 'tully_silo', 'reassign', 'reassign_done', 'bank', 'tully_done', 'done']);
     process.stdout.write(`Groundwork: third Harvester at ${three / 10} s, 1500 harvested at ${banked / 10} s (${(banked - three) / 10} s with three)\n`);
     expect(banked - three).toBeLessThanOrEqual(1800);
     expect(t.d.problems).toEqual([]);

@@ -18,6 +18,10 @@ const FADE_MS = 1500;
 const CREDITS_FADE_MS = 3000;
 /** Longest random silence before an idle track starts. */
 const IDLE_PAUSE_MS = 6000;
+/** The music's share of its volume while a mission's voice is speaking, and how long it takes to go down and to come back. */
+const DUCK_LEVEL = 0.25;
+const DUCK_DOWN_MS = 400;
+const DUCK_UP_MS = 1000;
 const STORAGE_KEY = 'wst-music';
 /** How long the music takes to fade out before a game session starts. */
 const LEAVE_FADE_MS = 450;
@@ -93,6 +97,9 @@ export class MusicPlayer {
   private pause: number | undefined;
   /** The newest track is faded out but kept, waiting to see whether a fight comes to anything. */
   private held = false;
+  /** Turned down under a mission's voice: where the level is heading, and where it is. */
+  private duckTarget = 1;
+  private duckGain = 1;
   private failures = 0;
   private lastNudge = 0;
   private gestured = false;
@@ -238,6 +245,14 @@ export class MusicPlayer {
     // During the silence between idle tracks the newest voice is finished with: leave it fading.
     if (!voice || this.pause !== undefined) return;
     voice.target = held ? 0 : 1;
+    this.startTicker();
+  }
+
+  /** Turns the music down while a mission's voice is speaking, or back up. Whatever plays or starts meanwhile is as quiet. */
+  duck(on: boolean): void {
+    const target = on ? DUCK_LEVEL : 1;
+    if (target === this.duckTarget) return;
+    this.duckTarget = target;
     this.startTicker();
   }
 
@@ -442,6 +457,8 @@ export class MusicPlayer {
     this.ticker = window.setInterval(() => {
       const now = performance.now();
       const step = (now - last) / (this.leaving ? LEAVE_FADE_MS : this.fadeMs);
+      if (this.duckGain > this.duckTarget) this.duckGain = Math.max(this.duckTarget, this.duckGain - (now - last) / DUCK_DOWN_MS);
+      else this.duckGain = Math.min(this.duckTarget, this.duckGain + (now - last) / DUCK_UP_MS);
       last = now;
       for (const v of [...this.voices]) {
         if (v.gain < v.target) v.gain = Math.min(v.target, v.gain + step);
@@ -449,7 +466,7 @@ export class MusicPlayer {
         if (v.target === 0 && v.gain === 0 && !(this.held && !this.leaving && v === this.voices[this.voices.length - 1])) this.drop(v);
       }
       this.applyVolume();
-      if (this.voices.every((v) => v.gain === v.target)) {
+      if (this.duckGain === this.duckTarget && this.voices.every((v) => v.gain === v.target)) {
         window.clearInterval(this.ticker);
         this.ticker = undefined;
         this.fadeMs = FADE_MS;
@@ -466,7 +483,7 @@ export class MusicPlayer {
   }
 
   private applyVolume(): void {
-    for (const v of this.voices) v.audio.volume = this.saved.muted ? 0 : this.saved.volume * v.gain;
+    for (const v of this.voices) v.audio.volume = this.saved.muted ? 0 : this.saved.volume * v.gain * this.duckGain;
   }
 
   private renderToggle(): void {

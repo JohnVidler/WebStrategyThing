@@ -225,7 +225,7 @@ const joinCampaign = (apiBase: string, campaign: string, level: string, index: n
 };
 
 /** The campaign new players are offered on their first visit (its folder under `campaigns/`); no offer where the server has none. */
-const TUTORIAL_CAMPAIGN = 'training';
+export const TUTORIAL_CAMPAIGN = 'training';
 
 /** "?campaign=id&level=n" opens that level's briefing (where "Continue" after a won mission lands). */
 const campaignTarget = (): { campaign: string; level: number; end?: boolean } | undefined => {

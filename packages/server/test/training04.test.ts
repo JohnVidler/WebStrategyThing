@@ -100,7 +100,7 @@ describe('Call to Arms', () => {
     expect(t.d.outcome).toBe('won');
     expect(t.states()).not.toContain('shown');
     const heard = t.heard();
-    const want = ['welcome', 'factory', 'tully_flat', 'tully_factory', 'rally', 'muster', 'group', 'contacts', 'seven_early', 'tanks', 'grist_turrets', 'grist_two', 'assault', 'assault_eyes', 'seven_outpost', 'grist_done'];
+    const want = ['welcome', 'factory', 'tully_flat', 'tully_factory', 'rally', 'muster', 'group', 'contacts', 'defend', 'seven_early', 'tanks', 'grist_turrets', 'grist_two', 'assault', 'assault_eyes', 'seven_outpost', 'grist_done'];
     expect(heard.filter((k) => want.includes(k))).toEqual(want);
     expect(['done_well', 'done_hard']).toContain(heard.at(-1));
     expect(heard).not.toContain('early');

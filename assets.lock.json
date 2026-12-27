@@ -314,6 +314,16 @@
     {
       "tier": "core",
       "kind": "sound",
+      "file": "campaign/training/02-groundwork/builder.plain.kokoro.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+      "download": null,
+      "sha256": "c579dabe5b0d783285c23c4471f842f15ceb37dea823754265418acbc8c0b0f7",
+      "bytes": 40824
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
       "file": "campaign/training/02-groundwork/done.warm.kokoro.marlow.flat.1.mp3",
       "page": "https://huggingface.co/hexgrad/Kokoro-82M",
       "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
@@ -348,8 +358,18 @@
       "page": "https://huggingface.co/hexgrad/Kokoro-82M",
       "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
       "download": null,
-      "sha256": "f8d6b035ce09ba3d6317f75c56e2e44ad7e9088ffbb4b01b7fdb1e70af18bafe",
-      "bytes": 36792
+      "sha256": "9affbf06d2f3c44ead9596e2a8158741b9091617c3a7e08df6abb5de1f0bacc3",
+      "bytes": 40992
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/02-groundwork/harvester.plain.kokoro.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+      "download": null,
+      "sha256": "405c6a6c226ba0ddd87b3dac430bcddc15a9f91cfc25ed22e5db9986c1df97fa",
+      "bytes": 41784
     },
     {
       "tier": "core",
@@ -358,8 +378,8 @@
       "page": "https://huggingface.co/hexgrad/Kokoro-82M",
       "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
       "download": null,
-      "sha256": "ca721fe6ac01c3d37397bb84bb43f584b0cb5853d280fec7eaafb26e0161f9ef",
-      "bytes": 34776
+      "sha256": "68e0a7d28399bf6b5b7aaa063c3a93c1df0741b0f3f0fa5eeaa00a59f3d2b198",
+      "bytes": 35832
     },
     {
       "tier": "core",
@@ -398,8 +418,8 @@
       "page": "https://huggingface.co/hexgrad/Kokoro-82M",
       "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
       "download": null,
-      "sha256": "3ac5979e5d1395baee5451d966ae00ef67ecfb66da69d22ab9ded0b6c46cc349",
-      "bytes": 29448
+      "sha256": "91f41ab6a36dff4c88e413bc7847119b34dc64ed41b43cdf8d5eadd59b081830",
+      "bytes": 40128
     },
     {
       "tier": "core",
@@ -458,8 +478,8 @@
       "page": "https://huggingface.co/hexgrad/Kokoro-82M",
       "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
       "download": null,
-      "sha256": "4a52ab629903f978b38c4405a643e4cd69790b35ee0ab45aec7a794a1b74b61d",
-      "bytes": 32856
+      "sha256": "138c760cbf1710a20bc34812f6f42a2732f36d615d709b55f96050fdab4f8523",
+      "bytes": 34080
     },
     {
       "tier": "core",
@@ -468,8 +488,8 @@
       "page": "https://huggingface.co/hexgrad/Kokoro-82M",
       "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
       "download": null,
-      "sha256": "dddd5442ee3dfbef706ab112ec6c0482abcd7ee12a3aa12b9da05d35e81b9841",
-      "bytes": 34824
+      "sha256": "2dc5f2bd56449ecac6fca00e72b64a99e76ede2a046b6a6ed2bbf0fe2cf6b7b3",
+      "bytes": 48864
     },
     {
       "tier": "core",
@@ -498,8 +518,8 @@
       "page": "https://huggingface.co/hexgrad/Kokoro-82M",
       "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
       "download": null,
-      "sha256": "37acd9bc21fb8727ad7b88c4b1729a2969295fd560cee617de26f51bf6213762",
-      "bytes": 25824
+      "sha256": "73f6daa08f02c8767203930a889011d76f088da22b45149d61d290469859384d",
+      "bytes": 44832
     },
     {
       "tier": "core",
@@ -534,12 +554,22 @@
     {
       "tier": "core",
       "kind": "sound",
+      "file": "campaign/training/03-power-up/proof.plain.kokoro.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+      "download": null,
+      "sha256": "3e5ac401eec5331060ae31adf26ae578bc2ebcb40eb3ac7a8233799e20d202f6",
+      "bytes": 38496
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
       "file": "campaign/training/03-power-up/read.plain.kokoro.marlow.flat.1.mp3",
       "page": "https://huggingface.co/hexgrad/Kokoro-82M",
       "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
       "download": null,
-      "sha256": "03843c8863c99aaa1bca7889b7aa8e836c40843b83d73a51bcc55bded773a3c1",
-      "bytes": 36648
+      "sha256": "c4e7d088c3bf3bef4b9bec9438a211277f9c593b925aca767a272529c4c68da0",
+      "bytes": 42624
     },
     {
       "tier": "core",
@@ -558,8 +588,8 @@
       "page": "https://huggingface.co/hexgrad/Kokoro-82M",
       "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
       "download": null,
-      "sha256": "0cc47265aa4115bd875ba6328ce314f19b4d15d0b2556864b6a27aa58381a785",
-      "bytes": 34032
+      "sha256": "a2ff9205f50178c6e2d1bc99410aed1c36d5ee5f5f1ce2ab8433225307668cfb",
+      "bytes": 38136
     },
     {
       "tier": "core",
@@ -578,8 +608,8 @@
       "page": "https://huggingface.co/hexgrad/Kokoro-82M",
       "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
       "download": null,
-      "sha256": "e4a759144721c02f7aed50f77fea3cc223d3c4b4e28959b368b292df15363024",
-      "bytes": 40416
+      "sha256": "e37e32382b5caa531a63524c0e1636b8b3c450f9b2cbe80d1472b3999aa3f235",
+      "bytes": 47544
     },
     {
       "tier": "core",
@@ -608,8 +638,8 @@
       "page": "https://huggingface.co/hexgrad/Kokoro-82M",
       "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
       "download": null,
-      "sha256": "6d639b614dffc7191cefed33239b779e8d48999a798b626381817beb33990631",
-      "bytes": 27312
+      "sha256": "10b987654217e3b19d05b78129bbfce76d952e5d3f1b824cb11f0559a6b2fb3d",
+      "bytes": 25680
     },
     {
       "tier": "core",
@@ -638,8 +668,8 @@
       "page": "https://huggingface.co/hexgrad/Kokoro-82M",
       "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
       "download": null,
-      "sha256": "253abe1b59caf909affb922d83ade1b37684606098c4c6cc11301b5e4cc45620",
-      "bytes": 35784
+      "sha256": "5ed74ec772c3e4da5904c74d9acd48ad64ffa62dd869044500779a67af25759c",
+      "bytes": 40296
     },
     {
       "tier": "core",
@@ -648,8 +678,8 @@
       "page": "https://huggingface.co/hexgrad/Kokoro-82M",
       "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
       "download": null,
-      "sha256": "84928a06532938173482e13fa67fb52aebc1d11437f898e3fe9978d97fefb291",
-      "bytes": 32664
+      "sha256": "67b39ab6d7a2faa2fcfe2df44942e27d1c98e848f4cbe835b160a481e1608859",
+      "bytes": 47664
     },
     {
       "tier": "core",
@@ -668,8 +698,8 @@
       "page": "https://huggingface.co/hexgrad/Kokoro-82M",
       "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
       "download": null,
-      "sha256": "29043b3d3b6cc686626978884120a1f5d041cef8ed6736892c0fddcb1bae34f3",
-      "bytes": 24624
+      "sha256": "5b584c5777c7877dd80b1612ced8b6ce8bc471b194a658e7575f8f8a6f20e0f5",
+      "bytes": 43776
     },
     {
       "tier": "core",
@@ -680,6 +710,16 @@
       "download": null,
       "sha256": "950e8c6ff9e5451cba70531e45f7f45c4d93b5b140940ba86677eb5b539d08ce",
       "bytes": 24096
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/04-call-to-arms/defend.brisk.kokoro.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+      "download": null,
+      "sha256": "2c7d0e79d157aabcb6593ba0a81731f9f19354f489c2ecff3573b873f6d870cd",
+      "bytes": 41880
     },
     {
       "tier": "core",
@@ -708,8 +748,8 @@
       "page": "https://huggingface.co/hexgrad/Kokoro-82M",
       "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
       "download": null,
-      "sha256": "edccead91dba6139141a6a25ba50dbdf461b1559de27d3115ca10b6d0552c927",
-      "bytes": 17328
+      "sha256": "d480772af7a37278cd9e81833195a7fc375bd5afd07afc8f6bbb877270fc8f66",
+      "bytes": 37368
     },
     {
       "tier": "core",
@@ -718,8 +758,8 @@
       "page": "https://huggingface.co/hexgrad/Kokoro-82M",
       "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
       "download": null,
-      "sha256": "ff56f750e74e99d3b2182f3693e0f744a860ead6e771ec3bbdf30944efbea910",
-      "bytes": 36984
+      "sha256": "9fceac8e2630f24a9adcffcf28327e57fbdecfc238db60883f1c1f54d6ba53fc",
+      "bytes": 45480
     },
     {
       "tier": "core",
@@ -758,8 +798,8 @@
       "page": "https://huggingface.co/hexgrad/Kokoro-82M",
       "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
       "download": null,
-      "sha256": "38dac217071585da51ba2278b4c4af728e5f7bc0af4094564b3e05cd3d69de98",
-      "bytes": 27240
+      "sha256": "33b220b68f5a80f708ac86c3ba25ef1e8a918f4f9ebaa0eb3e1027029bdbf58d",
+      "bytes": 40560
     },
     {
       "tier": "core",
@@ -778,8 +818,8 @@
       "page": "https://huggingface.co/hexgrad/Kokoro-82M",
       "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
       "download": null,
-      "sha256": "3be001efddb5e4ad31fabff9f77cc2851cd7d462f22dc8f8b09c66d90b1d89af",
-      "bytes": 21552
+      "sha256": "a9680d4b2b14373211577a364f9f449845cd677629a306bccf8ef4d55fcf8882",
+      "bytes": 30888
     },
     {
       "tier": "core",
@@ -788,8 +828,8 @@
       "page": "https://huggingface.co/hexgrad/Kokoro-82M",
       "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
       "download": null,
-      "sha256": "8e3c596d74dfd86d923c1de91883d662b88dc5740ceaf5a43685ffd577ee9030",
-      "bytes": 30744
+      "sha256": "a170b74883853385a59b58900a7c55f8b64a5a04f0da46d89de7dd17b689737a",
+      "bytes": 49968
     },
     {
       "tier": "core",
@@ -828,8 +868,8 @@
       "page": "https://huggingface.co/hexgrad/Kokoro-82M",
       "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
       "download": null,
-      "sha256": "837ff049cd949687708cbeea3bbda67422901d4a501f8238e69d291ad64c856f",
-      "bytes": 37392
+      "sha256": "4ea936e6335c472ddf43c0100ae5bb87e93324d18e520f01e9a4c7fdf59483d7",
+      "bytes": 47952
     },
     {
       "tier": "core",
@@ -878,8 +918,8 @@
       "page": "https://huggingface.co/hexgrad/Kokoro-82M",
       "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
       "download": null,
-      "sha256": "ce015a89b95ad1f2e1d79715f000f05db33ae62dcd55d8a843f2621a8dde2adf",
-      "bytes": 29184
+      "sha256": "501419d038f08a763c9f12752a3e79b4bf9fee8cab0c7e4bf645117685a35f38",
+      "bytes": 42792
     },
     {
       "tier": "core",
@@ -898,8 +938,8 @@
       "page": "https://huggingface.co/hexgrad/Kokoro-82M",
       "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
       "download": null,
-      "sha256": "49b51ed02527b6cec4fadf14b60ebc0f9f335fac65d738e178d26a0338bde470",
-      "bytes": 15936
+      "sha256": "64148b6e9509bc37869edf2e3af56c5bdbdc8c11a4335786859a7f82d9989b97",
+      "bytes": 38304
     },
     {
       "tier": "core",
@@ -918,8 +958,8 @@
       "page": "https://huggingface.co/hexgrad/Kokoro-82M",
       "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
       "download": null,
-      "sha256": "fe7f19aa626537220f23fa196395eacf0d43b80cc965854fc6c4ac47f35a422f",
-      "bytes": 31752
+      "sha256": "df3a14c985daf9d7f7e2d67fe05a48fed1a64f7d50c3b626eafa543cb0123449",
+      "bytes": 37368
     },
     {
       "tier": "core",
@@ -928,8 +968,18 @@
       "page": "https://huggingface.co/hexgrad/Kokoro-82M",
       "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
       "download": null,
-      "sha256": "d51199bd47c2ad8b794712dbdf27cdbce38572f685cd8e0acfefc7b4105eb67d",
-      "bytes": 40320
+      "sha256": "546b0375f6975d3a55c8d08b38cb1e959901c6d43a2ad871c0836a3110411a2a",
+      "bytes": 49848
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/05-eyes-open/next_gun.hushed.kokoro.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+      "download": null,
+      "sha256": "ac4f08848ba6245432922853bb8bf82b27f1d26928c3951e2efffbb4579aa878",
+      "bytes": 41304
     },
     {
       "tier": "core",
@@ -948,8 +998,8 @@
       "page": "https://huggingface.co/hexgrad/Kokoro-82M",
       "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
       "download": null,
-      "sha256": "cd3306a4f3b8a82142802ad553bab4e9196c7948b972354569c859b7bcfea8a9",
-      "bytes": 43344
+      "sha256": "1efdf12f049293b115110f58d94e0b9f4eba7b0ea2d7f99a9f325bf32dfc3d35",
+      "bytes": 44640
     },
     {
       "tier": "core",
@@ -1028,8 +1078,8 @@
       "page": "https://huggingface.co/hexgrad/Kokoro-82M",
       "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
       "download": null,
-      "sha256": "34ead96406e6c3f68a6a21a6f2aafc539173aff086adf1298eb34e536b49af5b",
-      "bytes": 26328
+      "sha256": "fc4d01d1a41ef3d3a641ffc25336628b791a6864e3c5fd9a7f3c28784d85d908",
+      "bytes": 39048
     },
     {
       "tier": "core",
@@ -1068,8 +1118,8 @@
       "page": "https://huggingface.co/hexgrad/Kokoro-82M",
       "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
       "download": null,
-      "sha256": "44ca74d79874998a99bfd930897a1c99cb5da8e45a0e2a7c1c7f177b71abf72f",
-      "bytes": 29304
+      "sha256": "6cf181f8ade1d5673e0703d9cc7a8dbfa677fd49a4b536456c32b8f217c73140",
+      "bytes": 42768
     },
     {
       "tier": "core",
@@ -1078,8 +1128,8 @@
       "page": "https://huggingface.co/hexgrad/Kokoro-82M",
       "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
       "download": null,
-      "sha256": "1307c2f7a360b91ef1b1df6f15a539cff2f80aeb19e7d697ba93b6a260db054e",
-      "bytes": 29592
+      "sha256": "a1f1a8790dc812f67e7afef5277b32a26687713f6e4db6e8c43e3354ec3e2abb",
+      "bytes": 43728
     },
     {
       "tier": "core",
@@ -1148,8 +1198,8 @@
       "page": "https://huggingface.co/hexgrad/Kokoro-82M",
       "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
       "download": null,
-      "sha256": "f47f53ba923cd8993c70f0a5fb0146aaa384d3d0c17a4e39ef00d2d09abac584",
-      "bytes": 25536
+      "sha256": "96e6baebb1dc1190a160c835a3deef814ccd256a67c5a46d8be1cef416f9b267",
+      "bytes": 32352
     },
     {
       "tier": "core",
@@ -1188,8 +1238,8 @@
       "page": "https://huggingface.co/hexgrad/Kokoro-82M",
       "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
       "download": null,
-      "sha256": "66eb1931def676e29f39125de2a218459940120a5cb22c78a98dc805079d6639",
-      "bytes": 18624
+      "sha256": "b6f222d014857b1f3d02272cba492056ddd5f49e58c768a019ece6884c017236",
+      "bytes": 40296
     },
     {
       "tier": "core",
@@ -1204,12 +1254,22 @@
     {
       "tier": "core",
       "kind": "sound",
+      "file": "campaign/training/06-hold-the-line/protect.brisk.kokoro.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+      "download": null,
+      "sha256": "bb1e1578d7d3723c41e2089206e00fc3966b19e18e1ef3578c139951af04cbfc",
+      "bytes": 31464
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
       "file": "campaign/training/06-hold-the-line/repair.plain.kokoro.marlow.flat.1.mp3",
       "page": "https://huggingface.co/hexgrad/Kokoro-82M",
       "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
       "download": null,
-      "sha256": "26ab5e2b5c8fca94d4f9919ad095902d6b6eeaedb501e3047cae5b56a1771a5f",
-      "bytes": 29712
+      "sha256": "854c26dc3e009c4ca1a55ceba3a8d9c394dfc1ddb120cf4e4f536f1f5064ccec",
+      "bytes": 47304
     },
     {
       "tier": "core",
@@ -1318,8 +1378,8 @@
       "page": "https://huggingface.co/hexgrad/Kokoro-82M",
       "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
       "download": null,
-      "sha256": "ccd8daa216b0d4bbf628a5f955894e8531d382e10390ee1f99b6ed69d902f643",
-      "bytes": 40368
+      "sha256": "8e396f97a75a262530a894c599d35a284682a4209f13468a0ff19573a6a56e89",
+      "bytes": 46320
     },
     {
       "tier": "core",
@@ -1360,6 +1420,16 @@
       "download": null,
       "sha256": "687c7a390d6c6bfa108b67b67eb27e3da80741c715a7067a3ca5d44b19a3969d",
       "bytes": 35400
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/07-full-drop/attack_base.brisk.kokoro.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+      "download": null,
+      "sha256": "3563b8e25726be921d5936287217b26b4e8e4f0137c9d2cd49c89e870fae2f40",
+      "bytes": 37392
     },
     {
       "tier": "core",
@@ -1438,8 +1508,8 @@
       "page": "https://huggingface.co/hexgrad/Kokoro-82M",
       "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
       "download": null,
-      "sha256": "97a3ed5d436edcbb980c37257a652acdc67d595507800c5c417c28604c8bc95d",
-      "bytes": 33792
+      "sha256": "2250a0cf7597ffeacd8a30cff2d72e43381401ae71ddf5156ccafdc1093efece",
+      "bytes": 45768
     },
     {
       "tier": "core",
@@ -1448,8 +1518,8 @@
       "page": "https://huggingface.co/hexgrad/Kokoro-82M",
       "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
       "download": null,
-      "sha256": "2d157590c54fe5723518fb8c7ba3964147e686418a6295bf91e182246debd4a3",
-      "bytes": 25608
+      "sha256": "f5f45dfc5f0d7f8f342ac80cf40d9d5e72674c2af668eddaadb64f07ebc457fb",
+      "bytes": 37272
     },
     {
       "tier": "core",
@@ -1458,8 +1528,8 @@
       "page": "https://huggingface.co/hexgrad/Kokoro-82M",
       "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
       "download": null,
-      "sha256": "0e69837c825953987c99b3ff2fcf5144b3a0b5dd8fa9b062959b52e2c689f883",
-      "bytes": 22080
+      "sha256": "a6abd0c684cf86fa00f3a00a0a2388a6774f4064dfb5105236e699a45d971830",
+      "bytes": 35928
     },
     {
       "tier": "core",
@@ -1528,8 +1598,8 @@
       "page": "https://huggingface.co/hexgrad/Kokoro-82M",
       "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
       "download": null,
-      "sha256": "224c0cd086752cd7e45a65ebc02d02f3c59c17aee5b957c7a1fb2f892cca6c60",
-      "bytes": 13704
+      "sha256": "b604a6fc4da3a2fe7175637ba42a997cf71fa89865ca5ef0a26c263e3784a8ad",
+      "bytes": 38568
     },
     {
       "tier": "core",

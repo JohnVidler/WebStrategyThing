@@ -76,7 +76,7 @@ describe('Power Up', () => {
     expect(t.runUntil(() => t.d.outcome === 'won', 400)).toBe(true);
     process.stdout.write(`Power Up in order (s): ${JSON.stringify(at)}; won at ${t.sim.tick / 10}\n`);
     const said = t.heard().filter((k) => k !== 'sunset' && k !== 'night');
-    expect(said).toEqual(['welcome', 'tully_dark', 'read', 'gap', 'link', 'tully_link', 'tully_lights', 'pip_out', 'steam', 'tully_steam', 'wind', 'tully_night', 'charge', 'stranded', 'rescued', 'pip_charge', 'done']);
+    expect(said).toEqual(['welcome', 'tully_dark', 'read', 'gap', 'link', 'tully_link', 'proof', 'tully_lights', 'pip_out', 'steam', 'tully_steam', 'wind', 'tully_night', 'charge', 'stranded', 'rescued', 'pip_charge', 'done']);
     expect(t.d.problems).toEqual([]);
   });
 

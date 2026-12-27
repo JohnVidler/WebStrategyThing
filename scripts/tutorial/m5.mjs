@@ -138,11 +138,11 @@ export default mission({
     beacons_out: say('control', 'level', 'Three beacons silent. Cause unknown.'),
     welcome: say('marlow', 'dry', "No sunrise today. Pip, you're with us."),
     pip_dark: say('pip', 'bright', 'In the dark? Yes!'),
-    minimap: say('marlow', 'plain', "On the small map, black is where we've never been. Dim is where we have.", 'Click or drag on the minimap to look around'),
-    pathfinder: say('marlow', 'dry', "A Pathfinder is fast, unarmed and sees a long way. Think about why that's enough."),
+    minimap: say('marlow', 'plain', "Check the small map, top left. Black is where we've never been. Dim is where we have.", 'Click or drag on the minimap to look around'),
+    pathfinder: say('marlow', 'dry', "A Pathfinder is fast, unarmed and sees a long way. Order one from your Light Factory.", 'Click the Light Factory, open Build Units, then click Pathfinder'),
     pathfinder_hint: label('The Pathfinder is built at the Light Factory.'),
     pip_quick: say('pip', 'bright', "Ooh, it's quick. Not as quick as me. Is it?"),
-    beacons: say('marlow', 'plain', 'Three beacons out there. Find them, and stay off the patrol routes.'),
+    beacons: say('marlow', 'plain', 'Now find those three beacons. Send a scout to each marker, and stay clear of the patrols.', 'Select a Pathfinder or Pip, then right-click near a bouncing marker'),
     beacons_hint: label('Send a Pathfinder towards each bouncing marker. The minimap shows where you have not been.'),
     pip_one: say('pip', 'bright', 'Got one!'),
     one: say('marlow', 'plain', "That's one."),
@@ -150,15 +150,16 @@ export default mission({
     two: say('marlow', 'plain', 'Two. Keep going.'),
     pip_three: say('pip', 'bright', "Three! ... There's something behind that ridge."),
     three: say('marlow', 'hushed', 'Three. And something behind that ridge.'),
-    radar: say('marlow', 'plain', "Radar shows what's there, but not for long. Keep looking."),
+    radar: say('marlow', 'plain', "Radar finds what you can't see. Have your Builder put up a Radar Tower near your base.", 'Select your Builder, open Defence, pick Radar Tower, then click the ground'),
     radar_hint: label('Select your Builder, choose Radar Tower, and place it near your other buildings.'),
     seven_radar: say('seven', 'machine', 'A radar has been detected. Hello.'),
-    spotlight: say('marlow', 'dry', 'That pass is very dark. A Spotlight Tower would see to it.'),
-    mortars: say('marlow', 'plain', 'Mortar Trucks fire over ridges, but only at what somebody can see. Build two.'),
+    spotlight: say('marlow', 'dry', "That pass is very dark. If there's matter to spare, build a Spotlight Tower to light it up.", 'Optional. It is under Defence too'),
+    mortars: say('marlow', 'plain', 'Mortar Trucks fire over ridges, but only at what somebody can see. Order two from the Vehicle Factory.', 'Click the Vehicle Factory, open Build Units, then click Mortar Truck twice'),
     mortars_hint: label('Mortar Trucks are built at the Vehicle Factory.'),
-    spotter: say('marlow', 'hushed', 'Put eyes on the overlook, then give the trucks their target.'),
+    spotter: say('marlow', 'hushed', 'Now they need eyes. Send a Pathfinder to the overlook, and keep it there to watch the pass.', 'Click a Pathfinder, then right-click the outlined ground'),
     spotter_hint: label('Send a Pathfinder to the bouncing marker on the overlook.'),
-    eyes_on: say('marlow', 'hushed', 'Eyes on. Now the trucks.'),
+    eyes_on: say('marlow', 'hushed', 'Eyes on. Now select your Mortar Trucks, and send them at the turret on the pass.', 'Select the Mortar Trucks, then right-click the turret'),
+    next_gun: say('marlow', 'hushed', "That's one gun. Move your eyes up, then your trucks, and do it again until the camp's gone.", 'The trucks can only hit what a Pathfinder, a Scout or radar can see'),
     camp_hint: label('Select the Mortar Trucks and right-click a turret. Mortars silent? Keep a scout watching, and bring the trucks closer.'),
     seven_searching: say('seven', 'machine', 'Damage detected. Source not found. Searching.'),
     pip_down: say('control', 'level', 'Scout down. Pilot recovered.'),
@@ -184,6 +185,7 @@ let sight = 0;
 let ring = 0;
 let standing = 0;
 let overlook = 0;
+let again = 0;
 
 on(Start, () => {
   objective(O_PATHFINDER, SHOWN);
@@ -241,7 +243,7 @@ on(Every, { ticks: 5 }, () => {
     after(600, 3);
   }
   // The third beacon: on to radar.
-  if (step === 2 && found >= 3) {
+  if (step === 2 && found >= 3 && speaking() === 0) {
     step = 3;
     objective(O_BEACONS, DONE);
     objective(O_RADAR, SHOWN);
@@ -304,6 +306,13 @@ on(Every, { ticks: 5 }, () => {
     objective(O_CAMP, SHOWN);
     highlight(R_CAMP);
     after(600, 8);
+  }
+  // The first gun is down, by the lesson or without it: how to take the rest.
+  if (step === 6 && again === 0 && count(F_TRAINING_DRONES, C_LASER_TURRET, ANY) < 3) {
+    again = 1;
+    if (count(F_TRAINING_DRONES, C_LASER_TURRET, ANY) > 0) {
+      comms(S_NEXT_GUN, BOTTOM);
+    }
   }
   // Its guns and its own drones; the two out on patrol do not count.
   standing = count(F_TRAINING_DRONES, C_LASER_TURRET, ANY);

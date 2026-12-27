@@ -18,7 +18,7 @@ import type { LevelBuild } from '../level/build';
 import type { LevelDoc, LevelString } from '../level/types';
 import { briefingLength } from '../level/briefingScript';
 import { portraitOf } from '../level/types';
-import { COMMS_MODES, CUE_EFFECTS, CUE_LIMITS, CUE_SOUNDS, UI_ACTIONS, UI_PARTS, type CommsEntry, type Cue, type SceneMode, type UiAction, type UiPart } from './cues';
+import { COMMS_MODES, CUE_EFFECTS, CUE_LIMITS, CUE_SOUNDS, UI_ACTIONS, UI_PARTS, VOICE_PAUSE_TICKS, type CommsEntry, type Cue, type SceneMode, type UiAction, type UiPart } from './cues';
 import { MISSION_API, MissionEvent, missionHostFor, MISSION_CONSTANTS, type MissionCalls } from './host';
 import { levelNames, mangle, OBJECTIVE_STATES, readMissionScript, type MissionNames, type MissionScript, type ObjectiveState, type TriggerMeta } from './script';
 
@@ -1491,7 +1491,7 @@ export class MissionDirector implements MissionCalls {
     const text = from.text.slice(0, CUE_LIMITS.textLength);
     let length: number;
     if (ticks > 0) length = this.cueTicks(ticks);
-    else if (from.voice) length = this.cueTicks(Math.ceil(from.voice.ms / 100) + 3);
+    else if (from.voice) length = this.cueTicks(Math.ceil(from.voice.ms / 100) + 2 * VOICE_PAUSE_TICKS);
     else {
       // Left out, the length follows the text: a short pause, then about a tenth of a second a character and a bit, plus the waits.
       const { chars, waitMs } = briefingLength(text);

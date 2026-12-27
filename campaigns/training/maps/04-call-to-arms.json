@@ -511,7 +511,7 @@
     "type": "script"
   },
   "triggers": {
-    "script": "// Call to Arms. step: 1 factory, 2 muster, 3 skirmish, 4 tanks, 5 assault, 9 over.\n// The skirmish (sent: 0 not yet, 1 on the road, 2 beaten) runs beside the steps. Going for the outpost early skips to step 5.\nlet step = 1;\nlet sent = 0;\nlet tanks = 0;\nlet force = 0;\nlet ring = 0;\nlet groups = 0;\nlet hit = 0;\nlet standing = 0;\nlet broken = 0;\n\non(Start, () => {\n  objective(O_FACTORY, SHOWN);\n  comms(S_WELCOME, BOTTOM);\n  comms(S_FACTORY, BOTTOM);\n  comms(S_TULLY_FLAT, BOTTOM);\n  after(450, 1);\n  after(3000, 2);\n});\n\n// The factory, the muster and the assault, from the state of the world twice a second.\non(Every, { ticks: 5 }, () => {\n  if (step === 1 && count(F_YOU, C_LIGHT_FACTORY, ANY) > 0) {\n    step = 2;\n    objective(O_FACTORY, DONE);\n    objective(O_MUSTER, SHOWN);\n    highlight(R_MUSTER);\n    if (alive(U_TULLY)) {\n      comms(S_TULLY_FACTORY, BOTTOM);\n    }\n    comms(S_RALLY, BOTTOM);\n    comms(S_MUSTER, BOTTOM);\n    after(600, 3);\n  }\n  if (step === 2 && count(F_YOU, C_SCOUT, R_MUSTER) >= 6) {\n    step = 3;\n    clearOverlay(ANY);\n    objective(O_MUSTER, DONE);\n    const g = point(UI_GROUPS);\n    groups = g;\n    comms(S_GROUP, BOTTOM);\n    if (sent === 0) {\n      after(150, 2);\n    }\n    if (sent === 2) {\n      after(30, 4);\n    }\n  }\n  if (sent === 1 && step < 9 && groupSize(1) === 0) {\n    sent = 2;\n    clearPoi(ANY);\n    // Drones that only ran down were not stopped by anybody, so that earns no tick.\n    if (hit === 1) {\n      objective(O_ATTACK, DONE);\n    } else {\n      objective(O_ATTACK, HIDDEN);\n    }\n    if (step === 3) {\n      step = 4;\n      clearOverlay(ANY);\n      objective(O_VEHICLE, SHOWN);\n      objective(O_TANKS, SHOWN);\n      comms(S_SEVEN_EARLY, BOTTOM);\n      comms(S_TANKS, BOTTOM);\n      after(600, 5);\n    } else {\n      if (step < 3) {\n        comms(S_SEVEN_EARLY, BOTTOM);\n      }\n      if (step === 5) {\n        poi(MK_DRONE_OUTPOST);\n      }\n    }\n  }\n  if (step === 4 && count(F_YOU, C_VEHICLE_FACTORY, ANY) > 0) {\n    objective(O_VEHICLE, DONE);\n  }\n  if (step > 1 && step < 9 && tanks === 0 && count(F_YOU, C_TANK, ANY) >= 1) {\n    tanks = 1;\n    if (step < 5) {\n      comms(S_GRIST_TURRETS, BOTTOM);\n      hint(S_SHELLS_HINT);\n    }\n  }\n  if (tanks === 1 && step < 5 && count(F_YOU, C_TANK, ANY) >= 2) {\n    tanks = 2;\n    comms(S_GRIST_TWO, BOTTOM);\n  }\n  if (step === 4 && count(F_YOU, C_TANK, ANY) >= 2) {\n    step = 5;\n    clearOverlay(ANY);\n    // The HQ can build Tanks too (slowly): a factory never built is not ticked off.\n    if (count(F_YOU, C_VEHICLE_FACTORY, ANY) === 0) {\n      objective(O_VEHICLE, HIDDEN);\n    }\n    objective(O_TANKS, DONE);\n    objective(O_OUTPOST, SHOWN);\n    highlight(R_DRONE_OUTPOST);\n    poi(MK_DRONE_OUTPOST);\n    const u = point(UI_UNITS);\n    ring = u;\n    comms(S_ASSAULT, BOTTOM);\n    comms(S_ASSAULT_EYES, BOTTOM);\n    after(600, 6);\n  }\n  // Going for the outpost: three fighters inside it, or something of it destroyed.\n  if (step < 9 && force === 0) {\n    const scouts = count(F_YOU, C_SCOUT, R_DRONE_OUTPOST);\n    const heavy = count(F_YOU, C_TANK, R_DRONE_OUTPOST);\n    const turrets = count(F_TRAINING_DRONES, C_LASER_TURRET, ANY);\n    const guards = count(F_TRAINING_DRONES, C_TRAINING_DRONE, R_DRONE_OUTPOST);\n    broken = 0;\n    if (turrets < 2 || guards < 4) {\n      broken = 1;\n    }\n    if (scouts + heavy >= 3 || broken === 1) {\n      const all = count(F_YOU, C_SCOUT, ANY);\n      const allTanks = count(F_YOU, C_TANK, ANY);\n      force = all + allTanks;\n      if (force < 1) {\n        force = 1;\n      }\n      if (step < 5) {\n        step = 5;\n        clearOverlay(ANY);\n        objective(O_FACTORY, HIDDEN);\n        objective(O_MUSTER, HIDDEN);\n        objective(O_VEHICLE, HIDDEN);\n        objective(O_TANKS, HIDDEN);\n        if (sent !== 1) {\n          objective(O_ATTACK, HIDDEN);\n        }\n        objective(O_OUTPOST, SHOWN);\n        highlight(R_DRONE_OUTPOST);\n        comms(S_EARLY, BOTTOM);\n        after(600, 6);\n      }\n    }\n  }\n  // Its guns and its own drones (not the two sent up the road). The turbine and the pad left over can do nobody any harm.\n  const guns = count(F_TRAINING_DRONES, C_LASER_TURRET, ANY);\n  const drones = count(F_TRAINING_DRONES, C_TRAINING_DRONE, ANY);\n  const road = groupSize(1);\n  standing = 0;\n  if (guns > 0 || drones > road) {\n    standing = 1;\n  }\n  if (step < 9 && standing === 0) {\n    step = 9;\n    clearOverlay(ANY);\n    clearPoi(ANY);\n    if (sent === 1) {\n      objective(O_ATTACK, HIDDEN);\n    }\n    objective(O_OUTPOST, DONE);\n    const left = count(F_YOU, C_SCOUT, ANY);\n    const leftTanks = count(F_YOU, C_TANK, ANY);\n    comms(S_SEVEN_OUTPOST, CRITICAL);\n    if (leftTanks > 0) {\n      comms(S_GRIST_DONE, CRITICAL);\n    }\n    if ((left + leftTanks) * 2 >= force) {\n      commsWait(S_DONE_WELL, CRITICAL);\n    } else {\n      commsWait(S_DONE_HARD, CRITICAL);\n    }\n    win();\n  }\n});\n\n// The skirmish: 15 seconds after the muster, or after five minutes whatever has happened.\non(Timer, { ids: [2] }, () => {\n  if (sent === 0 && step < 5) {\n    sent = 1;\n    spawn(C_TRAINING_DRONE, F_TRAINING_DRONES, MK_CHOKE, 2, 1);\n    orderGroup(1, ATTACK, MK_HOME);\n    sound(SND_ALARM);\n    poi(MK_CHOKE);\n    objective(O_ATTACK, SHOWN);\n    comms(S_CONTACTS, CRITICAL);\n    comms(S_SEVEN_SCHEDULED, BOTTOM);\n    after(400, 7);\n  }\n});\n\n// The drones keep their road: an idle drone is sent on again.\non(Every, { ticks: 100 }, () => {\n  if (sent === 1) {\n    orderGroup(1, ATTACK, MK_HOME);\n  }\n  setEnergy(U_DRONE_ONE, 100);\n  setEnergy(U_DRONE_TWO, 100);\n  setEnergy(U_DRONE_THREE, 100);\n  setEnergy(U_DRONE_FOUR, 100);\n});\n\n// The muster was beaten to it: the skirmish was over before the step it ends.\non(Timer, { ids: [4] }, () => {\n  if (step === 3 && sent === 2) {\n    step = 4;\n    clearOverlay(ANY);\n    objective(O_VEHICLE, SHOWN);\n    objective(O_TANKS, SHOWN);\n    comms(S_TANKS, BOTTOM);\n    after(600, 5);\n  }\n});\n\non(Damaged, { class: C_TRAINING_DRONE }, () => {\n  if (sent === 1) {\n    hit = 1;\n  }\n});\n\non(Interface, { action: ACT_SAVE_GROUP }, () => {\n  if (groups > 0) {\n    clearOverlay(groups);\n    groups = 0;\n  }\n});\n\non(Interface, { action: ACT_PICK_CLASS }, () => {\n  if (step === 5 && ring > 0) {\n    clearOverlay(ring);\n    ring = 0;\n  }\n});\n\non(Timer, { ids: [1] }, () => {\n  if (step === 1) {\n    hint(S_FACTORY_HINT);\n    after(450, 1);\n  }\n});\n\non(Timer, { ids: [3] }, () => {\n  if (step === 2) {\n    hint(S_MUSTER_HINT);\n    after(600, 3);\n  }\n});\n\non(Timer, { ids: [7] }, () => {\n  if (sent === 1 && step < 9) {\n    hint(S_ATTACK_HINT);\n    after(400, 7);\n  }\n});\n\non(Timer, { ids: [5] }, () => {\n  if (step === 4) {\n    hint(S_TANKS_HINT);\n    after(600, 5);\n  }\n});\n\non(Timer, { ids: [6] }, () => {\n  if (step === 5) {\n    // After an early start the Tank lesson was dropped, so say how to get one.\n    if (count(F_YOU, C_TANK, ANY) === 0 && count(F_YOU, C_SCOUT, ANY) < 6) {\n      hint(S_TANKS_HINT);\n    } else {\n      hint(S_ASSAULT_HINT);\n    }\n    after(600, 6);\n  }\n});\n\n// By a look rather than the Destroyed event: a headquarters its owner demolishes raises no death.\non(Every, { ticks: 5 }, () => {\n  if (step < 9 && alive(U_HQ) === 0) {\n    step = 9;\n    clearOverlay(ANY);\n    clearPoi(ANY);\n    comms(S_HQ_LOST, CRITICAL);\n    commsWait(S_LOST, CRITICAL);\n    lose();\n  }\n});\n",
+    "script": "// Call to Arms. step: 1 factory, 2 muster, 3 skirmish, 4 tanks, 5 assault, 9 over.\n// The skirmish (sent: 0 not yet, 1 on the road, 2 beaten) runs beside the steps. Going for the outpost early skips to step 5.\nlet step = 1;\nlet sent = 0;\nlet tanks = 0;\nlet force = 0;\nlet ring = 0;\nlet groups = 0;\nlet hit = 0;\nlet standing = 0;\nlet broken = 0;\n\non(Start, () => {\n  objective(O_FACTORY, SHOWN);\n  comms(S_WELCOME, BOTTOM);\n  comms(S_FACTORY, BOTTOM);\n  comms(S_TULLY_FLAT, BOTTOM);\n  after(450, 1);\n  after(3000, 2);\n});\n\n// The factory, the muster and the assault, from the state of the world twice a second.\non(Every, { ticks: 5 }, () => {\n  if (step === 1 && count(F_YOU, C_LIGHT_FACTORY, ANY) > 0) {\n    step = 2;\n    objective(O_FACTORY, DONE);\n    objective(O_MUSTER, SHOWN);\n    highlight(R_MUSTER);\n    if (alive(U_TULLY)) {\n      comms(S_TULLY_FACTORY, BOTTOM);\n    }\n    comms(S_RALLY, BOTTOM);\n    comms(S_MUSTER, BOTTOM);\n    after(600, 3);\n  }\n  if (step === 2 && count(F_YOU, C_SCOUT, R_MUSTER) >= 6) {\n    step = 3;\n    clearOverlay(ANY);\n    objective(O_MUSTER, DONE);\n    const g = point(UI_GROUPS);\n    groups = g;\n    comms(S_GROUP, BOTTOM);\n    if (sent === 0) {\n      after(150, 2);\n    }\n    if (sent === 2) {\n      after(30, 4);\n    }\n  }\n  if (sent === 1 && step < 9 && groupSize(1) === 0) {\n    sent = 2;\n    clearPoi(ANY);\n    // Drones that only ran down were not stopped by anybody, so that earns no tick.\n    if (hit === 1) {\n      objective(O_ATTACK, DONE);\n    } else {\n      objective(O_ATTACK, HIDDEN);\n    }\n    if (step === 3) {\n      step = 4;\n      clearOverlay(ANY);\n      objective(O_VEHICLE, SHOWN);\n      objective(O_TANKS, SHOWN);\n      comms(S_SEVEN_EARLY, BOTTOM);\n      comms(S_TANKS, BOTTOM);\n      after(600, 5);\n    } else {\n      if (step < 3) {\n        comms(S_SEVEN_EARLY, BOTTOM);\n      }\n      if (step === 5) {\n        poi(MK_DRONE_OUTPOST);\n      }\n    }\n  }\n  if (step === 4 && count(F_YOU, C_VEHICLE_FACTORY, ANY) > 0) {\n    objective(O_VEHICLE, DONE);\n  }\n  if (step > 1 && step < 9 && tanks === 0 && count(F_YOU, C_TANK, ANY) >= 1) {\n    tanks = 1;\n    if (step < 5) {\n      comms(S_GRIST_TURRETS, BOTTOM);\n      hint(S_SHELLS_HINT);\n    }\n  }\n  if (tanks === 1 && step < 5 && count(F_YOU, C_TANK, ANY) >= 2) {\n    tanks = 2;\n    comms(S_GRIST_TWO, BOTTOM);\n  }\n  if (step === 4 && count(F_YOU, C_TANK, ANY) >= 2) {\n    step = 5;\n    clearOverlay(ANY);\n    // The HQ can build Tanks too (slowly): a factory never built is not ticked off.\n    if (count(F_YOU, C_VEHICLE_FACTORY, ANY) === 0) {\n      objective(O_VEHICLE, HIDDEN);\n    }\n    objective(O_TANKS, DONE);\n    objective(O_OUTPOST, SHOWN);\n    highlight(R_DRONE_OUTPOST);\n    poi(MK_DRONE_OUTPOST);\n    const u = point(UI_UNITS);\n    ring = u;\n    comms(S_ASSAULT, BOTTOM);\n    comms(S_ASSAULT_EYES, BOTTOM);\n    after(600, 6);\n  }\n  // Going for the outpost: three fighters inside it, or something of it destroyed.\n  if (step < 9 && force === 0) {\n    const scouts = count(F_YOU, C_SCOUT, R_DRONE_OUTPOST);\n    const heavy = count(F_YOU, C_TANK, R_DRONE_OUTPOST);\n    const turrets = count(F_TRAINING_DRONES, C_LASER_TURRET, ANY);\n    const guards = count(F_TRAINING_DRONES, C_TRAINING_DRONE, R_DRONE_OUTPOST);\n    broken = 0;\n    if (turrets < 2 || guards < 4) {\n      broken = 1;\n    }\n    if (scouts + heavy >= 3 || broken === 1) {\n      const all = count(F_YOU, C_SCOUT, ANY);\n      const allTanks = count(F_YOU, C_TANK, ANY);\n      force = all + allTanks;\n      if (force < 1) {\n        force = 1;\n      }\n      if (step < 5) {\n        step = 5;\n        clearOverlay(ANY);\n        objective(O_FACTORY, HIDDEN);\n        objective(O_MUSTER, HIDDEN);\n        objective(O_VEHICLE, HIDDEN);\n        objective(O_TANKS, HIDDEN);\n        if (sent !== 1) {\n          objective(O_ATTACK, HIDDEN);\n        }\n        objective(O_OUTPOST, SHOWN);\n        highlight(R_DRONE_OUTPOST);\n        comms(S_EARLY, BOTTOM);\n        after(600, 6);\n      }\n    }\n  }\n  // Its guns and its own drones (not the two sent up the road). The turbine and the pad left over can do nobody any harm.\n  const guns = count(F_TRAINING_DRONES, C_LASER_TURRET, ANY);\n  const drones = count(F_TRAINING_DRONES, C_TRAINING_DRONE, ANY);\n  const road = groupSize(1);\n  standing = 0;\n  if (guns > 0 || drones > road) {\n    standing = 1;\n  }\n  if (step < 9 && standing === 0) {\n    step = 9;\n    clearOverlay(ANY);\n    clearPoi(ANY);\n    if (sent === 1) {\n      objective(O_ATTACK, HIDDEN);\n    }\n    objective(O_OUTPOST, DONE);\n    const left = count(F_YOU, C_SCOUT, ANY);\n    const leftTanks = count(F_YOU, C_TANK, ANY);\n    comms(S_SEVEN_OUTPOST, CRITICAL);\n    if (leftTanks > 0) {\n      comms(S_GRIST_DONE, CRITICAL);\n    }\n    if ((left + leftTanks) * 2 >= force) {\n      commsWait(S_DONE_WELL, CRITICAL);\n    } else {\n      commsWait(S_DONE_HARD, CRITICAL);\n    }\n    win();\n  }\n});\n\n// The skirmish: 15 seconds after the muster, or after five minutes whatever has happened.\non(Timer, { ids: [2] }, () => {\n  if (sent === 0 && step < 5) {\n    sent = 1;\n    spawn(C_TRAINING_DRONE, F_TRAINING_DRONES, MK_CHOKE, 2, 1);\n    orderGroup(1, ATTACK, MK_HOME);\n    sound(SND_ALARM);\n    poi(MK_CHOKE);\n    objective(O_ATTACK, SHOWN);\n    comms(S_CONTACTS, CRITICAL);\n    if (count(F_YOU, C_SCOUT, ANY) > 0) {\n      comms(S_DEFEND, BOTTOM);\n    }\n    comms(S_SEVEN_SCHEDULED, BOTTOM);\n    after(400, 7);\n  }\n});\n\n// The drones keep their road: an idle drone is sent on again.\non(Every, { ticks: 100 }, () => {\n  if (sent === 1) {\n    orderGroup(1, ATTACK, MK_HOME);\n  }\n  setEnergy(U_DRONE_ONE, 100);\n  setEnergy(U_DRONE_TWO, 100);\n  setEnergy(U_DRONE_THREE, 100);\n  setEnergy(U_DRONE_FOUR, 100);\n});\n\n// The muster was beaten to it: the skirmish was over before the step it ends.\non(Timer, { ids: [4] }, () => {\n  if (step === 3 && sent === 2) {\n    step = 4;\n    clearOverlay(ANY);\n    objective(O_VEHICLE, SHOWN);\n    objective(O_TANKS, SHOWN);\n    comms(S_TANKS, BOTTOM);\n    after(600, 5);\n  }\n});\n\non(Damaged, { class: C_TRAINING_DRONE }, () => {\n  if (sent === 1) {\n    hit = 1;\n  }\n});\n\non(Interface, { action: ACT_SAVE_GROUP }, () => {\n  if (groups > 0) {\n    clearOverlay(groups);\n    groups = 0;\n  }\n});\n\non(Interface, { action: ACT_PICK_CLASS }, () => {\n  if (step === 5 && ring > 0) {\n    clearOverlay(ring);\n    ring = 0;\n  }\n});\n\non(Timer, { ids: [1] }, () => {\n  if (step === 1) {\n    hint(S_FACTORY_HINT);\n    after(450, 1);\n  }\n});\n\non(Timer, { ids: [3] }, () => {\n  if (step === 2) {\n    hint(S_MUSTER_HINT);\n    after(600, 3);\n  }\n});\n\non(Timer, { ids: [7] }, () => {\n  if (sent === 1 && step < 9) {\n    hint(S_ATTACK_HINT);\n    after(400, 7);\n  }\n});\n\non(Timer, { ids: [5] }, () => {\n  if (step === 4) {\n    hint(S_TANKS_HINT);\n    after(600, 5);\n  }\n});\n\non(Timer, { ids: [6] }, () => {\n  if (step === 5) {\n    // After an early start the Tank lesson was dropped, so say how to get one.\n    if (count(F_YOU, C_TANK, ANY) === 0 && count(F_YOU, C_SCOUT, ANY) < 6) {\n      hint(S_TANKS_HINT);\n    } else {\n      hint(S_ASSAULT_HINT);\n    }\n    after(600, 6);\n  }\n});\n\n// By a look rather than the Destroyed event: a headquarters its owner demolishes raises no death.\non(Every, { ticks: 5 }, () => {\n  if (step < 9 && alive(U_HQ) === 0) {\n    step = 9;\n    clearOverlay(ANY);\n    clearPoi(ANY);\n    comms(S_HQ_LOST, CRITICAL);\n    commsWait(S_LOST, CRITICAL);\n    lose();\n  }\n});\n",
     "triggers": [
       {
         "name": "start_1",
@@ -628,10 +628,11 @@
     },
     "factory": {
       "speaker": "Sergeant Marlow",
-      "text": "The HQ builds slowly. A Light Factory does nothing else, and it shows.",
+      "text": "First, a factory. Have Tully build a Light Factory near your other buildings, so it has power.",
+      "help": "Select Tully, open Production, pick Light Factory, then click the ground",
       "voice": {
         "tag": "story.tutorial.m4.factory",
-        "ms": 4941
+        "ms": 6120
       }
     },
     "tully_flat": {
@@ -656,20 +657,20 @@
     },
     "rally": {
       "speaker": "Sergeant Marlow",
-      "text": "Tell the factory where to send them, or they'll stand in the doorway.",
+      "text": "Tell the factory where to send its Scouts. Select it, then set its rally point on the outlined ground.",
       "help": "Select the factory, then right-click the outlined ground",
       "voice": {
         "tag": "story.tutorial.m4.rally",
-        "ms": 4083
+        "ms": 6895
       }
     },
     "muster": {
       "speaker": "Sergeant Marlow",
-      "text": "Six Scouts. Fill the queue and let it run.",
+      "text": "Now order six Scouts from it, and they'll gather there by themselves.",
       "help": "Click Scout six times, or hold [key fillQueue] and click once to fill the queue",
       "voice": {
         "tag": "story.tutorial.m4.muster",
-        "ms": 2796
+        "ms": 3932
       }
     },
     "muster_hint": {
@@ -678,11 +679,11 @@
     },
     "group": {
       "speaker": "Sergeant Marlow",
-      "text": "Good. Give them a number, and you can call them from anywhere.",
+      "text": "Now make them a group. Select all six and give them a number, to call them from anywhere.",
       "help": "Select them, hold [key groupAssign] and press 1. Press 1 to pick them again",
       "voice": {
         "tag": "story.tutorial.m4.group",
-        "ms": 3519
+        "ms": 5402
       }
     },
     "contacts": {
@@ -691,6 +692,15 @@
       "voice": {
         "tag": "story.tutorial.m4.contacts",
         "ms": 3202
+      }
+    },
+    "defend": {
+      "speaker": "Sergeant Marlow",
+      "text": "That's your Scouts' first fight. Select them, and attack-move down the road to meet the drones.",
+      "help": "Select your Scouts, press [key orderAttack], then click the drones on the road",
+      "voice": {
+        "tag": "story.tutorial.m4.defend",
+        "ms": 5387
       }
     },
     "seven_scheduled": {
@@ -715,10 +725,11 @@
     },
     "tanks": {
       "speaker": "Sergeant Marlow",
-      "text": "Turrets hurt up close, and Tanks don't need to get close. Build a Vehicle Factory.",
+      "text": "Next, Tanks. They outrange turrets. Have Tully build a Vehicle Factory, then order two Tanks from it.",
+      "help": "Select Tully, open Production, then pick Vehicle Factory",
       "voice": {
         "tag": "story.tutorial.m4.tanks",
-        "ms": 4997
+        "ms": 6332
       }
     },
     "tanks_hint": {
@@ -747,11 +758,11 @@
     },
     "assault": {
       "speaker": "Sergeant Marlow",
-      "text": "Charge up, then take your Tanks and Scouts in together.",
-      "help": "Hover over Units, click Tank, then hold [key addSelect] and click Scout",
+      "text": "Time to finish this. Charge up, select your Tanks and Scouts, and attack-move into the outpost.",
+      "help": "Hover over Units, click Tank, then hold [key addSelect] and click Scout. Attack: [key orderAttack]",
       "voice": {
         "tag": "story.tutorial.m4.assault",
-        "ms": 3191
+        "ms": 5885
       }
     },
     "assault_eyes": {
@@ -768,10 +779,10 @@
     },
     "early": {
       "speaker": "Sergeant Marlow",
-      "text": "Early. Bold. Carry on.",
+      "text": "Early. Bold. Carry on, then, and destroy every turret and drone in there.",
       "voice": {
         "tag": "story.tutorial.m4.early",
-        "ms": 2188
+        "ms": 4977
       }
     },
     "seven_outpost": {

@@ -7,7 +7,7 @@
 
 ## 2026-12-27
 ### A brand new tutorial, pause your solo game, and smoother movement
-Sergeant Marlow is ready for you! The Training Range is a brand new, fully voiced tutorial: seven missions that take you from your very first order to landing a base of your own, learning one idea at a time. New commanders are offered it on their first visit, and if you already know a lesson, you can skip straight past it. Mission messages have a fresh home too: they appear at the bottom of the screen, and the Comms panel keeps every one to read again.
+Sergeant Marlow is ready for you! The Training Range is a brand new, fully voiced tutorial: seven missions that take you from your very first order to landing a base of your own, learning one idea at a time. New commanders are offered it on their first visit, and if you already know a lesson, you can skip straight past it. Each mission begins when you press Start, and the music dips while your crew are talking, so you can catch every word. Mission messages have a fresh home too: they appear at the bottom of the screen, and the Comms panel keeps every one to read again.
 
 Need to step away? You can now pause a Single Player game, look around and line up orders while time stands still, then carry on where you left off. Units also glide across the battlefield even when your connection does not! When an update from the server runs late, your units carry on along their way and settle gently into place, so a patchy connection is much less likely to make them stop and jump. It works in solo games as well, and your orders reach the server just as quickly as before.
 
@@ -15,6 +15,7 @@ Your units listen better, too. Send a Harvester to a field and it now stays with
 
 Two changes to take note of. The Training Range takes the place of the earlier Tutorial campaign, so those older missions are no longer listed. Progress in them does not carry over, and neither do designs you saved for that campaign; your design library and your progress in Digital Chaos are not affected. And matches no longer stay open for ever: a match now closes 5 minutes after it is won or lost, a paused one closes after 30 minutes if nobody clicks or presses a key, and watching as a spectator is only offered while two or more other people are still playing.
 - Meet the Training Range, under Campaigns: seven new voiced missions covering orders, matter, power, attacking, scouting, defence and your first full landing. It replaces the earlier Tutorial campaign.
+- Training missions wait for you to press Start, conversations leave a breath between lines, and the music turns itself down while someone is speaking to you.
 - Already know a lesson? Skip a training mission from its briefing, from the list of levels or after a defeat. It opens the next one, and you can come back and play the one you skipped at any time.
 - On your first visit, the game now offers to start you off in the Training Range.
 - Mission messages now appear as small notes at the bottom of the screen. Hover over one, click it or press L to open Comms, where you can read back through all of them.

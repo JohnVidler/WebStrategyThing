@@ -77,17 +77,19 @@ export default mission({
     bank: 'Harvest 1500 matter in all',
   },
   lines: {
-    welcome: say('marlow', 'plain', 'Everything out here is built from matter. That Harvester fetches it.'),
+    welcome: say('marlow', 'plain', 'Everything out here is built from matter, and matter comes out of the ground.'),
+    harvester: say('marlow', 'plain', "This is a Harvester. It digs matter out of those fields and carries it home to your silo."),
     matter_tile: say('marlow', 'plain', "Your matter is at the top. Hover over it to see where it's kept."),
     first_load: say('marlow', 'dry', 'Fill, unload, repeat. It knows its job, so let it work.'),
-    grow: say('marlow', 'dry', "One isn't enough. It's never enough. Select the HQ and queue two more.", 'Click the HQ, open Build Units, then click Harvester twice'),
+    grow: say('marlow', 'dry', "One Harvester isn't enough. Your HQ builds them, so select it and queue two more.", 'Click the HQ, open Build Units, then click Harvester twice'),
     grow_hint: label('Click the HQ. Harvester is under Build Units in the left pane.'),
     grow_done: say('marlow', 'dry', "Three. Now we're getting somewhere."),
-    look: say('marlow', 'plain', 'Richer field to the east. We only build where we can see, so send Tully.', 'Click Tully, then right-click the field'),
+    builder: say('marlow', 'plain', "Now, meet Tully, your Builder. Every building you'll ever own gets put up by a Builder."),
+    look: say('marlow', 'plain', "There's a richer field to the east. We only build where we can see, so send Tully.", 'Click Tully, then right-click the field'),
     tully_go: say('tully', 'gentle', "On my way. I'll bring a level."),
     look_hint: label('Tully is the Builder near your HQ.'),
     tully_there: say('tully', 'gentle', 'Good ground, this. Barely needs flattening.'),
-    silo: say('marlow', 'plain', "Put a silo beside that field. Green fits, red doesn't.", 'Pick Resource Silo in the left pane, then click the ground'),
+    silo: say('marlow', 'plain', "A silo stores what your Harvesters bring in. Have Tully put one beside that field.", 'Select Tully, pick Resource Silo in the left pane, then click the ground: green fits, red does not'),
     silo_hint: label('Select Tully, choose Resource Silo, and click a green spot inside the outline.'),
     top_up: say('marlow', 'dry', "You're short. Take this, and don't tell the quartermaster."),
     tully_silo: say('tully', 'gentle', 'Straight, level and full of room. Lovely.'),
@@ -101,6 +103,7 @@ export default mission({
   script: `// Groundwork. step: 1 watching, 2 grow, 3 look, 4 silo, 5 reassign, 6 bank, 7 over.
 // Each thing done is noted whenever it happens; the steps then skip what is already done.
 let step = 1;
+let intro = 0;
 let loaded = 0;
 let grown = 0;
 let seen = 0;
@@ -114,11 +117,18 @@ let move = 0;
 
 on(Start, () => {
   immune(F_YOU, ON);
-  arrow(U_HARVESTER_ONE);
-  const id = point(UI_MATTER);
-  ring = id;
-  comms(S_WELCOME, BOTTOM);
-  comms(S_MATTER_TILE, BOTTOM);
+  commsWait(S_WELCOME, BOTTOM);
+  // Each thing is pointed at as it is introduced; a player who is already ahead cuts this short.
+  if (step === 1) {
+    arrow(U_HARVESTER_ONE);
+    commsWait(S_HARVESTER, BOTTOM);
+  }
+  if (step === 1) {
+    const id = point(UI_MATTER);
+    ring = id;
+    commsWait(S_MATTER_TILE, BOTTOM);
+  }
+  intro = 1;
 });
 
 on(Held, { faction: F_YOU, what: HARVESTED, atLeast: 40 }, () => {
@@ -170,7 +180,7 @@ on(Every, { ticks: 5 }, () => {
     if (step === 1 && (grown === 1 || built === 1 || sent === 1)) {
       move = 1;
     }
-    if (step === 1 && loaded === 1 && speaking() === 0) {
+    if (step === 1 && loaded === 1 && intro === 1 && speaking() === 0) {
       comms(S_FIRST_LOAD, BOTTOM);
       move = 1;
     }
@@ -197,9 +207,12 @@ on(Every, { ticks: 5 }, () => {
         objective(O_LOOK, SHOWN);
         poi(MK_EAST_FIELD);
         highlight(R_EAST_FIELD);
-        comms(S_LOOK, BOTTOM);
         if (alive(U_TULLY)) {
           arrow(U_TULLY);
+          comms(S_BUILDER, BOTTOM);
+        }
+        comms(S_LOOK, BOTTOM);
+        if (alive(U_TULLY)) {
           comms(S_TULLY_GO, BOTTOM);
         }
       } else if (built === 0) {
@@ -244,7 +257,7 @@ on(Every, { ticks: 5 }, () => {
         hint(S_SILO_HINT);
         idle = 0;
       }
-      if (step === 5 && idle >= 400) {
+      if (step === 5 && idle >= 200) {
         hint(S_REASSIGN_HINT);
         idle = 0;
       }

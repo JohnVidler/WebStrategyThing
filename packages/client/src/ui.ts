@@ -106,6 +106,13 @@ interface ControlGroup {
 const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
+/** A mission's Start dialog: its name, the button's words, and whether its voices are ready to play. */
+export interface StartDialog {
+  title: string;
+  label: string;
+  ready: boolean;
+}
+
 /** The invite link row shared by the pause and waiting-room panels. */
 const inviteHtml = (url?: string): string =>
   url
@@ -172,7 +179,7 @@ export class Ui {
   private readonly spectateVision = el<HTMLSelectElement>('spectate-vision');
   private readonly spectateCamera = el<HTMLSelectElement>('spectate-camera');
   private pauseTimer: number | undefined;
-  private notice: { reasons: readonly string[]; away: readonly { name: string; deadline: number }[]; inviteUrl?: string; byPlayer: boolean } = { reasons: [], away: [], byPlayer: false };
+  private notice: { reasons: readonly string[]; away: readonly { name: string; deadline: number }[]; inviteUrl?: string; byPlayer: boolean; start?: StartDialog } = { reasons: [], away: [], byPlayer: false };
   private closing: { why: CloseReason; deadline: number } | null = null;
   private closedWhy: CloseReason | null = null;
   private spectateAllowed = false;
@@ -264,9 +271,9 @@ export class Ui {
     this.scoreboard.hidden = players.length === 0;
   }
 
-  /** Overlay while the server has stopped the game; an empty list hides it. `byPlayer`: the player paused it themselves. */
-  showPause(reasons: readonly string[], away: readonly { name: string; remainingMs: number }[] = [], inviteUrl?: string, byPlayer = false): void {
-    this.notice = { reasons, away: away.map(({ name, remainingMs }) => ({ name, deadline: performance.now() + remainingMs })), inviteUrl, byPlayer };
+  /** Overlay while the server has stopped the game; an empty list hides it. `byPlayer`: the player paused it themselves. `start`: a mission waits for its Start button. */
+  showPause(reasons: readonly string[], away: readonly { name: string; remainingMs: number }[] = [], inviteUrl?: string, byPlayer = false, start?: StartDialog): void {
+    this.notice = { reasons, away: away.map(({ name, remainingMs }) => ({ name, deadline: performance.now() + remainingMs })), inviteUrl, byPlayer, start };
     this.renderNotice();
     this.runNoticeTimer();
   }
@@ -315,7 +322,7 @@ export class Ui {
   }
 
   private renderNotice(): void {
-    const { reasons, away, inviteUrl, byPlayer } = this.notice;
+    const { reasons, away, inviteUrl, byPlayer, start } = this.notice;
     const endHidden = this.standings.hidden && this.defeatView.hidden;
     let html = '';
     if (this.closedWhy) {
@@ -324,6 +331,8 @@ export class Ui {
         const why = this.closedWhy === 'paused' ? 'This game was paused for too long and has closed.' : 'This match has closed.';
         html = `<h2>Game closed</h2><p>${why}</p><button id="closed-menu" type="button" data-sound="match.leave">Main menu</button>`;
       }
+    } else if (start) {
+      html = `<h2>${esc(start.title)}</h2><p>${start.ready ? 'Sound on? Press Start when you are ready.' : 'Getting the voices ready…'}</p><button id="mission-start" class="primary" type="button" data-sound="ui.confirm"${start.ready ? '' : ' disabled'}>${esc(start.label)}</button>`;
     } else {
       const lines = reasons.filter((reason) => !away.some(({ name }) => reason.startsWith(`${name} disconnected`))).map((reason) => `<li>${esc(reason)}</li>`);
       away.forEach(({ name }, i) => lines.push(`<li class="away" data-away="${i}">${esc(name)} disconnected — leaves in <span></span>s</li>`));
@@ -337,7 +346,14 @@ export class Ui {
       else html = ending;
     }
     this.pauseView.hidden = !html;
+    this.pauseView.classList.toggle('start', !!start && !this.closedWhy);
     this.pauseView.innerHTML = html;
+    const begin = this.pauseView.querySelector<HTMLButtonElement>('#mission-start');
+    begin?.addEventListener('click', () => {
+      begin.disabled = true; // the server's answer takes the dialog away
+      this.actions.resume();
+    });
+    begin?.focus({ preventScroll: true });
     bindInvite(this.pauseView, inviteUrl);
     this.pauseView.querySelector<HTMLButtonElement>('#pause-resume')?.addEventListener('click', () => this.actions.resume());
     this.pauseView.querySelector<HTMLButtonElement>('#closed-menu')?.addEventListener('click', () => this.actions.leave());

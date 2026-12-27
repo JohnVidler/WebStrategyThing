@@ -217,6 +217,8 @@ export class Match {
   private readonly away = new Map<string, { player: Player; until: number }>();
   /** The one human of a single-player room has stopped the game. */
   private pausedByPlayer = false;
+  /** A mission with recorded lines stands still until the player presses Start: a browser plays no sound before a click. */
+  private awaitingStart = false;
   /** Why this match is counting down to being closed, if it is, and since when. */
   private countWhy: CloseReason | undefined;
   private countSince = 0;
@@ -272,6 +274,7 @@ export class Match {
     if (this.levelRoom) this.levelRoom.director.recording = this.devTools;
     if (this.devTools && this.levelRoom) this.fastForwardTo = Math.max(0, Math.min(18_000, Math.floor(options.fastForwardTicks ?? 0)));
     this.devUsed = this.fastForwardTo > 0;
+    this.awaitingStart = this.single && this.fastForwardTo === 0 && this.missionVoices().length > 0;
     this.onOver = options.onOver;
     this.sim.requirePlacementVision = this.fog;
     this.difficulty = parseBotLevel(options.difficulty);
@@ -590,7 +593,7 @@ export class Match {
     player.defeated = true;
     player.hadForces = true;
     // Nothing left to hold still for (and a result is only reached while time runs).
-    this.pausedByPlayer = false;
+    this.pausedByPlayer = this.awaitingStart = false;
     this.send(player, { t: 'defeated' });
     this.offerSpectating(player);
     this.lastScoreboard = '';
@@ -613,12 +616,24 @@ export class Match {
   private awayUntil(): number {
     const now = Date.now();
     const soon = now + RECONNECT_GRACE_MS;
-    if (!this.pausedByPlayer && !this.designPaused) return soon;
+    if (!this.pausedByPlayer && !this.awaitingStart && !this.designPaused) return soon;
     const deadline = (this.countWhy === 'paused' ? this.countSince : now) + HOLD_LIMIT_MS;
     return Math.max(soon, Math.min(deadline, now + HELD_AWAY_MS));
   }
 
+  /** The sound tags of the mission's recorded lines. */
+  private missionVoices(): string[] {
+    return Object.values(this.levelRoom?.doc.strings ?? {}).flatMap((s) => (s.voice ? [s.voice.tag] : []));
+  }
+
   private setPause(player: Player, on: boolean): void {
+    if (this.awaitingStart) {
+      if (on) return; // already standing still
+      this.awaitingStart = false;
+      this.countWhy = undefined;
+      this.sendDrop(player); // held back until now: the client flies the pod on its own clock
+      return;
+    }
     if (!this.single || on === this.pausedByPlayer) return;
     // Not during a drop or a scene: the client runs those on its own clock.
     if (on && (!this.started || this.over || player.defeated || player.spectating || dropOf(this.sim, player.id) || this.levelRoom?.director.scene)) return;
@@ -640,7 +655,7 @@ export class Match {
       if (!player.defeated) playing++;
     }
     if (humans > 0 && playing === 0) return 'ended';
-    return this.pausedByPlayer || this.designPaused ? 'paused' : undefined;
+    return this.pausedByPlayer || this.awaitingStart || this.designPaused ? 'paused' : undefined;
   }
 
   private closingMessage(): Extract<ServerMessage, { t: 'closing' }> {
@@ -650,7 +665,7 @@ export class Match {
 
   /** Runs the count that closes an idle or finished match; true once it has closed. */
   private checkClosing(): boolean {
-    if (this.over) this.pausedByPlayer = false;
+    if (this.over) this.pausedByPlayer = this.awaitingStart = false;
     const why = this.closingReason();
     if (why !== this.countWhy) {
       this.countWhy = why;
@@ -871,6 +886,7 @@ export class Match {
     if (!this.started) return []; // the lobby has its own panel
     const reasons = [...this.away.values()].map(({ player }) => `${player.name} disconnected — waiting for them to come back`);
     if (this.pausedByPlayer) reasons.push('You paused the game');
+    if (this.awaitingStart) reasons.push('Waiting for you to start the mission');
     const needed = this.minPlayers;
     if (this.players.size < needed) reasons.push(needed === 1 ? 'Waiting for a player' : 'Waiting for another player — a match needs at least two');
     if (this.devPause === 'dev') reasons.push('Paused from the Dev Options menu');
@@ -891,6 +907,7 @@ export class Match {
       reasons: this.pauseReasons,
       ...(this.designPaused ? { designing: true } : {}),
       ...(this.pausedByPlayer ? { byPlayer: true } : {}),
+      ...(this.awaitingStart ? { start: this.missionVoices() } : {}),
       away: [...this.away.values()].map(({ player, until }) => ({
         name: player.name,
         remainingMs: Math.max(0, until - Date.now()),
@@ -1336,7 +1353,7 @@ export class Match {
 
   /** Tells the player where and when their pod lands, so the client can show it and hold input. */
   private sendDrop(player: Player, plan: DropPlan | undefined = dropOf(this.sim, player.id)): void {
-    if (!plan) return;
+    if (!plan || this.awaitingStart) return;
     const { x, y, size, start, land, deploy, unlock } = plan;
     this.send(player, { t: 'drop', x, y, size, tick: this.sim.tick, start, land, deploy, unlock });
   }

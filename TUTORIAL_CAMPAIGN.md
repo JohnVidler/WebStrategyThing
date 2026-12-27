@@ -204,6 +204,8 @@ comms(S_WAVE_ONE, CRITICAL);    // same box, but it always plays to the end
 
 **Where it is decided.** On the server, in the mission runtime, as the queue is today. It uses the clip length stored in the level file, never a report from the player's browser, so replays stay exact. A `commsWait` returns at once if its line is cut off.
 
+**Pacing.** The words appear, half a second passes, the voice speaks, another half a second passes, and the next line may start. The game runs on meanwhile. The music is turned down from when the words appear until a second after the last voice. Every mission waits for the player to press Start before anything happens, as a browser plays no sound before a click.
+
 **To check when building:** the Digital Chaos levels also use `comms`, and lines from their different triggers would start to cut each other off. Play those levels again and mark their critical lines.
 
 ### The Comms panel
@@ -476,27 +478,29 @@ This replaces the queue the game has now, where a quick player hears about step 
 
 *Skip text:* "This one teaches matter: harvesting it, storing it, and getting more of it."
 
-**1. Watch.** *Starts with the mission. Arrow on `Harvester_One`. No objective, as the player does nothing. Interface: Matter tile.*
-- **Marlow** (plain) `welcome`: "Everything out here is built from matter. That Harvester fetches it."
+**1. Watch.** *Starts with the mission. No objective, as the player does nothing. Arrow on `Harvester_One` as she names it, then the Matter tile.*
+- **Marlow** (plain) `welcome`: "Everything out here is built from matter, and matter comes out of the ground."
+- **Marlow** (plain) `harvester`: "This is a Harvester. It digs matter out of those fields and carries it home to your silo."
 - **Marlow** (plain) `matter_tile`: "Your matter is at the top. Hover over it to see where it's kept."
 - *When the first load is in, only if nobody is talking:* **Marlow** (dry) `first_load`: "Fill, unload, repeat. It knows its job, so let it work."
 - *Done when:* `Held { what: HARVESTED, atLeast: 40 }`.
 
 **2. Grow.** *Objective "Have three Harvesters". Arrow on `HQ`. Interface: Build Units and the queue.*
-- **Marlow** (dry) `grow`: "One isn't enough. It's never enough. Select the HQ and queue two more." [Click the HQ, then click Harvester twice]
+- **Marlow** (dry) `grow`: "One Harvester isn't enough. Your HQ builds them, so select it and queue two more." [Click the HQ, then click Harvester twice]
 - *Hint after 40 seconds:* "Click the HQ. Harvester is under Build Units in the left pane."
 - *When the third is built:* **Marlow** (dry) `grow_done`: "Three. Now we're getting somewhere."
 - *Done when:* `Held { what: UNITS, class: C_HARVESTER, atLeast: 3 }`.
 
 **3. Look first.** *Objective "Send Tully to the eastern field". Marker and outline on `East_Field`.*
-- **Marlow** (plain) `look`: "Richer field to the east. We only build where we can see, so send Tully." [Click Tully, then right-click the field]
+- **Marlow** (plain) `builder`: "Now, meet Tully, your Builder. Every building you'll ever own gets put up by a Builder."
+- **Marlow** (plain) `look`: "There's a richer field to the east. We only build where we can see, so send Tully." [Click Tully, then right-click the field]
 - **Tully** (gentle) `tully_go`: "On my way. I'll bring a level."
 - *Hint after 40 seconds:* "Tully is the Builder near your HQ."
 - *When Tully arrives (silent if another Builder goes instead):* **Tully** (gentle) `tully_there`: "Good ground, this. Barely needs flattening."
 - *Done when:* a Builder is in `R_EAST_FIELD`.
 
 **4. Expand.** *Objective "Build a Resource Silo beside the rich field". Outline stays. Interface: Build tabs.*
-- **Marlow** (plain) `silo`: "Put a silo beside that field. Green fits, red doesn't." [Pick Resource Silo in the left pane, then click the ground]
+- **Marlow** (plain) `silo`: "A silo stores what your Harvesters bring in. Have Tully put one beside that field." [Select Tully, pick Resource Silo in the left pane, then click the ground: green fits, red does not]
 - *Hint after 45 seconds:* "Select Tully, choose Resource Silo, and click a green spot inside the outline."
 - *If the player cannot afford it for a minute:* **Marlow** (dry, confiding) `top_up`: "You're short. Take this, and don't tell the quartermaster."
 - *When it is built:* **Tully** (warm, proud) `tully_silo`: "Straight, level and full of room. Lovely."
@@ -551,48 +555,49 @@ This replaces the queue the game has now, where a quick player hears about step 
 *Skip text:* "This one teaches power: linking buildings, getting through the night, and charging."
 
 **1. Try it.** *Starts with the mission. Arrow on `Outpost_Factory`. No objective.*
-- **Marlow** (plain) `welcome`: "That outpost is ours, and it's gone dark. Ask its factory for a Scout." [Click the Light Factory, then click Scout]
+- **Marlow** (plain) `welcome`: "That outpost is ours, and it's gone dark. Select its factory, and order a Scout." [Click the Light Factory, then click Scout]
 - *After 15 seconds, whatever the player did:* **Tully** (gentle, sorry for it) `tully_dark`: "Nothing. No link, no power. Poor thing."
 - *Done when:* 15 seconds pass (the script cannot see a queue).
 
 **2. Read it.** *Objective "Open the Energy list". Interface: Energy tile and the gaps in its bar.*
-- **Marlow** (plain) `read`: "Hover over Energy. That list is your whole base: what's stored, made and missing."
+- **Marlow** (plain) `read`: "Let's find out why. Hover over Energy, up top, to see what your whole base makes and uses."
 - **Marlow** (dry) `gap`: "See the gap in the bar? That's the outpost, all on its own."
 - *Done when:* the list is opened (needs section 7, item 2). Until then there is no objective, and 12 seconds pass.
 
 **3. Link it.** *Objective "Build a Power Pylon between the base and the outpost". Outline on the gap.*
-- **Marlow** (plain) `link`: "A pylon will carry power across that gap." [Select Tully, pick Power Pylon, click half way]
-- **Tully** (gentle) `tully_link`: "Halfway between them, if you please. I'll run the cable."
+- **Marlow** (plain) `link`: "The outpost needs a link to your base. Have Tully build a Power Pylon halfway between them." [Select Tully, pick Power Pylon, click half way]
+- **Tully** (gentle) `tully_link`: "Right away. Show me the spot, and I'll run the cable."
 - *Hint after 45 seconds:* "Select Tully, choose Power Pylon, and place it inside the outline."
 - *Done when:* `Built { class: C_POWER_PYLON }`.
 
 **4. Proof.** *Objective "Build a Scout at the outpost". Arrow on `Outpost_Factory`.*
+- **Marlow** (plain) `proof`: "That's the link made. Now order a Scout from that factory, if you haven't already."
 - *Hint after 30 seconds:* "No Scout yet? Check that one is queued, and that the pylon reaches both sides."
 - *When the Scout rolls out:* **Tully** (quiet, content) `tully_lights`: "Lights are on. Best sound in the world, that hum."
 - *Straight after:* **Pip** (bright) `pip_out`: "Finally! It was so dark in there."
 - *Done when:* there is one more Scout in `R_OUTPOST` than before.
 
 **5. Steam.** *Objective "Build a Steam Plant on the vent". Marker and outline on `Vent`.*
-- **Marlow** (plain) `steam`: "See that vent? Free power, day and night, if you build right on top of it."
+- **Marlow** (plain) `steam`: "Now you need more power. Have Tully build a Steam Plant, right on top of that vent."
 - *Hint after 45 seconds:* "The Steam Plant only fits on the vent itself."
 - *When it is built:* **Tully** (warm) `tully_steam`: "Nice and snug. Mind the steam."
 - *Done when:* `Built { class: C_STEAM_PLANT, region: R_VENT }`.
 
-**6. Night.** *Starts at the next dusk. Objectives "Build a Wind Turbine" and "Build a Small Energy Storage". Interface: World section of the Energy list.*
+**6. Night.** *Starts a few seconds after the Steam Plant. Objectives "Build a Wind Turbine" and "Build a Small Energy Storage". Interface: World section of the Energy list.*
 - *At dusk:* **Control** (level) `sunset`: "Sunset. Solar output falling."
 - *If it is already night:* **Control** (level) `night`: "Night. Solar output zero."
-- **Marlow** (dry) `wind`: "The sun clocks off. Wind doesn't, and storage covers the gaps."
+- **Marlow** (dry) `wind`: "Solar stops at night. Have Tully build a Wind Turbine, and an Energy Storage to save the spare."
 - *Hint after 60 seconds:* "Keep both close to your other buildings, so they link up."
 - *When both are built:* **Tully** (gentle) `tully_night`: "Turbine's turning, storage is filling. Let it get dark."
 - *Done when:* both classes are built. Anything built earlier counts.
 
 **7. Charge.** *Objective "Build a Charging Pad at the outpost". Outline on `Outpost`. Interface: a Scout's energy bar.*
-- **Marlow** (plain) `charge`: "Units run on batteries. Give them a pad, and they'll find it themselves."
+- **Marlow** (plain) `charge`: "Units run on batteries. Have Tully build a Charging Pad at the outpost, and they'll top themselves up."
 - *Hint after 45 seconds:* "Place the Charging Pad inside the outline, close to the factory."
 - *Done when:* `Built { class: C_CHARGING_PAD, region: R_OUTPOST }`.
 
 **Optional: rescue the stranded Scout.** *Starts 15 seconds into step 7. Arrow on `U_STRANDED`.*
-- **Marlow** (concerned) `stranded` **critical**: "One of ours has gone flat, outside the outpost. Another unit can share its charge." [Select a unit, then right-click the flat one]
+- **Marlow** (concerned) `stranded` **critical**: "A Scout's gone flat. Select a charged unit, and send it to the flat one to share some energy." [Click a charged unit, then right-click the flat Scout]
 - *Rescued:* **Marlow** (warm) `rescued`: "Up and moving. Kindly done."
 - *Too late:* **Control** (level) `stranded_lost`: "Scout lost. No power."
 
@@ -612,7 +617,7 @@ This replaces the queue the game has now, where a quick player hears about step 
 **Changed while building it**
 
 - A Steam Plant can be placed anywhere, but only makes power on a vent. The step needs one on the vent itself, and the hint says so.
-- The night step starts at dusk or after 30 seconds, whichever comes first.
+- The night step starts at dusk or after 5 seconds, whichever comes first, so there is always something to do next.
 - The stranded Scout appears 15 seconds into the charging step. The win waits until it is rescued or lost.
 
 ---
@@ -637,38 +642,39 @@ This replaces the queue the game has now, where a quick player hears about step 
 
 **1. Factory.** *Starts with the mission. Objective "Build a Light Factory".*
 - **Marlow** (brisk) `welcome`: "The drones have dug in to the south east. We're going to dig them out."
-- **Marlow** (dry) `factory`: "The HQ builds slowly. A Light Factory does nothing else, and it shows."
+- **Marlow** (dry) `factory`: "First, a factory. Have Tully build a Light Factory near your other buildings, so it has power."
 - **Tully** (gentle) `tully_flat`: "Somewhere flat, please."
 - *Hint after 45 seconds:* "Select a Builder, choose Light Factory, and place it near your other buildings so it has power."
 - *When it is built:* **Tully** (warm, proud) `tully_factory`: "There. Still smells of paint."
 - *Done when:* `Built { class: C_LIGHT_FACTORY }`.
 
 **2. Rally and muster.** *Objective "Gather six Scouts at the muster ground". Outline on `Muster`.*
-- **Marlow** (dry) `rally`: "Tell the factory where to send them, or they'll stand in the doorway." [Select the factory, then right-click the outlined ground]
-- **Marlow** (brisk) `muster`: "Six Scouts. Fill the queue and let it run." [Hold Ctrl while you click]
+- **Marlow** (dry) `rally`: "Tell the factory where to send its Scouts. Select it, then set its rally point on the outlined ground." [Select the factory, then right-click the outlined ground]
+- **Marlow** (brisk) `muster`: "Now order six Scouts from it, and they'll gather there by themselves." [Hold Ctrl while you click]
 - *Hint after 60 seconds:* "Scouts waiting at the factory? Select them and right-click the outlined ground."
 - *Done when:* `count(F_YOU, C_SCOUT, R_MUSTER) >= 6`.
 
 **3. Group.** *Interface: control group buttons. Not checked, so it never holds the player up.*
-- **Marlow** (plain) `group`: "Good. Give them a number, and you can call them from anywhere." [Ctrl + 1 to save, 1 to select]
+- **Marlow** (plain) `group`: "Now make them a group. Select all six and give them a number, to call them from anywhere." [Ctrl + 1 to save, 1 to select]
 
 **4. Skirmish.** *15 seconds later, or after 5 minutes in any case. Alarm, marker on `Choke`. Objective "Stop the attack".*
 - **Control** (level) `contacts` **critical**: "Contacts on the road. Small group."
+- *If the player has a Scout:* **Marlow** (brisk) `defend`: "That's your Scouts' first fight. Select them, and attack-move down the road to meet the drones."
 - **Seven** (machine) `seven_scheduled`: "This is a scheduled attack. Please do not be alarmed."
 - *When it is beaten:* **Seven** (machine) `seven_early`: "The scheduled attack has concluded early."
 - *Done when:* spawn group 1 is empty.
 
 **5. Tanks.** *Objectives "Build a Vehicle Factory" and "Build two Tanks".*
-- **Marlow** (plain) `tanks`: "Turrets hurt up close, and Tanks don't need to get close. Build a Vehicle Factory."
+- **Marlow** (plain) `tanks`: "Next, Tanks. They outrange turrets. Have Tully build a Vehicle Factory, then order two Tanks from it."
 - *When the first Tank rolls out:* **Grist** (weary) `grist_turrets`: "They've got turrets. Course they do."
 - *Hint at the same moment:* "Tanks fire shells made of matter. They refill at a silo by themselves."
 - *When the second does:* **Grist** (weary, almost pleased) `grist_two`: "Two of us. Luxury."
 - *Done when:* `Held { what: UNITS, class: C_TANK, atLeast: 2 }`.
 
 **6. Assault.** *Objective "Destroy the drone outpost". Marker and outline on `Drone_Outpost`. Interface: Units tile, Shift to add a second class.*
-- **Marlow** (brisk) `assault`: "Charge up, then take your Tanks and Scouts in together." [Hover over Units, click Tank, then Shift-click Scout]
+- **Marlow** (brisk) `assault`: "Time to finish this. Charge up, select your Tanks and Scouts, and attack-move into the outpost." [Hover over Units, click Tank, then Shift-click Scout]
 - **Marlow** (dry) `assault_eyes`: "Tanks shoot further than they see. Keep the Scouts in front."
-- *If the player goes in before step 5 is done:* **Marlow** (dry, not displeased) `early`: "Early. Bold. Carry on." *Steps 2 to 5 stop there, and their remaining lines are never sent.*
+- *If the player goes in before step 5 is done:* **Marlow** (dry, not displeased) `early`: "Early. Bold. Carry on, then, and destroy every turret and drone in there." *Steps 2 to 5 stop there, and their remaining lines are never sent.*
 - *Done when:* no Training Drones are left.
 
 **Ending: win**
@@ -721,16 +727,16 @@ This replaces the queue the game has now, where a quick player hears about step 
 - **Control** (level) `beacons_out`: "Three beacons silent. Cause unknown."
 - **Marlow** (dry) `welcome`: "No sunrise today. Pip, you're with us."
 - **Pip** (bright) `pip_dark`: "In the dark? Yes!"
-- **Marlow** (plain) `minimap`: "On the small map, black is where we've never been. Dim is where we have." [Click or drag on the minimap to look around]
+- **Marlow** (plain) `minimap`: "Check the small map, top left. Black is where we've never been. Dim is where we have." [Click or drag on the minimap to look around]
 
 **2. Scout.** *Objective "Build a Pathfinder".*
-- **Marlow** (dry) `pathfinder`: "A Pathfinder is fast, unarmed and sees a long way. Think about why that's enough."
+- **Marlow** (dry) `pathfinder`: "A Pathfinder is fast, unarmed and sees a long way. Order one from your Light Factory."
 - *Hint after 45 seconds:* "The Pathfinder is built at the Light Factory."
 - *When it is built:* **Pip** (bright, a little jealous) `pip_quick`: "Ooh, it's quick. Not as quick as me. Is it?"
 - *Done when:* `Produced { class: C_PATHFINDER }`.
 
 **3. Beacons.** *Objective "Find the three beacons". Three markers, found in any order.*
-- **Marlow** (plain) `beacons`: "Three beacons out there. Find them, and stay off the patrol routes."
+- **Marlow** (plain) `beacons`: "Now find those three beacons. Send a scout to each marker, and stay clear of the patrols."
 - *First:* **Pip** (bright) `pip_one`: "Got one!"
 - *Second:* **Pip** (bright) `pip_two`: "That's two!"
 - *Third:* **Pip** (bright, then hushed) `pip_three`: "Three! ... There's something behind that ridge."
@@ -738,26 +744,27 @@ This replaces the queue the game has now, where a quick player hears about step 
 - *Done when:* `Seen` three times.
 
 **4. Radar.** *Objective "Build a Radar Tower". Interface: Radar button under the minimap.*
-- **Marlow** (plain) `radar`: "Radar shows what's there, but not for long. Keep looking."
+- **Marlow** (plain) `radar`: "Radar finds what you can't see. Have your Builder put up a Radar Tower near your base."
 - *When it is built:* **Seven** (machine) `seven_radar`: "A radar has been detected. Hello."
 - *Done when:* `Built { class: C_RADAR_TOWER }`.
 
 **Optional: the spotlight.** *Objective "Light up the pass with a Spotlight Tower". Shown with step 4.*
-- **Marlow** (dry) `spotlight`: "That pass is very dark. A Spotlight Tower would see to it."
+- **Marlow** (dry) `spotlight`: "That pass is very dark. If there's matter to spare, build a Spotlight Tower to light it up."
 
 **5. Artillery.** *Objective "Build two Mortar Trucks".*
-- **Marlow** (plain) `mortars`: "Mortar Trucks fire over ridges, but only at what somebody can see. Build two."
+- **Marlow** (plain) `mortars`: "Mortar Trucks fire over ridges, but only at what somebody can see. Order two from the Vehicle Factory."
 - *Hint after 60 seconds:* "Mortar Trucks are built at the Vehicle Factory."
 - *Done when:* `Held { what: UNITS, class: C_MORTAR_TRUCK, atLeast: 2 }`.
 
 **6. Spotter.** *Objective "Put a scout on the overlook". Marker and outline on `Ridge`.*
-- **Marlow** (hushed) `spotter`: "Put eyes on the overlook, then give the trucks their target."
+- **Marlow** (hushed) `spotter`: "Now they need eyes. Send a Pathfinder to the overlook, and keep it there to watch the pass."
 - *If Pip gets there:* **Pip** (hushed) `pip_sees`: "I see them. They haven't seen me."
-- *If a Pathfinder does:* **Marlow** (hushed) `eyes_on`: "Eyes on. Now the trucks."
+- *If a Pathfinder does:* **Marlow** (hushed) `eyes_on`: "Eyes on. Now select your Mortar Trucks, and send them at the turret on the pass."
 - *Done when:* Pip or a Pathfinder is in `R_RIDGE`.
 
 **7. Finish.** *Objective "Destroy the drone camp". Outline on `Camp`.* [Select the Mortar Trucks, then right-click a turret]
 - *First hit on the camp:* **Seven** (machine) `seven_searching`: "Damage detected. Source not found. Searching."
+- *When the first turret falls:* **Marlow** (hushed) `next_gun`: "That's one gun. Move your eyes up, then your trucks, and do it again until the camp's gone."
 - *Hint after 60 seconds:* "Mortars silent? Keep a scout on the overlook, and bring the trucks closer."
 - *Done when:* the camp is empty.
 
@@ -814,19 +821,20 @@ This replaces the queue the game has now, where a quick player hears about step 
 **1. Turrets.** *Starts with the mission. Objective "Build two Laser Turrets in the gap". Outline on `Mid_Gap`, arrow on the beacon. Interface: a gap in the Energy bar means a turret is not linked.*
 - **Marlow** (brisk) `welcome`: "That beacon guides every pod on this range. The drones want it gone."
 - **Tully** (concerned) `tully_beacon`: "I built that beacon."
-- **Marlow** (brisk) `turrets`: "Everything has to come through that gap. Two Laser Turrets, and keep them linked."
+- **Marlow** (brisk) `turrets`: "Everything has to come through that gap. Have Tully build two Laser Turrets there, near a pylon."
 - *Hint after 45 seconds:* "Turrets need power. Build them near a pylon, inside the outline."
 - *When both are up:* **Tully** (warm) `tully_turrets`: "Linked, level and humming. An unlinked turret is a statue."
 - *Done when:* two Laser Turrets are in `R_MID_GAP`.
 
 **2. First wave.** *Alarm. Objective "Protect the beacon", which stays to the end. Interface: alerts.*
 - **Control** (level) `wave_one` **critical**: "Contacts. Heading for the gap."
+- *Straight after:* **Marlow** (brisk) `protect`: "Here they come. Keep that beacon standing, and have Grist hold the gap."
 - *When it is beaten, if Grist is alive:* **Grist** (weary) `grist_polite`: "That was them being polite."
 - *Done when:* spawn group 1 is empty.
 
 **3. Repair.** *Objective "Build a Repair Drone". Interface: Modules button on a damaged unit.*
 - *If a turret was hit:* **Tully** (wounded, mild) `tully_dent`: "They've dented it. I only finished that this morning."
-- **Marlow** (plain) `repair`: "A Repair Drone mends things without being asked. Build one."
+- **Marlow** (plain) `repair`: "Let's patch things up. A Repair Drone mends what's damaged by itself. Order one from the HQ."
 - *When it is built:* **Tully** (warm) `tully_drone`: "Oh, I like this one."
 - *Done when:* `Produced { class: C_REPAIR_DRONE }`.
 
@@ -839,13 +847,13 @@ This replaces the queue the game has now, where a quick player hears about step 
 **5. Flak.** *Objective "Build a Flak Turret near the gap".*
 - *If Grist is alive:* **Grist** (weary) `grist_rockets`: "Rocket Trucks next. They'll sit back and shell us."
 - *If not:* **Control** (level) `rockets`: "Rocket Trucks sighted. Long range."
-- **Marlow** (brisk) `flak`: "Then we shoot down the rockets. Flak Turret, near the gap."
+- **Marlow** (brisk) `flak`: "Then we shoot the rockets down. Have Tully build a Flak Turret near the gap."
 - *When it is built, if Grist is alive:* **Grist** (gruff) `grist_flak`: "That'll do it."
 - *Done when:* `Built { class: C_FLAK_TURRET }`.
 
 **6. Third wave.** *Explosion and outline on `East_Gap`, then the alarm.*
 - **Control** (level, faster) `wave_three` **critical**: "Explosion, east wall. Second way in."
-- **Marlow** (dry, enjoying it) `interesting`: "Now it's interesting. Hold them."
+- **Marlow** (dry, enjoying it) `interesting`: "Now it's interesting. Watch both gaps, and keep everything you've got close to the beacon."
 - *Done when:* spawn group 3 is empty.
 
 **First hit on the beacon, at any time**
@@ -917,15 +925,15 @@ This replaces the queue the game has now, where a quick player hears about step 
 **1. Opening scene.** *On `Landed`. The camera goes from the pod to the centre fields and back. The player can skip it.*
 - **Pip** (bright) `pip_down`: "Pod down! We're down!"
 - **Marlow** (plain) `welcome`: "Your Builder knows the plan, and your Harvesters are already working."
-- **Marlow** (warm) `yours`: "The rest is yours."
+- **Marlow** (warm) `yours`: "The rest is yours. Build up, hold your ground, then find their base and destroy it."
 
 **2. The adviser.** *Each line plays once, and only if the player needs it. No steps, no arrows.*
 
 | When | If | Line |
 |---|---|---|
-| 2:00 | Fewer than 4 Harvesters | **Marlow** (plain) `more_harvesters`: "Matter first. A couple more Harvesters will pay for themselves." |
-| 3:30 | No factory of their own | **Marlow** (plain) `no_factory`: "You'll want a factory before they come looking for you." |
-| 4:30 | Fewer than 4 fighters | **Marlow** (dry) `no_army`: "Quiet won't last. Build something with a gun on it." |
+| 2:00 | Fewer than 4 Harvesters | **Marlow** (plain) `more_harvesters`: "Matter first. Order a couple more Harvesters from your HQ, and they'll pay for themselves." |
+| 3:30 | No factory of their own | **Marlow** (plain) `no_factory`: "You'll want a factory before they come looking. Have your Builder put up a Light Factory." |
+| 4:30 | Fewer than 4 fighters | **Marlow** (dry) `no_army`: "Quiet won't last. Order some Scouts or Tanks, and keep them near your HQ." |
 | 10:00 | Enemy base never seen | **Pip** (bright, hopeful) `pip_corner`: "Has anybody looked in the far corner? I could look in the far corner." |
 
 **3. Reactions.** *Each plays once, in whatever order they happen.*
@@ -937,6 +945,7 @@ This replaces the queue the game has now, where a quick player hears about step 
 | Silo built in the centre | **Marlow** (dry) `centre`: "The middle is yours. Keep it that way." |
 | First hit on the HQ | **Control** (level, faster) `hq_hit` **critical**: "Headquarters under attack." |
 | Enemy base first seen | **Pip** (hushed) `pip_found`: "Found them. That's... a lot of lights." |
+| Straight after | **Marlow** (brisk) `attack_base`: "That's their base. Gather your fighters, charge up, then attack-move in together." |
 | First enemy building destroyed | **Seven** (machine) `seven_building`: "A building is missing. Please return it." |
 
 **On the interface:** nothing new to operate. Two hints cover what is left. When the score first changes: "The Players table, top right, shows how both sides are doing." After five minutes: "Docs opens the Manual at any time."

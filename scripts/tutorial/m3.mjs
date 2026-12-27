@@ -80,27 +80,28 @@ export default mission({
     rescue: 'Rescue the stranded Scout (optional)',
   },
   lines: {
-    welcome: say('marlow', 'plain', "That outpost is ours, and it's gone dark. Ask its factory for a Scout.", 'Click the Light Factory, open Build Units, then click Scout'),
+    welcome: say('marlow', 'plain', "That outpost is ours, and it's gone dark. Select its factory, and order a Scout.", 'Click the Light Factory, open Build Units, then click Scout'),
     tully_dark: say('tully', 'gentle', 'Nothing. No link, no power. Poor thing.'),
-    read: say('marlow', 'plain', "Hover over Energy. That list is your whole base: what's stored, made and missing.", 'While you do, each building shows the power it makes (+) or uses (-)'),
+    read: say('marlow', 'plain', "Let's find out why. Hover over Energy, up top, to see what your whole base makes and uses.", 'While you do, each building shows the power it makes (+) or uses (-)'),
     gap: say('marlow', 'dry', "See the gap in the bar? That's the outpost, all on its own."),
-    link: say('marlow', 'plain', 'A pylon will carry power across that gap.', 'Select Tully, open Power, pick Power Pylon, click half way'),
-    tully_link: say('tully', 'gentle', "Halfway between them, if you please. I'll run the cable."),
+    link: say('marlow', 'plain', "The outpost needs a link to your base. Have Tully build a Power Pylon halfway between them.", 'Select Tully, open Power, pick Power Pylon, click half way'),
+    tully_link: say('tully', 'gentle', "Right away. Show me the spot, and I'll run the cable."),
     link_hint: label('Select Tully, choose Power Pylon, and place it inside the outline.'),
+    proof: say('marlow', 'plain', "That's the link made. Now order a Scout from that factory, if you haven't already.", 'Click the Light Factory, open Build Units, then click Scout'),
     proof_hint: label('No Scout yet? Check that one is queued, and that the pylon reaches both sides.'),
     tully_lights: say('tully', 'gentle', "Lights are on. Best sound in the world, that hum."),
     pip_out: say('pip', 'bright', 'Finally! It was so dark in there.'),
-    steam: say('marlow', 'plain', 'See that vent? Free power, day and night, if you build right on top of it.'),
+    steam: say('marlow', 'plain', 'Now you need more power. Have Tully build a Steam Plant, right on top of that vent.', 'Select Tully, open Power, pick Steam Plant, then click the vent'),
     steam_hint: label('A Steam Plant only makes power on the vent itself. Place it right on top.'),
     tully_steam: say('tully', 'gentle', 'Nice and snug. Mind the steam.'),
     sunset: say('control', 'level', 'Sunset. Solar output falling.'),
     night: say('control', 'level', 'Night. Solar output zero.'),
-    wind: say('marlow', 'dry', "The sun clocks off. Wind doesn't, and storage covers the gaps."),
+    wind: say('marlow', 'dry', "Solar stops at night. Have Tully build a Wind Turbine, and an Energy Storage to save the spare.", 'With Tully selected, both are under Power'),
     night_hint: label('Keep both close to your other buildings, so they link up.'),
     tully_night: say('tully', 'gentle', "Turbine's turning, storage is filling. Let it get dark."),
-    charge: say('marlow', 'plain', "Units run on batteries. Give them a pad, and they'll find it themselves."),
+    charge: say('marlow', 'plain', "Units run on batteries. Have Tully build a Charging Pad at the outpost, and they'll top themselves up.", 'Select Tully, open Logistics, pick Charging Pad, then click inside the outline'),
     charge_hint: label('Place the Charging Pad inside the outline, close to the factory.'),
-    stranded: say('marlow', 'concerned', 'One of ours has gone flat, outside the outpost. Another unit can share its charge.', 'Select a unit, then right-click the flat one'),
+    stranded: say('marlow', 'concerned', "A Scout's gone flat. Select a charged unit, and send it to the flat one to share some energy.", 'Click a charged unit, then right-click the flat Scout'),
     rescued: say('marlow', 'warm', 'Up and moving. Kindly done.'),
     stranded_lost: say('control', 'level', 'Scout lost. No power.'),
     pip_charge: say('pip', 'bright', 'Ooh. It tingles.'),
@@ -163,7 +164,8 @@ on(Every, { ticks: 5 }, () => {
     if (lit === 0 && count(F_YOU, C_SCOUT, R_OUTPOST) < scouts) {
       scouts = count(F_YOU, C_SCOUT, R_OUTPOST);
     }
-    if (lit === 0 && count(F_YOU, C_SCOUT, R_OUTPOST) > scouts) {
+    // In the proof step the Scout waits for Marlow to finish asking for it.
+    if (lit === 0 && count(F_YOU, C_SCOUT, R_OUTPOST) > scouts && (step !== 4 || speaking() === 0)) {
       lit = 1;
       linked = 1;
       objective(O_LINK, DONE);
@@ -252,6 +254,7 @@ on(Every, { ticks: 5 }, () => {
         step = 4;
         objective(O_PROOF, SHOWN);
         arrow(U_OUTPOST_FACTORY);
+        comms(S_PROOF, BOTTOM);
       } else if (steamed === 0) {
         step = 5;
         objective(O_STEAM, SHOWN);
@@ -273,8 +276,8 @@ on(Every, { ticks: 5 }, () => {
       }
     }
 
-    // Night: the step begins at dusk (at once if it is dark already), or after half a minute if dusk is far off.
-    if (step === 6 && dusk === 1 && (time() % 1200 >= 840 || idle >= 300)) {
+    // Night: the step begins at dusk (at once if it is dark already), or a few seconds after the last step if dusk is far off.
+    if (step === 6 && dusk === 1 && speaking() === 0 && (time() % 1200 >= 840 || idle >= 50)) {
       dusk = 0;
       idle = 0;
       objective(O_TURBINE, SHOWN);

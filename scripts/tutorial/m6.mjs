@@ -113,13 +113,14 @@ export default mission({
   lines: {
     welcome: say('marlow', 'brisk', 'That beacon guides every pod on this range. The drones want it gone.'),
     tully_beacon: say('tully', 'concerned', 'I built that beacon.'),
-    turrets: say('marlow', 'brisk', 'Everything has to come through that gap. Two Laser Turrets, and keep them linked.', 'Click Tully, your Builder. Open Defence, choose Laser Turret, then click inside the outline. A gap in the Energy bar means one is not linked'),
+    turrets: say('marlow', 'brisk', 'Everything has to come through that gap. Have Tully build two Laser Turrets there, near a pylon.', 'Click Tully, your Builder. Open Defence, choose Laser Turret, then click inside the outline. A gap in the Energy bar means one is not linked'),
     turrets_hint: label('Turrets need power. Build them near a pylon, inside the outline.'),
     tully_turrets: say('tully', 'gentle', 'Linked, level and humming. An unlinked turret is a statue.'),
     wave_one: say('control', 'level', 'Contacts. Heading for the gap.'),
+    protect: say('marlow', 'brisk', 'Here they come. Keep that beacon standing, and have Grist hold the gap.', 'Click Grist, the Tank, then right-click the gap'),
     grist_polite: say('grist', 'weary', 'That was them being polite.'),
     tully_dent: say('tully', 'gentle', "They've dented it. I only finished that this morning."),
-    repair: say('marlow', 'plain', 'A Repair Drone mends things without being asked. Build one.', 'Click your headquarters, open Build Units, then click Repair Drone'),
+    repair: say('marlow', 'plain', "Let's patch things up. A Repair Drone mends what's damaged by itself. Order one from the HQ.", 'Click your headquarters, open Build Units, then click Repair Drone'),
     repair_hint: label('Click your headquarters, open Build Units and choose Repair Drone.'),
     tully_drone: say('tully', 'gentle', 'Oh, I like this one.'),
     wave_two: say('control', 'level', 'More contacts. Larger group.'),
@@ -127,11 +128,11 @@ export default mission({
     seven_declined: say('seven', 'machine', 'Attendance has declined.'),
     grist_rockets: say('grist', 'weary', "Rocket Trucks next. They'll sit back and shell us."),
     rockets: say('control', 'level', 'Rocket Trucks sighted. Long range.'),
-    flak: say('marlow', 'brisk', 'Then we shoot down the rockets. Flak Turret, near the gap.', 'Click Tully, your Builder. Open Defence, choose Flak Turret, then click inside the outline'),
+    flak: say('marlow', 'brisk', 'Then we shoot the rockets down. Have Tully build a Flak Turret near the gap.', 'Click Tully, your Builder. Open Defence, choose Flak Turret, then click inside the outline'),
     flak_hint: label('Select Tully, choose Flak Turret and place it inside the outline.'),
     grist_flak: say('grist', 'weary', "That'll do it."),
     wave_three: say('control', 'urgent', 'Explosion, east wall. Second way in.'),
-    interesting: say('marlow', 'dry', "Now it's interesting. Hold them."),
+    interesting: say('marlow', 'dry', "Now it's interesting. Watch both gaps, and keep everything you've got close to the beacon."),
     beacon_hit: say('control', 'level', 'Beacon under fire.'),
     seven_noted: say('seven', 'machine', 'The beacon remains. This is noted with disappointment.'),
     tully_done: say('tully', 'gentle', 'Not a scratch on it. Well. A few scratches.'),
@@ -298,6 +299,7 @@ on(Timer, { ids: [2] }, () => {
     point(UI_ALERTS);
     sound(SND_ALARM);
     comms(S_WAVE_ONE, CRITICAL);
+    comms(S_PROTECT, BOTTOM);
   }
 });
 

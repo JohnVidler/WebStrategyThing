@@ -6,11 +6,12 @@
  * stays at most; the player can only close one sooner. Nothing here changes the game.
  * Reduce motion: no typing, no slide, no static animation; voices still play.
  */
-import type { CommsEntry, Cue } from '@wst/engine';
+import { VOICE_PAUSE_TICKS, type CommsEntry, type Cue } from '@wst/engine';
 import { playBriefing, type BriefingPlayback } from './briefingPlayer';
 import { CommsPanel } from './commsPanel';
 import { readCommsLog } from './commsState';
 import { CommsVoice } from './commsVoice';
+import { musicPlayer } from './music';
 import { PortraitBox, type PortraitUrl } from './portraitBox';
 import { keyTags } from './keyTags';
 import { commsKey, commsMs } from './scene';
@@ -108,7 +109,11 @@ class CommsBox {
 
 export class CommsView {
   private readonly panel: CommsPanel;
-  private readonly voice = new CommsVoice((tag) => sound.speak(tag));
+  private readonly voice = new CommsVoice({
+    play: (tag, onEnd) => sound.speak(tag, onEnd),
+    canPlay: (tag) => sound.canSpeak(tag),
+    duck: (on) => musicPlayer()?.duck(on),
+  });
   private readonly modal: CommsBox;
   private readonly backdrop: HTMLDivElement;
   private readonly onKey = (ev: KeyboardEvent): void => {
@@ -182,7 +187,7 @@ export class CommsView {
       this.closed();
       this.panel.say(entry, ms);
     }
-    this.voice.speak(cue.voice);
+    this.voice.speak(cue.voice, (VOICE_PAUSE_TICKS * 1000) / this.api.tickRate());
   }
 
   /** The `commsLog` of a client that joins: history only, no sound. */

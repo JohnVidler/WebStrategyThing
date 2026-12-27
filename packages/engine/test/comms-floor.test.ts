@@ -229,7 +229,7 @@ describe('comms history, voice and help', () => {
       t.run(1);
       seen.push(...t.d.cues.splice(0));
     }
-    expect(seen).toMatchObject([{ ticks: 28, voice: 'pip.ready_1', help: 'Press [key orderAttack].', mode: 'critical' }, { ticks: 10 }, { ticks: 12 }]);
+    expect(seen).toMatchObject([{ ticks: 35, voice: 'pip.ready_1', help: 'Press [key orderAttack].', mode: 'critical' }, { ticks: 11 }, { ticks: 12 }]);
     expect(t.d.commsLog[0]).toMatchObject({ kind: 'line', speaker: 'Pip', voice: 'pip.ready_1', help: 'Press [key orderAttack].' });
   });
 

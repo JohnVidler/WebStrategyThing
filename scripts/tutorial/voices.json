@@ -71,8 +71,13 @@
   },
   "story.tutorial.m2.welcome": {
     "who": "marlow",
-    "ms": 4345,
-    "text": "Everything out here is built from matter. That Harvester fetches it."
+    "ms": 4590,
+    "text": "Everything out here is built from matter, and matter comes out of the ground."
+  },
+  "story.tutorial.m2.harvester": {
+    "who": "marlow",
+    "ms": 5612,
+    "text": "This is a Harvester. It digs matter out of those fields and carries it home to your silo."
   },
   "story.tutorial.m2.matter_tile": {
     "who": "marlow",
@@ -86,18 +91,23 @@
   },
   "story.tutorial.m2.grow": {
     "who": "marlow",
-    "ms": 4851,
-    "text": "One isn't enough. It's never enough. Select the HQ and queue two more."
+    "ms": 5583,
+    "text": "One Harvester isn't enough. Your HQ builds them, so select it and queue two more."
   },
   "story.tutorial.m2.grow_done": {
     "who": "marlow",
     "ms": 2365,
     "text": "Three. Now we're getting somewhere."
   },
+  "story.tutorial.m2.builder": {
+    "who": "marlow",
+    "ms": 5460,
+    "text": "Now, meet Tully, your Builder. Every building you'll ever own gets put up by a Builder."
+  },
   "story.tutorial.m2.look": {
     "who": "marlow",
-    "ms": 4741,
-    "text": "Richer field to the east. We only build where we can see, so send Tully."
+    "ms": 4947,
+    "text": "There's a richer field to the east. We only build where we can see, so send Tully."
   },
   "story.tutorial.m2.tully_go": {
     "who": "tully",
@@ -111,8 +121,8 @@
   },
   "story.tutorial.m2.silo": {
     "who": "marlow",
-    "ms": 3828,
-    "text": "Put a silo beside that field. Green fits, red doesn't."
+    "ms": 5267,
+    "text": "A silo stores what your Harvesters bring in. Have Tully put one beside that field."
   },
   "story.tutorial.m2.top_up": {
     "who": "marlow",
@@ -151,8 +161,8 @@
   },
   "story.tutorial.m3.welcome": {
     "who": "marlow",
-    "ms": 4675,
-    "text": "That outpost is ours, and it's gone dark. Ask its factory for a Scout."
+    "ms": 5319,
+    "text": "That outpost is ours, and it's gone dark. Select its factory, and order a Scout."
   },
   "story.tutorial.m3.tully_dark": {
     "who": "tully",
@@ -161,8 +171,8 @@
   },
   "story.tutorial.m3.read": {
     "who": "marlow",
-    "ms": 4943,
-    "text": "Hover over Energy. That list is your whole base: what's stored, made and missing."
+    "ms": 5853,
+    "text": "Let's find out why. Hover over Energy, up top, to see what your whole base makes and uses."
   },
   "story.tutorial.m3.gap": {
     "who": "marlow",
@@ -171,13 +181,18 @@
   },
   "story.tutorial.m3.link": {
     "who": "marlow",
-    "ms": 3367,
-    "text": "A pylon will carry power across that gap."
+    "ms": 6353,
+    "text": "The outpost needs a link to your base. Have Tully build a Power Pylon halfway between them."
   },
   "story.tutorial.m3.tully_link": {
     "who": "tully",
-    "ms": 3544,
-    "text": "Halfway between them, if you please. I'll run the cable."
+    "ms": 3262,
+    "text": "Right away. Show me the spot, and I'll run the cable."
+  },
+  "story.tutorial.m3.proof": {
+    "who": "marlow",
+    "ms": 5326,
+    "text": "That's the link made. Now order a Scout from that factory, if you haven't already."
   },
   "story.tutorial.m3.tully_lights": {
     "who": "tully",
@@ -191,8 +206,8 @@
   },
   "story.tutorial.m3.steam": {
     "who": "marlow",
-    "ms": 4599,
-    "text": "See that vent? Free power, day and night, if you build right on top of it."
+    "ms": 5243,
+    "text": "Now you need more power. Have Tully build a Steam Plant, right on top of that vent."
   },
   "story.tutorial.m3.tully_steam": {
     "who": "tully",
@@ -211,8 +226,8 @@
   },
   "story.tutorial.m3.wind": {
     "who": "marlow",
-    "ms": 4308,
-    "text": "The sun clocks off. Wind doesn't, and storage covers the gaps."
+    "ms": 6360,
+    "text": "Solar stops at night. Have Tully build a Wind Turbine, and an Energy Storage to save the spare."
   },
   "story.tutorial.m3.tully_night": {
     "who": "tully",
@@ -221,13 +236,13 @@
   },
   "story.tutorial.m3.charge": {
     "who": "marlow",
-    "ms": 4611,
-    "text": "Units run on batteries. Give them a pad, and they'll find it themselves."
+    "ms": 6466,
+    "text": "Units run on batteries. Have Tully build a Charging Pad at the outpost, and they'll top themselves up."
   },
   "story.tutorial.m3.stranded": {
     "who": "marlow",
-    "ms": 5596,
-    "text": "One of ours has gone flat, outside the outpost. Another unit can share its charge."
+    "ms": 6296,
+    "text": "A Scout's gone flat. Select a charged unit, and send it to the flat one to share some energy."
   },
   "story.tutorial.m3.rescued": {
     "who": "marlow",
@@ -256,8 +271,8 @@
   },
   "story.tutorial.m4.factory": {
     "who": "marlow",
-    "ms": 4941,
-    "text": "The HQ builds slowly. A Light Factory does nothing else, and it shows."
+    "ms": 6120,
+    "text": "First, a factory. Have Tully build a Light Factory near your other buildings, so it has power."
   },
   "story.tutorial.m4.tully_flat": {
     "who": "tully",
@@ -271,23 +286,28 @@
   },
   "story.tutorial.m4.rally": {
     "who": "marlow",
-    "ms": 4083,
-    "text": "Tell the factory where to send them, or they'll stand in the doorway."
+    "ms": 6895,
+    "text": "Tell the factory where to send its Scouts. Select it, then set its rally point on the outlined ground."
   },
   "story.tutorial.m4.muster": {
     "who": "marlow",
-    "ms": 2796,
-    "text": "Six Scouts. Fill the queue and let it run."
+    "ms": 3932,
+    "text": "Now order six Scouts from it, and they'll gather there by themselves."
   },
   "story.tutorial.m4.group": {
     "who": "marlow",
-    "ms": 3519,
-    "text": "Good. Give them a number, and you can call them from anywhere."
+    "ms": 5402,
+    "text": "Now make them a group. Select all six and give them a number, to call them from anywhere."
   },
   "story.tutorial.m4.contacts": {
     "who": "control",
     "ms": 3202,
     "text": "Contacts on the road. Small group."
+  },
+  "story.tutorial.m4.defend": {
+    "who": "marlow",
+    "ms": 5387,
+    "text": "That's your Scouts' first fight. Select them, and attack-move down the road to meet the drones."
   },
   "story.tutorial.m4.seven_scheduled": {
     "who": "seven",
@@ -301,8 +321,8 @@
   },
   "story.tutorial.m4.tanks": {
     "who": "marlow",
-    "ms": 4997,
-    "text": "Turrets hurt up close, and Tanks don't need to get close. Build a Vehicle Factory."
+    "ms": 6332,
+    "text": "Next, Tanks. They outrange turrets. Have Tully build a Vehicle Factory, then order two Tanks from it."
   },
   "story.tutorial.m4.grist_turrets": {
     "who": "grist",
@@ -316,8 +336,8 @@
   },
   "story.tutorial.m4.assault": {
     "who": "marlow",
-    "ms": 3191,
-    "text": "Charge up, then take your Tanks and Scouts in together."
+    "ms": 5885,
+    "text": "Time to finish this. Charge up, select your Tanks and Scouts, and attack-move into the outpost."
   },
   "story.tutorial.m4.assault_eyes": {
     "who": "marlow",
@@ -326,8 +346,8 @@
   },
   "story.tutorial.m4.early": {
     "who": "marlow",
-    "ms": 2188,
-    "text": "Early. Bold. Carry on."
+    "ms": 4977,
+    "text": "Early. Bold. Carry on, then, and destroy every turret and drone in there."
   },
   "story.tutorial.m4.seven_outpost": {
     "who": "seven",
@@ -376,13 +396,13 @@
   },
   "story.tutorial.m5.minimap": {
     "who": "marlow",
-    "ms": 4242,
-    "text": "On the small map, black is where we've never been. Dim is where we have."
+    "ms": 5138,
+    "text": "Check the small map, top left. Black is where we've never been. Dim is where we have."
   },
   "story.tutorial.m5.pathfinder": {
     "who": "marlow",
-    "ms": 5835,
-    "text": "A Pathfinder is fast, unarmed and sees a long way. Think about why that's enough."
+    "ms": 6039,
+    "text": "A Pathfinder is fast, unarmed and sees a long way. Order one from your Light Factory."
   },
   "story.tutorial.m5.pip_quick": {
     "who": "pip",
@@ -391,8 +411,8 @@
   },
   "story.tutorial.m5.beacons": {
     "who": "marlow",
-    "ms": 4006,
-    "text": "Three beacons out there. Find them, and stay off the patrol routes."
+    "ms": 5786,
+    "text": "Now find those three beacons. Send a scout to each marker, and stay clear of the patrols."
   },
   "story.tutorial.m5.pip_one": {
     "who": "pip",
@@ -426,8 +446,8 @@
   },
   "story.tutorial.m5.radar": {
     "who": "marlow",
-    "ms": 3596,
-    "text": "Radar shows what's there, but not for long. Keep looking."
+    "ms": 5126,
+    "text": "Radar finds what you can't see. Have your Builder put up a Radar Tower near your base."
   },
   "story.tutorial.m5.seven_radar": {
     "who": "seven",
@@ -436,23 +456,28 @@
   },
   "story.tutorial.m5.spotlight": {
     "who": "marlow",
-    "ms": 3899,
-    "text": "That pass is very dark. A Spotlight Tower would see to it."
+    "ms": 5619,
+    "text": "That pass is very dark. If there's matter to spare, build a Spotlight Tower to light it up."
   },
   "story.tutorial.m5.mortars": {
     "who": "marlow",
-    "ms": 5248,
-    "text": "Mortar Trucks fire over ridges, but only at what somebody can see. Build two."
+    "ms": 6628,
+    "text": "Mortar Trucks fire over ridges, but only at what somebody can see. Order two from the Vehicle Factory."
   },
   "story.tutorial.m5.spotter": {
     "who": "marlow",
-    "ms": 3911,
-    "text": "Put eyes on the overlook, then give the trucks their target."
+    "ms": 5951,
+    "text": "Now they need eyes. Send a Pathfinder to the overlook, and keep it there to watch the pass."
   },
   "story.tutorial.m5.eyes_on": {
     "who": "marlow",
-    "ms": 2062,
-    "text": "Eyes on. Now the trucks."
+    "ms": 5078,
+    "text": "Eyes on. Now select your Mortar Trucks, and send them at the turret on the pass."
+  },
+  "story.tutorial.m5.next_gun": {
+    "who": "marlow",
+    "ms": 5504,
+    "text": "That's one gun. Move your eyes up, then your trucks, and do it again until the camp's gone."
   },
   "story.tutorial.m5.seven_searching": {
     "who": "seven",
@@ -501,8 +526,8 @@
   },
   "story.tutorial.m6.turrets": {
     "who": "marlow",
-    "ms": 5225,
-    "text": "Everything has to come through that gap. Two Laser Turrets, and keep them linked."
+    "ms": 6240,
+    "text": "Everything has to come through that gap. Have Tully build two Laser Turrets there, near a pylon."
   },
   "story.tutorial.m6.tully_turrets": {
     "who": "tully",
@@ -513,6 +538,11 @@
     "who": "control",
     "ms": 2227,
     "text": "Contacts. Heading for the gap."
+  },
+  "story.tutorial.m6.protect": {
+    "who": "marlow",
+    "ms": 4294,
+    "text": "Here they come. Keep that beacon standing, and have Grist hold the gap."
   },
   "story.tutorial.m6.grist_polite": {
     "who": "grist",
@@ -526,8 +556,8 @@
   },
   "story.tutorial.m6.repair": {
     "who": "marlow",
-    "ms": 3868,
-    "text": "A Repair Drone mends things without being asked. Build one."
+    "ms": 6387,
+    "text": "Let's patch things up. A Repair Drone mends what's damaged by itself. Order one from the HQ."
   },
   "story.tutorial.m6.tully_drone": {
     "who": "tully",
@@ -561,8 +591,8 @@
   },
   "story.tutorial.m6.flak": {
     "who": "marlow",
-    "ms": 3456,
-    "text": "Then we shoot down the rockets. Flak Turret, near the gap."
+    "ms": 4232,
+    "text": "Then we shoot the rockets down. Have Tully build a Flak Turret near the gap."
   },
   "story.tutorial.m6.grist_flak": {
     "who": "grist",
@@ -576,8 +606,8 @@
   },
   "story.tutorial.m6.interesting": {
     "who": "marlow",
-    "ms": 2333,
-    "text": "Now it's interesting. Hold them."
+    "ms": 5460,
+    "text": "Now it's interesting. Watch both gaps, and keep everything you've got close to the beacon."
   },
   "story.tutorial.m6.beacon_hit": {
     "who": "control",
@@ -631,23 +661,23 @@
   },
   "story.tutorial.m7.yours": {
     "who": "marlow",
-    "ms": 1641,
-    "text": "The rest is yours."
+    "ms": 5200,
+    "text": "The rest is yours. Build up, hold your ground, then find their base and destroy it."
   },
   "story.tutorial.m7.more_harvesters": {
     "who": "marlow",
-    "ms": 4644,
-    "text": "Matter first. A couple more Harvesters will pay for themselves."
+    "ms": 6358,
+    "text": "Matter first. Order a couple more Harvesters from your HQ, and they'll pay for themselves."
   },
   "story.tutorial.m7.no_factory": {
     "who": "marlow",
-    "ms": 3021,
-    "text": "You'll want a factory before they come looking for you."
+    "ms": 4909,
+    "text": "You'll want a factory before they come looking. Have your Builder put up a Light Factory."
   },
   "story.tutorial.m7.no_army": {
     "who": "marlow",
-    "ms": 3390,
-    "text": "Quiet won't last. Build something with a gun on it."
+    "ms": 5115,
+    "text": "Quiet won't last. Order some Scouts or Tanks, and keep them near your HQ."
   },
   "story.tutorial.m7.pip_corner": {
     "who": "pip",
@@ -678,6 +708,11 @@
     "who": "pip",
     "ms": 2155,
     "text": "Found them. That's... a lot of lights."
+  },
+  "story.tutorial.m7.attack_base": {
+    "who": "marlow",
+    "ms": 4939,
+    "text": "That's their base. Gather your fighters, charge up, then attack-move in together."
   },
   "story.tutorial.m7.seven_building": {
     "who": "seven",

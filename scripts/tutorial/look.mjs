@@ -3,14 +3,20 @@
 // (real clicks, Chrome only) goes in a scenario that imports `open` and `hands` from here.
 import { readdirSync } from 'node:fs';
 
-/** Opens campaigns/training level `n` in place of the free match `match-shots` would start. */
-export async function open(api, n) {
+/** Opens campaigns/training level `n` in place of the free match `match-shots` would start, and presses Start (unless `start` is false). */
+export async function open(api, n, { start = true } = {}) {
   const level = readdirSync(new URL('../../campaigns/training/maps/', import.meta.url)).find((f) => f.startsWith(`${String(n).padStart(2, '0')}-`))?.slice(0, -5);
   if (!level) throw new Error(`no mission ${n}`);
   const real = globalThis.fetch;
   globalThis.fetch = (url, init) => real(url, init?.method === 'POST' ? { ...init, body: JSON.stringify({ mode: 'campaign', campaign: 'training', level, index: n - 1 }) } : init);
   await api.match('ignored', '&campaign=training');
   globalThis.fetch = real;
+  if (!start) return;
+  for (let i = 0; i < 75; i++) {
+    if (await api.js(`(() => { const b = document.querySelector('#mission-start:not(:disabled)'); b?.click(); return !!b; })()`)) return;
+    await api.sleep(200);
+  }
+  throw new Error('no Start button');
 }
 
 /** The player's hands: real mouse events at map tiles, or on the middle of a page element (Chrome only). */

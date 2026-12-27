@@ -677,7 +677,7 @@
     "type": "script"
   },
   "triggers": {
-    "script": "// Eyes Open. step: 1 scouting, 2 beacons, 3 radar, 4 mortars, 5 spotter, 6 the camp, 9 over. Destroying a turret early skips to 6.\nlet step = 1;\nlet want = 0;\nlet found = 0;\nlet told = 0;\nlet scout = 0;\nlet one = 0;\nlet two = 0;\nlet three = 0;\nlet hit = 0;\nlet lit = 0;\nlet map = 0;\nlet sight = 0;\nlet ring = 0;\nlet standing = 0;\nlet overlook = 0;\n\non(Start, () => {\n  objective(O_PATHFINDER, SHOWN);\n  const m = point(UI_MINIMAP);\n  map = m;\n  const s = point(UI_SIGHT);\n  sight = s;\n  comms(S_BEACONS_OUT, BOTTOM);\n  comms(S_WELCOME, BOTTOM);\n  comms(S_PIP_DARK, BOTTOM);\n  comms(S_MINIMAP, BOTTOM);\n  comms(S_PATHFINDER, BOTTOM);\n  after(450, 1);\n  after(900, 2);\n});\n\non(Interface, { action: ACT_CAMERA }, () => {\n  if (map > 0) {\n    clearOverlay(map);\n    clearOverlay(sight);\n    map = 0;\n  }\n});\n\n// Scouting with anything else than a Pathfinder must work too: going near a beacon starts the hunt.\non(Entered, { region: R_NEAR_ONE, faction: F_YOU }, () => { want = 1; });\non(Entered, { region: R_NEAR_TWO, faction: F_YOU }, () => { want = 1; });\non(Entered, { region: R_NEAR_THREE, faction: F_YOU }, () => { want = 1; });\non(Timer, { ids: [2] }, () => { want = 1; });\n\non(Every, { ticks: 5 }, () => {\n  if (step < 9 && scout === 0 && count(F_YOU, C_PATHFINDER, ANY) > 0) {\n    scout = 1;\n    objective(O_PATHFINDER, DONE);\n    want = 1;\n    if (step < 3 && alive(U_PIP)) {\n      comms(S_PIP_QUICK, BOTTOM);\n    }\n  }\n  if (step === 1 && want === 1) {\n    step = 2;\n    if (map > 0) {\n      clearOverlay(map);\n      clearOverlay(sight);\n      map = 0;\n    }\n    objective(O_BEACONS, SHOWN);\n    const a = poi(MK_BEACON_ONE);\n    one = a;\n    const b = poi(MK_BEACON_TWO);\n    two = b;\n    const c = poi(MK_BEACON_THREE);\n    three = c;\n    comms(S_BEACONS, BOTTOM);\n    after(600, 3);\n  }\n  // The third beacon: on to radar.\n  if (step === 2 && found >= 3) {\n    step = 3;\n    objective(O_BEACONS, DONE);\n    objective(O_RADAR, SHOWN);\n    objective(O_SPOTLIGHT, SHOWN);\n    if (count(F_YOU, C_RADAR_TOWER, ANY) === 0) {\n      const r = point(UI_RADAR);\n      ring = r;\n      comms(S_RADAR, BOTTOM);\n      comms(S_SPOTLIGHT, BOTTOM);\n      after(600, 4);\n      after(1200, 5);\n    }\n  }\n  if (step === 3 && count(F_YOU, C_RADAR_TOWER, ANY) > 0) {\n    step = 4;\n    clearOverlay(ANY);\n    objective(O_RADAR, DONE);\n    objective(O_MORTARS, SHOWN);\n    comms(S_SEVEN_RADAR, BOTTOM);\n    comms(S_MORTARS, BOTTOM);\n    after(600, 6);\n  }\n  if (step === 4 && count(F_YOU, C_MORTAR_TRUCK, ANY) >= 2) {\n    step = 5;\n    clearOverlay(ANY);\n    objective(O_MORTARS, DONE);\n    objective(O_SPOTTER, SHOWN);\n    highlight(R_RIDGE);\n    const spot = poi(MK_RIDGE);\n    overlook = spot;\n    comms(S_SPOTTER, BOTTOM);\n    after(600, 7);\n  }\n  if (step === 5 && count(F_YOU, C_PATHFINDER, R_RIDGE) > 0) {\n    step = 6;\n    clearOverlay(ANY);\n    clearPoi(overlook);\n    objective(O_SPOTTER, DONE);\n    objective(O_CAMP, SHOWN);\n    highlight(R_CAMP);\n    poi(MK_CAMP);\n    comms(S_EYES_ON, BOTTOM);\n    after(600, 8);\n  }\n  if (step >= 3 && step < 9 && lit === 0 && count(F_YOU, C_SPOTLIGHT_TOWER, ANY) > 0) {\n    lit = 1;\n    objective(O_SPOTLIGHT, DONE);\n  }\n  // A gun destroyed before the lessons are done: the rest of them are dropped. (A scratch from a passing scout does not.)\n  if (step < 6 && count(F_TRAINING_DRONES, C_LASER_TURRET, ANY) < 3) {\n    step = 6;\n    clearOverlay(ANY);\n    clearPoi(ANY);\n    if (scout === 0) { objective(O_PATHFINDER, HIDDEN); }\n    if (found < 3) { objective(O_BEACONS, HIDDEN); }\n    if (count(F_YOU, C_RADAR_TOWER, ANY) === 0) { objective(O_RADAR, HIDDEN); }\n    if (lit === 0) { objective(O_SPOTLIGHT, HIDDEN); }\n    if (objectiveState(O_MORTARS) !== DONE) { objective(O_MORTARS, HIDDEN); }\n    if (objectiveState(O_SPOTTER) !== DONE) { objective(O_SPOTTER, HIDDEN); }\n    objective(O_CAMP, SHOWN);\n    highlight(R_CAMP);\n    after(600, 8);\n  }\n  // Its guns and its own drones; the two out on patrol do not count.\n  standing = count(F_TRAINING_DRONES, C_LASER_TURRET, ANY);\n  if (alive(U_GUARD_ONE)) { standing = standing + 1; }\n  if (alive(U_GUARD_TWO)) { standing = standing + 1; }\n  if (alive(U_GUARD_THREE)) { standing = standing + 1; }\n  if (alive(U_GUARD_FOUR)) { standing = standing + 1; }\n  if (alive(U_GUARD_FIVE)) { standing = standing + 1; }\n  if (alive(U_GUARD_SIX)) { standing = standing + 1; }\n  if (step < 9 && standing === 0) {\n    step = 9;\n    clearOverlay(ANY);\n    clearPoi(ANY);\n    objective(O_CAMP, DONE);\n    comms(S_SEVEN_FOUND, CRITICAL);\n    if (alive(U_PIP)) {\n      comms(S_PIP_DONE, CRITICAL);\n    }\n    commsWait(S_DONE, CRITICAL);\n    win();\n  }\n});\n\non(Seen, {}, (id) => {\n  if (step === 2 && (id === one || id === two || id === three)) {\n    found = found + 1;\n    if (found === 1) {\n      if (alive(U_PIP)) { comms(S_PIP_ONE, BOTTOM); } else { comms(S_ONE, BOTTOM); }\n    }\n    if (found === 2) {\n      if (alive(U_PIP)) { comms(S_PIP_TWO, BOTTOM); } else { comms(S_TWO, BOTTOM); }\n    }\n    if (found === 3) {\n      if (alive(U_PIP)) { comms(S_PIP_THREE, BOTTOM); } else { comms(S_THREE, BOTTOM); }\n    }\n  }\n});\n\non(Damaged, { class: C_LASER_TURRET, faction: F_TRAINING_DRONES }, () => {\n  if (hit === 0 && step < 9) {\n    hit = 1;\n    comms(S_SEVEN_SEARCHING, BOTTOM);\n  }\n});\n\n// Radar never built: on to the mortars anyway, so the mission cannot stall.\non(Timer, { ids: [5] }, () => {\n  if (step === 3) {\n    step = 4;\n    clearOverlay(ANY);\n    objective(O_MORTARS, SHOWN);\n    comms(S_MORTARS, BOTTOM);\n    after(600, 6);\n  }\n});\n\non(Built, { class: C_RADAR_TOWER, faction: F_YOU }, () => {\n  if (step >= 4 && step < 9 && objectiveState(O_RADAR) === SHOWN) {\n    objective(O_RADAR, DONE);\n    comms(S_SEVEN_RADAR, BOTTOM);\n  }\n});\n\non(Timer, { ids: [1] }, () => {\n  if (step < 3 && scout === 0) {\n    hint(S_PATHFINDER_HINT);\n    after(450, 1);\n  }\n});\n\non(Timer, { ids: [3] }, () => {\n  if (step === 2) {\n    hint(S_BEACONS_HINT);\n    after(600, 3);\n  }\n});\n\non(Timer, { ids: [4] }, () => {\n  if (step === 3) {\n    hint(S_RADAR_HINT);\n    after(600, 4);\n  }\n});\n\non(Timer, { ids: [6] }, () => {\n  if (step === 4) {\n    hint(S_MORTARS_HINT);\n    after(600, 6);\n  }\n});\n\non(Timer, { ids: [7] }, () => {\n  if (step === 5) {\n    hint(S_SPOTTER_HINT);\n    after(600, 7);\n  }\n});\n\non(Timer, { ids: [8] }, () => {\n  if (step === 6) {\n    hint(S_CAMP_HINT);\n    after(600, 8);\n  }\n});\n\n// The drones are kept charged, and the two patrols walk their lanes.\non(Every, { ticks: 100 }, () => {\n  setEnergy(U_GUARD_ONE, 100);\n  setEnergy(U_GUARD_TWO, 100);\n  setEnergy(U_GUARD_THREE, 100);\n  setEnergy(U_GUARD_FOUR, 100);\n  setEnergy(U_GUARD_FIVE, 100);\n  setEnergy(U_GUARD_SIX, 100);\n  setEnergy(U_PATROL_NORTH, 100);\n  setEnergy(U_TURRET_PASS, 10);\n  setEnergy(U_TURRET_CUT, 10);\n  setEnergy(U_TURRET_FAR, 10);\n  setEnergy(U_PATROL_EAST, 100);\n});\n\non(Start, () => {\n  patrol(U_PATROL_NORTH, MK_NORTH_A, MK_NORTH_B);\n  patrol(U_PATROL_EAST, MK_EAST_A, MK_EAST_B);\n});\n\non(Destroyed, { unit: U_PIP }, () => {\n  if (step < 9) {\n    comms(S_PIP_DOWN, BOTTOM);\n  }\n});\n\n// By a look rather than the Destroyed event: a headquarters its owner demolishes raises no death.\non(Every, { ticks: 5 }, () => {\n  if (step < 9 && alive(U_HQ) === 0) {\n    step = 9;\n    clearOverlay(ANY);\n    clearPoi(ANY);\n    comms(S_HQ_LOST, CRITICAL);\n    commsWait(S_LOST, CRITICAL);\n    lose();\n  }\n});\n",
+    "script": "// Eyes Open. step: 1 scouting, 2 beacons, 3 radar, 4 mortars, 5 spotter, 6 the camp, 9 over. Destroying a turret early skips to 6.\nlet step = 1;\nlet want = 0;\nlet found = 0;\nlet told = 0;\nlet scout = 0;\nlet one = 0;\nlet two = 0;\nlet three = 0;\nlet hit = 0;\nlet lit = 0;\nlet map = 0;\nlet sight = 0;\nlet ring = 0;\nlet standing = 0;\nlet overlook = 0;\nlet again = 0;\n\non(Start, () => {\n  objective(O_PATHFINDER, SHOWN);\n  const m = point(UI_MINIMAP);\n  map = m;\n  const s = point(UI_SIGHT);\n  sight = s;\n  comms(S_BEACONS_OUT, BOTTOM);\n  comms(S_WELCOME, BOTTOM);\n  comms(S_PIP_DARK, BOTTOM);\n  comms(S_MINIMAP, BOTTOM);\n  comms(S_PATHFINDER, BOTTOM);\n  after(450, 1);\n  after(900, 2);\n});\n\non(Interface, { action: ACT_CAMERA }, () => {\n  if (map > 0) {\n    clearOverlay(map);\n    clearOverlay(sight);\n    map = 0;\n  }\n});\n\n// Scouting with anything else than a Pathfinder must work too: going near a beacon starts the hunt.\non(Entered, { region: R_NEAR_ONE, faction: F_YOU }, () => { want = 1; });\non(Entered, { region: R_NEAR_TWO, faction: F_YOU }, () => { want = 1; });\non(Entered, { region: R_NEAR_THREE, faction: F_YOU }, () => { want = 1; });\non(Timer, { ids: [2] }, () => { want = 1; });\n\non(Every, { ticks: 5 }, () => {\n  if (step < 9 && scout === 0 && count(F_YOU, C_PATHFINDER, ANY) > 0) {\n    scout = 1;\n    objective(O_PATHFINDER, DONE);\n    want = 1;\n    if (step < 3 && alive(U_PIP)) {\n      comms(S_PIP_QUICK, BOTTOM);\n    }\n  }\n  if (step === 1 && want === 1) {\n    step = 2;\n    if (map > 0) {\n      clearOverlay(map);\n      clearOverlay(sight);\n      map = 0;\n    }\n    objective(O_BEACONS, SHOWN);\n    const a = poi(MK_BEACON_ONE);\n    one = a;\n    const b = poi(MK_BEACON_TWO);\n    two = b;\n    const c = poi(MK_BEACON_THREE);\n    three = c;\n    comms(S_BEACONS, BOTTOM);\n    after(600, 3);\n  }\n  // The third beacon: on to radar.\n  if (step === 2 && found >= 3 && speaking() === 0) {\n    step = 3;\n    objective(O_BEACONS, DONE);\n    objective(O_RADAR, SHOWN);\n    objective(O_SPOTLIGHT, SHOWN);\n    if (count(F_YOU, C_RADAR_TOWER, ANY) === 0) {\n      const r = point(UI_RADAR);\n      ring = r;\n      comms(S_RADAR, BOTTOM);\n      comms(S_SPOTLIGHT, BOTTOM);\n      after(600, 4);\n      after(1200, 5);\n    }\n  }\n  if (step === 3 && count(F_YOU, C_RADAR_TOWER, ANY) > 0) {\n    step = 4;\n    clearOverlay(ANY);\n    objective(O_RADAR, DONE);\n    objective(O_MORTARS, SHOWN);\n    comms(S_SEVEN_RADAR, BOTTOM);\n    comms(S_MORTARS, BOTTOM);\n    after(600, 6);\n  }\n  if (step === 4 && count(F_YOU, C_MORTAR_TRUCK, ANY) >= 2) {\n    step = 5;\n    clearOverlay(ANY);\n    objective(O_MORTARS, DONE);\n    objective(O_SPOTTER, SHOWN);\n    highlight(R_RIDGE);\n    const spot = poi(MK_RIDGE);\n    overlook = spot;\n    comms(S_SPOTTER, BOTTOM);\n    after(600, 7);\n  }\n  if (step === 5 && count(F_YOU, C_PATHFINDER, R_RIDGE) > 0) {\n    step = 6;\n    clearOverlay(ANY);\n    clearPoi(overlook);\n    objective(O_SPOTTER, DONE);\n    objective(O_CAMP, SHOWN);\n    highlight(R_CAMP);\n    poi(MK_CAMP);\n    comms(S_EYES_ON, BOTTOM);\n    after(600, 8);\n  }\n  if (step >= 3 && step < 9 && lit === 0 && count(F_YOU, C_SPOTLIGHT_TOWER, ANY) > 0) {\n    lit = 1;\n    objective(O_SPOTLIGHT, DONE);\n  }\n  // A gun destroyed before the lessons are done: the rest of them are dropped. (A scratch from a passing scout does not.)\n  if (step < 6 && count(F_TRAINING_DRONES, C_LASER_TURRET, ANY) < 3) {\n    step = 6;\n    clearOverlay(ANY);\n    clearPoi(ANY);\n    if (scout === 0) { objective(O_PATHFINDER, HIDDEN); }\n    if (found < 3) { objective(O_BEACONS, HIDDEN); }\n    if (count(F_YOU, C_RADAR_TOWER, ANY) === 0) { objective(O_RADAR, HIDDEN); }\n    if (lit === 0) { objective(O_SPOTLIGHT, HIDDEN); }\n    if (objectiveState(O_MORTARS) !== DONE) { objective(O_MORTARS, HIDDEN); }\n    if (objectiveState(O_SPOTTER) !== DONE) { objective(O_SPOTTER, HIDDEN); }\n    objective(O_CAMP, SHOWN);\n    highlight(R_CAMP);\n    after(600, 8);\n  }\n  // The first gun is down, by the lesson or without it: how to take the rest.\n  if (step === 6 && again === 0 && count(F_TRAINING_DRONES, C_LASER_TURRET, ANY) < 3) {\n    again = 1;\n    if (count(F_TRAINING_DRONES, C_LASER_TURRET, ANY) > 0) {\n      comms(S_NEXT_GUN, BOTTOM);\n    }\n  }\n  // Its guns and its own drones; the two out on patrol do not count.\n  standing = count(F_TRAINING_DRONES, C_LASER_TURRET, ANY);\n  if (alive(U_GUARD_ONE)) { standing = standing + 1; }\n  if (alive(U_GUARD_TWO)) { standing = standing + 1; }\n  if (alive(U_GUARD_THREE)) { standing = standing + 1; }\n  if (alive(U_GUARD_FOUR)) { standing = standing + 1; }\n  if (alive(U_GUARD_FIVE)) { standing = standing + 1; }\n  if (alive(U_GUARD_SIX)) { standing = standing + 1; }\n  if (step < 9 && standing === 0) {\n    step = 9;\n    clearOverlay(ANY);\n    clearPoi(ANY);\n    objective(O_CAMP, DONE);\n    comms(S_SEVEN_FOUND, CRITICAL);\n    if (alive(U_PIP)) {\n      comms(S_PIP_DONE, CRITICAL);\n    }\n    commsWait(S_DONE, CRITICAL);\n    win();\n  }\n});\n\non(Seen, {}, (id) => {\n  if (step === 2 && (id === one || id === two || id === three)) {\n    found = found + 1;\n    if (found === 1) {\n      if (alive(U_PIP)) { comms(S_PIP_ONE, BOTTOM); } else { comms(S_ONE, BOTTOM); }\n    }\n    if (found === 2) {\n      if (alive(U_PIP)) { comms(S_PIP_TWO, BOTTOM); } else { comms(S_TWO, BOTTOM); }\n    }\n    if (found === 3) {\n      if (alive(U_PIP)) { comms(S_PIP_THREE, BOTTOM); } else { comms(S_THREE, BOTTOM); }\n    }\n  }\n});\n\non(Damaged, { class: C_LASER_TURRET, faction: F_TRAINING_DRONES }, () => {\n  if (hit === 0 && step < 9) {\n    hit = 1;\n    comms(S_SEVEN_SEARCHING, BOTTOM);\n  }\n});\n\n// Radar never built: on to the mortars anyway, so the mission cannot stall.\non(Timer, { ids: [5] }, () => {\n  if (step === 3) {\n    step = 4;\n    clearOverlay(ANY);\n    objective(O_MORTARS, SHOWN);\n    comms(S_MORTARS, BOTTOM);\n    after(600, 6);\n  }\n});\n\non(Built, { class: C_RADAR_TOWER, faction: F_YOU }, () => {\n  if (step >= 4 && step < 9 && objectiveState(O_RADAR) === SHOWN) {\n    objective(O_RADAR, DONE);\n    comms(S_SEVEN_RADAR, BOTTOM);\n  }\n});\n\non(Timer, { ids: [1] }, () => {\n  if (step < 3 && scout === 0) {\n    hint(S_PATHFINDER_HINT);\n    after(450, 1);\n  }\n});\n\non(Timer, { ids: [3] }, () => {\n  if (step === 2) {\n    hint(S_BEACONS_HINT);\n    after(600, 3);\n  }\n});\n\non(Timer, { ids: [4] }, () => {\n  if (step === 3) {\n    hint(S_RADAR_HINT);\n    after(600, 4);\n  }\n});\n\non(Timer, { ids: [6] }, () => {\n  if (step === 4) {\n    hint(S_MORTARS_HINT);\n    after(600, 6);\n  }\n});\n\non(Timer, { ids: [7] }, () => {\n  if (step === 5) {\n    hint(S_SPOTTER_HINT);\n    after(600, 7);\n  }\n});\n\non(Timer, { ids: [8] }, () => {\n  if (step === 6) {\n    hint(S_CAMP_HINT);\n    after(600, 8);\n  }\n});\n\n// The drones are kept charged, and the two patrols walk their lanes.\non(Every, { ticks: 100 }, () => {\n  setEnergy(U_GUARD_ONE, 100);\n  setEnergy(U_GUARD_TWO, 100);\n  setEnergy(U_GUARD_THREE, 100);\n  setEnergy(U_GUARD_FOUR, 100);\n  setEnergy(U_GUARD_FIVE, 100);\n  setEnergy(U_GUARD_SIX, 100);\n  setEnergy(U_PATROL_NORTH, 100);\n  setEnergy(U_TURRET_PASS, 10);\n  setEnergy(U_TURRET_CUT, 10);\n  setEnergy(U_TURRET_FAR, 10);\n  setEnergy(U_PATROL_EAST, 100);\n});\n\non(Start, () => {\n  patrol(U_PATROL_NORTH, MK_NORTH_A, MK_NORTH_B);\n  patrol(U_PATROL_EAST, MK_EAST_A, MK_EAST_B);\n});\n\non(Destroyed, { unit: U_PIP }, () => {\n  if (step < 9) {\n    comms(S_PIP_DOWN, BOTTOM);\n  }\n});\n\n// By a look rather than the Destroyed event: a headquarters its owner demolishes raises no death.\non(Every, { ticks: 5 }, () => {\n  if (step < 9 && alive(U_HQ) === 0) {\n    step = 9;\n    clearOverlay(ANY);\n    clearPoi(ANY);\n    comms(S_HQ_LOST, CRITICAL);\n    commsWait(S_LOST, CRITICAL);\n    lose();\n  }\n});\n",
     "triggers": [
       {
         "name": "start_1",
@@ -850,19 +850,20 @@
     },
     "minimap": {
       "speaker": "Sergeant Marlow",
-      "text": "On the small map, black is where we've never been. Dim is where we have.",
+      "text": "Check the small map, top left. Black is where we've never been. Dim is where we have.",
       "help": "Click or drag on the minimap to look around",
       "voice": {
         "tag": "story.tutorial.m5.minimap",
-        "ms": 4242
+        "ms": 5138
       }
     },
     "pathfinder": {
       "speaker": "Sergeant Marlow",
-      "text": "A Pathfinder is fast, unarmed and sees a long way. Think about why that's enough.",
+      "text": "A Pathfinder is fast, unarmed and sees a long way. Order one from your Light Factory.",
+      "help": "Click the Light Factory, open Build Units, then click Pathfinder",
       "voice": {
         "tag": "story.tutorial.m5.pathfinder",
-        "ms": 5835
+        "ms": 6039
       }
     },
     "pathfinder_hint": {
@@ -879,10 +880,11 @@
     },
     "beacons": {
       "speaker": "Sergeant Marlow",
-      "text": "Three beacons out there. Find them, and stay off the patrol routes.",
+      "text": "Now find those three beacons. Send a scout to each marker, and stay clear of the patrols.",
+      "help": "Select a Pathfinder or Pip, then right-click near a bouncing marker",
       "voice": {
         "tag": "story.tutorial.m5.beacons",
-        "ms": 4006
+        "ms": 5786
       }
     },
     "beacons_hint": {
@@ -939,10 +941,11 @@
     },
     "radar": {
       "speaker": "Sergeant Marlow",
-      "text": "Radar shows what's there, but not for long. Keep looking.",
+      "text": "Radar finds what you can't see. Have your Builder put up a Radar Tower near your base.",
+      "help": "Select your Builder, open Defence, pick Radar Tower, then click the ground",
       "voice": {
         "tag": "story.tutorial.m5.radar",
-        "ms": 3596
+        "ms": 5126
       }
     },
     "radar_hint": {
@@ -959,18 +962,20 @@
     },
     "spotlight": {
       "speaker": "Sergeant Marlow",
-      "text": "That pass is very dark. A Spotlight Tower would see to it.",
+      "text": "That pass is very dark. If there's matter to spare, build a Spotlight Tower to light it up.",
+      "help": "Optional. It is under Defence too",
       "voice": {
         "tag": "story.tutorial.m5.spotlight",
-        "ms": 3899
+        "ms": 5619
       }
     },
     "mortars": {
       "speaker": "Sergeant Marlow",
-      "text": "Mortar Trucks fire over ridges, but only at what somebody can see. Build two.",
+      "text": "Mortar Trucks fire over ridges, but only at what somebody can see. Order two from the Vehicle Factory.",
+      "help": "Click the Vehicle Factory, open Build Units, then click Mortar Truck twice",
       "voice": {
         "tag": "story.tutorial.m5.mortars",
-        "ms": 5248
+        "ms": 6628
       }
     },
     "mortars_hint": {
@@ -979,10 +984,11 @@
     },
     "spotter": {
       "speaker": "Sergeant Marlow",
-      "text": "Put eyes on the overlook, then give the trucks their target.",
+      "text": "Now they need eyes. Send a Pathfinder to the overlook, and keep it there to watch the pass.",
+      "help": "Click a Pathfinder, then right-click the outlined ground",
       "voice": {
         "tag": "story.tutorial.m5.spotter",
-        "ms": 3911
+        "ms": 5951
       }
     },
     "spotter_hint": {
@@ -991,10 +997,20 @@
     },
     "eyes_on": {
       "speaker": "Sergeant Marlow",
-      "text": "Eyes on. Now the trucks.",
+      "text": "Eyes on. Now select your Mortar Trucks, and send them at the turret on the pass.",
+      "help": "Select the Mortar Trucks, then right-click the turret",
       "voice": {
         "tag": "story.tutorial.m5.eyes_on",
-        "ms": 2062
+        "ms": 5078
+      }
+    },
+    "next_gun": {
+      "speaker": "Sergeant Marlow",
+      "text": "That's one gun. Move your eyes up, then your trucks, and do it again until the camp's gone.",
+      "help": "The trucks can only hit what a Pathfinder, a Scout or radar can see",
+      "voice": {
+        "tag": "story.tutorial.m5.next_gun",
+        "ms": 5504
       }
     },
     "camp_hint": {

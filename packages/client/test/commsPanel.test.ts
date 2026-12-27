@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { UI_PARTS, type CommsEntry } from '@wst/engine';
 import { CommsHistory, HISTORY_MAX, cutsOff, missionTime, plainText, readCommsLog, speakerColour } from '../src/commsState';
-import { CommsVoice, FADE_MS } from '../src/commsVoice';
+import { CommsVoice, DUCK_AFTER_MS, FADE_MS } from '../src/commsVoice';
 import { currentBinding, keyTags } from '../src/keyTags';
 import { readOverlays } from '../src/overlays';
 import { heldBack } from '../src/soundbank';
@@ -94,7 +94,7 @@ describe('comms voice', () => {
 
   it('stops the last line with a fade before the next, and on stop', () => {
     const log: string[] = [];
-    const v = new CommsVoice((tag) => (log.push(`play ${tag}`), handle(log, tag)));
+    const v = new CommsVoice({ play: (tag) => (log.push(`play ${tag}`), handle(log, tag)), canPlay: () => true, duck() {} });
     v.speak('a');
     v.speak('b');
     v.speak(undefined);
@@ -103,9 +103,54 @@ describe('comms voice', () => {
   });
 
   it('is harmless when a tag has no recording', () => {
-    const v = new CommsVoice(() => undefined);
+    const ducks: boolean[] = [];
+    const v = new CommsVoice({ play: () => undefined, canPlay: () => false, duck: (on) => void ducks.push(on) });
     v.speak('story.none');
     v.stop();
+    expect(ducks).toEqual([]);
+  });
+
+  describe('timing', () => {
+    beforeEach(() => void vi.useFakeTimers());
+    afterEach(() => void vi.useRealTimers());
+    const rig = () => {
+      const log: string[] = [];
+      const ends: (() => void)[] = [];
+      const v = new CommsVoice({ play: (tag, onEnd) => (log.push(`play ${tag}`), ends.push(onEnd), handle(log, tag)), canPlay: () => true, duck: (on) => void log.push(on ? 'down' : 'up') });
+      return { log, ends, v };
+    };
+
+    it('turns the music down first, speaks after the pause, and brings the music back a second after the voice ends', () => {
+      const { log, ends, v } = rig();
+      v.speak('a', 500);
+      vi.advanceTimersByTime(499);
+      expect(log).toEqual(['down']);
+      vi.advanceTimersByTime(1);
+      expect(log).toEqual(['down', 'play a', 'down']);
+      ends[0]();
+      vi.advanceTimersByTime(DUCK_AFTER_MS - 1);
+      expect(log).not.toContain('up');
+      vi.advanceTimersByTime(1);
+      expect(log.at(-1)).toBe('up');
+    });
+
+    it('keeps the music down through a back and forth, and never speaks a line stopped in its pause', () => {
+      const { log, ends, v } = rig();
+      v.speak('a', 500);
+      vi.advanceTimersByTime(500);
+      ends[0]();
+      vi.advanceTimersByTime(500);
+      v.speak('b', 500);
+      vi.advanceTimersByTime(300);
+      v.speak('c', 500);
+      vi.advanceTimersByTime(5000);
+      expect(log).not.toContain('up');
+      expect(log.filter((l) => l.startsWith('play'))).toEqual(['play a', 'play c']);
+      ends[1]();
+      ends[0](); // the end of an old line changes nothing
+      vi.advanceTimersByTime(DUCK_AFTER_MS);
+      expect(log.filter((l) => l === 'up')).toEqual(['up']);
+    });
   });
 
   it('holds voices back, not effects', () => {

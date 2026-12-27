@@ -9260,11 +9260,21 @@
   },
   {
     "filename": "sound/campaign/training/02-groundwork/welcome.plain.kokoro.marlow.flat.1.mp3",
-    "name": "Voice: {static_in} Everything out here is built from matter. That Harvester fetches it. {roger} {static_out} (plain, kokoro, marlow, flat 1)",
+    "name": "Voice: {static_in} Everything out here is built from matter, and matter comes out of the ground. {roger} {static_out} (plain, kokoro, marlow, flat 1)",
     "author": "Generated with Kokoro-82M",
     "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
     "url": "https://huggingface.co/hexgrad/Kokoro-82M",
     "tags": ["story.tutorial.m2.welcome"],
+    "volume": { "min": 1.0, "max": 1.0 },
+    "pitchVariance": 0
+  },
+  {
+    "filename": "sound/campaign/training/02-groundwork/harvester.plain.kokoro.marlow.flat.1.mp3",
+    "name": "Voice: {static_in} This is a Harvester. It digs matter out of those fields and carries it home to your silo. {click} {static_out} (plain, kokoro, marlow, flat 1)",
+    "author": "Generated with Kokoro-82M",
+    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "tags": ["story.tutorial.m2.harvester"],
     "volume": { "min": 1.0, "max": 1.0 },
     "pitchVariance": 0
   },
@@ -9290,7 +9300,7 @@
   },
   {
     "filename": "sound/campaign/training/02-groundwork/grow.dry.kokoro.marlow.flat.1.mp3",
-    "name": "Voice: {static_in} One isn't enough. It's never enough. Select the HQ and queue two more. {click} {static_out} (dry, kokoro, marlow, flat 1)",
+    "name": "Voice: {static_in} One Harvester isn't enough. Your HQ builds them, so select it and queue two more. {click} {static_out} (dry, kokoro, marlow, flat 1)",
     "author": "Generated with Kokoro-82M",
     "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
     "url": "https://huggingface.co/hexgrad/Kokoro-82M",
@@ -9309,8 +9319,18 @@
     "pitchVariance": 0
   },
   {
+    "filename": "sound/campaign/training/02-groundwork/builder.plain.kokoro.marlow.flat.1.mp3",
+    "name": "Voice: {static_in} Now, meet Tully, your Builder. Every building you'll ever own gets put up by a Builder. {click} {static_out} (plain, kokoro, marlow, flat 1)",
+    "author": "Generated with Kokoro-82M",
+    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "tags": ["story.tutorial.m2.builder"],
+    "volume": { "min": 1.0, "max": 1.0 },
+    "pitchVariance": 0
+  },
+  {
     "filename": "sound/campaign/training/02-groundwork/look.plain.kokoro.marlow.flat.1.mp3",
-    "name": "Voice: {static_in} Richer field to the east. We only build where we can see, so send Tully. {click} {static_out} (plain, kokoro, marlow, flat 1)",
+    "name": "Voice: {static_in} There's a richer field to the east. We only build where we can see, so send Tully. {click} {static_out} (plain, kokoro, marlow, flat 1)",
     "author": "Generated with Kokoro-82M",
     "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
     "url": "https://huggingface.co/hexgrad/Kokoro-82M",
@@ -9340,7 +9360,7 @@
   },
   {
     "filename": "sound/campaign/training/02-groundwork/silo.plain.kokoro.marlow.flat.1.mp3",
-    "name": "Voice: {static_in} Put a silo beside that field. Green fits, red doesn't. {click} {static_out} (plain, kokoro, marlow, flat 1)",
+    "name": "Voice: {static_in} A silo stores what your Harvesters bring in. Have Tully put one beside that field. {click} {static_out} (plain, kokoro, marlow, flat 1)",
     "author": "Generated with Kokoro-82M",
     "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
     "url": "https://huggingface.co/hexgrad/Kokoro-82M",
@@ -9420,7 +9440,7 @@
   },
   {
     "filename": "sound/campaign/training/03-power-up/welcome.plain.kokoro.marlow.flat.1.mp3",
-    "name": "Voice: {static_in} That outpost is ours, and it's gone dark. Ask its factory for a Scout. {click} {static_out} (plain, kokoro, marlow, flat 1)",
+    "name": "Voice: {static_in} That outpost is ours, and it's gone dark. Select its factory, and order a Scout. {click} {static_out} (plain, kokoro, marlow, flat 1)",
     "author": "Generated with Kokoro-82M",
     "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
     "url": "https://huggingface.co/hexgrad/Kokoro-82M",
@@ -9440,7 +9460,7 @@
   },
   {
     "filename": "sound/campaign/training/03-power-up/read.plain.kokoro.marlow.flat.1.mp3",
-    "name": "Voice: {static_in} Hover over Energy. That list is your whole base: what's stored, made and missing. {click} {static_out} (plain, kokoro, marlow, flat 1)",
+    "name": "Voice: {static_in} Let's find out why. Hover over Energy, up top, to see what your whole base makes and uses. {click} {static_out} (plain, kokoro, marlow, flat 1)",
     "author": "Generated with Kokoro-82M",
     "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
     "url": "https://huggingface.co/hexgrad/Kokoro-82M",
@@ -9460,7 +9480,7 @@
   },
   {
     "filename": "sound/campaign/training/03-power-up/link.plain.kokoro.marlow.flat.1.mp3",
-    "name": "Voice: {static_in} {keyup} A pylon will carry power across that gap. {keydown} {static_out} (plain, kokoro, marlow, flat 1)",
+    "name": "Voice: {static_in} {keyup} The outpost needs a link to your base. Have Tully build a Power Pylon halfway between them. {keydown} {static_out} (plain, kokoro, marlow, flat 1)",
     "author": "Generated with Kokoro-82M",
     "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
     "url": "https://huggingface.co/hexgrad/Kokoro-82M",
@@ -9470,11 +9490,21 @@
   },
   {
     "filename": "sound/campaign/training/03-power-up/tully_link.gentle.kokoro.tully.flat.1.mp3",
-    "name": "Voice: Halfway between them, if you please. I'll run the cable. (gentle, kokoro, tully, flat 1)",
+    "name": "Voice: Right away. Show me the spot, and I'll run the cable. (gentle, kokoro, tully, flat 1)",
     "author": "Generated with Kokoro-82M",
     "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
     "url": "https://huggingface.co/hexgrad/Kokoro-82M",
     "tags": ["story.tutorial.m3.tully_link"],
+    "volume": { "min": 1.0, "max": 1.0 },
+    "pitchVariance": 0
+  },
+  {
+    "filename": "sound/campaign/training/03-power-up/proof.plain.kokoro.marlow.flat.1.mp3",
+    "name": "Voice: {static_in} {keyup} That's the link made. Now order a Scout from that factory, if you haven't already. {keydown} {static_out} (plain, kokoro, marlow, flat 1)",
+    "author": "Generated with Kokoro-82M",
+    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "tags": ["story.tutorial.m3.proof"],
     "volume": { "min": 1.0, "max": 1.0 },
     "pitchVariance": 0
   },
@@ -9500,7 +9530,7 @@
   },
   {
     "filename": "sound/campaign/training/03-power-up/steam.plain.kokoro.marlow.flat.1.mp3",
-    "name": "Voice: {static_in} See that vent? Free power, day and night, if you build right on top of it. {roger} {static_out} (plain, kokoro, marlow, flat 1)",
+    "name": "Voice: {static_in} Now you need more power. Have Tully build a Steam Plant, right on top of that vent. {roger} {static_out} (plain, kokoro, marlow, flat 1)",
     "author": "Generated with Kokoro-82M",
     "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
     "url": "https://huggingface.co/hexgrad/Kokoro-82M",
@@ -9540,7 +9570,7 @@
   },
   {
     "filename": "sound/campaign/training/03-power-up/wind.dry.kokoro.marlow.flat.1.mp3",
-    "name": "Voice: {static_in} The sun clocks off. Wind doesn't, and storage covers the gaps. {click} {static_out} (dry, kokoro, marlow, flat 1)",
+    "name": "Voice: {static_in} Solar stops at night. Have Tully build a Wind Turbine, and an Energy Storage to save the spare. {click} {static_out} (dry, kokoro, marlow, flat 1)",
     "author": "Generated with Kokoro-82M",
     "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
     "url": "https://huggingface.co/hexgrad/Kokoro-82M",
@@ -9560,7 +9590,7 @@
   },
   {
     "filename": "sound/campaign/training/03-power-up/charge.plain.kokoro.marlow.flat.1.mp3",
-    "name": "Voice: {static_in} Units run on batteries. Give them a pad, and they'll find it themselves. {roger} {static_out} (plain, kokoro, marlow, flat 1)",
+    "name": "Voice: {static_in} Units run on batteries. Have Tully build a Charging Pad at the outpost, and they'll top themselves up. {roger} {static_out} (plain, kokoro, marlow, flat 1)",
     "author": "Generated with Kokoro-82M",
     "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
     "url": "https://huggingface.co/hexgrad/Kokoro-82M",
@@ -9570,7 +9600,7 @@
   },
   {
     "filename": "sound/campaign/training/03-power-up/stranded.concerned.kokoro.marlow.flat.1.mp3",
-    "name": "Voice: {static_in} One of ours has gone flat, outside the outpost. Another unit can share its charge. {click} {static_out} (concerned, kokoro, marlow, flat 1)",
+    "name": "Voice: {static_in} A Scout's gone flat. Select a charged unit, and send it to the flat one to share some energy. {click} {static_out} (concerned, kokoro, marlow, flat 1)",
     "author": "Generated with Kokoro-82M",
     "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
     "url": "https://huggingface.co/hexgrad/Kokoro-82M",
@@ -9630,7 +9660,7 @@
   },
   {
     "filename": "sound/campaign/training/04-call-to-arms/factory.dry.kokoro.marlow.flat.1.mp3",
-    "name": "Voice: {static_in} The HQ builds slowly. A Light Factory does nothing else, and it shows. {roger} {static_out} (dry, kokoro, marlow, flat 1)",
+    "name": "Voice: {static_in} First, a factory. Have Tully build a Light Factory near your other buildings, so it has power. {roger} {static_out} (dry, kokoro, marlow, flat 1)",
     "author": "Generated with Kokoro-82M",
     "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
     "url": "https://huggingface.co/hexgrad/Kokoro-82M",
@@ -9660,7 +9690,7 @@
   },
   {
     "filename": "sound/campaign/training/04-call-to-arms/rally.dry.kokoro.marlow.flat.1.mp3",
-    "name": "Voice: {static_in} Tell the factory where to send them, or they'll stand in the doorway. {roger} {static_out} (dry, kokoro, marlow, flat 1)",
+    "name": "Voice: {static_in} Tell the factory where to send its Scouts. Select it, then set its rally point on the outlined ground. {roger} {static_out} (dry, kokoro, marlow, flat 1)",
     "author": "Generated with Kokoro-82M",
     "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
     "url": "https://huggingface.co/hexgrad/Kokoro-82M",
@@ -9670,7 +9700,7 @@
   },
   {
     "filename": "sound/campaign/training/04-call-to-arms/muster.brisk.kokoro.marlow.flat.1.mp3",
-    "name": "Voice: {static_in} Six Scouts. Fill the queue and let it run. {click} {static_out} (brisk, kokoro, marlow, flat 1)",
+    "name": "Voice: {static_in} Now order six Scouts from it, and they'll gather there by themselves. {click} {static_out} (brisk, kokoro, marlow, flat 1)",
     "author": "Generated with Kokoro-82M",
     "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
     "url": "https://huggingface.co/hexgrad/Kokoro-82M",
@@ -9680,7 +9710,7 @@
   },
   {
     "filename": "sound/campaign/training/04-call-to-arms/group.plain.kokoro.marlow.flat.1.mp3",
-    "name": "Voice: {static_in} Good. Give them a number, and you can call them from anywhere. {click} {static_out} (plain, kokoro, marlow, flat 1)",
+    "name": "Voice: {static_in} Now make them a group. Select all six and give them a number, to call them from anywhere. {click} {static_out} (plain, kokoro, marlow, flat 1)",
     "author": "Generated with Kokoro-82M",
     "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
     "url": "https://huggingface.co/hexgrad/Kokoro-82M",
@@ -9695,6 +9725,16 @@
     "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
     "url": "https://huggingface.co/hexgrad/Kokoro-82M",
     "tags": ["story.tutorial.m4.contacts"],
+    "volume": { "min": 1.0, "max": 1.0 },
+    "pitchVariance": 0
+  },
+  {
+    "filename": "sound/campaign/training/04-call-to-arms/defend.brisk.kokoro.marlow.flat.1.mp3",
+    "name": "Voice: {static_in} That's your Scouts' first fight. Select them, and attack-move down the road to meet the drones. {click} {static_out} (brisk, kokoro, marlow, flat 1)",
+    "author": "Generated with Kokoro-82M",
+    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "tags": ["story.tutorial.m4.defend"],
     "volume": { "min": 1.0, "max": 1.0 },
     "pitchVariance": 0
   },
@@ -9720,7 +9760,7 @@
   },
   {
     "filename": "sound/campaign/training/04-call-to-arms/tanks.plain.kokoro.marlow.flat.1.mp3",
-    "name": "Voice: {static_in} Turrets hurt up close, and Tanks don't need to get close. Build a Vehicle Factory. {click} {static_out} (plain, kokoro, marlow, flat 1)",
+    "name": "Voice: {static_in} Next, Tanks. They outrange turrets. Have Tully build a Vehicle Factory, then order two Tanks from it. {click} {static_out} (plain, kokoro, marlow, flat 1)",
     "author": "Generated with Kokoro-82M",
     "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
     "url": "https://huggingface.co/hexgrad/Kokoro-82M",
@@ -9750,7 +9790,7 @@
   },
   {
     "filename": "sound/campaign/training/04-call-to-arms/assault.brisk.kokoro.marlow.flat.1.mp3",
-    "name": "Voice: {static_in} Charge up, then take your Tanks and Scouts in together. {click} {static_out} (brisk, kokoro, marlow, flat 1)",
+    "name": "Voice: {static_in} Time to finish this. Charge up, select your Tanks and Scouts, and attack-move into the outpost. {click} {static_out} (brisk, kokoro, marlow, flat 1)",
     "author": "Generated with Kokoro-82M",
     "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
     "url": "https://huggingface.co/hexgrad/Kokoro-82M",
@@ -9770,7 +9810,7 @@
   },
   {
     "filename": "sound/campaign/training/04-call-to-arms/early.dry.kokoro.marlow.flat.1.mp3",
-    "name": "Voice: {static_in} Early. Bold. Carry on. {roger} {static_out} (dry, kokoro, marlow, flat 1)",
+    "name": "Voice: {static_in} Early. Bold. Carry on, then, and destroy every turret and drone in there. {roger} {static_out} (dry, kokoro, marlow, flat 1)",
     "author": "Generated with Kokoro-82M",
     "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
     "url": "https://huggingface.co/hexgrad/Kokoro-82M",
@@ -9870,7 +9910,7 @@
   },
   {
     "filename": "sound/campaign/training/05-eyes-open/minimap.plain.kokoro.marlow.flat.1.mp3",
-    "name": "Voice: {static_in} On the small map, black is where we've never been. Dim is where we have. {click} {static_out} (plain, kokoro, marlow, flat 1)",
+    "name": "Voice: {static_in} Check the small map, top left. Black is where we've never been. Dim is where we have. {click} {static_out} (plain, kokoro, marlow, flat 1)",
     "author": "Generated with Kokoro-82M",
     "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
     "url": "https://huggingface.co/hexgrad/Kokoro-82M",
@@ -9880,7 +9920,7 @@
   },
   {
     "filename": "sound/campaign/training/05-eyes-open/pathfinder.dry.kokoro.marlow.flat.1.mp3",
-    "name": "Voice: {static_in} {pips} A Pathfinder is fast, unarmed and sees a long way. Think about why that's enough. {click} {static_out} (dry, kokoro, marlow, flat 1)",
+    "name": "Voice: {static_in} {pips} A Pathfinder is fast, unarmed and sees a long way. Order one from your Light Factory. {click} {static_out} (dry, kokoro, marlow, flat 1)",
     "author": "Generated with Kokoro-82M",
     "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
     "url": "https://huggingface.co/hexgrad/Kokoro-82M",
@@ -9900,7 +9940,7 @@
   },
   {
     "filename": "sound/campaign/training/05-eyes-open/beacons.plain.kokoro.marlow.flat.1.mp3",
-    "name": "Voice: {static_in} Three beacons out there. Find them, and stay off the patrol routes. {click} {static_out} (plain, kokoro, marlow, flat 1)",
+    "name": "Voice: {static_in} Now find those three beacons. Send a scout to each marker, and stay clear of the patrols. {click} {static_out} (plain, kokoro, marlow, flat 1)",
     "author": "Generated with Kokoro-82M",
     "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
     "url": "https://huggingface.co/hexgrad/Kokoro-82M",
@@ -9970,7 +10010,7 @@
   },
   {
     "filename": "sound/campaign/training/05-eyes-open/radar.plain.kokoro.marlow.flat.1.mp3",
-    "name": "Voice: {static_in} Radar shows what's there, but not for long. Keep looking. {click} {static_out} (plain, kokoro, marlow, flat 1)",
+    "name": "Voice: {static_in} Radar finds what you can't see. Have your Builder put up a Radar Tower near your base. {click} {static_out} (plain, kokoro, marlow, flat 1)",
     "author": "Generated with Kokoro-82M",
     "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
     "url": "https://huggingface.co/hexgrad/Kokoro-82M",
@@ -9990,7 +10030,7 @@
   },
   {
     "filename": "sound/campaign/training/05-eyes-open/spotlight.dry.kokoro.marlow.flat.1.mp3",
-    "name": "Voice: {static_in} That pass is very dark. A Spotlight Tower would see to it. {click} {static_out} (dry, kokoro, marlow, flat 1)",
+    "name": "Voice: {static_in} That pass is very dark. If there's matter to spare, build a Spotlight Tower to light it up. {click} {static_out} (dry, kokoro, marlow, flat 1)",
     "author": "Generated with Kokoro-82M",
     "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
     "url": "https://huggingface.co/hexgrad/Kokoro-82M",
@@ -10000,7 +10040,7 @@
   },
   {
     "filename": "sound/campaign/training/05-eyes-open/mortars.plain.kokoro.marlow.flat.1.mp3",
-    "name": "Voice: {static_in} Mortar Trucks fire over ridges, but only at what somebody can see. Build two. {click} {static_out} (plain, kokoro, marlow, flat 1)",
+    "name": "Voice: {static_in} Mortar Trucks fire over ridges, but only at what somebody can see. Order two from the Vehicle Factory. {click} {static_out} (plain, kokoro, marlow, flat 1)",
     "author": "Generated with Kokoro-82M",
     "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
     "url": "https://huggingface.co/hexgrad/Kokoro-82M",
@@ -10010,7 +10050,7 @@
   },
   {
     "filename": "sound/campaign/training/05-eyes-open/spotter.hushed.kokoro.marlow.flat.1.mp3",
-    "name": "Voice: {static_in} Put eyes on the overlook, then give the trucks their target. {click} {static_out} (hushed, kokoro, marlow, flat 1)",
+    "name": "Voice: {static_in} Now they need eyes. Send a Pathfinder to the overlook, and keep it there to watch the pass. {click} {static_out} (hushed, kokoro, marlow, flat 1)",
     "author": "Generated with Kokoro-82M",
     "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
     "url": "https://huggingface.co/hexgrad/Kokoro-82M",
@@ -10020,11 +10060,21 @@
   },
   {
     "filename": "sound/campaign/training/05-eyes-open/eyes_on.hushed.kokoro.marlow.flat.1.mp3",
-    "name": "Voice: {static_in} Eyes on. Now the trucks. {click} {static_out} (hushed, kokoro, marlow, flat 1)",
+    "name": "Voice: {static_in} Eyes on. Now select your Mortar Trucks, and send them at the turret on the pass. {click} {static_out} (hushed, kokoro, marlow, flat 1)",
     "author": "Generated with Kokoro-82M",
     "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
     "url": "https://huggingface.co/hexgrad/Kokoro-82M",
     "tags": ["story.tutorial.m5.eyes_on"],
+    "volume": { "min": 1.0, "max": 1.0 },
+    "pitchVariance": 0
+  },
+  {
+    "filename": "sound/campaign/training/05-eyes-open/next_gun.hushed.kokoro.marlow.flat.1.mp3",
+    "name": "Voice: {static_in} That's one gun. Move your eyes up, then your trucks, and do it again until the camp's gone. {click} {static_out} (hushed, kokoro, marlow, flat 1)",
+    "author": "Generated with Kokoro-82M",
+    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "tags": ["story.tutorial.m5.next_gun"],
     "volume": { "min": 1.0, "max": 1.0 },
     "pitchVariance": 0
   },
@@ -10110,7 +10160,7 @@
   },
   {
     "filename": "sound/campaign/training/06-hold-the-line/turrets.brisk.kokoro.marlow.flat.1.mp3",
-    "name": "Voice: {static_in} {keyup} Everything has to come through that gap. Two Laser Turrets, and keep them linked. {keydown} {static_out} (brisk, kokoro, marlow, flat 1)",
+    "name": "Voice: {static_in} {keyup} Everything has to come through that gap. Have Tully build two Laser Turrets there, near a pylon. {keydown} {static_out} (brisk, kokoro, marlow, flat 1)",
     "author": "Generated with Kokoro-82M",
     "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
     "url": "https://huggingface.co/hexgrad/Kokoro-82M",
@@ -10139,6 +10189,16 @@
     "pitchVariance": 0
   },
   {
+    "filename": "sound/campaign/training/06-hold-the-line/protect.brisk.kokoro.marlow.flat.1.mp3",
+    "name": "Voice: {static_in} Here they come. Keep that beacon standing, and have Grist hold the gap. {click} {static_out} (brisk, kokoro, marlow, flat 1)",
+    "author": "Generated with Kokoro-82M",
+    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "tags": ["story.tutorial.m6.protect"],
+    "volume": { "min": 1.0, "max": 1.0 },
+    "pitchVariance": 0
+  },
+  {
     "filename": "sound/campaign/training/06-hold-the-line/grist_polite.weary.kokoro.grist.flat.1.mp3",
     "name": "Voice: That was them being polite. (weary, kokoro, grist, flat 1)",
     "author": "Generated with Kokoro-82M",
@@ -10160,7 +10220,7 @@
   },
   {
     "filename": "sound/campaign/training/06-hold-the-line/repair.plain.kokoro.marlow.flat.1.mp3",
-    "name": "Voice: {static_in} A Repair Drone mends things without being asked. Build one. {click} {static_out} (plain, kokoro, marlow, flat 1)",
+    "name": "Voice: {static_in} Let's patch things up. A Repair Drone mends what's damaged by itself. Order one from the HQ. {click} {static_out} (plain, kokoro, marlow, flat 1)",
     "author": "Generated with Kokoro-82M",
     "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
     "url": "https://huggingface.co/hexgrad/Kokoro-82M",
@@ -10230,7 +10290,7 @@
   },
   {
     "filename": "sound/campaign/training/06-hold-the-line/flak.brisk.kokoro.marlow.flat.1.mp3",
-    "name": "Voice: {static_in} Then we shoot down the rockets. Flak Turret, near the gap. {click} {static_out} (brisk, kokoro, marlow, flat 1)",
+    "name": "Voice: {static_in} Then we shoot the rockets down. Have Tully build a Flak Turret near the gap. {click} {static_out} (brisk, kokoro, marlow, flat 1)",
     "author": "Generated with Kokoro-82M",
     "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
     "url": "https://huggingface.co/hexgrad/Kokoro-82M",
@@ -10260,7 +10320,7 @@
   },
   {
     "filename": "sound/campaign/training/06-hold-the-line/interesting.dry.kokoro.marlow.flat.1.mp3",
-    "name": "Voice: {static_in} Now it's interesting. Hold them. {click} {static_out} (dry, kokoro, marlow, flat 1)",
+    "name": "Voice: {static_in} Now it's interesting. Watch both gaps, and keep everything you've got close to the beacon. {click} {static_out} (dry, kokoro, marlow, flat 1)",
     "author": "Generated with Kokoro-82M",
     "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
     "url": "https://huggingface.co/hexgrad/Kokoro-82M",
@@ -10360,7 +10420,7 @@
   },
   {
     "filename": "sound/campaign/training/07-full-drop/yours.warm.kokoro.marlow.flat.1.mp3",
-    "name": "Voice: {static_in} The rest is yours. {click} {static_out} (warm, kokoro, marlow, flat 1)",
+    "name": "Voice: {static_in} The rest is yours. Build up, hold your ground, then find their base and destroy it. {click} {static_out} (warm, kokoro, marlow, flat 1)",
     "author": "Generated with Kokoro-82M",
     "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
     "url": "https://huggingface.co/hexgrad/Kokoro-82M",
@@ -10370,7 +10430,7 @@
   },
   {
     "filename": "sound/campaign/training/07-full-drop/more_harvesters.plain.kokoro.marlow.flat.1.mp3",
-    "name": "Voice: {static_in} {keyup} Matter first. A couple more Harvesters will pay for themselves. {keydown} {static_out} (plain, kokoro, marlow, flat 1)",
+    "name": "Voice: {static_in} {keyup} Matter first. Order a couple more Harvesters from your HQ, and they'll pay for themselves. {keydown} {static_out} (plain, kokoro, marlow, flat 1)",
     "author": "Generated with Kokoro-82M",
     "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
     "url": "https://huggingface.co/hexgrad/Kokoro-82M",
@@ -10380,7 +10440,7 @@
   },
   {
     "filename": "sound/campaign/training/07-full-drop/no_factory.plain.kokoro.marlow.flat.1.mp3",
-    "name": "Voice: {static_in} You'll want a factory before they come looking for you. {click} {static_out} (plain, kokoro, marlow, flat 1)",
+    "name": "Voice: {static_in} You'll want a factory before they come looking. Have your Builder put up a Light Factory. {click} {static_out} (plain, kokoro, marlow, flat 1)",
     "author": "Generated with Kokoro-82M",
     "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
     "url": "https://huggingface.co/hexgrad/Kokoro-82M",
@@ -10390,7 +10450,7 @@
   },
   {
     "filename": "sound/campaign/training/07-full-drop/no_army.dry.kokoro.marlow.flat.1.mp3",
-    "name": "Voice: {static_in} Quiet won't last. Build something with a gun on it. {click} {static_out} (dry, kokoro, marlow, flat 1)",
+    "name": "Voice: {static_in} Quiet won't last. Order some Scouts or Tanks, and keep them near your HQ. {click} {static_out} (dry, kokoro, marlow, flat 1)",
     "author": "Generated with Kokoro-82M",
     "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
     "url": "https://huggingface.co/hexgrad/Kokoro-82M",
@@ -10445,6 +10505,16 @@
     "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
     "url": "https://huggingface.co/hexgrad/Kokoro-82M",
     "tags": ["story.tutorial.m7.pip_found"],
+    "volume": { "min": 1.0, "max": 1.0 },
+    "pitchVariance": 0
+  },
+  {
+    "filename": "sound/campaign/training/07-full-drop/attack_base.brisk.kokoro.marlow.flat.1.mp3",
+    "name": "Voice: {static_in} {pips} That's their base. Gather your fighters, charge up, then attack-move in together. {click} {static_out} (brisk, kokoro, marlow, flat 1)",
+    "author": "Generated with Kokoro-82M",
+    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "tags": ["story.tutorial.m7.attack_base"],
     "volume": { "min": 1.0, "max": 1.0 },
     "pitchVariance": 0
   },

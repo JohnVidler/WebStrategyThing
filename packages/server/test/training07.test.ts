@@ -110,7 +110,7 @@ describe('The Full Drop', () => {
     // Well inside the fifteen to twenty minutes the mission is meant to take, for a player who knows what to do.
     expect(t.sim.tick).toBeLessThan(9000);
     expect(t.heard().slice(-4)).toEqual(['seven_closed', 'grist_done', 'medal', 'done']);
-    for (const key of ['grist_ready', 'sunset', 'seven_building', 'pip_found']) expect(count(t, key), key).toBe(1);
+    for (const key of ['grist_ready', 'sunset', 'seven_building', 'pip_found', 'attack_base']) expect(count(t, key), key).toBe(1);
     expect(t.states()).toBe('destroy:done hq:done harvesters:done silo:hidden');
     expect(t.d.problems).toEqual([]);
   });

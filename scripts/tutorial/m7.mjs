@@ -157,16 +157,17 @@ export default mission({
   lines: {
     pip_down: say('pip', 'bright', "Pod down! We're down!"),
     welcome: say('marlow', 'plain', 'Your Builder knows the plan, and your Harvesters are already working.'),
-    yours: say('marlow', 'warm', 'The rest is yours.'),
-    more_harvesters: say('marlow', 'plain', 'Matter first. A couple more Harvesters will pay for themselves.', 'Click your headquarters, open Build Units, then click Harvester'),
-    no_factory: say('marlow', 'plain', "You'll want a factory before they come looking for you.", 'Click your Builder, open Production, then place a factory'),
-    no_army: say('marlow', 'dry', "Quiet won't last. Build something with a gun on it."),
+    yours: say('marlow', 'warm', 'The rest is yours. Build up, hold your ground, then find their base and destroy it.'),
+    more_harvesters: say('marlow', 'plain', "Matter first. Order a couple more Harvesters from your HQ, and they'll pay for themselves.", 'Click your headquarters, open Build Units, then click Harvester'),
+    no_factory: say('marlow', 'plain', "You'll want a factory before they come looking. Have your Builder put up a Light Factory.", 'Click your Builder, open Production, pick Light Factory, then click the ground'),
+    no_army: say('marlow', 'dry', "Quiet won't last. Order some Scouts or Tanks, and keep them near your HQ.", 'Click a factory, open Build Units, then click a unit'),
     pip_corner: say('pip', 'bright', 'Has anybody looked in the far corner? I could look in the far corner.'),
     sunset: say('control', 'level', 'Sunset. Solar output falling.'),
     grist_ready: say('grist', 'weary', "Tank ready. Back isn't."),
     centre: say('marlow', 'dry', 'The middle is yours. Keep it that way.'),
     hq_hit: say('control', 'urgent', 'Headquarters under attack.'),
     pip_found: say('pip', 'hushed', "Found them. That's... a lot of lights."),
+    attack_base: say('marlow', 'brisk', "That's their base. Gather your fighters, charge up, then attack-move in together.", 'Select them, press [key orderAttack], then click the drone base'),
     seven_building: say('seven', 'machine', 'A building is missing. Please return it.'),
     players_hint: label('The Players table, top right, shows how both sides are doing.'),
     docs_hint: label('Docs opens the Manual at any time.'),
@@ -287,6 +288,7 @@ on(Damaged, { unit: U_HQ }, () => {
 on(Seen, {}, () => {
   if (over === 0) {
     comms(S_PIP_FOUND, BOTTOM);
+    comms(S_ATTACK_BASE, BOTTOM);
   }
 });
 

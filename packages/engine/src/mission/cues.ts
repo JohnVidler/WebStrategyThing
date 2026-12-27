@@ -22,6 +22,9 @@ export type UiPart = (typeof UI_PARTS)[number];
 export const UI_ACTIONS = ['open', 'pickClass', 'camera', 'select', 'saveGroup', 'rally'] as const;
 export type UiAction = (typeof UI_ACTIONS)[number];
 
+/** How long a line with a recording shows before its voice starts, and again after it ends (half a second). The game runs on meanwhile. */
+export const VOICE_PAUSE_TICKS = 5;
+
 /** One message of the mission, as kept for the Comms panel and sent again to a client that joins (`commsLog`). */
 export interface CommsEntry {
   /** The id of the cue that carried it. */

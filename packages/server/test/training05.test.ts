@@ -124,8 +124,10 @@ describe('Eyes Open', () => {
     t.run(100);
     assault(t, army(t, 6, 3), APPROACHES[0]);
     expect(t.d.outcome).toBe('won');
-    const want = ['beacons_out', 'welcome', 'pip_dark', 'minimap', 'pathfinder', 'pip_quick', 'beacons', 'pip_one', 'pip_two', 'pip_three', 'radar', 'spotlight', 'seven_radar', 'mortars', 'spotter', 'eyes_on', 'seven_searching', 'seven_found', 'pip_done', 'done'];
+    const want = ['beacons_out', 'welcome', 'pip_dark', 'minimap', 'pathfinder', 'pip_quick', 'beacons', 'pip_one', 'pip_two', 'pip_three', 'radar', 'spotlight', 'seven_radar', 'mortars', 'spotter', 'eyes_on', 'seven_searching', 'next_gun', 'seven_found', 'pip_done', 'done'];
     expect(t.heard().filter((k) => want.includes(k))).toEqual(want);
+    // Pip finishes about the ridge before Marlow moves on to radar.
+    expect(t.d.commsLog.find((e) => e.text === t.doc.strings.pip_three.text)?.cut).toBeUndefined();
   });
 
   it('counts the beacons in whatever order they are found, with a Scout as well as a Pathfinder', () => {

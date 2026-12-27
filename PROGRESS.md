@@ -14,6 +14,25 @@ Asked for by John, who chose the block fix and agreed to updating the harvest en
 - Tests: `harvest-picked.test.ts`; `npm test` and the type check pass. Not looked at in a browser.
 - Dev control: none needed; right-click a field in any match.
 
+## 2026-12-27 (Tutorial missions 4 to 7: Marlow says what to do next)
+Asked for by John, the same rewrite as mission 3's.
+- 23 of Marlow's lines reworded as instructions, most with on-screen help naming the menu to open. Four new ones where an objective came with none: `defend` (mission 4's road attack), `next_gun` (mission 5, after the first turret), `protect` (mission 6's first wave) and `attack_base` (mission 7, when the drone base is found). 27 lines recorded.
+- Mission 5 waits for Pip to finish the third beacon's line, which the radar step used to cut off. Mission 7's opening scene is a few seconds longer, as its last line now gives the goal; Skip still ends it.
+- Checked: the mission tests, and the menus named in the help for missions 4 to 6 in headless Chrome. The later steps were not seen in a browser, and nobody has listened to the lines.
+- Dev control: none needed; the lines play in the missions.
+
+## 2026-12-27 (Tutorial playtest: Start dialog, unhurried lines, quieter music, missions 2 and 3 reworded)
+Asked for by John, from their notes on missions 1 to 3.
+- **Pauses**: a voiced line shows for half a second before its voice, and half a second passes after it (`VOICE_PAUSE_TICKS`; line length is now `ceil(ms / 100) + 10`). The game runs on throughout. This slows every voiced line in all seven missions.
+- **Music**: `MusicPlayer.duck` takes the music to a quarter while a mission's voice speaks. It goes down as the words appear, half a second before the voice, not a whole second: the client does not know of a line sooner. It comes back a second after the last voice, so it stays down through a back and forth. Unit voices do not duck it.
+- **Start dialog**: a single-player mission with recorded lines stands still at tick 0 until the player presses Start (`awaitingStart` in `match.ts`; `start` in the `pause` message lists the recordings, which the client decodes meanwhile). It covers all seven missions, as each is a new page with sound blocked. Afterwards nothing stops the world. Mission 7's `drop` message waits for Start too. Skipped by the editor's fast forward.
+- **Mission 2** introduces the Harvester and Tully the Builder; **mission 3** has Marlow give the next instruction at every step, with a new line for the proof step, and night follows the Steam Plant within seconds instead of up to 30. 15 lines recorded.
+- Found on the way: a Harvester with a full load loses the player's order to another field. Fixed separately the same day (`1ae87a1`).
+- Checked in headless Chrome with real clicks: missions 1, 2 and 7 opened, with voice 485 to 500 ms after the words and 470 to 580 ms before the next line; mission 3 won. Firefox: dialog and timing only, as its script cannot make a real click. Nobody has listened to it.
+- Tests: `missionStart.test.ts`, voice timing in `commsPanel.test.ts`. Mission 6's "price" test now asks for one damaged turret, not two: the longer lines give the Repair Drone time to finish one.
+- 2020 tests, the 21 performance tests and the type check pass in a separate copy without the Harvester fix, which was half written in this checkout at the time.
+- Dev control: none needed; the dialog, the pauses and the music are there on opening any Training Range mission.
+
 ## 2026-12-27 (New tutorial goes live: mission skip, first-visit offer, power overlay)
 Asked for by John.
 - `campaigns/training` is no longer archived and `campaigns/tutorial` is. **Campaigns shows in every build, so players see this from the next deploy.** The old campaign stays where it is instead of moving to `campaigns/archive/` (the flag is enough, and tests read its files). Saved progress and campaign designs for it stay in the browser, unused.

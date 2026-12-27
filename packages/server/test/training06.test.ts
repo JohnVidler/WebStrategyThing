@@ -42,7 +42,7 @@ function played(spots = TURRETS, how: { repair?: boolean; flak?: boolean } = {})
 }
 
 const IN_ORDER = [
-  'welcome', 'tully_beacon', 'turrets', 'tully_turrets', 'wave_one', 'grist_polite', 'tully_dent', 'repair', 'tully_drone', 'wave_two',
+  'welcome', 'tully_beacon', 'turrets', 'tully_turrets', 'wave_one', 'protect', 'grist_polite', 'tully_dent', 'repair', 'tully_drone', 'wave_two',
   'seven_attendance', 'seven_declined', 'grist_rockets', 'flak', 'grist_flak', 'wave_three', 'interesting', 'seven_noted', 'tully_done', 'done',
 ];
 
@@ -66,7 +66,8 @@ describe('Hold the Line', () => {
   it('can be held with the turrets set back, at a price', () => {
     const { t, left } = played(BACK);
     expect(t.d.outcome, t.states()).toBe('won');
-    expect(left[1].turrets.every((h) => h < 300)).toBe(true);
+    // (The Repair Drone may have finished one of them by now.)
+    expect(left[1].turrets.some((h) => h < 300)).toBe(true);
     expect(left[2].turrets.length).toBeLessThan(2);
     expect(left[2].beacon).toBe(300);
   });
@@ -86,7 +87,7 @@ describe('Hold the Line', () => {
     expect(end(t, 3200)).toBe(true);
     expect(t.d.outcome).toBe('lost');
     expect(t.sim.tick).toBeGreaterThan(2400);
-    expect(t.heard()).toEqual(['welcome', 'tully_beacon', 'turrets', 'wave_one', 'beacon_hit', 'beacon_lost', 'tully_lost']);
+    expect(t.heard()).toEqual(['welcome', 'tully_beacon', 'turrets', 'wave_one', 'protect', 'beacon_hit', 'beacon_lost', 'tully_lost']);
     expect(t.states()).toBe('turrets:shown protect:failed repair:hidden flak:hidden');
     // The hint comes after 45 s and every 45 s after.
     expect(t.hints).toEqual(Array(5).fill('turrets_hint'));

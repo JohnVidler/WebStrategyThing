@@ -336,7 +336,7 @@
     "type": "script"
   },
   "triggers": {
-    "script": "// Power Up. step: 1 try it, 2 read, 3 link, 4 proof, 5 steam, 6 night, 7 charge, 8 waiting on the stranded Scout, 9 over.\n// Each thing done is noted whenever it happens; the steps then skip what is already done.\nlet step = 1;\nlet move = 0;\nlet opened = 0;\nlet linked = 0;\nlet lit = 0;\nlet steamed = 0;\nlet turbine = 0;\nlet storage = 0;\nlet pad = 0;\nlet idle = 0;\nlet scouts = 2;\nlet dusk = 0;\nlet dusked = 0;\nlet rescue = 0;\nlet ring = 0;\nlet mark = 0;\n\non(Start, () => {\n  immune(F_YOU, ON);\n  arrow(U_OUTPOST_FACTORY);\n  comms(S_WELCOME, BOTTOM);\n});\n\non(Interface, { action: ACT_OPEN, part: UI_ENERGY }, () => {\n  if (step >= 2) {\n    if (opened === 0) {\n      opened = 1;\n      objective(O_READ, DONE);\n    }\n    if (ring > 0) {\n      clearOverlay(ring);\n      ring = 0;\n    }\n  }\n});\n\non(Every, { ticks: 5 }, () => {\n  // Energy that is not this mission's lesson yet: nobody runs flat. The two parked Scouts stay low until there is a pad.\n  setEnergy(U_TULLY, 100);\n  setEnergy(U_HARVESTER_ONE, 100);\n  setEnergy(U_HARVESTER_TWO, 100);\n  setEnergy(U_HARVESTER_THREE, 100);\n  if (count(F_YOU, C_CHARGING_PAD, ANY) === 0) {\n    setEnergy(U_PIP, 20);\n    setEnergy(U_SCOUT_TWO, 20);\n  }\n  if (rescue === 0) {\n    setEnergy(U_STRANDED, 100);\n  }\n\n  if (step < 9) {\n    move = 0;\n    if (lit === 0 && count(F_YOU, C_SCOUT, R_OUTPOST) < scouts) {\n      scouts = count(F_YOU, C_SCOUT, R_OUTPOST);\n    }\n    if (lit === 0 && count(F_YOU, C_SCOUT, R_OUTPOST) > scouts) {\n      lit = 1;\n      linked = 1;\n      objective(O_LINK, DONE);\n      objective(O_PROOF, DONE);\n      if (alive(U_TULLY)) {\n        comms(S_TULLY_LIGHTS, BOTTOM);\n      }\n      comms(S_PIP_OUT, BOTTOM);\n    }\n    if (linked === 0 && count(F_YOU, C_POWER_PYLON, R_GAP) > 0) {\n      linked = 1;\n      objective(O_LINK, DONE);\n    }\n    if (steamed === 0 && count(F_YOU, C_STEAM_PLANT, R_VENT) + count(F_YOU, C_STEAM_PLANT, R_FAR_VENT) > 0) {\n      steamed = 1;\n      objective(O_STEAM, DONE);\n      if (alive(U_TULLY)) {\n        comms(S_TULLY_STEAM, BOTTOM);\n      }\n    }\n    if (turbine === 0 && count(F_YOU, C_WIND_TURBINE, ANY) > 0) {\n      turbine = 1;\n      objective(O_TURBINE, DONE);\n    }\n    if (storage === 0 && count(F_YOU, C_SMALL_ENERGY_STORAGE, ANY) > 0) {\n      storage = 1;\n      objective(O_STORAGE, DONE);\n    }\n    if (pad === 0 && count(F_YOU, C_CHARGING_PAD, R_OUTPOST) > 0) {\n      pad = 1;\n      objective(O_PAD, DONE);\n    }\n\n    if (step >= 2) {\n      idle = idle + 5;\n    } else {\n      idle = idle + 5;\n      if (idle >= 150 || linked === 1) {\n        if (alive(U_TULLY)) {\n          comms(S_TULLY_DARK, BOTTOM);\n        }\n        move = 1;\n      }\n    }\n    // The player's browser reports the list opening, so there is another way on: the next step, after a long wait.\n    if (step === 2 && (opened === 1 || linked === 1 || idle >= 400)) {\n      move = 1;\n    }\n    if ((step === 3 && linked === 1) || (step === 4 && lit === 1) || (step === 5 && steamed === 1) || (step === 7 && pad === 1)) {\n      move = 1;\n    }\n    if (step === 6 && turbine === 1 && storage === 1) {\n      if (alive(U_TULLY)) {\n        comms(S_TULLY_NIGHT, BOTTOM);\n      }\n      move = 1;\n    }\n\n    if (move === 1) {\n      clearOverlay(ANY);\n      clearPoi(ANY);\n      ring = 0;\n      idle = 0;\n      // The rescue may still be on: its arrow stays through the next step's clearing.\n      if (rescue === 2) {\n        const again = arrow(U_STRANDED);\n        mark = again;\n      }\n      if (step === 1 && linked === 0) {\n        step = 2;\n        objective(O_READ, SHOWN);\n        const id = point(UI_ENERGY);\n        ring = id;\n        comms(S_READ, BOTTOM);\n        comms(S_GAP, BOTTOM);\n      } else if (linked === 0) {\n        step = 3;\n        objective(O_LINK, SHOWN);\n        highlight(R_GAP);\n        point(UI_BUILD);\n        comms(S_LINK, BOTTOM);\n        if (alive(U_TULLY)) {\n          comms(S_TULLY_LINK, BOTTOM);\n        }\n      } else if (lit === 0) {\n        step = 4;\n        objective(O_PROOF, SHOWN);\n        arrow(U_OUTPOST_FACTORY);\n      } else if (steamed === 0) {\n        step = 5;\n        objective(O_STEAM, SHOWN);\n        poi(MK_VENT);\n        highlight(R_VENT);\n        point(UI_BUILD);\n        comms(S_STEAM, BOTTOM);\n      } else if (turbine === 0 || storage === 0) {\n        step = 6;\n        dusk = 1;\n      } else if (pad === 0) {\n        step = 7;\n        objective(O_PAD, SHOWN);\n        highlight(R_OUTPOST);\n        point(UI_SELECTION);\n        comms(S_CHARGE, BOTTOM);\n      } else {\n        step = 8;\n      }\n    }\n\n    // Night: the step begins at dusk (at once if it is dark already), or after half a minute if dusk is far off.\n    if (step === 6 && dusk === 1 && (time() % 1200 >= 840 || idle >= 300)) {\n      dusk = 0;\n      idle = 0;\n      objective(O_TURBINE, SHOWN);\n      objective(O_STORAGE, SHOWN);\n      if (turbine === 1) {\n        objective(O_TURBINE, DONE);\n      }\n      if (storage === 1) {\n        objective(O_STORAGE, DONE);\n      }\n      point(UI_ENERGY);\n      if (time() % 1200 >= 840) {\n        dusked = 1;\n        if (time() % 1200 < 940) {\n          comms(S_SUNSET, BOTTOM);\n        } else {\n          comms(S_NIGHT, BOTTOM);\n        }\n      }\n      comms(S_WIND, BOTTOM);\n    }\n    if (step >= 6 && dusk === 0 && dusked === 0 && time() % 1200 >= 840 && speaking() === 0) {\n      dusked = 1;\n      comms(S_SUNSET, BOTTOM);\n    }\n\n    // The stranded Scout: fifteen seconds into the charging step, or at once if the pad is already up.\n    if (rescue === 0 && ((step === 7 && idle >= 150) || step === 8)) {\n      rescue = 1;\n      // It sets off for the outpost and is emptied a moment later, so it carries on there once someone shares their charge.\n      order(U_STRANDED, MOVE, MK_OUTPOST);\n      after(3, 1);\n    }\n    if (rescue === 2 && inRegion(U_STRANDED, R_OUTPOST)) {\n      rescue = 3;\n      clearOverlay(mark);\n      objective(O_RESCUE, DONE);\n      comms(S_RESCUED, BOTTOM);\n    }\n    if (rescue === 2 && alive(U_STRANDED) === 0) {\n      rescue = 3;\n      objective(O_RESCUE, FAILED);\n      comms(S_STRANDED_LOST, BOTTOM);\n    }\n\n    if ((step === 4 || step === 3 || step === 5 || step === 7 || (step === 6 && dusk === 0)) && move === 0) {\n      if (step === 3 && idle >= 450) {\n        hint(S_LINK_HINT);\n        idle = 0;\n      }\n      if (step === 4 && idle >= 300) {\n        hint(S_PROOF_HINT);\n        idle = 0;\n      }\n      if (step === 5 && (idle >= 450)) {\n        hint(S_STEAM_HINT);\n        idle = 0;\n      }\n      if (step === 6 && idle >= 600) {\n        hint(S_NIGHT_HINT);\n        idle = 0;\n      }\n      if (step === 7 && idle >= 450) {\n        hint(S_CHARGE_HINT);\n        idle = 0;\n      }\n    }\n\n    if (step === 8 && rescue === 3) {\n      step = 9;\n      clearOverlay(ANY);\n      clearPoi(ANY);\n      if (alive(U_PIP)) {\n        comms(S_PIP_CHARGE, CRITICAL);\n      }\n      commsWait(S_DONE, CRITICAL);\n      win();\n    }\n  }\n});\n\non(Timer, { ids: [1] }, () => {\n  if (rescue === 1) {\n    rescue = 2;\n    setEnergy(U_STRANDED, 0);\n    objective(O_RESCUE, SHOWN);\n    const id = arrow(U_STRANDED);\n    mark = id;\n    comms(S_STRANDED, CRITICAL);\n  }\n});\n",
+    "script": "// Power Up. step: 1 try it, 2 read, 3 link, 4 proof, 5 steam, 6 night, 7 charge, 8 waiting on the stranded Scout, 9 over.\n// Each thing done is noted whenever it happens; the steps then skip what is already done.\nlet step = 1;\nlet move = 0;\nlet opened = 0;\nlet linked = 0;\nlet lit = 0;\nlet steamed = 0;\nlet turbine = 0;\nlet storage = 0;\nlet pad = 0;\nlet idle = 0;\nlet scouts = 2;\nlet dusk = 0;\nlet dusked = 0;\nlet rescue = 0;\nlet ring = 0;\nlet mark = 0;\n\non(Start, () => {\n  immune(F_YOU, ON);\n  arrow(U_OUTPOST_FACTORY);\n  comms(S_WELCOME, BOTTOM);\n});\n\non(Interface, { action: ACT_OPEN, part: UI_ENERGY }, () => {\n  if (step >= 2) {\n    if (opened === 0) {\n      opened = 1;\n      objective(O_READ, DONE);\n    }\n    if (ring > 0) {\n      clearOverlay(ring);\n      ring = 0;\n    }\n  }\n});\n\non(Every, { ticks: 5 }, () => {\n  // Energy that is not this mission's lesson yet: nobody runs flat. The two parked Scouts stay low until there is a pad.\n  setEnergy(U_TULLY, 100);\n  setEnergy(U_HARVESTER_ONE, 100);\n  setEnergy(U_HARVESTER_TWO, 100);\n  setEnergy(U_HARVESTER_THREE, 100);\n  if (count(F_YOU, C_CHARGING_PAD, ANY) === 0) {\n    setEnergy(U_PIP, 20);\n    setEnergy(U_SCOUT_TWO, 20);\n  }\n  if (rescue === 0) {\n    setEnergy(U_STRANDED, 100);\n  }\n\n  if (step < 9) {\n    move = 0;\n    if (lit === 0 && count(F_YOU, C_SCOUT, R_OUTPOST) < scouts) {\n      scouts = count(F_YOU, C_SCOUT, R_OUTPOST);\n    }\n    // In the proof step the Scout waits for Marlow to finish asking for it.\n    if (lit === 0 && count(F_YOU, C_SCOUT, R_OUTPOST) > scouts && (step !== 4 || speaking() === 0)) {\n      lit = 1;\n      linked = 1;\n      objective(O_LINK, DONE);\n      objective(O_PROOF, DONE);\n      if (alive(U_TULLY)) {\n        comms(S_TULLY_LIGHTS, BOTTOM);\n      }\n      comms(S_PIP_OUT, BOTTOM);\n    }\n    if (linked === 0 && count(F_YOU, C_POWER_PYLON, R_GAP) > 0) {\n      linked = 1;\n      objective(O_LINK, DONE);\n    }\n    if (steamed === 0 && count(F_YOU, C_STEAM_PLANT, R_VENT) + count(F_YOU, C_STEAM_PLANT, R_FAR_VENT) > 0) {\n      steamed = 1;\n      objective(O_STEAM, DONE);\n      if (alive(U_TULLY)) {\n        comms(S_TULLY_STEAM, BOTTOM);\n      }\n    }\n    if (turbine === 0 && count(F_YOU, C_WIND_TURBINE, ANY) > 0) {\n      turbine = 1;\n      objective(O_TURBINE, DONE);\n    }\n    if (storage === 0 && count(F_YOU, C_SMALL_ENERGY_STORAGE, ANY) > 0) {\n      storage = 1;\n      objective(O_STORAGE, DONE);\n    }\n    if (pad === 0 && count(F_YOU, C_CHARGING_PAD, R_OUTPOST) > 0) {\n      pad = 1;\n      objective(O_PAD, DONE);\n    }\n\n    if (step >= 2) {\n      idle = idle + 5;\n    } else {\n      idle = idle + 5;\n      if (idle >= 150 || linked === 1) {\n        if (alive(U_TULLY)) {\n          comms(S_TULLY_DARK, BOTTOM);\n        }\n        move = 1;\n      }\n    }\n    // The player's browser reports the list opening, so there is another way on: the next step, after a long wait.\n    if (step === 2 && (opened === 1 || linked === 1 || idle >= 400)) {\n      move = 1;\n    }\n    if ((step === 3 && linked === 1) || (step === 4 && lit === 1) || (step === 5 && steamed === 1) || (step === 7 && pad === 1)) {\n      move = 1;\n    }\n    if (step === 6 && turbine === 1 && storage === 1) {\n      if (alive(U_TULLY)) {\n        comms(S_TULLY_NIGHT, BOTTOM);\n      }\n      move = 1;\n    }\n\n    if (move === 1) {\n      clearOverlay(ANY);\n      clearPoi(ANY);\n      ring = 0;\n      idle = 0;\n      // The rescue may still be on: its arrow stays through the next step's clearing.\n      if (rescue === 2) {\n        const again = arrow(U_STRANDED);\n        mark = again;\n      }\n      if (step === 1 && linked === 0) {\n        step = 2;\n        objective(O_READ, SHOWN);\n        const id = point(UI_ENERGY);\n        ring = id;\n        comms(S_READ, BOTTOM);\n        comms(S_GAP, BOTTOM);\n      } else if (linked === 0) {\n        step = 3;\n        objective(O_LINK, SHOWN);\n        highlight(R_GAP);\n        point(UI_BUILD);\n        comms(S_LINK, BOTTOM);\n        if (alive(U_TULLY)) {\n          comms(S_TULLY_LINK, BOTTOM);\n        }\n      } else if (lit === 0) {\n        step = 4;\n        objective(O_PROOF, SHOWN);\n        arrow(U_OUTPOST_FACTORY);\n        comms(S_PROOF, BOTTOM);\n      } else if (steamed === 0) {\n        step = 5;\n        objective(O_STEAM, SHOWN);\n        poi(MK_VENT);\n        highlight(R_VENT);\n        point(UI_BUILD);\n        comms(S_STEAM, BOTTOM);\n      } else if (turbine === 0 || storage === 0) {\n        step = 6;\n        dusk = 1;\n      } else if (pad === 0) {\n        step = 7;\n        objective(O_PAD, SHOWN);\n        highlight(R_OUTPOST);\n        point(UI_SELECTION);\n        comms(S_CHARGE, BOTTOM);\n      } else {\n        step = 8;\n      }\n    }\n\n    // Night: the step begins at dusk (at once if it is dark already), or a few seconds after the last step if dusk is far off.\n    if (step === 6 && dusk === 1 && speaking() === 0 && (time() % 1200 >= 840 || idle >= 50)) {\n      dusk = 0;\n      idle = 0;\n      objective(O_TURBINE, SHOWN);\n      objective(O_STORAGE, SHOWN);\n      if (turbine === 1) {\n        objective(O_TURBINE, DONE);\n      }\n      if (storage === 1) {\n        objective(O_STORAGE, DONE);\n      }\n      point(UI_ENERGY);\n      if (time() % 1200 >= 840) {\n        dusked = 1;\n        if (time() % 1200 < 940) {\n          comms(S_SUNSET, BOTTOM);\n        } else {\n          comms(S_NIGHT, BOTTOM);\n        }\n      }\n      comms(S_WIND, BOTTOM);\n    }\n    if (step >= 6 && dusk === 0 && dusked === 0 && time() % 1200 >= 840 && speaking() === 0) {\n      dusked = 1;\n      comms(S_SUNSET, BOTTOM);\n    }\n\n    // The stranded Scout: fifteen seconds into the charging step, or at once if the pad is already up.\n    if (rescue === 0 && ((step === 7 && idle >= 150) || step === 8)) {\n      rescue = 1;\n      // It sets off for the outpost and is emptied a moment later, so it carries on there once someone shares their charge.\n      order(U_STRANDED, MOVE, MK_OUTPOST);\n      after(3, 1);\n    }\n    if (rescue === 2 && inRegion(U_STRANDED, R_OUTPOST)) {\n      rescue = 3;\n      clearOverlay(mark);\n      objective(O_RESCUE, DONE);\n      comms(S_RESCUED, BOTTOM);\n    }\n    if (rescue === 2 && alive(U_STRANDED) === 0) {\n      rescue = 3;\n      objective(O_RESCUE, FAILED);\n      comms(S_STRANDED_LOST, BOTTOM);\n    }\n\n    if ((step === 4 || step === 3 || step === 5 || step === 7 || (step === 6 && dusk === 0)) && move === 0) {\n      if (step === 3 && idle >= 450) {\n        hint(S_LINK_HINT);\n        idle = 0;\n      }\n      if (step === 4 && idle >= 300) {\n        hint(S_PROOF_HINT);\n        idle = 0;\n      }\n      if (step === 5 && (idle >= 450)) {\n        hint(S_STEAM_HINT);\n        idle = 0;\n      }\n      if (step === 6 && idle >= 600) {\n        hint(S_NIGHT_HINT);\n        idle = 0;\n      }\n      if (step === 7 && idle >= 450) {\n        hint(S_CHARGE_HINT);\n        idle = 0;\n      }\n    }\n\n    if (step === 8 && rescue === 3) {\n      step = 9;\n      clearOverlay(ANY);\n      clearPoi(ANY);\n      if (alive(U_PIP)) {\n        comms(S_PIP_CHARGE, CRITICAL);\n      }\n      commsWait(S_DONE, CRITICAL);\n      win();\n    }\n  }\n});\n\non(Timer, { ids: [1] }, () => {\n  if (rescue === 1) {\n    rescue = 2;\n    setEnergy(U_STRANDED, 0);\n    objective(O_RESCUE, SHOWN);\n    const id = arrow(U_STRANDED);\n    mark = id;\n    comms(S_STRANDED, CRITICAL);\n  }\n});\n",
     "triggers": [
       {
         "name": "start_1",
@@ -405,11 +405,11 @@
   "strings": {
     "welcome": {
       "speaker": "Sergeant Marlow",
-      "text": "That outpost is ours, and it's gone dark. Ask its factory for a Scout.",
+      "text": "That outpost is ours, and it's gone dark. Select its factory, and order a Scout.",
       "help": "Click the Light Factory, open Build Units, then click Scout",
       "voice": {
         "tag": "story.tutorial.m3.welcome",
-        "ms": 4675
+        "ms": 5319
       }
     },
     "tully_dark": {
@@ -422,11 +422,11 @@
     },
     "read": {
       "speaker": "Sergeant Marlow",
-      "text": "Hover over Energy. That list is your whole base: what's stored, made and missing.",
+      "text": "Let's find out why. Hover over Energy, up top, to see what your whole base makes and uses.",
       "help": "While you do, each building shows the power it makes (+) or uses (-)",
       "voice": {
         "tag": "story.tutorial.m3.read",
-        "ms": 4943
+        "ms": 5853
       }
     },
     "gap": {
@@ -439,24 +439,33 @@
     },
     "link": {
       "speaker": "Sergeant Marlow",
-      "text": "A pylon will carry power across that gap.",
+      "text": "The outpost needs a link to your base. Have Tully build a Power Pylon halfway between them.",
       "help": "Select Tully, open Power, pick Power Pylon, click half way",
       "voice": {
         "tag": "story.tutorial.m3.link",
-        "ms": 3367
+        "ms": 6353
       }
     },
     "tully_link": {
       "speaker": "Tully",
-      "text": "Halfway between them, if you please. I'll run the cable.",
+      "text": "Right away. Show me the spot, and I'll run the cable.",
       "voice": {
         "tag": "story.tutorial.m3.tully_link",
-        "ms": 3544
+        "ms": 3262
       }
     },
     "link_hint": {
       "speaker": "",
       "text": "Select Tully, choose Power Pylon, and place it inside the outline."
+    },
+    "proof": {
+      "speaker": "Sergeant Marlow",
+      "text": "That's the link made. Now order a Scout from that factory, if you haven't already.",
+      "help": "Click the Light Factory, open Build Units, then click Scout",
+      "voice": {
+        "tag": "story.tutorial.m3.proof",
+        "ms": 5326
+      }
     },
     "proof_hint": {
       "speaker": "",
@@ -480,10 +489,11 @@
     },
     "steam": {
       "speaker": "Sergeant Marlow",
-      "text": "See that vent? Free power, day and night, if you build right on top of it.",
+      "text": "Now you need more power. Have Tully build a Steam Plant, right on top of that vent.",
+      "help": "Select Tully, open Power, pick Steam Plant, then click the vent",
       "voice": {
         "tag": "story.tutorial.m3.steam",
-        "ms": 4599
+        "ms": 5243
       }
     },
     "steam_hint": {
@@ -516,10 +526,11 @@
     },
     "wind": {
       "speaker": "Sergeant Marlow",
-      "text": "The sun clocks off. Wind doesn't, and storage covers the gaps.",
+      "text": "Solar stops at night. Have Tully build a Wind Turbine, and an Energy Storage to save the spare.",
+      "help": "With Tully selected, both are under Power",
       "voice": {
         "tag": "story.tutorial.m3.wind",
-        "ms": 4308
+        "ms": 6360
       }
     },
     "night_hint": {
@@ -536,10 +547,11 @@
     },
     "charge": {
       "speaker": "Sergeant Marlow",
-      "text": "Units run on batteries. Give them a pad, and they'll find it themselves.",
+      "text": "Units run on batteries. Have Tully build a Charging Pad at the outpost, and they'll top themselves up.",
+      "help": "Select Tully, open Logistics, pick Charging Pad, then click inside the outline",
       "voice": {
         "tag": "story.tutorial.m3.charge",
-        "ms": 4611
+        "ms": 6466
       }
     },
     "charge_hint": {
@@ -548,11 +560,11 @@
     },
     "stranded": {
       "speaker": "Sergeant Marlow",
-      "text": "One of ours has gone flat, outside the outpost. Another unit can share its charge.",
-      "help": "Select a unit, then right-click the flat one",
+      "text": "A Scout's gone flat. Select a charged unit, and send it to the flat one to share some energy.",
+      "help": "Click a charged unit, then right-click the flat Scout",
       "voice": {
         "tag": "story.tutorial.m3.stranded",
-        "ms": 5596
+        "ms": 6296
       }
     },
     "rescued": {

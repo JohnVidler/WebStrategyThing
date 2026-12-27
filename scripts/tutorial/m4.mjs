@@ -115,27 +115,28 @@ export default mission({
   },
   lines: {
     welcome: say('marlow', 'brisk', "The drones have dug in to the south east. We're going to dig them out."),
-    factory: say('marlow', 'dry', "The HQ builds slowly. A Light Factory does nothing else, and it shows."),
+    factory: say('marlow', 'dry', "First, a factory. Have Tully build a Light Factory near your other buildings, so it has power.", 'Select Tully, open Production, pick Light Factory, then click the ground'),
     tully_flat: say('tully', 'gentle', 'Somewhere flat, please.'),
     factory_hint: label('Select a Builder, choose Light Factory, and place it near your other buildings so it has power.'),
     tully_factory: say('tully', 'warm', 'There. Still smells of paint.'),
-    rally: say('marlow', 'dry', "Tell the factory where to send them, or they'll stand in the doorway.", 'Select the factory, then right-click the outlined ground'),
-    muster: say('marlow', 'brisk', 'Six Scouts. Fill the queue and let it run.', 'Click Scout six times, or hold [key fillQueue] and click once to fill the queue'),
+    rally: say('marlow', 'dry', "Tell the factory where to send its Scouts. Select it, then set its rally point on the outlined ground.", 'Select the factory, then right-click the outlined ground'),
+    muster: say('marlow', 'brisk', "Now order six Scouts from it, and they'll gather there by themselves.", 'Click Scout six times, or hold [key fillQueue] and click once to fill the queue'),
     muster_hint: label('Scouts waiting at the factory? Select them and right-click the outlined ground.'),
-    group: say('marlow', 'plain', 'Good. Give them a number, and you can call them from anywhere.', 'Select them, hold [key groupAssign] and press 1. Press 1 to pick them again'),
+    group: say('marlow', 'plain', 'Now make them a group. Select all six and give them a number, to call them from anywhere.', 'Select them, hold [key groupAssign] and press 1. Press 1 to pick them again'),
     contacts: say('control', 'level', 'Contacts on the road. Small group.'),
+    defend: say('marlow', 'brisk', "That's your Scouts' first fight. Select them, and attack-move down the road to meet the drones.", 'Select your Scouts, press [key orderAttack], then click the drones on the road'),
     seven_scheduled: say('seven', 'machine', 'This is a scheduled attack. Please do not be alarmed.'),
     attack_hint: label('Select your Scouts, press [key orderAttack], then click the drones on the road.'),
     seven_early: say('seven', 'machine', 'The scheduled attack has concluded early.'),
-    tanks: say('marlow', 'plain', "Turrets hurt up close, and Tanks don't need to get close. Build a Vehicle Factory."),
+    tanks: say('marlow', 'plain', "Next, Tanks. They outrange turrets. Have Tully build a Vehicle Factory, then order two Tanks from it.", 'Select Tully, open Production, then pick Vehicle Factory'),
     tanks_hint: label('Build a Vehicle Factory near your other buildings, then queue two Tanks in it.'),
     grist_turrets: say('grist', 'weary', "They've got turrets. Course they do."),
     shells_hint: label('Tanks fire shells made of matter. They refill at a silo by themselves.'),
     grist_two: say('grist', 'weary', 'Two of us. Luxury.'),
-    assault: say('marlow', 'brisk', 'Charge up, then take your Tanks and Scouts in together.', 'Hover over Units, click Tank, then hold [key addSelect] and click Scout'),
+    assault: say('marlow', 'brisk', 'Time to finish this. Charge up, select your Tanks and Scouts, and attack-move into the outpost.', 'Hover over Units, click Tank, then hold [key addSelect] and click Scout. Attack: [key orderAttack]'),
     assault_eyes: say('marlow', 'dry', 'Tanks shoot further than they see. Keep the Scouts in front.'),
     assault_hint: label('Select Tanks and Scouts, press [key orderAttack], then click inside the outlined outpost.'),
-    early: say('marlow', 'dry', 'Early. Bold. Carry on.'),
+    early: say('marlow', 'dry', 'Early. Bold. Carry on, then, and destroy every turret and drone in there.'),
     seven_outpost: say('seven', 'machine', 'Outpost lost. It has been removed from the inventory.'),
     grist_done: say('grist', 'weary', 'Told you. Turrets.'),
     done_well: say('marlow', 'warm', "You brought most of them home. That's the part I look at."),
@@ -324,6 +325,9 @@ on(Timer, { ids: [2] }, () => {
     poi(MK_CHOKE);
     objective(O_ATTACK, SHOWN);
     comms(S_CONTACTS, CRITICAL);
+    if (count(F_YOU, C_SCOUT, ANY) > 0) {
+      comms(S_DEFEND, BOTTOM);
+    }
     comms(S_SEVEN_SCHEDULED, BOTTOM);
     after(400, 7);
   }

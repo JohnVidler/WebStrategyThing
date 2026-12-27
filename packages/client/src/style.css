@@ -199,6 +199,9 @@ html[data-reduce-motion] .connecting-tile .env-bar i { transition: none; }
 #pause li.away { color: var(--bad); font-variant-numeric: tabular-nums; }
 #pause p { margin: 8px 0 0; }
 #pause > button { margin-top: 10px; }
+/* A voiced mission waits for its Start button: the still map behind it is dimmed. */
+#pause.start { inset-block-start: 30%; border-color: var(--accent); box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.55); padding: 22px 28px; }
+#pause.start > button { padding: 10px 28px; font-size: 16px; }
 .pause-invite { display: flex; gap: 6px; margin-top: 10px; }
 .pause-invite input { min-width: 0; flex: 1; font-size: 11px; }
 .pause-invite button { flex: none; }

@@ -76,7 +76,7 @@ export type ClientMessage =
   | { t: 'voiceSelect'; unit: number; again: boolean }
   /** The Designer is open (on) or closed (off): a single-player room pauses quietly while it is open. Other rooms ignore it. */
   | { t: 'designing'; on: boolean }
-  /** Pause (on) or resume a single-player match. Other rooms ignore it. */
+  /** Pause (on) or resume a single-player match, or (off) start a mission that waits for it. Other rooms ignore it. */
   | { t: 'pause'; on: boolean }
   /** Someone is at the keyboard: restarts the count of a paused match (see `closing`). */
   | { t: 'here' }
@@ -170,8 +170,11 @@ export type ServerMessage =
   | { t: 'radar'; x: number; y: number; range: number; contacts: number[][] }
   /** Every present player's score and tallies (broadcast to all, when they change). */
   | { t: 'scoreboard'; players: ScoreEntry[] }
-  /** The game is stopped for these reasons; away players include their reconnect deadline. */
-  | { t: 'pause'; reasons: string[]; designing?: boolean; byPlayer?: boolean; away: { name: string; remainingMs: number }[] }
+  /**
+   * The game is stopped for these reasons; away players include their reconnect deadline. `start`: a voiced mission that has not
+   * begun waits for the player's `pause` off; it lists the sound tags of the mission's recordings, to get ready meanwhile.
+   */
+  | { t: 'pause'; reasons: string[]; designing?: boolean; byPlayer?: boolean; start?: string[]; away: { name: string; remainingMs: number }[] }
   /** How long until the server closes this match, and why (`inMs` null: no count is running). `paused` counts restart on `here`; `ended` ones do not. */
   | { t: 'closing'; inMs: number | null; why?: CloseReason }
   /** The server has closed this match; the connection closes next. */

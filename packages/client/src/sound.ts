@@ -34,6 +34,8 @@ export interface PlayOptions {
   fadeInMs?: number;
   /** Where in the sound's volume range to play it, 0 (its min) to 1 (its max), instead of a random level. Adjustable later with `SoundHandle.setLevel`. */
   level?: number;
+  /** Called once when it has stopped, for any reason. */
+  onEnd?: () => void;
   /** A mission's recorded line: it takes the operator's volume, and is never held back. */
   speech?: boolean;
   /** Stereo position, -1 (left) to 1 (right), for a sound with no place on the map. */
@@ -70,6 +72,8 @@ interface Listener {
 export class SoundPlayer {
   private bank: SoundBank | undefined;
   private ctx: AudioContext | undefined;
+  /** Decodes before the page has been clicked, when there may be no `ctx` yet (`prepare`). */
+  private early: OfflineAudioContext | undefined;
   private master: GainNode | undefined;
   private readonly saved = loadSaved();
   private muted = false;
@@ -86,7 +90,12 @@ export class SoundPlayer {
   /** Told how many bytes of sound files just arrived (for a download rate meter). */
   private onBytes: ((bytes: number) => void) | undefined;
 
+  /** Resolves once the manifest is in, or has failed to load. */
+  private readonly listed: Promise<void>;
+  private onListed!: () => void;
+
   constructor() {
+    this.listed = new Promise((done) => (this.onListed = done));
     // Capture phase on the window, so nothing in the page can swallow the gesture that unlocks audio.
     for (const type of ['pointerdown', 'mousedown', 'touchend', 'keydown', 'click']) window.addEventListener(type, this.onGesture, true);
   }
@@ -110,6 +119,7 @@ export class SoundPlayer {
         await new Promise((done) => setTimeout(done, 3000));
       }
     }
+    this.onListed();
     // Resolve once every file has arrived (or failed), reporting each one as it lands, so a loading screen can show real progress.
     const pending = [...this.raw.values()];
     let done = 0;
@@ -178,10 +188,25 @@ export class SoundPlayer {
   }
 
   /** Plays a mission's recorded line; until it ends or is stopped, unit and operator voices are held back. */
-  speak(tag: string): SoundHandle | undefined {
-    const handle = this.play(tag, { speech: true });
+  speak(tag: string, onEnd?: () => void): SoundHandle | undefined {
+    const handle = this.play(tag, { speech: true, onEnd });
     if (handle) this.line = handle;
     return handle;
+  }
+
+  /** Whether a mission's recorded line would be heard now: there is one, and sound is allowed and turned up. */
+  canSpeak(tag: string): boolean {
+    return !!this.bank?.pool(tag).sounds.length && this.ctx?.state === 'running' && !this.muted && this.saved.volume > 0 && this.saved.operator > 0;
+  }
+
+  /** Fetches and decodes the sounds of these tags, even before the page's first click, so they can play at once. Resolves when done. */
+  async prepare(tags: readonly string[]): Promise<void> {
+    await this.listed;
+    const files = new Set(tags.flatMap((tag) => this.bank?.pool(tag).sounds.map((s) => s.file) ?? []));
+    await Promise.all([...files].map((file) => {
+      if (!this.decoded.has(file)) this.decode(file, (this.early ??= new OfflineAudioContext(1, 1, 48_000)));
+      return this.decoded.get(file);
+    }));
   }
 
   /** Plays one of the sounds for `tag`, if there are any. Returns a handle for looping sounds. */
@@ -322,6 +347,7 @@ export class SoundPlayer {
       level.disconnect();
       muffle?.disconnect();
       panner?.disconnect();
+      options?.onEnd?.();
     };
     source.start();
     const handle = {
@@ -401,8 +427,7 @@ export class SoundPlayer {
     return undefined;
   }
 
-  private decode(file: string): void {
-    const ctx = this.ctx;
+  private decode(file: string, ctx: BaseAudioContext | undefined = this.ctx): void {
     if (!ctx) return;
     const done = this.fetchRaw(file)
       .then((data) => (data ? ctx.decodeAudioData(data.slice(0)) : undefined))
