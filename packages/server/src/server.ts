@@ -3,7 +3,8 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import type { AddressInfo } from 'node:net';
 import { mapById, PLAYER_KEY, parseClientMessage, parseBotLevel, parseGameMode, parseScenario } from '@wst/engine';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { Match } from './match';
+import type { MatchOptions } from './match';
+import { localRoom, type Room as MatchRoom } from './room';
 import { traffic } from './traffic';
 import { campaignLevel, campaignMap, refreshCampaigns, sendCampaignImage } from './campaign';
 import { devToolsEnabled } from './devTools';
@@ -184,32 +185,33 @@ const http = createServer((req, res) => {
     let solo = 0;
     let inRooms = 0;
     for (const { match } of rooms.values()) {
-      inRooms += match.playerCount;
-      if (match.inLobby || match.isOver) continue;
-      if (!isPrivate(match)) playing += match.playerCount;
-      else if (match.playerCount > 0) solo++;
+      const { playerCount, inLobby, isOver } = match.summary;
+      inRooms += playerCount;
+      if (inLobby || isOver) continue;
+      if (!isPrivate(match)) playing += playerCount;
+      else if (playerCount > 0) solo++;
     }
     res.end(JSON.stringify({ players: menuSockets.size, playing, solo, online: menuSockets.size + inRooms }));
     return;
   }
   if (req.method === 'GET' && path === ROOMS_PATH) {
     const list = publicRooms()
-      .map(([name, { match, title }]) => ({
+      .map(([name, { match: { info, summary }, title }]) => ({
       name,
       title: title || name,
-      mapId: match.map.id,
-      mapName: match.map.name,
-      width: match.map.width,
-      height: match.map.height,
-      players: match.playerCount,
-      mode: match.mode,
-      scenario: match.scenario,
-      capacity: match.capacity,
-      over: match.isOver,
-      elapsed: match.elapsedSeconds,
-      paused: match.pauseReasons.length > 0,
-      lobby: match.inLobby,
-      scores: match.roster(),
+      mapId: info.map.id,
+      mapName: info.map.name,
+      width: info.map.width,
+      height: info.map.height,
+      players: summary.playerCount,
+      mode: info.mode,
+      scenario: info.scenario,
+      capacity: summary.capacity,
+      over: summary.isOver,
+      elapsed: summary.elapsedSeconds,
+      paused: summary.paused,
+      lobby: summary.inLobby,
+      scores: summary.roster,
       }));
     res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'cache-control': 'no-store' });
     res.end(JSON.stringify(list));
@@ -246,7 +248,7 @@ wss.on('error', (err) => console.error('websocket server error:', err));
 // Each room is its own match, made by POST /api/v1/rooms; connect with ws://host:port/api/v1/ws?room=id.
 // FOG=off sends everything to everyone (handy for debugging).
 interface Room {
-  match: Match;
+  match: MatchRoom;
   emptySince: number | undefined;
   /** Who opened it, for the per-address room limit. */
   creator: string;
@@ -257,31 +259,31 @@ interface Room {
 }
 const rooms = new Map<string, Room>();
 /** Single-player rooms: a free game against bots, or a campaign level. */
-const isPrivate = (match: Match) => match.mode === 'solo' || match.mode === 'campaign';
+const isPrivate = ({ info }: MatchRoom) => info.mode === 'solo' || info.mode === 'campaign';
 /** Rooms anyone may see: single-player rooms are private and never appear in a list. */
-const publicRooms = () => [...rooms].filter(([, { match }]) => match.playerCount > 0 && !isPrivate(match));
+const publicRooms = () => [...rooms].filter(([, { match }]) => match.summary.playerCount > 0 && !isPrivate(match));
 /** Set while listening, when a hub is configured. */
 let hub: HubLink | undefined;
 
 /** This instance as the hub's game index sees it; `listed` is false when players elsewhere have no address to reach it by. */
 function heartbeat(url: string, listed: boolean): Heartbeat {
   let players = 0;
-  for (const { match } of rooms.values()) players += match.playerCount;
-  const games = (listed ? publicRooms() : []).map(([room, { match, title }]) => ({
+  for (const { match } of rooms.values()) players += match.summary.playerCount;
+  const games = (listed ? publicRooms() : []).map(([room, { match: { info, summary }, title }]) => ({
     room,
     title: title || room,
-    mapId: match.map.id,
-    mapName: match.map.name,
-    mode: match.mode,
-    scenario: match.scenario,
-    players: match.playerCount,
-    capacity: match.capacity,
-    lobby: match.inLobby,
-    over: match.isOver,
-    paused: match.pauseReasons.length > 0,
-    width: match.map.width,
-    height: match.map.height,
-    elapsed: Math.floor(match.elapsedSeconds),
+    mapId: info.map.id,
+    mapName: info.map.name,
+    mode: info.mode,
+    scenario: info.scenario,
+    players: summary.playerCount,
+    capacity: summary.capacity,
+    lobby: summary.inLobby,
+    over: summary.isOver,
+    paused: summary.paused,
+    width: info.map.width,
+    height: info.map.height,
+    elapsed: Math.floor(summary.elapsedSeconds),
   }));
   return { url, dev: devToolsEnabled(), players, games };
 }
@@ -350,14 +352,14 @@ function openRoom(address: string, spec: Record<string, unknown>): { id: string;
   do id = `${prefix}-${randomBytes(6).toString('hex')}`;
   while (rooms.has(id));
   const index = Number(spec.index);
+  const options: MatchOptions = { fog: process.env.FOG !== 'off' && !testOptions?.fogOff, mapId: mapById(mapId).id, mode, scenario: parseScenario(text(spec.scenario)), bots: parseBotList(spec.bots), difficulty: parseBotLevel(Number(spec.difficulty)), level: played, devTools: devToolsEnabled(), fastForwardTicks: testOptions?.fastForwardTicks, onOver: (result) => hub?.match({ ...result, id: randomUUID(), endedAt: Date.now(), ...(mode === 'campaign' && { level: `${campaignId}/${levelId}` }), dev: result.dev || testing }) };
   const room: Room = {
-    match: new Match({ fog: process.env.FOG !== 'off' && !testOptions?.fogOff, mapId: mapById(mapId).id, mode, scenario: parseScenario(text(spec.scenario)), bots: parseBotList(spec.bots), difficulty: parseBotLevel(Number(spec.difficulty)), level: played, devTools: devToolsEnabled(), fastForwardTicks: testOptions?.fastForwardTicks, onOver: (result) => hub?.match({ ...result, id: randomUUID(), endedAt: Date.now(), ...(mode === 'campaign' && { level: `${campaignId}/${levelId}` }), dev: result.dev || testing }) }),
+    match: localRoom(options),
     emptySince: undefined,
     creator: address,
     title: cleanTitle(text(spec.title) ?? null),
     campaign: mode === 'campaign' ? { id: campaignId, level: levelId, index: Number.isInteger(index) && index >= 0 && index < 1000 ? index : 0 } : undefined,
   };
-  room.match.start();
   rooms.set(id, room);
   events.opened++;
   console.log(`room "${id}" opened`);
@@ -416,14 +418,14 @@ function describeRoom(req: IncomingMessage, res: ServerResponse, id: string): vo
   if (!roomRequestAllowed(clientAddress(req))) return reply(res, 429, { error: 'Too many requests' }, head);
   const room = NAME.test(id) ? rooms.get(id) : undefined;
   if (!room) return reply(res, 404, { error: 'Room not found' }, head);
-  const { match, title, campaign } = room;
-  reply(res, 200, { name: id, title: title || id, mapId: match.map.id, mapName: match.map.name, mode: match.mode, scenario: match.scenario, campaign }, head);
+  const { match: { info }, title, campaign } = room;
+  reply(res, 200, { name: id, title: title || id, mapId: info.map.id, mapName: info.map.name, mode: info.mode, scenario: info.scenario, campaign }, head);
 }
 
 setInterval(() => {
   const now = Date.now();
   for (const [name, room] of rooms) {
-    if (!room.match.empty) {
+    if (!room.match.summary.empty) {
       room.emptySince = undefined;
     } else if (room.emptySince === undefined) {
       room.emptySince = now;
@@ -449,7 +451,7 @@ function rate(bytes: number, seconds: number): string {
 
 setInterval(() => {
   let players = 0;
-  for (const { match } of rooms.values()) players += match.playerCount;
+  for (const { match } of rooms.values()) players += match.summary.playerCount;
   // Quiet while nobody is playing; the counts keep accumulating into the next line.
   if (players === 0) return;
   const { opened, closed, joined, left, messages } = events;
@@ -523,9 +525,13 @@ function accept(socket: WebSocket, request: IncomingMessage): void {
     return;
   }
   const { match } = room;
-  match.join(socket, token && TOKEN.test(token) ? token : undefined);
-  events.joined++;
-  console.log(`player connected to "${roomName}" (${match.playerCount} online)`);
+  // The match may refuse (it is full, or has crashed), so joins and leaves are counted when it answers.
+  let joined = false;
+  match.join(socket, token && TOKEN.test(token) ? token : undefined, () => {
+    joined = true;
+    events.joined++;
+    console.log(`player connected to "${roomName}" (${match.summary.playerCount} online)`);
+  });
 
   socket.on('message', (data, isBinary) => {
     if (!allowed(data)) return;
@@ -533,7 +539,7 @@ function accept(socket: WebSocket, request: IncomingMessage): void {
     events.messages++;
     try {
       const msg = parseClientMessage(JSON.parse(data.toString()));
-      if (msg) match.receive(socket, msg);
+      if (msg) match.receive(socket, msg, byteLength(data));
     } catch (err) {
       // Malformed JSON, or a bug triggered by this one message: it must not end the process.
       if (!(err instanceof SyntaxError)) console.error(`message from a player in "${roomName}" failed:`, err);
@@ -541,13 +547,11 @@ function accept(socket: WebSocket, request: IncomingMessage): void {
   });
 
   socket.on('close', () => {
-    try {
-      match.leave(socket);
-    } catch (err) {
-      console.error(`leaving "${roomName}" failed:`, err);
-    }
-    events.left++;
-    console.log(`player disconnected from "${roomName}" (${match.playerCount} online)`);
+    match.leave(socket, () => {
+      if (!joined) return;
+      events.left++;
+      console.log(`player disconnected from "${roomName}" (${match.summary.playerCount} online)`);
+    });
   });
 }
 

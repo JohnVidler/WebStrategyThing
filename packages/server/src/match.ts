@@ -188,6 +188,16 @@ function ignoreRefused(fn: () => void): void {
   }
 }
 
+/** What a room's options make of it before its match exists: the mode, the map actually played and the scenario. */
+export function roomShape(options: MatchOptions): { mode: GameMode; map: MapDefinition; scenario: Scenario } {
+  const mode = parseGameMode(options.mode);
+  const asked = options.level?.map ?? mapById(options.mapId);
+  // A map made for a scenario only suits Single Player and Co-op; a Free for all falls back to the default map.
+  const map = asked.scenario && mode === 'versus' ? mapById(undefined) : asked;
+  const scenario = map.scenario && mode !== 'versus' ? map.scenario : mode === 'solo' ? parseScenario(options.scenario) : 'standard';
+  return { mode, map, scenario };
+}
+
 export class Match {
   readonly map: MapDefinition;
   readonly sim: ReturnType<typeof createMatch>;
@@ -259,11 +269,7 @@ export class Match {
   private readonly levelBots: BotSide[] = [];
 
   constructor(options: MatchOptions = {}) {
-    this.mode = parseGameMode(options.mode);
-    const asked = options.level?.map ?? mapById(options.mapId);
-    // A map made for a scenario only suits Single Player and Co-op; a Free for all falls back to the default map.
-    this.map = asked.scenario && this.mode === 'versus' ? mapById(undefined) : asked;
-    this.scenario = this.map.scenario && this.botted ? this.map.scenario : this.mode === 'solo' ? parseScenario(options.scenario) : 'standard';
+    ({ mode: this.mode, map: this.map, scenario: this.scenario } = roomShape(options));
     ({ seats: this.seats, foes: this.foes } = mapStarts(this.map, this.scenario));
     this.corners = this.seats.map(() => 0);
     this.started = this.single;
@@ -432,26 +438,27 @@ export class Match {
     }
   }
 
-  join(socket: MatchSocket, token?: string): void {
+  /** Takes the player in; false when they were refused (and their socket closed). */
+  join(socket: MatchSocket, token?: string): boolean {
     if (this.crashed) {
       socket.close(1011, 'Match crashed');
-      return;
+      return false;
     }
     if (this.closed) {
       socket.close(1013, 'Match closed');
-      return;
+      return false;
     }
     const back = token ? this.away.get(token) : undefined;
     if (token && back) {
       this.away.delete(token);
       this.rejoin(socket, back.player);
-      return;
+      return true;
     }
     const corner = this.freeCorner();
     // The level gave the human owner id 1: only the first to arrive can have it.
     if (corner < 0 || (this.levelRoom && this.nextPlayerId !== HUMAN_OWNER)) {
       socket.close(1013, 'Match full');
-      return;
+      return false;
     }
     const player: Player = {
       id: this.nextPlayerId++,
@@ -487,6 +494,7 @@ export class Match {
     this.sendWelcome(player);
     // In the lobby nothing is built yet: the host's start sets everyone up together.
     if (this.started) this.pending.push({ kind: 'join', player });
+    return true;
   }
 
   /** Brings the client up to date with the committed state; deltas follow from the next tick. */
