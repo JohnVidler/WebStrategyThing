@@ -5,7 +5,8 @@ import { mapById, PLAYER_KEY, parseClientMessage, parseBotLevel, parseGameMode, 
 import { WebSocketServer, type WebSocket } from 'ws';
 import type { MatchOptions } from './match';
 import { localRoom, type Room as MatchRoom } from './room';
-import { maxWorkers, WorkerPool } from './workerPool';
+import { maxWorkers, WorkerPool, type PoolOptions } from './workerPool';
+import { busyLoad, dropSlow, maxRooms, maxUnsent, smoothLoad } from './capacity';
 import { traffic } from './traffic';
 import { campaignLevel, campaignMap, refreshCampaigns, sendCampaignImage } from './campaign';
 import { devToolsEnabled } from './devTools';
@@ -16,7 +17,6 @@ import { loadSounds, sendSound } from './sound';
 import { connectHub, credentialOf, NO_HUB_GAMES, NO_HUB_RECORDS, type HubLink } from './hub';
 import type { Heartbeat } from '@wst/hub/protocol';
 
-const MAX_ROOMS = 20;
 const API_ROOT = '/api/v1';
 const ROOMS_PATH = `${API_ROOT}/rooms`;
 const SOCKET_PATH = `${API_ROOT}/ws`;
@@ -268,6 +268,13 @@ let hub: HubLink | undefined;
 /** Set while listening, unless matches run on this thread (see workerPool.ts). */
 let pool: WorkerPool | undefined;
 let closing = false;
+// Set as the server starts (see capacity.ts).
+let roomLimit = maxRooms();
+let busyAt = busyLoad();
+/** How busy the main thread is, for matches that run on it. */
+let mainLoad = 0;
+let mainElu = performance.eventLoopUtilization();
+const BUSY = { status: 503, error: 'The server is busy: try again in a few minutes' };
 
 /** This instance as the hub's game index sees it; `listed` is false when players elsewhere have no address to reach it by. */
 function heartbeat(url: string, listed: boolean): Heartbeat {
@@ -336,7 +343,7 @@ function hubRequestAllowed(address: string): boolean {
 /** Opens a room from a create request (the only way a room comes to exist); the id is chosen here, never by the client. */
 function openRoom(address: string, spec: Record<string, unknown>): { id: string; room: Room } | { status: number; error: string } {
   if (closing) return { status: 503, error: 'The server is shutting down' };
-  if (rooms.size >= MAX_ROOMS) return { status: 503, error: 'The server is full' };
+  if (rooms.size >= roomLimit) return { status: 503, error: 'The server is full' };
   let opened = 0;
   for (const r of rooms.values()) if (r.creator === address) opened++;
   if (opened >= MAX_ROOMS_PER_ADDRESS) return { status: 429, error: 'Too many rooms open' };
@@ -362,8 +369,12 @@ function openRoom(address: string, spec: Record<string, unknown>): { id: string;
     if (rooms.delete(id)) events.closed++;
     console.log(`room "${id}" lost`);
   };
-  const match = pool && !pool.broken ? pool.open(options, lost) : localRoom(options);
-  if (!match) return { status: 503, error: 'The server is restarting its matches. Try again in a moment.' };
+  // Another match would make the running ones late: better to refuse it. An idle server takes one whatever it measures.
+  const inWorker = pool && !pool.broken ? pool : undefined;
+  if (!inWorker && rooms.size > 0 && mainLoad > busyAt) return BUSY;
+  const match = inWorker ? inWorker.open(options, lost) : localRoom(options);
+  if (match === 'busy') return BUSY;
+  if (match === 'restarting') return { status: 503, error: 'The server is restarting its matches. Try again in a moment.' };
   const room: Room = {
     match,
     emptySince: undefined,
@@ -448,6 +459,18 @@ setInterval(() => {
     }
   }
 }, 5000).unref();
+
+setInterval(() => {
+  const now = performance.eventLoopUtilization();
+  mainLoad = smoothLoad(mainLoad, performance.eventLoopUtilization(now, mainElu).utilization);
+  mainElu = now;
+}, 1000).unref();
+
+let unsentLimit = maxUnsent();
+setInterval(() => {
+  const dropped = dropSlow(wss.clients, unsentLimit);
+  if (dropped) console.warn(`dropped ${dropped} connection(s) with more than ${unsentLimit} bytes unsent`);
+}, 1000).unref();
 
 /** Events since the last stats line. */
 const events = { opened: 0, closed: 0, joined: 0, left: 0, messages: 0 };
@@ -585,8 +608,9 @@ export interface RunningServer {
 export interface ServerOptions {
   /** Match workers at most; 0 runs matches on the main thread. Default: from `WST_WORKERS` and the CPUs (`maxWorkers`). */
   workers?: number;
-  /** For tests: the workers' entry file. */
+  /** For tests: the workers' entry file, and the pool's other settings. */
   workerEntry?: URL;
+  pool?: Partial<PoolOptions>;
 }
 
 /** Listens on `port` (0 picks a free one). */
@@ -597,9 +621,13 @@ export function startServer(port: number, options: ServerOptions = {}): Promise<
       http.off('error', reject);
       const actual = (http.address() as AddressInfo).port;
       console.log(`WebStrategyThing server listening on ws://localhost:${actual}`);
+      roomLimit = maxRooms();
+      busyAt = busyLoad();
+      unsentLimit = maxUnsent();
+      mainLoad = 0;
       const workers = options.workers ?? maxWorkers();
-      if (workers > 0) pool = new WorkerPool({ max: workers, entry: options.workerEntry });
-      console.log(workers > 0 ? `matches run in up to ${workers} worker threads` : 'matches run on the main thread');
+      if (workers > 0) pool = new WorkerPool({ max: workers, entry: options.workerEntry, busyAt, ...options.pool });
+      console.log(`${workers > 0 ? `matches run in up to ${workers} worker threads` : 'matches run on the main thread'}, up to ${roomLimit} rooms`);
       hub = connectHub(actual, heartbeat);
       resolve({
         port: actual,

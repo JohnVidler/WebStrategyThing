@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { Worker } from 'node:worker_threads';
+import { smoothLoad } from './capacity';
 import type { MatchOptions } from './match';
 import { roomInfo, type Room, type RoomSummary } from './room';
 import type { MatchSocket } from './socket';
@@ -76,6 +77,8 @@ export interface PoolOptions {
   readonly hangMs?: number;
   readonly heapMb?: number;
   readonly maxBacklogMessages?: number;
+  /** No new match on a worker busier than this (`WST_BUSY_LOAD`). */
+  readonly busyAt?: number;
 }
 
 interface Thread {
@@ -97,6 +100,9 @@ interface Thread {
   sentBytes: number;
   handled: number;
   handledBytes: number;
+  /** How busy it has been of late, 0 to 1, and the sample that is measured from. */
+  load: number;
+  elu?: ReturnType<Worker['performance']['eventLoopUtilization']>;
 }
 
 class WorkerRoom implements Room {
@@ -240,15 +246,16 @@ export class WorkerPool {
     return ++this.ids;
   }
 
-  private spawn(): void {
+  private spawn(): Thread {
     const worker = new Worker(this.options.entry ?? new URL('./worker.mjs', import.meta.url), { resourceLimits: { maxOldGenerationSizeMb: this.options.heapMb ?? heapMb() } });
     const now = Date.now();
-    const thread: Thread = { worker, rooms: new Map(), open: 0, sockets: new Map(), idleSince: now, startedAt: now, ready: false, heard: now, sent: 0, sentBytes: 0, handled: 0, handledBytes: 0 };
+    const thread: Thread = { worker, rooms: new Map(), open: 0, sockets: new Map(), idleSince: now, startedAt: now, ready: false, heard: now, sent: 0, sentBytes: 0, handled: 0, handledBytes: 0, load: 0 };
     worker.on('message', (message: FromWorker) => this.hear(thread, message));
     // An uncaught error or running out of memory ('error' then 'exit'), or any other end that nobody asked for.
     worker.on('error', (err) => this.fail(thread, err));
     worker.on('exit', (code) => this.fail(thread, `it exited with code ${code}`));
     this.threads.push(thread);
+    return thread;
   }
 
   /** Brings the pool up to its minimum, with a place ready for the next room, unless replacements are on hold. */
@@ -296,12 +303,20 @@ export class WorkerPool {
     return true;
   }
 
-  /** Puts a new match on the least loaded worker; undefined while there is none to take it. */
-  open(options: MatchOptions, lost: () => void): Room | undefined {
+  /**
+   * Puts a new match on the worker with the fewest, passing over any that are too busy. 'busy' when they all are and
+   * no more may be started; 'restarting' while failed workers are waiting to be replaced.
+   */
+  open(options: MatchOptions, lost: () => void): Room | 'busy' | 'restarting' {
     this.fill();
-    let thread = this.threads[0];
-    if (!thread) return undefined;
-    for (const t of this.threads) if (t.open < thread.open) thread = t;
+    if (!this.threads.length) return 'restarting';
+    let thread: Thread | undefined;
+    // A worker with no matches is never too busy, whatever starting up looked like.
+    for (const t of this.threads) if ((!t.open || t.load <= (this.options.busyAt ?? Infinity)) && (!thread || t.open < thread.open)) thread = t;
+    if (!thread) {
+      if (this.threads.length >= this.options.max || Date.now() < this.notBefore) return 'busy';
+      thread = this.spawn();
+    }
     const id = this.nextId();
     const { onOver, ...plain } = options;
     const room = new WorkerRoom(this, thread, id, options, lost, onOver);
@@ -349,6 +364,11 @@ export class WorkerPool {
     const stalled = now - this.checkedAt > 3000;
     this.checkedAt = now;
     for (const thread of [...this.threads]) {
+      if (thread.ready) {
+        const elu = thread.worker.performance.eventLoopUtilization();
+        if (thread.elu) thread.load = smoothLoad(thread.load, thread.worker.performance.eventLoopUtilization(elu, thread.elu).utilization);
+        thread.elu = elu;
+      }
       if (stalled) thread.heard = now;
       else if (thread.ready ? now - thread.heard > (this.options.hangMs ?? HANG_MS) : now - thread.startedAt > START_MS) this.fail(thread, 'it stopped answering');
     }
