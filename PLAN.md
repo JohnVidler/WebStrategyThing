@@ -27,6 +27,8 @@ Planned work and decisions. Compacted 2026-10-27: finished milestones are summar
 
 16. **New weapons and modules W-A to W-F** (decided and built 2026-10-31, section at the end): flak hits fliers, smoke launcher, point defence, railgun, ion gun, drone bay. Open: browser check and balance (`TODO.md`), sounds, bots that use them, drifting smoke, a unit cap for docked drones.
 
+17. **Pausing single-player games** (built 2026-12-27; browser checks in `TODO.md`): a player's pause that closes the match after 30 minutes with no activity, and closing any match 5 minutes after it is decided or its last human is out. Full plan in `PAUSE_PLAN.md`.
+
 ## Weapon weight follow-ups (added 2026-11-16)
 - Lobbed artillery: let a program fire at targets allies see (a `scan` that includes allied sight, or a spotter block that hands targets to artillery), so artillery works without manual Attack orders; teach bots to build and use mortars, howitzers and spotters; sounds (`combat.lob_*`) and a lock indicator.
 - Consider counter-battery (a firing flash that radar can see), and whether lobs should hurt friendly units.

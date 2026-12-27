@@ -345,6 +345,7 @@ export class DevTools {
         pauseButton('Pause', 'dev', 'Stop the simulation (the pause notice shows)'),
         pauseButton('Resume', 'off', 'Run the simulation again'),
         pauseButton('Fake disconnect', 'disconnect', 'Show the “waiting for a player” pause, as when someone drops'),
+        this.button('Close in 10 s', () => this.run({ kind: 'closeSoon' }), 'Leave 10 seconds on the count that closes the match (pause, or end the match, first)'),
       ),
       this.row(this.button('Drop my connection', () => this.actions.drop(), 'Close the socket so the client reconnects with its token')),
       this.row(this.labelled('Simulate network', this.linkSelect()), this.labelled('Network graph', this.graphBox())),

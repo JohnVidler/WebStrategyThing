@@ -2,6 +2,19 @@
 
 Changes to the codebase, grouped by day (newest first). Recent days are in detail; older days are summarised in "Earlier work". The full pre-2026-10-27 log is in git (commit `b449816`, `git show b449816:PROGRESS.md`).
 
+## 2026-12-27 (Pause single-player games, and close idle and finished matches)
+Built from `PAUSE_PLAN.md`. John: Spectate needs two or more other people still playing.
+- Server (`match.ts`): the player's pause, the closing count (30 min held, 5 min ended), 10 min for a lost connection while paused, and the new spectate rule. Messages `pause`, `here`, `closing`, `closed`, `spectateOffer`. Spectate is no longer offered once a match is decided; someone already watching carries on.
+- Client: `P` (rebindable) and a button under "Designs and match", the pause notice, countdowns, closed screens, the Designer label (`closing.ts`, `ui.ts`, `main.ts`); manual and changelog updated. The manual's "Playing: controls" page hash in the golden fixture was updated for the new paragraph.
+- Tests: `server/test/pause.test.ts`; `match.test.ts`'s "losers watch once decided" now expects a refusal. All tests and the type check pass.
+- Seen in headless Firefox: pause by P and by button, Resume, reload while paused, the defeat, victory and paused screens through to closing, and the Designer countdown. Not seen: two or three people (spectate offer), a lost connection, Chrome, a real person playing.
+- Dev control: Dev Options, World, "Close in 10 s" (with "Knocked out" and the match ending buttons).
+
+## 2026-12-27 (Plan for pausing single-player games)
+Asked for by John. New `PAUSE_PLAN.md`, for one Sonnet worker. No code changed, so no dev control or changelog entry.
+- Measured (great-plains, desktop, one run): a paused match costs 0.015 to 0.022 ms a tick against 0.39 ms running with 248 units, so what a pause holds is a room and memory, not CPU.
+- Found: the pause while the Designer is open has no time limit, so a Designer left open holds its room for ever. A finished match also goes on simulating for as long as a tab stays on its end screen. Not fixed; the plan covers both.
+
 ## 2026-12-27 (Units glide through late ticks: movement prediction, and graded network graphs)
 Asked for by John: movement stuttered from the network, in single player too. `REVIEW.md` P1. No buffer, so nothing is shown later than before.
 - `client/src/prediction.ts` (new): things are drawn against a steady estimate of the server's clock, units go on for up to 2 ticks when one is late, and corrections fade. `renderer.ts` draws from it. How it works: `docs/client.md`.

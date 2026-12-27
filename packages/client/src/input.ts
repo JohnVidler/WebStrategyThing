@@ -36,7 +36,7 @@ const KEY_PAN_EASE = 0.08;
 /** Which pan action each key action moves the view in (x, y). */
 const PAN_DIRS: Partial<Record<ActionId, [number, number]>> = { panLeft: [-1, 0], panRight: [1, 0], panUp: [0, -1], panDown: [0, 1] };
 const BUILD_ACTIONS: readonly ActionId[] = ['buildMenu', 'buildCategoryPrev', 'buildCategoryNext', 'buildItemPrev', 'buildItemNext', 'buildConfirm'];
-const KEY_ACTIONS: readonly ActionId[] = ['panLeft', 'panRight', 'panUp', 'panDown', 'zoomIn', 'zoomOut', 'resetView', 'cancel'];
+const KEY_ACTIONS: readonly ActionId[] = ['panLeft', 'panRight', 'panUp', 'panDown', 'zoomIn', 'zoomOut', 'resetView', 'cancel', 'pause'];
 const MOUSE_ACTIONS: readonly ActionId[] = ['select', 'order', 'panDrag'];
 /** Pixels per line / page for scroll events that are not in pixels. */
 const LINE_PX = 16;
@@ -122,6 +122,7 @@ export class Input implements ViewState {
     private readonly onGroupsChanged: () => void = () => {},
     /** A build-menu key was pressed; true if the build menu used it (false: no builder selected, so the key falls through). */
     private readonly onBuildKey: (act: ActionId) => boolean = () => false,
+    private readonly onPause: () => void = () => {},
   ) {}
 
   attach(renderer: Renderer): void {
@@ -739,6 +740,9 @@ export class Input implements ViewState {
       this.zoomBy(w / 2, h / 2, act === 'zoomIn' ? WHEEL_ZOOM : 1 / WHEEL_ZOOM);
     } else if (act === 'resetView') {
       this.renderer.resetView();
+    } else if (act === 'pause') {
+      ev.preventDefault();
+      if (!ev.repeat) this.onPause(); // a held key would flicker it
     } else if (act === 'cancel') {
       if (this.aiming) this.cancelAiming();
       else if (this.placement) {

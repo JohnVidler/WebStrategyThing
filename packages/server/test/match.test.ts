@@ -515,14 +515,14 @@ describe('match', () => {
       expect(match.playerCount).toBe(2);
     });
 
-    it('lets the losers watch once the match is decided', () => {
+    it('offers no one the spectator view once the match is decided', () => {
       const { match, a, c } = open();
       for (const id of [2, 3]) for (const e of ownedBy(match, id)) match.sim.destroyEntity(e);
       ticks(match, 10);
       expect(last(a, 'matchOver')!.winner).toBe(1);
       match.receive(asSocket(c), { t: 'spectate' });
       ticks(match, 1);
-      expect(last(c, 'welcome')!.spectating).toBe(true);
+      expect(last(c, 'welcome')!.spectating).toBe(false);
     });
   });
 

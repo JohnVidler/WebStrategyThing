@@ -27,8 +27,10 @@ import {
   Unit,
   type ScoreEntry,
   type MatchEndReason,
+  type CloseReason,
   type ServerMessage,
 } from '@wst/engine';
+import { clockText } from './closing';
 import { PaneMenu, placeBesideTab } from './paneMenu';
 import { playSound } from './sound';
 import { controls } from './controls';
@@ -86,6 +88,8 @@ export interface UiActions {
   spectate(): void;
   /** Leave the room and return to the menu. */
   leave(): void;
+  /** End the player's own pause. */
+  resume(): void;
   /** Ask the server where an own unit's CPU goes (answered with a cpuProfile message). */
   requestCpuProfile(unit: number): void;
 }
@@ -166,6 +170,13 @@ export class Ui {
   private readonly spectateVision = el<HTMLSelectElement>('spectate-vision');
   private readonly spectateCamera = el<HTMLSelectElement>('spectate-camera');
   private pauseTimer: number | undefined;
+  private notice: { reasons: readonly string[]; away: readonly { name: string; deadline: number }[]; inviteUrl?: string; byPlayer: boolean } = { reasons: [], away: [], byPlayer: false };
+  private closing: { why: CloseReason; deadline: number } | null = null;
+  private closedWhy: CloseReason | null = null;
+  private spectateAllowed = false;
+  private lastMinute = false;
+  /** Told the closing countdown's text ('' when there is nothing to say), for screens that cover the notice (the Designer). */
+  onCountdown: ((text: string) => void) | undefined;
   private readonly actionGrid = el<HTMLDivElement>('actions');
   private readonly groupBar = el<HTMLDivElement>('groups');
   private readonly resourceList = el<HTMLDivElement>('selection-resources');
@@ -245,25 +256,135 @@ export class Ui {
     this.scoreboard.hidden = players.length === 0;
   }
 
-  /** Overlay while the server has stopped the game; an empty list hides it. */
-  showPause(reasons: readonly string[], away: readonly { name: string; remainingMs: number }[] = [], inviteUrl?: string): void {
-    if (this.pauseTimer !== undefined) window.clearInterval(this.pauseTimer);
-    this.pauseTimer = undefined;
-    const deadlines = away.map(({ name, remainingMs }) => ({ name, deadline: performance.now() + remainingMs }));
-    const render = () => {
-      const lines = reasons
-        .filter((reason) => !deadlines.some(({ name }) => reason.startsWith(`${name} disconnected`)))
-        .map((reason) => `<li>${esc(reason)}</li>`);
-      for (const player of deadlines) {
-        const seconds = Math.max(0, Math.ceil((player.deadline - performance.now()) / 1000));
-        lines.push(`<li class="away">${esc(player.name)} disconnected — leaves in ${seconds}s</li>`);
+  /** Overlay while the server has stopped the game; an empty list hides it. `byPlayer`: the player paused it themselves. */
+  showPause(reasons: readonly string[], away: readonly { name: string; remainingMs: number }[] = [], inviteUrl?: string, byPlayer = false): void {
+    this.notice = { reasons, away: away.map(({ name, remainingMs }) => ({ name, deadline: performance.now() + remainingMs })), inviteUrl, byPlayer };
+    this.renderNotice();
+    this.runNoticeTimer();
+  }
+
+  /** The server is counting down to closing this match (`inMs` null: it is not). */
+  setClosing(why: CloseReason | undefined, inMs: number | null): void {
+    this.closing = why && inMs !== null ? { why, deadline: performance.now() + inMs } : null;
+    this.renderNotice();
+    this.fillEndScreens();
+    this.runNoticeTimer();
+  }
+
+  /** The server has closed the match: say so, and leave the page where it is. */
+  showClosed(why: CloseReason): void {
+    this.closedWhy = why;
+    this.closing = null;
+    // A finished match keeps (or brings back) its end screen.
+    if (why === 'ended' && this.standings.hidden && this.defeatView.hidden) {
+      const view = this.standings.innerHTML ? this.standings : this.defeatView.innerHTML ? this.defeatView : undefined;
+      if (view) view.hidden = false;
+    }
+    this.fillEndScreens();
+    this.renderNotice();
+    this.runNoticeTimer();
+  }
+
+  /** A new session with the server (join or reconnect): whatever was counting is told again. */
+  resetClosing(): void {
+    this.closedWhy = null;
+    this.setClosing(undefined, null);
+  }
+
+  /** Why a count is running, if one is. */
+  get closingWhy(): CloseReason | undefined {
+    return this.closing?.why;
+  }
+
+  get isClosed(): boolean {
+    return this.closedWhy !== null;
+  }
+
+  /** Whether a defeated player may watch (the server says: only while others are still playing). */
+  setSpectateOffer(allowed: boolean): void {
+    this.spectateAllowed = allowed;
+    this.fillEndScreens();
+  }
+
+  private renderNotice(): void {
+    const { reasons, away, inviteUrl, byPlayer } = this.notice;
+    const endHidden = this.standings.hidden && this.defeatView.hidden;
+    let html = '';
+    if (this.closedWhy) {
+      // An ended match says so on its end screen, when there is one.
+      if (this.closedWhy === 'paused' || endHidden) {
+        const why = this.closedWhy === 'paused' ? 'This game was paused for too long and has closed.' : 'This match has closed.';
+        html = `<h2>Game closed</h2><p>${why}</p><button id="closed-menu" type="button" data-sound="match.leave">Main menu</button>`;
       }
-      this.pauseView.hidden = lines.length === 0;
-      this.pauseView.innerHTML = lines.length ? `<h2>Game paused</h2><ul>${lines.join('')}</ul>${inviteHtml(inviteUrl)}` : '';
-      bindInvite(this.pauseView, inviteUrl);
-    };
-    render();
-    if (reasons.length && deadlines.length) this.pauseTimer = window.setInterval(render, 1000);
+    } else {
+      const lines = reasons.filter((reason) => !away.some(({ name }) => reason.startsWith(`${name} disconnected`))).map((reason) => `<li>${esc(reason)}</li>`);
+      away.forEach(({ name }, i) => lines.push(`<li class="away" data-away="${i}">${esc(name)} disconnected — leaves in <span></span>s</li>`));
+      this.lastMinute = this.inLastMinute();
+      const ending = this.lastMinute && endHidden ? '<p>This match closes in <span data-closing></span>.</p>' : '';
+      const resume =
+        byPlayer && this.closing?.why === 'paused'
+          ? '<button id="pause-resume" class="primary" type="button" data-sound="ui.confirm">Resume</button><p class="muted">Closes in <span data-closing></span> if you are away. Any click or key restarts the count.</p>'
+          : '';
+      if (lines.length) html = `<h2>Game paused</h2><ul>${lines.join('')}</ul>${resume}${ending}${inviteHtml(inviteUrl)}`;
+      else html = ending;
+    }
+    this.pauseView.hidden = !html;
+    this.pauseView.innerHTML = html;
+    bindInvite(this.pauseView, inviteUrl);
+    this.pauseView.querySelector<HTMLButtonElement>('#pause-resume')?.addEventListener('click', () => this.actions.resume());
+    this.pauseView.querySelector<HTMLButtonElement>('#closed-menu')?.addEventListener('click', () => this.actions.leave());
+    this.tickNotice();
+  }
+
+  private inLastMinute(): boolean {
+    return this.closing?.why === 'ended' && this.closing.deadline - performance.now() <= 60_000;
+  }
+
+  /** Updates only the figures, so buttons on the notice are never replaced under the pointer. */
+  private tickNotice(): void {
+    const now = performance.now();
+    const left = this.closing ? this.closing.deadline - now : 0;
+    const text = clockText(left);
+    for (const root of [this.pauseView, this.standings, this.defeatView]) for (const span of root.querySelectorAll('[data-closing]')) span.textContent = text;
+    for (const line of this.pauseView.querySelectorAll<HTMLElement>('[data-away]')) {
+      const player = this.notice.away[Number(line.dataset.away)];
+      if (player) line.querySelector('span')!.textContent = String(Math.max(0, Math.ceil((player.deadline - now) / 1000)));
+    }
+    if (this.inLastMinute() !== this.lastMinute) {
+      this.lastMinute = this.inLastMinute();
+      this.renderNotice();
+    }
+    this.onCountdown?.(this.closedWhy ? 'This game has closed' : this.closing && left <= 5 * 60_000 ? `closes in ${text}` : '');
+  }
+
+  private runNoticeTimer(): void {
+    const needed = this.closing !== null || this.notice.away.length > 0;
+    if (needed && this.pauseTimer === undefined) this.pauseTimer = window.setInterval(() => this.tickNotice(), 1000);
+    else if (!needed && this.pauseTimer !== undefined) {
+      window.clearInterval(this.pauseTimer);
+      this.pauseTimer = undefined;
+    }
+    this.tickNotice();
+  }
+
+  /** The countdown and the choices on the defeat and final standings screens. */
+  private fillEndScreens(): void {
+    const ended = this.closing?.why === 'ended';
+    for (const root of [this.standings, this.defeatView]) {
+      const note = root.querySelector<HTMLElement>('.closing-note');
+      if (!note) continue;
+      note.hidden = !ended && this.closedWhy !== 'ended';
+      note.innerHTML = this.closedWhy === 'ended' ? 'This match has closed.' : ended ? 'This match closes in <span data-closing></span>.' : '';
+    }
+    if (this.closedWhy) this.standings.querySelector('#standings-close')?.remove();
+    const watch = this.spectateAllowed && !ended && !this.closedWhy;
+    const spectate = this.defeatView.querySelector<HTMLButtonElement>('#defeat-spectate');
+    if (spectate) {
+      spectate.hidden = !watch;
+      this.defeatView.querySelector<HTMLElement>('.defeat-watch')!.hidden = !watch;
+      if (!this.campaign) this.defeatView.querySelector('#defeat-leave')!.classList.toggle('primary', !watch);
+    }
+    this.tickNotice();
   }
 
   /**
@@ -348,7 +469,8 @@ export class Ui {
   showDefeat(): void {
     const retry = this.campaign ? '<button id="defeat-retry" class="primary" type="button" data-sound="ui.confirm">Retry mission</button>' : '';
     this.defeatView.innerHTML = `<h2>You have been defeated</h2>
-      <p class="muted">The match goes on without you. Spectate to watch it with the fog of war lifted.</p>
+      <p class="muted defeat-watch">The match goes on without you. Spectate to watch it with the fog of war lifted.</p>
+      <p class="closing-note" hidden></p>
       <div class="end-actions">${retry}<button id="defeat-spectate"${this.campaign ? '' : ' class="primary"'} type="button" data-sound="match.spectate">Spectate</button><button id="defeat-leave" type="button" data-sound="match.leave">Leave to menu</button></div>`;
     this.defeatView.hidden = false;
     revealScreen(this.defeatView);
@@ -356,6 +478,8 @@ export class Ui {
     if (this.campaign) el<HTMLButtonElement>('defeat-retry').onclick = () => this.campaign!.retry();
     el<HTMLButtonElement>('defeat-spectate').onclick = () => this.actions.spectate();
     el<HTMLButtonElement>('defeat-leave').onclick = () => this.actions.leave();
+    this.fillEndScreens();
+    this.renderNotice();
   }
 
   hideDefeat(): void {
@@ -433,11 +557,11 @@ export class Ui {
       'last-player': 'Every other player has left.',
       'no-power': 'Only one player still has powered units.',
     }[reason];
-    this.standings.innerHTML = `<h2>${headline}</h2><p class="muted">${why}</p><table>${this.scoreTable(standings, 'Final standings')}</table>
+    this.standings.innerHTML = `<h2>${headline}</h2><p class="muted">${why}</p><p class="closing-note" hidden></p><table>${this.scoreTable(standings, 'Final standings')}</table>
       <div class="end-actions">${won && this.campaign?.next ? `<button id="standings-next" class="primary" data-sound="ui.confirm">${esc(this.campaign.next.label)}</button>` : ''}${
         !won && this.campaign ? '<button id="standings-retry" class="primary" data-sound="ui.confirm">Retry mission</button>' : ''
       }${won ? '<button id="standings-quit" data-sound="match.leave">Quit as victor</button>' : ''}<button id="standings-close" data-sound="ui.cancel">Keep playing</button>${
-        won ? '' : '<button id="standings-spectate" data-sound="match.spectate">Spectate</button><button id="standings-leave" data-sound="match.leave">Leave to menu</button>'
+        won ? '' : '<button id="standings-leave" data-sound="match.leave">Leave to menu</button>'
       }</div>`;
     this.standings.hidden = false;
     revealScreen(this.standings);
@@ -446,17 +570,14 @@ export class Ui {
     el<HTMLButtonElement>('standings-close').onclick = () => {
       this.standings.hidden = true;
       this.dimScreen(false);
+      this.renderNotice();
     };
     if (won && this.campaign?.next) el<HTMLButtonElement>('standings-next').onclick = () => this.campaign!.next!.go();
     if (!won && this.campaign) el<HTMLButtonElement>('standings-retry').onclick = () => this.campaign!.retry();
     if (won) el<HTMLButtonElement>('standings-quit').onclick = () => this.actions.leave();
-    else {
-      el<HTMLButtonElement>('standings-spectate').onclick = () => {
-        this.standings.hidden = true;
-        this.actions.spectate();
-      };
-      el<HTMLButtonElement>('standings-leave').onclick = () => this.actions.leave();
-    }
+    else el<HTMLButtonElement>('standings-leave').onclick = () => this.actions.leave();
+    this.fillEndScreens();
+    this.renderNotice();
   }
 
   private scoreTable(players: readonly ScoreEntry[], title: string): string {

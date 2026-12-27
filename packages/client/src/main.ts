@@ -186,6 +186,7 @@ async function main(): Promise<void> {
     setTeam: (id, team) => send({ t: 'setTeam', id, team }),
     spectate: () => spectate(),
     leave: () => leave(),
+    resume: () => send({ t: 'pause', on: false }),
     requestCpuProfile: (unit) => send({ t: 'cpuProfile', unit }),
   });
   // Designs and scripts persist in this browser and can be downloaded, uploaded or reset.
@@ -214,7 +215,17 @@ async function main(): Promise<void> {
     () => ui.renderActions(input.actions(), input.aiming, performance.now() < input.demolishArmedUntil),
     () => ui.renderGroups(input.groupList()),
     (act) => ui.buildKey(act),
+    () => togglePause(),
   );
+  // Pausing is for single-player games; the server's `pause` message says whether it is on.
+  const canPause = mode === 'solo' || mode === 'campaign';
+  let pausedByPlayer = false;
+  const togglePause = () => {
+    if (canPause) send({ t: 'pause', on: !pausedByPlayer });
+  };
+  const pauseToggle = document.getElementById('pause-toggle') as HTMLButtonElement;
+  pauseToggle.hidden = !canPause;
+  pauseToggle.onclick = togglePause;
   const renderer = await Renderer.create(document.getElementById('map')!, state, input);
   input.attach(renderer);
   // The minimap at the top of the left pane: the map as the player knows it, with the main view as a rectangle.
@@ -309,6 +320,7 @@ async function main(): Promise<void> {
   /** Goes back to the menu: the server frees the seat first, with a fallback if it never answers. */
   const leave = () => {
     log.debug(1, 'match: leaving');
+    if (ui.isClosed) return void (location.href = location.pathname); // no server left to answer
     resign.disabled = true;
     resign.textContent = 'Leaving…';
     conn.send({ t: 'leave' });
@@ -318,7 +330,7 @@ async function main(): Promise<void> {
     if (performance.now() < resignArmedUntil) {
       resignArmedUntil = 0;
       resign.classList.remove('armed');
-      if (state.spectating || state.defeated) {
+      if (state.spectating || state.defeated || ui.isClosed) {
         playSound('match.leave');
         leave();
       } else {
@@ -378,6 +390,10 @@ async function main(): Promise<void> {
         scene.reset();
         devTools?.setMission(undefined);
         hideDropIntro();
+        ui.resetClosing();
+        pausedByPlayer = false;
+        pauseToggle.textContent = 'Pause game';
+        pauseToggle.hidden = !canPause || msg.spectating;
         state.seed = msg.seed;
         log.debug(1, () => `match: welcome: player ${msg.playerId}, map ${msg.width}x${msg.height}, seed ${msg.seed}, ${msg.tickRate} ticks/s${msg.spectating ? ', spectating' : ''}${msg.lobby ? ', in lobby' : ''}`);
         state.setClimate(msg.climate);
@@ -451,7 +467,20 @@ async function main(): Promise<void> {
         // A match waiting for another player offers the invite link again.
         designer?.setGamePaused(msg.designing === true);
         logLine('event', msg.reasons.length ? `Game paused: ${msg.reasons.join('; ')}` : 'Game resumed.');
-        ui.showPause(msg.reasons, msg.away, msg.reasons.some((reason) => reason.includes('Waiting for another player')) ? location.href : undefined);
+        pausedByPlayer = msg.byPlayer === true;
+        pauseToggle.textContent = pausedByPlayer ? 'Resume game' : 'Pause game';
+        ui.showPause(msg.reasons, msg.away, msg.reasons.some((reason) => reason.includes('Waiting for another player')) ? location.href : undefined, pausedByPlayer);
+        break;
+      case 'closing':
+        ui.setClosing(msg.why, msg.inMs);
+        break;
+      case 'closed':
+        logLine('warn', 'The server has closed this match.');
+        ui.showClosed(msg.why);
+        pauseToggle.hidden = true;
+        break;
+      case 'spectateOffer':
+        ui.setSpectateOffer(msg.allowed);
         break;
       case 'lobby':
         ui.showWaitingRoom(msg, location.href);
@@ -473,6 +502,7 @@ async function main(): Promise<void> {
       case 'defeated':
         logLine('event', 'You have been defeated.');
         state.defeated = true;
+        pauseToggle.hidden = true;
         ui.showDefeat();
         break;
       case 'resigned':
@@ -480,6 +510,7 @@ async function main(): Promise<void> {
         location.href = location.pathname;
         break;
       case 'matchOver':
+        pauseToggle.hidden = true;
         logLine('event', `Match over${msg.reason ? `: ${msg.reason}` : ''}.`);
         if (mode === 'campaign') void prepareCampaignEnd(msg.winners ?? [msg.winner], msg.next).then(() => ui.showStandings(msg.winner, msg.standings, msg.reason, msg.winners));
         else ui.showStandings(msg.winner, msg.standings, msg.reason, msg.winners);
@@ -560,6 +591,16 @@ async function main(): Promise<void> {
   } catch {
     token = randomHex();
   }
+  // A count that restarts while somebody is there (a paused game) is told of clicks and keys, now and then.
+  let hereSentAt = -Infinity;
+  const here = () => {
+    if (ui.closingWhy !== 'paused' || performance.now() - hereSentAt < 20_000) return;
+    hereSentAt = performance.now();
+    send({ t: 'here' });
+  };
+  window.addEventListener('pointerdown', here, true);
+  window.addEventListener('keydown', here, true);
+  ui.onCountdown = (text) => designer?.setCountdown(text);
   const url = `${socketBase}${socketBase.includes('?') ? '&' : '?'}room=${encodeURIComponent(room)}&token=${token}`;
   const conn = new Connection(url, {
     open: () => {
@@ -570,6 +611,9 @@ async function main(): Promise<void> {
       if (designer?.isOpen) send({ t: 'designing', on: true });
     },
     close: (retrying) => {
+      // Closed by the server, or gone while we were away (a sleeping computer): not a lost connection.
+      if (!retrying && ui.closingWhy) ui.showClosed(ui.closingWhy);
+      if (ui.isClosed) return ui.setStatus('match closed');
       logLine('warn', retrying ? 'Connection to the server lost, retrying.' : 'The server refused the connection.');
       if (retrying) connecting.retrying('Server not answering, retrying');
       else connecting.fail('Server refused the connection (match full or invalid room). Refresh to retry.');

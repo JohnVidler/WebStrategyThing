@@ -76,6 +76,10 @@ export type ClientMessage =
   | { t: 'voiceSelect'; unit: number; again: boolean }
   /** The Designer is open (on) or closed (off): a single-player room pauses quietly while it is open. Other rooms ignore it. */
   | { t: 'designing'; on: boolean }
+  /** Pause (on) or resume a single-player match. Other rooms ignore it. */
+  | { t: 'pause'; on: boolean }
+  /** Someone is at the keyboard: restarts the count of a paused match (see `closing`). */
+  | { t: 'here' }
   /** Skip the cutscene that is playing (a mission only). Applied at a tick like any command; ignored when no scene is on. */
   | { t: 'skipScene' }
   /** The player picked option `choice` (1 to 99) of a mission's prompt: raises the script's PlayerChoice event at the next tick. Ignored by a match with no such trigger. */
@@ -98,6 +102,8 @@ export interface OverlayInfo {
   h: number;
   unit: number;
 }
+
+export type CloseReason = 'paused' | 'ended';
 
 export type ServerMessage =
   | {
@@ -161,7 +167,13 @@ export type ServerMessage =
   /** Every present player's score and tallies (broadcast to all, when they change). */
   | { t: 'scoreboard'; players: ScoreEntry[] }
   /** The game is stopped for these reasons; away players include their reconnect deadline. */
-  | { t: 'pause'; reasons: string[]; designing?: boolean; away: { name: string; remainingMs: number }[] }
+  | { t: 'pause'; reasons: string[]; designing?: boolean; byPlayer?: boolean; away: { name: string; remainingMs: number }[] }
+  /** How long until the server closes this match, and why (`inMs` null: no count is running). `paused` counts restart on `here`; `ended` ones do not. */
+  | { t: 'closing'; inMs: number | null; why?: CloseReason }
+  /** The server has closed this match; the connection closes next. */
+  | { t: 'closed'; why: CloseReason }
+  /** Whether a defeated player may watch: only while two or more other people are still playing. */
+  | { t: 'spectateOffer'; allowed: boolean }
   /** A resignation has been accepted and the player is being removed immediately. */
   | { t: 'resigned' }
   /**
@@ -390,8 +402,11 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
     case 'choice':
       return isInt(m.choice) && m.choice >= 1 && m.choice <= 99 ? { t: m.t, choice: m.choice } : null;
     case 'designing':
+    case 'pause':
       if (typeof m.on !== 'boolean') return null;
       return { t: m.t, on: m.on };
+    case 'here':
+      return { t: m.t };
     case 'cpuProfile':
       if (!isInt(m.unit) || m.unit < 0) return null;
       return { t: m.t, unit: m.unit };

@@ -9,6 +9,7 @@ import {
   STARTER_CLASSES,
   TICK_RATE,
 } from '@wst/engine';
+import { defaultKeyLabel } from './controls';
 import { graphOf } from './docsGraph';
 import { EXAMPLES, type ExampleId } from './manualExamples';
 
@@ -137,6 +138,7 @@ export const MANUAL: ManualPage[] = [
       </ol>
       <h2>The view</h2>
       <p>Mouse wheel zooms at the cursor, the middle button pans, ${key('Home')} resets. The arrow keys and ${key('W')}${key('A')}${key('S')}${key('D')} pan smoothly (a letter that is an order for your selection, such as ${key('H')} harvest, still gives the order). On a trackpad, pinch to zoom and scroll with two fingers to pan. With a builder selected, ${key('B')} opens the build menu, ${key('Q')} and ${key('E')} switch category, ${key('&lt;')} and ${key('&gt;')} step through the buildings and ${key('Enter')} starts placing the highlighted one. Every one of these keys, the order keys, mouse buttons and gestures can be changed under <b>Options &gt; Controls</b>, with Ctrl, Shift, Alt or Meta if you like; the game warns you about combinations your browser would take for itself. ${key('F1')} opens this manual over the game without pausing it, and ${key('F2')} opens the Designer.</p>
+      <p>In Single Player, ${key(defaultKeyLabel('pause'))} pauses and resumes the game; you can still look around and give orders, which start when it resumes. A paused game closes after 30 minutes with no click or key press. A match also closes 5 minutes after it is won or lost.</p>
       ${tryIt('In a Single Player game, select a Harvester, then right-click a glowing field of matter. Now drag a box around three units and right-drag a curved line across the map.')}`,
   },
 

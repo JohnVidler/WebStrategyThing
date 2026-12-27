@@ -214,6 +214,15 @@ export class Designer implements DesignerModel {
     if (label) label.hidden = !paused;
   }
 
+  /** Adds the server's closing countdown to the pause label (`''`: nothing to say). */
+  setCountdown(text: string): void {
+    const label = this.root.querySelector<HTMLElement>('[data-role="paused"]');
+    if (!label) return;
+    const next = text ? `Game paused · ${text}` : 'Game paused while you design';
+    if (label.textContent !== next) label.textContent = next;
+    if (text) label.hidden = false;
+  }
+
   toggle(open: boolean): void {
     const wasOpen = this.isOpen;
     setShown(this.root, open);

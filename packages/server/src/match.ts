@@ -57,6 +57,7 @@ import {
   type MatchEndReason,
   type ScoreEntry,
   type ServerMessage,
+  type CloseReason,
   type MapDefinition,
   type LevelDoc,
   type MissionDirector,
@@ -70,6 +71,13 @@ import { payloadBytes, traffic } from './traffic';
 
 /** How long a disconnected player's base is kept for them to come back to. */
 const RECONNECT_GRACE_MS = 60_000;
+/** A paused single-player match closes after this long with nobody at the keyboard (PAUSE_PLAN.md). */
+const HOLD_LIMIT_MS = 30 * 60_000;
+/** A decided match (or one whose humans are all out) closes after this, whatever anyone does. */
+const ENDED_LIMIT_MS = 5 * 60_000;
+/** The longest a disconnected player's paused game is kept. */
+const HELD_AWAY_MS = 10 * 60_000;
+const LIMITS: Record<CloseReason, number> = { paused: HOLD_LIMIT_MS, ended: ENDED_LIMIT_MS };
 /** How often (ticks) power network totals are reported to their owners. */
 const NETWORK_REPORT_TICKS = 5;
 /** What is remembered of the route last sent for each unit: its length, next waypoint and goal. */
@@ -120,6 +128,8 @@ interface Player extends Side {
   queued: number;
   /** Has the Designer open in a single-player room: the game waits (M3d). Cleared when the socket closes. */
   designing?: boolean;
+  /** What a defeated player was last told about watching. */
+  spectateOffered?: boolean;
 }
 
 export interface MatchOptions {
@@ -202,7 +212,16 @@ export class Match {
   /** The scene state as last sent (`MissionDirector.sceneRevision`). */
   private sceneRevision = 0;
   /** Disconnected players who may still reconnect, by token. */
-  private readonly away = new Map<string, { player: Player; since: number }>();
+  private readonly away = new Map<string, { player: Player; until: number }>();
+  /** The one human of a single-player room has stopped the game. */
+  private pausedByPlayer = false;
+  /** Why this match is counting down to being closed, if it is, and since when. */
+  private countWhy: CloseReason | undefined;
+  private countSince = 0;
+  /** The deadline clients were last told. */
+  private deadlineSent: number | undefined;
+  /** The count ran out: the room is removed at the next sweep. */
+  private closed = false;
   private over = false;
   /** False while players gather in the lobby: no bases exist and time stands still until the host starts. */
   private started: boolean;
@@ -382,6 +401,7 @@ export class Match {
           this.crash(err);
           return;
         }
+        if (this.closed) return;
         next += stepMs;
         steps++;
       }
@@ -410,6 +430,10 @@ export class Match {
   join(socket: WebSocket, token?: string): void {
     if (this.crashed) {
       socket.close(1011, 'Match crashed');
+      return;
+    }
+    if (this.closed) {
+      socket.close(1013, 'Match closed');
       return;
     }
     const back = token ? this.away.get(token) : undefined;
@@ -489,6 +513,7 @@ export class Match {
     if (this.sim.devSun >= 0 || this.sim.devWind >= 0 || this.sim.devSky >= 0 || this.sim.weather.intensity < 100 || this.sim.weather.changeTicks >= 0) this.send(player, { t: 'weather', sun: this.sim.devSun, wind: this.sim.devWind, sky: this.sim.devSky, intensity: this.sim.weather.intensity, change: this.sim.weather.changeTicks < 0 ? -1 : this.sim.weather.changeTicks / TICK_RATE });
     this.send(player, { t: 'blueprints', list: this.sim.blueprints.all().map(toInfo) });
     this.send(player, this.pauseMessage());
+    if (this.countWhy) this.send(player, this.closingMessage());
     const view = this.fog && !player.spectating ? player.interest.reset(this.visibleTo(player)) : undefined;
     const full = encodeTick(this.sim.world, this.sim.tick, [], true, view);
     traffic.out += payloadBytes(full);
@@ -522,10 +547,11 @@ export class Match {
   leave(socket: WebSocket): void {
     const player = this.players.get(socket);
     if (!player) return;
+    const until = this.awayUntil(); // before the Designer flag goes: an open Designer holds the game too
     this.players.delete(socket);
     player.designing = false;
     // Nobody is kept waiting for a lobby member or a defeated player: there is no base to hold.
-    if (player.token && this.started && !player.defeated) this.away.set(player.token, { player, since: Date.now() });
+    if (player.token && this.started && !player.defeated) this.away.set(player.token, { player, until });
     else this.pending.push({ kind: 'leave', player });
     this.lastScoreboard = '';
   }
@@ -556,7 +582,10 @@ export class Match {
     if (player.defeated) return;
     player.defeated = true;
     player.hadForces = true;
+    // Nothing left to hold still for (and a result is only reached while time runs).
+    this.pausedByPlayer = false;
     this.send(player, { t: 'defeated' });
+    this.offerSpectating(player);
     this.lastScoreboard = '';
   }
 
@@ -570,12 +599,96 @@ export class Match {
 
   /** Nobody connected and nobody who could still reconnect. */
   get empty(): boolean {
-    return this.crashed || (this.players.size === 0 && this.away.size === 0);
+    return this.crashed || this.closed || (this.players.size === 0 && this.away.size === 0);
+  }
+
+  /** How long to keep the base of a player who disconnects now. */
+  private awayUntil(): number {
+    const now = Date.now();
+    const soon = now + RECONNECT_GRACE_MS;
+    if (!this.pausedByPlayer && !this.designPaused) return soon;
+    const deadline = (this.countWhy === 'paused' ? this.countSince : now) + HOLD_LIMIT_MS;
+    return Math.max(soon, Math.min(deadline, now + HELD_AWAY_MS));
+  }
+
+  private setPause(player: Player, on: boolean): void {
+    if (!this.single || on === this.pausedByPlayer) return;
+    // Not during a drop or a scene: the client runs those on its own clock.
+    if (on && (!this.started || this.over || player.defeated || player.spectating || dropOf(this.sim, player.id) || this.levelRoom?.director.scene)) return;
+    this.pausedByPlayer = on;
+    this.countWhy = undefined; // a new pause counts from now
+  }
+
+  /** Why this match should be counting down, if it should. A decided match outranks a paused one. */
+  private closingReason(): CloseReason | undefined {
+    if (this.over) return 'ended';
+    let humans = 0;
+    let playing = 0;
+    for (const p of this.players.values()) {
+      humans++;
+      if (!p.defeated) playing++;
+    }
+    for (const { player } of this.away.values()) {
+      humans++;
+      if (!player.defeated) playing++;
+    }
+    if (humans > 0 && playing === 0) return 'ended';
+    return this.pausedByPlayer || this.designPaused ? 'paused' : undefined;
+  }
+
+  private closingMessage(): Extract<ServerMessage, { t: 'closing' }> {
+    const why = this.countWhy;
+    return why ? { t: 'closing', why, inMs: Math.max(0, this.countSince + LIMITS[why] - Date.now()) } : { t: 'closing', inMs: null };
+  }
+
+  /** Runs the count that closes an idle or finished match; true once it has closed. */
+  private checkClosing(): boolean {
+    if (this.over) this.pausedByPlayer = false;
+    const why = this.closingReason();
+    if (why !== this.countWhy) {
+      this.countWhy = why;
+      this.countSince = Date.now();
+    }
+    const deadline = why && this.countSince + LIMITS[why];
+    if (why && Date.now() >= deadline!) {
+      this.close(why);
+      return true;
+    }
+    if (deadline !== this.deadlineSent) {
+      this.deadlineSent = deadline;
+      this.broadcast(this.closingMessage());
+    }
+    return false;
+  }
+
+  private close(why: CloseReason): void {
+    this.closed = true;
+    this.stop();
+    for (const p of [...this.players.values()]) {
+      this.send(p, { t: 'closed', why });
+      p.socket.close(1013, 'Match closed');
+    }
+  }
+
+  /** Watching is offered only while there is still a game between other people: two or more of them still in. */
+  private canSpectate(player: Player): boolean {
+    if (!this.started || this.over || !player.defeated) return false;
+    let others = 0;
+    for (const p of this.players.values()) if (p !== player && !p.defeated) others++;
+    for (const { player: p } of this.away.values()) if (!p.defeated) others++;
+    return others >= 2;
+  }
+
+  private offerSpectating(player: Player): void {
+    const allowed = this.canSpectate(player);
+    if (allowed === player.spectateOffered) return;
+    player.spectateOffered = allowed;
+    this.send(player, { t: 'spectateOffer', allowed });
   }
 
   private expireAway(): void {
-    for (const [token, { player, since }] of this.away) {
-      if (Date.now() - since < RECONNECT_GRACE_MS) continue;
+    for (const [token, { player, until }] of this.away) {
+      if (Date.now() < until) continue;
       this.away.delete(token);
       this.pending.push({ kind: 'leave', player });
     }
@@ -589,6 +702,10 @@ export class Match {
     else if (msg.t === 'forfeit') this.forfeit(player);
     // Quiet pause: only a single-player room honours it, and it takes effect at once.
     else if (msg.t === 'designing') player.designing = this.single && this.players.size === 1 && msg.on;
+    else if (msg.t === 'pause') this.setPause(player, msg.on);
+    else if (msg.t === 'here') {
+      if (this.countWhy === 'paused') this.countSince = Date.now();
+    }
     else if (msg.t === 'leave') this.leaveForGood(player);
     else if (player.queued < MAX_QUEUED_PER_PLAYER) {
       player.queued++;
@@ -602,6 +719,8 @@ export class Match {
       this.reportLobby();
       return;
     }
+    if (this.checkClosing()) return;
+    for (const p of this.players.values()) if (p.defeated && !p.spectating) this.offerSpectating(p);
     // Commands still apply while paused (a new player's base appears), but time stands still.
     const reasons = this.pauseReasons;
     const paused = reasons.length > 0 || this.designPaused;
@@ -744,6 +863,7 @@ export class Match {
   get pauseReasons(): string[] {
     if (!this.started) return []; // the lobby has its own panel
     const reasons = [...this.away.values()].map(({ player }) => `${player.name} disconnected — waiting for them to come back`);
+    if (this.pausedByPlayer) reasons.push('You paused the game');
     const needed = this.minPlayers;
     if (this.players.size < needed) reasons.push(needed === 1 ? 'Waiting for a player' : 'Waiting for another player — a match needs at least two');
     if (this.devPause === 'dev') reasons.push('Paused from the Dev Options menu');
@@ -763,9 +883,10 @@ export class Match {
       t: 'pause',
       reasons: this.pauseReasons,
       ...(this.designPaused ? { designing: true } : {}),
-      away: [...this.away.values()].map(({ player, since }) => ({
+      ...(this.pausedByPlayer ? { byPlayer: true } : {}),
+      away: [...this.away.values()].map(({ player, until }) => ({
         name: player.name,
-        remainingMs: Math.max(0, RECONNECT_GRACE_MS - (Date.now() - since)),
+        remainingMs: Math.max(0, until - Date.now()),
       })),
     };
   }
@@ -890,6 +1011,7 @@ export class Match {
     const key = JSON.stringify({
       reasons,
       designing: message.designing === true,
+      byPlayer: message.byPlayer === true,
       away: message.away.map(({ name, remainingMs }) => [name, Math.ceil(remainingMs / 1000)]),
     });
     if (key === this.lastPause) return;
@@ -1231,8 +1353,8 @@ export class Match {
         if (!this.started && this.host === player && this.players.size >= this.minPlayers && (!this.chosenBots || this.opposed())) this.startMatch();
         return;
       case 'spectate':
-        // Only those who are out (or once the match is decided) may watch the whole map.
-        if (this.started && !player.spectating && (player.defeated || this.over)) {
+        // Only those who are out, and only while two or more others are still playing.
+        if (!player.spectating && this.canSpectate(player)) {
           player.spectating = true;
           this.sendWelcome(player);
         }
@@ -1686,6 +1808,13 @@ export class Match {
         else note(done ? `Immunity ${cmd.on ? 'on' : 'off'} for ${cmd.slot < 0 ? 'every faction' : `faction ${cmd.slot}`}.` : `No faction in slot ${cmd.slot}.`, done);
         return;
       }
+      case 'closeSoon':
+        if (!this.countWhy) note('Nothing is counting down: pause, or end the match first.', false);
+        else {
+          this.countSince = Date.now() - LIMITS[this.countWhy] + 10_000;
+          note('The match closes in 10 seconds.');
+        }
+        return;
       case 'reopen':
         this.over = false;
         note('The match can end normally again.');

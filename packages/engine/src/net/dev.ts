@@ -58,6 +58,8 @@ export type DevCommand =
   | { kind: 'end'; outcome: DevOutcome }
   /** The sender is out: shows the defeat choice (spectate or leave) without ending the match. */
   | { kind: 'defeat' }
+  /** Leave 10 seconds on whatever count is closing the match (paused or ended). */
+  | { kind: 'closeSoon' }
   /** Let the normal victory check end the match again after a dev "end". */
   | { kind: 'reopen' }
   /** Mission (campaign levels only): start the trigger of this name now, whether or not it is armed. */
@@ -166,6 +168,7 @@ export function parseDevCommand(raw: unknown): DevCommand | null {
         : null;
     case 'end':
       return typeof m.outcome === 'string' && (DEV_OUTCOMES as readonly string[]).includes(m.outcome) ? { kind: 'end', outcome: m.outcome as DevOutcome } : null;
+    case 'closeSoon':
     case 'defeat':
     case 'reopen':
       return { kind: m.kind };

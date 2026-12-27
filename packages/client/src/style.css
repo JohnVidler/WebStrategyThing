@@ -197,6 +197,8 @@ html[data-reduce-motion] .connecting-tile .env-bar i { transition: none; }
 #pause h2 { margin: 0 0 8px; font-size: 18px; }
 #pause ul { margin: 0; padding: 0; list-style: none; color: var(--muted); }
 #pause li.away { color: var(--bad); font-variant-numeric: tabular-nums; }
+#pause p { margin: 8px 0 0; }
+#pause > button { margin-top: 10px; }
 .pause-invite { display: flex; gap: 6px; margin-top: 10px; }
 .pause-invite input { min-width: 0; flex: 1; font-size: 11px; }
 .pause-invite button { flex: none; }
