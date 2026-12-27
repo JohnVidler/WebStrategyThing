@@ -77,6 +77,8 @@ export interface WeaponStats {
   readonly matter: number;
   /** Missile launchers only. */
   readonly missile: MissileTuning | null;
+  /** Fires on allied sightings (see PartDef.weapon.indirect). */
+  readonly indirect: boolean;
 }
 
 export interface BlueprintStats {
@@ -395,6 +397,7 @@ export function deriveStats(parts: readonly string[], off = 0): BlueprintStats {
           kind: d.weapon!.kind ?? 'gun',
           matter: d.weapon!.matter ?? 0,
           missile: d.weapon!.missile ?? null,
+          indirect: d.weapon!.indirect ?? false,
         });
         weapons[weapons.length - 1] = made;
         weapon ??= made;

@@ -2,6 +2,14 @@
 
 Changes to the codebase, grouped by day (newest first). Recent days are in detail; older days are summarised in "Earlier work". The full pre-2026-10-27 log is in git (commit `b449816`, `git show b449816:PROGRESS.md`).
 
+## 2026-12-27 (Artillery fires at what allies see)
+Asked for by John, who chose to fix the rule rather than the descriptions.
+- Bug, confirmed by a test: the Attack order's `Engage` step only knew targets inside the unit's own sensor. A Mortar Truck drove from 15 tiles to under 6 before firing, a Howitzer and Rocket Artillery drove inside their 14-tile sensor, and a Mortar Tower dropped the order.
+- Mortar, howitzer and huge missile launcher are now marked `indirect` (`rules.ts`). A unit carrying a working one holds an Attack order on a target its side sees, or a radar pulse just showed (`spottedForArtillery` in `activity.ts`), and fires from range. Other guns are unchanged, including ones that out-range their sensor (the Tank's cannon). With no sighting it drives on as before, so it moves in if the spotter dies or the radar mark lapses (4 s).
+- Cost: asked only when the unit cannot find the target itself; it reuses the per-team, per-tick viewer list in `lob.ts`. Not measured on its own; the perf tests pass.
+- Test `artillery-spotting.test.ts`. All tests, the campaign levels among them, and the type check passed. The flow host golden file was not touched. Not looked at in a browser.
+- Dev control: none new. Dev Options > spawn the artillery and enemies, then Combat > Mark enemies as spotted (or spawn a Scout), and press Attack.
+
 ## 2026-12-27 (Pause single-player games, and close idle and finished matches)
 Built from `PAUSE_PLAN.md`. John: Spectate needs two or more other people still playing.
 - Server (`match.ts`): the player's pause, the closing count (30 min held, 5 min ended), 10 min for a lost connection while paused, and the new spectate rule. Messages `pause`, `here`, `closing`, `closed`, `spectateOffer`. Spectate is no longer offered once a match is decided; someone already watching carries on.

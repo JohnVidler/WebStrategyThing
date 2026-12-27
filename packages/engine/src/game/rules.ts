@@ -596,7 +596,7 @@ export interface PartTuning {
   readonly sensorRange?: number;
   /** Sensor tier: what a Detected block may configure (see sensor.ts). */
   readonly sensorTier?: number;
-  readonly weapon?: { readonly range: number; readonly damage: number; readonly cooldown: number; readonly matter?: number; readonly missile?: MissileTuning };
+  readonly weapon?: { readonly range: number; readonly damage: number; readonly cooldown: number; readonly matter?: number; readonly missile?: MissileTuning; readonly indirect?: boolean };
   readonly cargo?: number;
   readonly harvestRate?: number;
   readonly chargeRate?: number;
@@ -680,8 +680,8 @@ export const PART_TUNING: Readonly<Record<string, PartTuning>> = {
   'ion.gun': { mass: 4, weapon: { range: 9, damage: 0, cooldown: 80 }, use: 350 },
   // Lobbed artillery (see lob.ts): the shell arcs over rock and shields and bursts where it lands. `damage` is the blast's centre; both
   // cost matter and energy a shot, and fire only at a target the owner's side can see or has on radar.
-  'mortar.lob': { mass: 9, weapon: { range: 32, damage: 45, cooldown: 40, matter: 4 }, use: 40 },
-  'howitzer.lob': { mass: 20, weapon: { range: 60, damage: 170, cooldown: 100, matter: 12 }, use: 300 },
+  'mortar.lob': { mass: 9, weapon: { range: 32, damage: 45, cooldown: 40, matter: 4, indirect: true }, use: 40 },
+  'howitzer.lob': { mass: 20, weapon: { range: 60, damage: 170, cooldown: 100, matter: 12, indirect: true }, use: 300 },
   'tesla.coil': { mass: 5, weapon: { range: 0, damage: 0, cooldown: 0 }, use: 40 },
   // Missiles: damage is matter x MISSILE_DAMAGE_PER_MATTER; the matter comes from the cargo bay (vehicles) or the silos (buildings).
   // Flak: an air-burst that only ever hurts missiles; every enemy missile in the burst is hit, no roll.
@@ -689,7 +689,7 @@ export const PART_TUNING: Readonly<Record<string, PartTuning>> = {
   'missile.small': { mass: 3, weapon: missileLauncher(4, 12, 30, { speed: 0.5, turn: 7, flight: 40, hp: 4, blast: 1, hitChance: 0.3 }), use: 0 },
   'missile.medium': { mass: 6, weapon: missileLauncher(12, 14, 40, { speed: 0.35, turn: 4.5, flight: 60, hp: 20, blast: 1.5, hitChance: 0.6 }), use: 0 },
   // Artillery: reaches further than any sensor sees (sensor.long is 14), so it needs a spotter, a radar or allied vision.
-  'missile.huge': { mass: 16, weapon: missileLauncher(60, 26, 100, { speed: 0.3, turn: 2, flight: 110, hp: 80, blast: 3, hitChance: 1 }), use: 0 },
+  'missile.huge': { mass: 16, weapon: { ...missileLauncher(60, 26, 100, { speed: 0.3, turn: 2, flight: 110, hp: 80, blast: 3, hitChance: 1 }), indirect: true }, use: 0 },
   'missile.large': { mass: 10, weapon: missileLauncher(30, 16, 60, { speed: 0.22, turn: 2.5, flight: 90, hp: 60, blast: 2.2, hitChance: 1 }), use: 0 },
 
   // Heavy weapons for the big tiers: a slow siege cannon (buildings) and a rotary gun (crowds of small units).

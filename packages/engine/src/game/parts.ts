@@ -117,6 +117,8 @@ export interface PartDef {
     readonly kind?: WeaponKind;
     /** Matter per shot: taken from the cargo bay (vehicles) or the silos (buildings). */
     readonly matter?: number;
+    /** Artillery: an Attack order on a target the side can see is carried out from range, not only one the unit's own sensor finds. */
+    readonly indirect?: boolean;
     /** Missile launchers: how the missile flies. */
     readonly missile?: MissileTuning;
   };

@@ -1,5 +1,6 @@
 import { enqueueContinuation, type FlowState } from '../flow/run';
 import { Caps } from './blueprint';
+import { Spot, spotTarget } from './lob';
 import { BUILDING_BUILD_RANGE, TILE } from './rules';
 import { reachDistance } from './shield';
 import { rangeBonus } from './shell';
@@ -228,6 +229,19 @@ function approach(sim: Simulation, e: number, t: number, tiles: number): Approac
 /** How far a build arm or repair beam reaches from the unit (tiles): the whole crane for buildings, one tile for units. */
 const reachOf = (sim: Simulation, e: number): number => (sim.stats(e).structure ? BUILDING_BUILD_RANGE / TILE : 1);
 
+/**
+ * Artillery out-ranges its own sensor: an Attack order also holds on a target its side can see now, or a radar pulse just
+ * showed (see lob.ts). Only asked when the unit cannot locate the target itself.
+ */
+function spottedForArtillery(sim: Simulation, e: number, t: number): boolean {
+  if (!sim.unit.has(t)) return false;
+  const weapons = sim.stats(e).weapons;
+  for (let i = 0; i < weapons.length; i++) {
+    if (weapons[i]?.indirect && sim.weaponStores[i].has(e)) return spotTarget(sim, e, t) !== Spot.None;
+  }
+  return false;
+}
+
 /** One tick of one activity. Returns the outcome index if it has ended, else -1. */
 function step(sim: Simulation, e: number, a: ActivityState): number {
   const s = sim.stats(e);
@@ -327,8 +341,7 @@ function step(sim: Simulation, e: number, a: ActivityState): number {
     case ActivityKind.Engage: {
       if (!s.weapon) return blocked;
       if (t < 0 || !sim.health.has(t)) return 0;
-      const seen = sim.locate(e, a.target);
-      if (seen < 0) return 1;
+      if (sim.locate(e, a.target) < 0 && !spottedForArtillery(sim, e, t)) return 1;
       // Every working weapon takes the target; close in until all of them can reach it (the shortest reach decides).
       let inReach = true;
       for (let i = 0; i < s.weapons.length; i++) {
