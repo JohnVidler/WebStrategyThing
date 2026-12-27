@@ -448,6 +448,8 @@ export class Simulation {
   networks: PowerNetwork[] = [];
   readonly networkOf: number[] = [];
   powerDirty = true;
+  /** Per building, the stats the power networks were last built from (see `linksWouldChange`). */
+  private readonly powerStats: (BlueprintStats | undefined)[] = [];
 
   // Store objects are stable for the world's lifetime, so cache them.
   readonly pos = this.world.store(Position);
@@ -819,6 +821,7 @@ export class Simulation {
     const e = this.world.create();
     this.pos.add(e, { x: this.clamp((tx + def.size / 2) * TILE, this.widthSub), y: this.clamp((ty + def.size / 2) * TILE, this.heightSub) });
     this.feature.add(e, { kind });
+    if (kind === FeatureKind.Vent) this.powerDirty = true; // a steam building may be standing on it
     if (def.solid) this.terrain.occupy(tx, ty, def.size, 1);
     return e;
   }
@@ -970,8 +973,19 @@ export class Simulation {
   /** The set of working modules of `t` changed (switched or broken or mended): refresh what depends on it. */
   modulesChanged(t: number): void {
     this.modules.markChanged(t);
-    if (this.stats(t).structure) this.powerDirty = true;
+    if (!this.powerDirty && this.stats(t).structure && this.linksWouldChange(t)) this.powerDirty = true;
     if (this.motion.has(t) && this.stats(t).speed <= 0) this.halt(t);
+  }
+
+  /**
+   * Whether `t`'s working modules now differ from what the power networks were last built with, in anything a rebuild
+   * reads: its link reach and capacity and its steam turbines. (Where it stands, whose it is and whether it is a site
+   * mark the networks dirty where they change.) A gun or a sensor breaking leaves the networks as they are.
+   */
+  private linksWouldChange(t: number): boolean {
+    const was = this.powerStats[t];
+    const s = this.stats(t);
+    return !was || was.linkRange !== s.linkRange || was.linkThroughput !== s.linkThroughput || was.steam !== s.steam || was.steamTurbines !== s.steamTurbines;
   }
 
   emit(type: number, a: number, b: number): void {
@@ -1855,7 +1869,9 @@ export class Simulation {
 
   rebuildNetworks(): void {
     const nodes = this.powerNodes();
-    const ids = powerNetworks(nodes);
+    const links = powerLinks(nodes);
+    const ids = powerNetworks(nodes, links);
+    for (const n of nodes) this.powerStats[n.e] = this.stats(n.e);
     this.networks = [];
     nodes.forEach((n, i) => {
       const net = (this.networks[ids[i]] ??= emptyNetwork());
@@ -1866,7 +1882,7 @@ export class Simulation {
     // Short links (and links to construction sites) join clusters; long antenna links are capped bridges.
     // A long link exists because an end's reach covers it, and carries what the stronger such end can.
     const through = (n: PowerNode, g: number) => (n.reach >= g ? this.stats(n.e).linkThroughput : 0);
-    const { topologies, linkTiles } = powerTopology(nodes, ids, powerLinks(nodes), BASE_LINK_RANGE, (i, j, g) =>
+    const { topologies, linkTiles } = powerTopology(nodes, ids, links, BASE_LINK_RANGE, (i, j, g) =>
       Math.max(through(nodes[i], g), through(nodes[j], g)),
     );
     this.networks.forEach((net, id) => {
