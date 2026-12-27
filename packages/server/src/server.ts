@@ -360,8 +360,10 @@ function openRoom(address: string, spec: Record<string, unknown>): { id: string;
     if (rooms.delete(id)) events.closed++;
     console.log(`room "${id}" lost`);
   };
+  const match = pool && !pool.broken ? pool.open(options, lost) : localRoom(options);
+  if (!match) return { status: 503, error: 'The server is restarting its matches. Try again in a moment.' };
   const room: Room = {
-    match: pool ? pool.open(options, lost) : localRoom(options),
+    match,
     emptySince: undefined,
     creator: address,
     title: cleanTitle(text(spec.title) ?? null),

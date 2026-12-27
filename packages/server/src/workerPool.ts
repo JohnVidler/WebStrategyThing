@@ -23,6 +23,23 @@ const MIN_WORKERS = 2;
 const IDLE_MS = 60_000;
 /** How long a stopping worker is given to hand over its results. */
 const STOP_MS = 3000;
+/** A worker that says nothing for this long is hung (it reports twice a second), and is ended. */
+const HANG_MS = 10_000;
+/** A new worker has this long to load the game. */
+const START_MS = 60_000;
+/** Replacements after repeated failures wait 1 s, 2 s, 4 s and so on, up to this; a failure is forgotten after it twice over. */
+const MAX_BACKOFF_MS = 30_000;
+/** If no worker has ever started by this many failures, workers are given up on and matches run on the main thread. */
+const NEVER_STARTED = 3;
+/** Player messages a worker may have waiting, in number and in bytes; more are dropped. */
+const MAX_BACKLOG_MESSAGES = 20_000;
+const MAX_BACKLOG_BYTES = 32 * 1024 * 1024;
+/** A worker's JavaScript heap, in MB (`WST_WORKER_MEMORY_MB`). Typed arrays and buffers are not counted in it. */
+const HEAP_MB = 512;
+const heapMb = (): number => {
+  const n = Number(process.env.WST_WORKER_MEMORY_MB);
+  return Number.isInteger(n) && n >= 64 ? n : HEAP_MB;
+};
 
 /** CPUs a container may use (cgroup quota: `docker run --cpus`), which `availableParallelism` need not count. */
 function cgroupCpus(): number {
@@ -56,6 +73,9 @@ export interface PoolOptions {
   /** The worker's entry file (tests give one that can be made to fail). */
   readonly entry?: URL;
   readonly idleMs?: number;
+  readonly hangMs?: number;
+  readonly heapMb?: number;
+  readonly maxBacklogMessages?: number;
 }
 
 interface Thread {
@@ -68,6 +88,15 @@ interface Thread {
   readonly sockets: Map<number, MatchSocket>;
   idleSince: number;
   stopped?: () => void;
+  readonly startedAt: number;
+  ready: boolean;
+  /** When it was last heard from. */
+  heard: number;
+  /** Player messages posted, and how many the worker says it has dealt with. */
+  sent: number;
+  sentBytes: number;
+  handled: number;
+  handledBytes: number;
 }
 
 class WorkerRoom implements Room {
@@ -113,7 +142,8 @@ class WorkerRoom implements Room {
 
   receive(socket: MatchSocket, msg: Extract<ToWorker, { t: 'message' }>['msg'], bytes: number): void {
     const conn = this.conns.get(socket);
-    if (conn !== undefined) this.post({ t: 'message', room: this.id, conn, msg, bytes });
+    if (conn === undefined || !this.pool.takes(this.thread, bytes)) return;
+    this.post({ t: 'message', room: this.id, conn, msg, bytes });
   }
 
   leave(socket: MatchSocket, left: () => void): void {
@@ -181,6 +211,14 @@ class WorkerRoom implements Room {
 
 export class WorkerPool {
   private readonly threads: Thread[] = [];
+  /** Recent failures, for the pause before a replacement. */
+  private failures: number[] = [];
+  private notBefore = 0;
+  private everReady = false;
+  private checkedAt = Date.now();
+  private warnedAt = 0;
+  /** No worker could be started: new matches should run on the main thread. */
+  broken = false;
   private ids = 0;
   private readonly timer: NodeJS.Timeout;
   private stopping = false;
@@ -188,7 +226,7 @@ export class WorkerPool {
   private readonly forget = new Map<string, number>();
 
   constructor(private readonly options: PoolOptions) {
-    for (let i = 0; i < Math.min(MIN_WORKERS, options.max); i++) this.spawn();
+    this.fill();
     this.timer = setInterval(() => this.check(), 1000);
     this.timer.unref();
   }
@@ -202,17 +240,67 @@ export class WorkerPool {
     return ++this.ids;
   }
 
-  private spawn(): Thread {
-    const worker = new Worker(this.options.entry ?? new URL('./worker.mjs', import.meta.url));
-    const thread: Thread = { worker, rooms: new Map(), open: 0, sockets: new Map(), idleSince: Date.now() };
+  private spawn(): void {
+    const worker = new Worker(this.options.entry ?? new URL('./worker.mjs', import.meta.url), { resourceLimits: { maxOldGenerationSizeMb: this.options.heapMb ?? heapMb() } });
+    const now = Date.now();
+    const thread: Thread = { worker, rooms: new Map(), open: 0, sockets: new Map(), idleSince: now, startedAt: now, ready: false, heard: now, sent: 0, sentBytes: 0, handled: 0, handledBytes: 0 };
     worker.on('message', (message: FromWorker) => this.hear(thread, message));
+    // An uncaught error or running out of memory ('error' then 'exit'), or any other end that nobody asked for.
+    worker.on('error', (err) => this.fail(thread, err));
+    worker.on('exit', (code) => this.fail(thread, `it exited with code ${code}`));
     this.threads.push(thread);
-    return thread;
   }
 
-  /** Puts a new match on the least loaded worker. */
-  open(options: MatchOptions, lost: () => void): Room {
-    let thread = this.threads[0] ?? this.spawn();
+  /** Brings the pool up to its minimum, with a place ready for the next room, unless replacements are on hold. */
+  private fill(): void {
+    if (this.stopping || this.broken || Date.now() < this.notBefore) return;
+    while (this.threads.length < Math.min(MIN_WORKERS, this.options.max)) this.spawn();
+    if (this.threads.length < this.options.max && this.threads.every((t) => t.open >= ROOMS_PER_WORKER)) this.spawn();
+  }
+
+  /** A worker has died or hung: its matches are lost, and it is replaced. */
+  private fail(thread: Thread, why: unknown): void {
+    const at = this.threads.indexOf(thread);
+    if (at < 0) return; // ended on purpose, or dealt with already
+    this.threads.splice(at, 1);
+    console.error(`a match worker failed, ending its ${thread.open} rooms:`, why);
+    for (const room of thread.rooms.values()) room.fail();
+    thread.rooms.clear();
+    thread.stopped?.();
+    void thread.worker.terminate();
+
+    const now = Date.now();
+    this.failures = this.failures.filter((t) => now - t < 2 * MAX_BACKOFF_MS);
+    this.failures.push(now);
+    const n = this.failures.length;
+    this.notBefore = n > 1 ? now + Math.min(MAX_BACKOFF_MS, 1000 * 2 ** (n - 2)) : now;
+    if (!this.everReady && n >= NEVER_STARTED) {
+      this.broken = true;
+      console.error('no match worker could be started: new matches will run on the main thread.');
+      for (const t of [...this.threads]) this.fail(t, 'given up');
+    }
+    this.fill();
+  }
+
+  /** Whether another player message may be posted to a worker; one that is far behind has the rest dropped. */
+  takes(thread: Thread, bytes: number): boolean {
+    if (thread.sent - thread.handled >= (this.options.maxBacklogMessages ?? MAX_BACKLOG_MESSAGES) || thread.sentBytes - thread.handledBytes >= MAX_BACKLOG_BYTES) {
+      if (Date.now() - this.warnedAt > 10_000) {
+        this.warnedAt = Date.now();
+        console.warn('a match worker is far behind: dropping player messages');
+      }
+      return false;
+    }
+    thread.sent++;
+    thread.sentBytes += bytes;
+    return true;
+  }
+
+  /** Puts a new match on the least loaded worker; undefined while there is none to take it. */
+  open(options: MatchOptions, lost: () => void): Room | undefined {
+    this.fill();
+    let thread = this.threads[0];
+    if (!thread) return undefined;
     for (const t of this.threads) if (t.open < thread.open) thread = t;
     const id = this.nextId();
     const { onOver, ...plain } = options;
@@ -220,15 +308,19 @@ export class WorkerPool {
     thread.rooms.set(id, room);
     thread.open++;
     thread.worker.postMessage({ t: 'open', room: id, options: plain } satisfies ToWorker);
-    // Keep a place ready for the next room.
-    if (this.threads.length < this.options.max && this.threads.every((t) => t.open >= ROOMS_PER_WORKER)) this.spawn();
+    this.fill(); // a place ready for the next one
     return room;
   }
 
   private hear(thread: Thread, message: FromWorker): void {
+    thread.heard = Date.now();
     switch (message.t) {
       case 'ready':
+        thread.ready = this.everReady = true;
+        return;
       case 'alive':
+        thread.handled = message.messages;
+        thread.handledBytes = message.bytes;
         return;
       case 'out':
         for (const entry of message.entries) deliver(thread, entry);
@@ -250,9 +342,17 @@ export class WorkerPool {
     return result;
   }
 
-  /** Once a second: stop workers that have been idle too long, keeping a place ready. */
+  /** Once a second: end hung workers, make up the numbers, and stop workers that have been idle too long. */
   private check(): void {
     const now = Date.now();
+    // If this thread was itself held up (or the machine slept), silence says nothing about the workers.
+    const stalled = now - this.checkedAt > 3000;
+    this.checkedAt = now;
+    for (const thread of [...this.threads]) {
+      if (stalled) thread.heard = now;
+      else if (thread.ready ? now - thread.heard > (this.options.hangMs ?? HANG_MS) : now - thread.startedAt > START_MS) this.fail(thread, 'it stopped answering');
+    }
+    this.fill();
     for (const [credential, at] of this.forget) if (now - at > 60_000) this.forget.delete(credential);
     if (this.stopping || this.threads.length <= MIN_WORKERS) return;
     const idle = this.threads.find((t) => !t.open && !t.rooms.size && now - t.idleSince > (this.options.idleMs ?? IDLE_MS));
