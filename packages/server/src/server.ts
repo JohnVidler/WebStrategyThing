@@ -267,6 +267,7 @@ const publicRooms = () => [...rooms].filter(([, { match }]) => match.summary.pla
 let hub: HubLink | undefined;
 /** Set while listening, unless matches run on this thread (see workerPool.ts). */
 let pool: WorkerPool | undefined;
+let closing = false;
 
 /** This instance as the hub's game index sees it; `listed` is false when players elsewhere have no address to reach it by. */
 function heartbeat(url: string, listed: boolean): Heartbeat {
@@ -334,6 +335,7 @@ function hubRequestAllowed(address: string): boolean {
 
 /** Opens a room from a create request (the only way a room comes to exist); the id is chosen here, never by the client. */
 function openRoom(address: string, spec: Record<string, unknown>): { id: string; room: Room } | { status: number; error: string } {
+  if (closing) return { status: 503, error: 'The server is shutting down' };
   if (rooms.size >= MAX_ROOMS) return { status: 503, error: 'The server is full' };
   let opened = 0;
   for (const r of rooms.values()) if (r.creator === address) opened++;
@@ -602,18 +604,21 @@ export function startServer(port: number, options: ServerOptions = {}): Promise<
       resolve({
         port: actual,
         close: async () => {
+          closing = true;
+          // The matches first: what results they still hold reach the hub link before it is closed.
+          if (pool) await pool.stop();
+          for (const { match } of rooms.values()) match.stop();
           await hub?.close();
           hub = undefined;
           await new Promise<void>((done) => {
             for (const client of wss.clients) client.terminate();
-            for (const { match } of rooms.values()) match.stop();
             rooms.clear();
             menuSockets.clear();
             wss.close(() => http.close(() => done()));
             http.closeAllConnections();
           });
-          await pool?.stop();
           pool = undefined;
+          closing = false;
         },
       });
     });

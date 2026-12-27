@@ -374,6 +374,10 @@ export class WorkerPool {
             clearTimeout(timeout);
             done();
           };
+          thread.worker.once('exit', () => {
+            clearTimeout(timeout);
+            done();
+          });
           thread.worker.postMessage({ t: 'stop' } satisfies ToWorker);
         });
         await thread.worker.terminate();
