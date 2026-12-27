@@ -29,7 +29,9 @@ describe('assets.lock.json', () => {
       for (const kind of ['sound', 'music']) {
         for (const item of manifest(tier, kind)) {
           if (typeof item.filename !== 'string') continue;
-          expect(locked.has(`${tier}/${kind}/${basename(item.filename.replaceAll('\\', '/'))}`), String(item.filename)).toBe(true);
+          const path = item.filename.replaceAll('\\', '/');
+          const file = kind === 'sound' ? path.replace(/^sound\//, '') : basename(path);
+          expect(locked.has(`${tier}/${kind}/${file}`), String(item.filename)).toBe(true);
         }
       }
     }
@@ -53,9 +55,10 @@ describe('assets.lock.json', () => {
   it('commits only core audio: any audio file tracked by git must be under assets/core and listed under a redistributable licence', () => {
     let tracked: string[] = [];
     try {
-      tracked = execFileSync('git', ['ls-files', 'assets'], { cwd: root, encoding: 'utf8' })
-        .split('\n')
-        .filter((f) => /\.(mp3|ogg|oga|wav|flac|m4a|opus)$/i.test(f));
+      const list = (...how: string[]) => execFileSync('git', ['ls-files', ...how, 'assets'], { cwd: root, encoding: 'utf8' }).split('\n');
+      // What a commit of the files as they are now would hold: new ones too, and not those moved away.
+      const gone = new Set(list('--deleted'));
+      tracked = list('--cached', '--others', '--exclude-standard').filter((f) => !gone.has(f) && /\.(mp3|ogg|oga|wav|flac|m4a|opus)$/i.test(f));
     } catch {
       return; // not a git checkout
     }

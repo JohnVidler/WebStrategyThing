@@ -340,7 +340,8 @@ export class SoundPlayer {
   private fetchRaw(file: string): Promise<ArrayBuffer | undefined> {
     let raw = this.raw.get(file);
     if (!raw) {
-      raw = fetch(`${this.apiBase}/sound/${encodeURIComponent(file)}${ASSET_QUERY}`).then(
+      // Each folder is its own URL segment: some proxies mangle an encoded slash.
+      raw = fetch(`${this.apiBase}/sound/${file.split('/').map(encodeURIComponent).join('/')}${ASSET_QUERY}`).then(
         (res) => (res.ok ? this.readBody(res) : undefined),
         () => undefined,
       );

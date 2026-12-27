@@ -754,6 +754,126 @@
     {
       "tier": "core",
       "kind": "sound",
+      "file": "ui/cancel.wav",
+      "page": "https://github.com/JohnVidler/WebStrategyThing/blob/main/tools/voice/ui_beeps.py",
+      "license": "CC0 1.0",
+      "download": null,
+      "sha256": "6feed69ad973b311cf46a4405d141f2bfc25a8d25612fa8714167bba172119a2",
+      "bytes": 6044
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "ui/click.wav",
+      "page": "https://github.com/JohnVidler/WebStrategyThing/blob/main/tools/voice/ui_beeps.py",
+      "license": "CC0 1.0",
+      "download": null,
+      "sha256": "424303cd81ed7f0d1ba92c3e43a2d27253da37e1b08cdbfa70a1da07878d0a43",
+      "bytes": 1724
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "ui/close.wav",
+      "page": "https://github.com/JohnVidler/WebStrategyThing/blob/main/tools/voice/ui_beeps.py",
+      "license": "CC0 1.0",
+      "download": null,
+      "sha256": "50e17b1311abd36ad7063da3a8c0810e04af0bfa2c1c8c3b0fb0485ef1c57192",
+      "bytes": 4604
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "ui/confirm.wav",
+      "page": "https://github.com/JohnVidler/WebStrategyThing/blob/main/tools/voice/ui_beeps.py",
+      "license": "CC0 1.0",
+      "download": null,
+      "sha256": "c548c2ef7b9d157243730731e36b157e754a46de23b237195aad14bba91001a5",
+      "bytes": 6044
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "ui/error.wav",
+      "page": "https://github.com/JohnVidler/WebStrategyThing/blob/main/tools/voice/ui_beeps.py",
+      "license": "CC0 1.0",
+      "download": null,
+      "sha256": "958a3bdf41552e34994e151287b98f7f6a149ceaca3f75df2789ebe243482a03",
+      "bytes": 10844
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "ui/hover.wav",
+      "page": "https://github.com/JohnVidler/WebStrategyThing/blob/main/tools/voice/ui_beeps.py",
+      "license": "CC0 1.0",
+      "download": null,
+      "sha256": "6194ebc3ec997a3372a14a731b0ccf3e4adeb689437246e1c76c582cc0a56483",
+      "bytes": 812
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "ui/notify.wav",
+      "page": "https://github.com/JohnVidler/WebStrategyThing/blob/main/tools/voice/ui_beeps.py",
+      "license": "CC0 1.0",
+      "download": null,
+      "sha256": "b9cadb72b2a7e040b1cb2fbed36279eac295d45ce07dcb2afc3a957f85ce2fef",
+      "bytes": 9164
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "ui/open.wav",
+      "page": "https://github.com/JohnVidler/WebStrategyThing/blob/main/tools/voice/ui_beeps.py",
+      "license": "CC0 1.0",
+      "download": null,
+      "sha256": "8e56788c47ca8240b3d31bca8e9d0a526c4cebd4a846cd15f450479ec6f54232",
+      "bytes": 4604
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "ui/select.wav",
+      "page": "https://github.com/JohnVidler/WebStrategyThing/blob/main/tools/voice/ui_beeps.py",
+      "license": "CC0 1.0",
+      "download": null,
+      "sha256": "fc94720d54083f022fd5f341fb76a91d266fe5c57dd5746d0001f17825f06681",
+      "bytes": 1484
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "ui/tick.wav",
+      "page": "https://github.com/JohnVidler/WebStrategyThing/blob/main/tools/voice/ui_beeps.py",
+      "license": "CC0 1.0",
+      "download": null,
+      "sha256": "067277980a4cdb6dad913c7062a12f7c5a13d3ba0f92ceab4554b4471c473704",
+      "bytes": 716
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "ui/toggle-off.wav",
+      "page": "https://github.com/JohnVidler/WebStrategyThing/blob/main/tools/voice/ui_beeps.py",
+      "license": "CC0 1.0",
+      "download": null,
+      "sha256": "dd21d00f409cf2e852f9b7567a86b2eacae0d135787f50b0d6831daeb18b9efc",
+      "bytes": 2924
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "ui/toggle-on.wav",
+      "page": "https://github.com/JohnVidler/WebStrategyThing/blob/main/tools/voice/ui_beeps.py",
+      "license": "CC0 1.0",
+      "download": null,
+      "sha256": "6b430c6bc3a1a751f2de0fb45cd1d4e60cf872f089fd1b88b1387ad947b4e822",
+      "bytes": 2924
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
       "file": "voice-aah-no.panicked.kokoro.marine.flat.1.mp3",
       "page": "https://huggingface.co/hexgrad/Kokoro-82M",
       "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
@@ -8914,16 +9034,6 @@
     {
       "tier": "licensed",
       "kind": "sound",
-      "file": "arnav_geddada-ui-sound-374228.mp3",
-      "page": "https://pixabay.com/sound-effects/sound-effect-374228/",
-      "license": "Pixabay License",
-      "download": null,
-      "sha256": "3ab06b76690800dee2c80b15f58583458d2973606dea0bdcbdae3806e99cb326",
-      "bytes": 28416
-    },
-    {
-      "tier": "licensed",
-      "kind": "sound",
       "file": "daviddumaisaudio-sci-fi-weapon-laser-shot-04-316416.mp3",
       "page": "https://pixabay.com/sound-effects/x-316416/",
       "license": "Pixabay License",
@@ -9004,26 +9114,6 @@
     {
       "tier": "licensed",
       "kind": "sound",
-      "file": "juniorsoundays-mini-ui-window-open-02-614762.mp3",
-      "page": "https://pixabay.com/sound-effects/technology-mini-ui-window-open-02-614762/",
-      "license": "Pixabay License",
-      "download": null,
-      "sha256": "2aca89c309f939f71cd6e6069b5dd5db4a0fc82a9df121181fdead6c1578d6c1",
-      "bytes": 56064
-    },
-    {
-      "tier": "licensed",
-      "kind": "sound",
-      "file": "juniorsoundays-ui-sound-57-527851.mp3",
-      "page": "https://pixabay.com/sound-effects/sound-effect-527851/",
-      "license": "Pixabay License",
-      "download": null,
-      "sha256": "4bc51ac9a7aeedfc8d5633e3303e85be4a91198cd27f013bbead30be4fb2c102",
-      "bytes": 33024
-    },
-    {
-      "tier": "licensed",
-      "kind": "sound",
       "file": "kalsstockmedia-futuristic-gun-shots-301695.mp3",
       "page": "https://pixabay.com/sound-effects/futuristic-gun-shots-301695/",
       "license": "Pixabay License",
@@ -9040,16 +9130,6 @@
       "download": null,
       "sha256": "d11d24ec1b3cbf0167b536418d2e5e17e669c313af3bfe86b09ae57b67d4be5e",
       "bytes": 176640
-    },
-    {
-      "tier": "licensed",
-      "kind": "sound",
-      "file": "soundshelfstudio-ui-error-pop-515668.mp3",
-      "page": "https://pixabay.com/sound-effects/ui-error-pop-515668/",
-      "license": "Pixabay License",
-      "download": null,
-      "sha256": "6b0d9cadff6014fd320c409ede2504ae14ac0bda2dce442eeeff74154653dbc4",
-      "bytes": 39288
     },
     {
       "tier": "licensed",

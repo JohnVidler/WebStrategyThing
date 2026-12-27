@@ -1,6 +1,6 @@
 import { readFile, stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { basename, extname, resolve } from 'node:path';
+import { extname, resolve } from 'node:path';
 import { assetDirs, readManifest } from './manifest';
 
 /**
@@ -29,7 +29,7 @@ export interface VolumeRange {
 
 /** A sound file that plays on every tag in `tags`. */
 export interface SoundFile {
-  /** File name inside SOUND_DIR; also the id used in the URL. */
+  /** Path inside the sound folder, with `/` separators (`voice-x/neutral/kokoro/a.mp3`, or a flat name); also the id used in the URL. */
   file: string;
   name: string;
   author: string;
@@ -82,6 +82,18 @@ export const level = (v: unknown, fallback: number): number | VolumeRange => {
   }
   return num(v, fallback, 0, 1);
 };
+/**
+ * `name` if it is a plain relative path that stays inside the folder it is joined to: `/` separators only, no empty,
+ * `.` or `..` segment (so nothing absolute), no drive letter, backslash or NUL. Otherwise undefined.
+ */
+export function soundPath(name: string): string | undefined {
+  if (/[\\\0]|^[a-z]:/i.test(name)) return undefined;
+  return name.split('/').every((part) => part !== '' && part !== '.' && part !== '..') ? name : undefined;
+}
+
+/** A manifest's `filename` as a sound id. It may be written from the asset root ("sound/x.mp3") or with backslashes. */
+const manifestPath = (filename: unknown) => soundPath(text(filename).replaceAll('\\', '/').replace(/^(\.\/)?(sound\/)?/, ''));
+
 const tagList = (v: unknown): string[] => (Array.isArray(v) ? v.filter((t): t is string => typeof t === 'string' && TAG.test(t)) : []);
 
 /**
@@ -122,8 +134,7 @@ async function loadSoundsFrom(dir: string): Promise<SoundBank> {
       });
       continue;
     }
-    // Manifest paths may be relative to the project root ("sound/x.mp3"): only the file name matters here.
-    const file = basename(text(item.filename).replaceAll('\\', '/'));
+    const file = manifestPath(item.filename);
     const tags = tagList(item.tags);
     if (!file || !tags.length || !TYPES[extname(file).toLowerCase()]) continue;
     try {
@@ -168,7 +179,7 @@ async function namedSounds(dir: string): Promise<Set<string>> {
   const names = new Set<string>();
   for (const item of (await readManifest(dir, MANIFEST)) as Record<string, unknown>[]) {
     if (typeof item !== 'object' || item === null || typeof item.tag === 'string') continue;
-    const file = basename(text(item.filename).replaceAll('\\', '/'));
+    const file = manifestPath(item.filename);
     if (file && tagList(item.tags).length && TYPES[extname(file).toLowerCase()]) names.add(file);
   }
   namesCache.set(dir, { stamp, names });
@@ -177,10 +188,10 @@ async function namedSounds(dir: string): Promise<Set<string>> {
 
 /** Serves one manifest sound. Effects are short, so the whole file is sent and cached. */
 export async function sendSound(req: IncomingMessage, res: ServerResponse, file: string, dirs: string | string[] = SOUND_DIRS): Promise<void> {
-  // Only files named in a manifest are served: no path can escape the folder.
+  // Only files named in a manifest are served, and a listed name is a `soundPath`: no request can escape the folder.
   let dir = '';
   for (const d of Array.isArray(dirs) ? dirs : [dirs]) {
-    if ((await namedSounds(d)).has(file)) {
+    if (soundPath(file) && (await namedSounds(d)).has(file)) {
       dir = d;
       break;
     }

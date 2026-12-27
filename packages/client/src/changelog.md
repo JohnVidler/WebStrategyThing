@@ -6,12 +6,13 @@
 # Other lines starting with # and blank lines are ignored.
 
 ## 2026-12-27
-### Pause your solo game, smoother movement, and artillery that trusts your scouts
+### Pause your solo game, smarter artillery, and buttons that beep back
 Need to step away? You can now pause a Single Player game, look around and line up orders while time stands still, then carry on where you left off. Units also glide across the battlefield even when your connection does not! When an update from the server runs late, your units carry on along their way and settle gently into place, so a patchy connection is much less likely to make them stop and jump. It works in solo games as well, and your orders reach the server just as quickly as before.
 
 One change to take note of: matches no longer stay open for ever. A match now closes 5 minutes after it is won or lost, a paused one closes after 30 minutes if nobody clicks or presses a key, and watching as a spectator is only offered while two or more other people are still playing.
 
-Artillery has learned to trust your scouts. Give an Attack order on a target an ally can see, and your big guns open fire from where they are.
+Artillery has learned to trust your scouts. Give an Attack order on a target an ally can see, and your big guns open fire from where they are. The controls have found their voice as well: buttons, switches, the build menu and refused placements now answer with their own little beeps.
+- Menus, buttons, switches, the build menu and building placement now have interface beeps. The Effects volume in Options turns them up or down.
 - Pause a Single Player game with P, or from Designs and match in the side panel. Orders you give while paused start when you resume.
 - A paused game, or one left in the Designer, closes after 30 minutes with no click or key press. If your connection drops while paused, it is kept for up to 10 minutes.
 - A finished match now closes after 5 minutes, and the end screen counts down, so Keep playing lasts until then. The same applies once every human player has been defeated.

@@ -27,6 +27,10 @@ curl -L -o tools/voice/models/voices-v1.0.bin  $B/voices-v1.0.bin
 
 Checked SHA-256 (2026-12-24): `kokoro-v1.0.onnx` `7d5df8ec...36a6c5`, `voices-v1.0.bin` `bca610b8...fbf7d`.
 
+## Interface beeps
+
+`tools/voice/.venv/Scripts/python tools/voice/ui_beeps.py` (`.venv/bin/python` on macOS and Linux) writes the UI beeps to `assets/core/sound/ui/`, using the radio-event synthesiser; no model is needed. Their manifest entries are written by hand.
+
 ## Use
 
 ```

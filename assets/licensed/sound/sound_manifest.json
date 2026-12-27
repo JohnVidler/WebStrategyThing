@@ -5,45 +5,8 @@
     "author": "juniorsoundays",
     "license": "Pixabay License",
     "url": "https://pixabay.com/users/juniorsoundays-19205462",
-    "tags": ["ui.confirm", "match.start", "ui.click"],
+    "tags": ["match.start"],
     "volume": 1
-  },
-  {
-    "filename": "sound/soundshelfstudio-ui-error-pop-515668.mp3",
-    "name": "UI Error Pop",
-    "author": "SoundShelfStudio",
-    "license": "Pixabay License",
-    "url": "https://pixabay.com/sound-effects/ui-error-pop-515668/",
-    "tags": ["ui.error", "ui.cancel"],
-    "volume": 1
-  },
-  {
-    "filename": "sound/arnav_geddada-ui-sound-374228.mp3",
-    "name": "Sound Effect",
-    "author": "Arnav Geddada",
-    "license": "Pixabay License",
-    "url": "https://pixabay.com/sound-effects/sound-effect-374228/",
-    "tags": ["ui.notify"],
-    "volume": 1
-  },
-  {
-    "filename": "sound/juniorsoundays-ui-sound-57-527851.mp3",
-    "name": "Sound Effect",
-    "author": "juniorsoundays",
-    "license": "Pixabay License",
-    "url": "https://pixabay.com/sound-effects/sound-effect-527851/",
-    "tags": ["ui.toggle_on", "ui.toggle_off", "ui.select", "build.menu_open", "build.menu_close"],
-    "volume": 1
-  },
-  {
-    "filename": "sound/juniorsoundays-mini-ui-window-open-02-614762.mp3",
-    "name": "Sound Effect",
-    "author": "juniorsoundays",
-    "license": "Pixabay License",
-    "url": "https://pixabay.com/sound-effects/technology-mini-ui-window-open-02-614762/",
-    "tags": ["ui.panel_open", "ui.panel_close", "ui.tab"],
-    "volume": 1.0,
-    "pitchVariance": 0.07
   },
   {
     "filename": "sound/dragon-studio-bang-487680.mp3",

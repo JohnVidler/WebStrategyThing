@@ -2,6 +2,8 @@
 
 Tags a sound manifest entry can attach to. Several entries on one tag: pick one at random per trigger.
 
+A sound entry's `filename` is its path inside the sound folder, with or without a leading `sound/`, and may use subfolders. `assets/core/sound/ui/` holds the interface beeps, made by `tools/voice/ui_beeps.py` (change a beep there, run it, then `npm run assets:lock`).
+
 Manifest: the existing JSON array, with two kinds of entry.
 
 ```json

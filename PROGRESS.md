@@ -2,6 +2,15 @@
 
 Changes to the codebase, grouped by day (newest first). Recent days are in detail; older days are summarised in "Earlier work". The full pre-2026-10-27 log is in git (commit `b449816`, `git show b449816:PROGRESS.md`).
 
+## 2026-12-27 (Interface beeps)
+Asked for by John.
+- `tools/voice/ui_beeps.py` makes 12 short WAV beeps in `assets/core/sound/ui/` with the radio-event synthesiser (WAV so there is no MP3 start delay).
+- Wired in the core sound manifest: the `ui.*` tags, and `menu.*`, `build.*`, `module.*`, `order.invalid` and `music.unmute` by reference. `menu.back` now uses the cancel beep and `menu.enter` is silent (it doubled the button's click). `ui.type`, selection and accepted orders stay silent.
+- At John's request the beeps replace the Pixabay interface sounds: four entries are gone from the licensed manifest, and the button click keeps only `match.start`. Installed copies of the removed files are no longer used. `ui.tab`, which nothing plays, now has no sound.
+- The server, the lock script and the client's sound URL now keep subfolders in sound file names.
+- All tests and the type check pass. Not heard in a browser.
+- Dev control: none needed; the beeps play from ordinary buttons.
+
 ## 2026-12-27 (Artillery fires at what allies see)
 Asked for by John, who chose to fix the rule rather than the descriptions.
 - Bug, confirmed by a test: the Attack order's `Engage` step only knew targets inside the unit's own sensor. A Mortar Truck drove from 15 tiles to under 6 before firing, a Howitzer and Rocket Artillery drove inside their 14-tile sensor, and a Mortar Tower dropped the order.

@@ -106,6 +106,7 @@ Use the tokens on `:root`, never raw hex in new code:
 
 - Background radio chatter (`radioChatter.ts`) belongs to scenes set in space (menus, drop-in): quiet, muffled, sparse (8 to 22 s between exchanges). A new such scene calls `setChatterScene(name, showing)`. It follows the unit voice volume and is off with Reduce motion (no menu timers).
 - Match music does not jump to combat on the first hit (`combatMusic.ts`): the current track fades out, and after 3 s it either fades back in or gives way to the combat track, if there was damage at least 1 s after the first. Combat music then lasts until 15 s pass with no damage.
+- Interface sounds are short, quiet beeps (`assets/core/sound/ui/`): rising for yes or on, falling for back, cancel or off, a low double for refused. New UI events reuse them by a `use` reference in the sound manifest.
 - Buttons carry `data-sound="..."` (`menu.click`, `menu.back`, `ui.confirm`); use the existing ones. Sound ids and the manifest are in `SOUND_EVENTS.md` and the sound docs.
 
 ## Library, deck and campaign designs

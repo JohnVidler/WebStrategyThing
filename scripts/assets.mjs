@@ -33,6 +33,15 @@ const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
 const keyOf = (e) => `${e.tier}/${e.kind}/${e.file}`;
 const pathOf = (e) => resolve(dirOf(e.tier, e.kind), e.file);
 
+/** Whether a listed name stays inside its folder. */
+const inside = (name) => !/[\\\0]|^[a-z]:/i.test(name) && name.split('/').every((part) => part !== '' && part !== '.' && part !== '..');
+
+/** A manifest's `filename` as a name in its folder: sound keeps its subfolders (`voice-x/y/z.mp3`), music is flat. */
+function nameOf(kind, filename) {
+  const path = filename.replaceAll('\\', '/');
+  return kind === 'sound' ? path.replace(/^(\.\/)?(sound\/)?/, '') : basename(path);
+}
+
 function loadLock() {
   const lock = readJson(LOCK, { files: [] });
   return Array.isArray(lock.files) ? lock.files : [];
@@ -45,10 +54,15 @@ function manifestEntries() {
     for (const [kind, manifest] of Object.entries(KINDS)) {
       for (const item of readJson(resolve(dirOf(tier, kind), manifest), [])) {
         if (typeof item?.filename !== 'string') continue;
+        const file = nameOf(kind, item.filename);
+        if (!inside(file)) {
+          console.warn(`skipped  ${tier}/${kind}: "${item.filename}" is not a path inside the folder`);
+          continue;
+        }
         out.push({
           tier,
           kind,
-          file: basename(item.filename.replaceAll('\\', '/')),
+          file,
           page: item.url ?? '',
           license: item.license ?? item.License ?? '',
         });
@@ -87,7 +101,7 @@ function check() {
 async function fetchMissing() {
   let failed = 0;
   for (const e of loadLock()) {
-    if (status(e) !== 'missing') continue;
+    if (status(e) !== 'missing' || !inside(e.file)) continue;
     if (!e.download) {
       console.log(`manual   ${keyOf(e)}  download by hand from ${e.page || '(no page recorded)'} into ${dirOf(e.tier, e.kind)}`);
       continue;
@@ -98,7 +112,7 @@ async function fetchMissing() {
       const buf = Buffer.from(await res.arrayBuffer());
       if (buf.length > MAX_BYTES) throw new Error('file is larger than expected');
       if (e.sha256 && sha256(buf) !== e.sha256) throw new Error('hash does not match the lock (upstream file changed?)');
-      mkdirSync(dirOf(e.tier, e.kind), { recursive: true });
+      mkdirSync(dirname(pathOf(e)), { recursive: true });
       writeFileSync(pathOf(e), buf);
       console.log(`fetched  ${keyOf(e)}`);
     } catch (err) {
