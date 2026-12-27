@@ -1226,7 +1226,7 @@ export class Match {
     const have = key === undefined ? undefined : shared?.get(key);
     if (have) return have;
     const mates = team === undefined ? undefined : new Set([...this.players.values(), ...[...this.away.values()].map((a) => a.player), ...this.allBots].filter((s) => this.sim.teams.get(s.id) === team).map((s) => s.id));
-    const seen = visibleTo(this.sim.world, mates ?? player.id,(e) => this.sim.stats(e), this.sim.terrain, this.sim.sunNow(), this.sim.hazeNow());
+    const seen = visibleTo(this.sim.world, mates ?? player.id,(e) => this.sim.stats(e), this.sim.terrain, this.sim.sunNow(), this.sim.hazeNow(), this.sim.teamSight(player.id));
     if (key !== undefined) shared?.set(key, seen);
     return seen;
   }

@@ -163,6 +163,13 @@ export class VisionGrid {
 
   /** Tiles under a smoke cloud (non-zero), which block sight like rock; null while there is none. */
   private smoke: Uint8Array | null = null;
+  /** Moves on every `setSmoke`, so sight worked out before it is not reused. */
+  smokeRevision = 0;
+
+  /** Sees through the smoke another grid holds (a team's sight follows the map's). */
+  takeSmoke(from: VisionGrid): void {
+    this.smoke = from.smoke;
+  }
 
   /**
    * Sets the smoke clouds, as a flat list of (x, y, radius) in tiles. The covered tiles are written into `into` (cleared first;
@@ -180,6 +187,7 @@ export class VisionGrid {
       }
     }
     this.smoke = flat.length > 0 ? out : null;
+    this.smokeRevision++;
   }
 
   /** Forgets everything seen so far. */
@@ -381,6 +389,65 @@ export class VisionGrid {
   }
 }
 
+/** Numbers per viewer that decide what `VisionGrid.addOne` marks for it. */
+const SIGHT_FIELDS = 7;
+
+/**
+ * One team's view, kept between callers: `look` scans only when what decides the result has changed (the viewers, the
+ * terrain or the smoke), and otherwise hands back the tiles from last time. So the answer is always the one a fresh
+ * scan of those viewers would give, whenever in the tick it is asked, and the server's fog, exploring, artillery
+ * spotting and the rest share one scan while nothing moves between them.
+ */
+export class TeamSight {
+  private grid: VisionGrid | undefined;
+  private terrainVersion = -1;
+  private smokeRevision = -1;
+  private count = -1;
+  private key = new Float64Array(64 * SIGHT_FIELDS);
+  /** Moves each time the tiles are scanned again. */
+  revision = 0;
+
+  look(terrain: Terrain, viewers: readonly Viewer[]): VisionGrid {
+    const shared = VisionGrid.of(terrain);
+    const grid = (this.grid ??= new VisionGrid(terrain.width, terrain.height));
+    let same = viewers.length === this.count && terrain.version === this.terrainVersion && shared.smokeRevision === this.smokeRevision;
+    if (viewers.length * SIGHT_FIELDS > this.key.length) {
+      this.key = new Float64Array(viewers.length * 2 * SIGHT_FIELDS);
+      same = false;
+    }
+    const k = this.key;
+    for (let i = 0, o = 0; i < viewers.length; i++, o += SIGHT_FIELDS) {
+      const v = viewers[i];
+      const size = v.size ?? 0;
+      // As in `addOne`: a unit on the ground with no wedge sees from the middle of its tile, wherever it is within it.
+      const snap = !v.air && size === 0 && v.half === undefined;
+      const x = snap ? Math.floor(v.x / TILE) : v.x;
+      const y = snap ? Math.floor(v.y / TILE) : v.y;
+      const flags = (v.air ? 1 : 0) + (v.tall ? 2 : 0) + (snap ? 4 : 0);
+      const heading = v.heading ?? 0;
+      const half = v.half ?? -1;
+      if (same && k[o] === x && k[o + 1] === y && k[o + 2] === v.r && k[o + 3] === size && k[o + 4] === flags && k[o + 5] === heading && k[o + 6] === half) continue;
+      same = false;
+      k[o] = x;
+      k[o + 1] = y;
+      k[o + 2] = v.r;
+      k[o + 3] = size;
+      k[o + 4] = flags;
+      k[o + 5] = heading;
+      k[o + 6] = half;
+    }
+    if (same) return grid;
+    this.count = viewers.length;
+    this.terrainVersion = terrain.version;
+    this.smokeRevision = shared.smokeRevision;
+    this.revision++;
+    grid.takeSmoke(shared);
+    grid.begin();
+    grid.add(terrain, viewers);
+    return grid;
+  }
+}
+
 /** The tiles under an entity: a building's footprint, or the one tile a unit or missile is in. */
 function seenAt(grid: VisionGrid, x: number, y: number, size: number): boolean {
   if (size <= 1) return grid.seen(Math.floor(x / TILE), Math.floor(y / TILE));
@@ -400,7 +467,7 @@ export function inSight(terrain: Terrain, viewers: readonly Viewer[], x: number,
 
 /**
  * Every entity `owner` can see this tick. Pass the map's terrain for line of sight; without it
- * vision is the plain circle.
+ * vision is the plain circle. `sight` (a team's kept view) saves scanning again what was just scanned.
  */
 export function visibleTo(
   world: World,
@@ -409,6 +476,7 @@ export function visibleTo(
   terrain?: Terrain,
   sun = 100,
   haze = 0,
+  sight?: TeamSight,
 ): Set<number> {
   const unit = world.store(Unit);
   const missiles = world.store(Missile);
@@ -417,7 +485,8 @@ export function visibleTo(
   const seen = new Set<number>(world.store(Resource).dense);
   for (const f of world.store(Feature).dense) seen.add(f); // the map's vents and scenery are known
   let grid: VisionGrid | undefined;
-  if (terrain) {
+  if (terrain && sight) grid = sight.look(terrain, viewers);
+  else if (terrain) {
     grid = VisionGrid.of(terrain);
     grid.begin();
     grid.add(terrain, viewers);

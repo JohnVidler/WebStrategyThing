@@ -12,7 +12,7 @@ import { scheduleDropAt, type DropPlan } from '../game/drop';
 import { TaskType } from '../game/tasks';
 import { defineClassOnce } from '../game/map';
 import { TILE } from '../game/rules';
-import { inSight, viewersOf } from '../game/vision';
+import { viewersOf } from '../game/vision';
 import type { Simulation } from '../game/simulation';
 import type { LevelBuild } from '../level/build';
 import type { LevelDoc, LevelString } from '../level/types';
@@ -2120,7 +2120,7 @@ export class MissionDirector implements MissionCalls {
     let changed = false;
     for (let i = this.pois.length - 1; i >= 0; i--) {
       const p = this.pois[i];
-      if (inSight(sim.terrain, viewers, p.x * TILE, p.y * TILE)) {
+      if (sim.canSee(mine.values().next().value!, viewers, p.x * TILE, p.y * TILE)) {
         this.note(`point of interest ${p.id} seen`);
         this.pois.splice(i, 1);
         changed = true;

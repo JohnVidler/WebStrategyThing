@@ -11,7 +11,7 @@ import {
 import type { Simulation } from './simulation';
 import type { ShellFlight } from './shell';
 import type { BlueprintStats } from './blueprint';
-import { inSight, viewersOf, type Viewer } from './vision';
+import { viewersOf, type Viewer } from './vision';
 
 /*
  * Lobbed artillery (mortar, howitzer). A lob is a Shell entity with `arc` above zero: instead of flying flat to the end of its range it
@@ -70,7 +70,7 @@ function teamViewers(sim: Simulation, owner: number): readonly Viewer[] {
 /** Whether shooter `e`'s side can aim at `t` now, and how well. */
 export function spotTarget(sim: Simulation, e: number, t: number): Spot {
   const owner = sim.unit.f.owner[e];
-  if (inSight(sim.terrain, teamViewers(sim, owner), sim.pos.f.x[t], sim.pos.f.y[t])) return Spot.Sight;
+  if (sim.canSee(owner, teamViewers(sim, owner), sim.pos.f.x[t], sim.pos.f.y[t])) return Spot.Sight;
   const mark = sim.radarMarks.get(sim.world.handle(t));
   if (mark && mark.until >= sim.tick && sim.allied(mark.owner, owner)) return Spot.Radar;
   return Spot.None;
