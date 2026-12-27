@@ -107,6 +107,8 @@ export function runWorker(port: MessagePort): void {
           const match = new Match({ ...options, onOver: (result) => post({ t: 'result', room, result }) });
           const held: Held = { match, players: new Map(), key: '', sentAt: 0 };
           rooms.set(room, held);
+          // A match that ends itself says so at once, so its room is swept as it would be on the main thread.
+          match.onEnded = () => report(room, held, true);
           match.start();
           report(room, held, true);
         } catch (err) {

@@ -242,6 +242,8 @@ export class Match {
   /** Players who have ever had forces: a match only counts once two sides have. */
   private readonly fielded = new Set<number>();
   private timer: NodeJS.Timeout | undefined;
+  /** Called when the match ends itself (its closing count ran out, or its tick threw). */
+  onEnded?: () => void;
   /** The tick loop threw: the match is over and its room is removed at the next sweep. */
   private crashed = false;
   private fog: boolean;
@@ -436,6 +438,7 @@ export class Match {
       this.send(p, { t: 'error', message: 'The match stopped because of a server error. Sorry!' });
       p.socket.close(1011, 'Match crashed');
     }
+    this.onEnded?.();
   }
 
   /** Takes the player in; false when they were refused (and their socket closed). */
@@ -698,6 +701,7 @@ export class Match {
       this.send(p, { t: 'closed', why });
       p.socket.close(1013, 'Match closed');
     }
+    this.onEnded?.();
   }
 
   /** Watching is offered only while there is still a game between other people: two or more of them still in. */
