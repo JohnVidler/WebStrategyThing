@@ -1,6 +1,6 @@
 // Mission 5, Eyes Open: scout before attacking, then shell the camp with a spotter. TUTORIAL_CAMPAIGN.md section 6.
 import { FIGHTER_PROGRAM } from '../../packages/engine/src/index.ts';
-import { DRONES, field, label, mission, rough, say, terrain, unit, YOU } from './lib.mjs';
+import { DRONES, field, hero, label, mission, rough, say, terrain, unit, YOU } from './lib.mjs';
 
 const W = 64;
 const H = 64;
@@ -92,7 +92,7 @@ export default mission({
     unit(YOU, 'Harvester', 15, 55),
     unit(YOU, 'Harvester', 16, 55),
     unit(YOU, 'Builder', 14, 46),
-    unit(YOU, 'Scout', 16, 44, 'Pip'),
+    hero(YOU, 'Scout', 16, 44, 'Pip'),
     field(21, 56, 3000),
     field(22, 56, 3000),
     field(22, 55, 3000),

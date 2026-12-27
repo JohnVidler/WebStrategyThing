@@ -346,7 +346,8 @@
       "y": 44,
       "hp": 100,
       "energy": 100,
-      "name": "Pip"
+      "name": "Pip",
+      "showName": true
     },
     {
       "type": "field",

@@ -2,6 +2,17 @@
 
 Changes to the codebase, grouped by day (newest first). Recent days are in detail; older days are summarised in "Earlier work". The full pre-2026-10-27 log is in git (commit `b449816`, `git show b449816:PROGRESS.md`).
 
+## 2026-12-27 (Tutorial: notes from John's full play-through)
+John played all seven missions in Firefox and they run fine; these are the points that came out of it.
+- **Opening view**: a start with units and no building now closes in on them (`Renderer.frameBase`), so mission 1 can be panned sideways. `Pad_Two` moved up three tiles to stay in that view.
+- **One voice at a time**: unit, chatter and alert voices are held back for as long as a mission's line has the floor, including the half second before it is spoken, and one that has just begun is cut (`SoundPlayer.duck`). This holds for any unit or building, not only Pip.
+- **Effects duck too**: every sound but the line itself goes through its own gain, which falls to 30 percent and returns with the music.
+- **Pushed-up messages** are see-through (45 percent). They were meant to dim before, but the slide-in animation held them at full strength.
+- **Name markers**: new optional `showName` on a level object (parser, serialiser, editor checkbox), sent as `names` in `missionState`, drawn under the unit and in the selection title. On Pip, Tully and Grist. No change to the simulation.
+- **Tests**: name lists, their reading and the editor patch; mission 1's test walks to the moved pad. `npm test` and the type check pass.
+- **Seen**: missions 1 and 6 in headless Chrome, mission 1's opening in headless Firefox. Sound levels were measured, not heard.
+- Dev control: none needed, all of it is on screen in the tutorial; Dev Options > Mission > Send four shows the fading messages.
+
 ## 2026-12-27 (Tutorial: the whole cast re-recorded with Qwen3-TTS)
 Asked for by John, who found Pip robotic, chose every voice from samples and listened to all the lines.
 - **Voices**: Qwen3-TTS VoiceDesign (Apache 2.0, runs on Apple Silicon only) makes each speaker from a description, with a mood per line (`tools/voice/tutorial.yaml`). It replaces Kokoro for the tutorial only: Scouts, Builders, Tanks and match alerts keep their old voices, so they no longer match Pip, Tully, Grist and Control.

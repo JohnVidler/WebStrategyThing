@@ -64,6 +64,7 @@ import { poiBob } from './poi';
 import { Motion, unitPlan } from './prediction';
 import { edgeSpot, type EdgeSpot } from './edgeArrow';
 import { arrowBob, highlightPulse } from './overlays';
+import { speakerColour } from './commsState';
 import { Precipitation, type SkyProbe } from './precipitation';
 import { flashesAllowed, flickerAllowed, reduceMotion, weatherDetail } from './settings';
 import { BEAM_RAYS, BeamHeadings, beamReach, drawBeam } from './spotBeam';
@@ -398,6 +399,10 @@ const MAX_ZOOM = 8;
 /** The opening view: own forces plus this many tiles around them, and never less than this many tiles across. */
 const START_MARGIN = 8;
 const START_MIN_SPAN = 28;
+/** The same for a start with units and no building: close in on them, with never more than this share of the map's width or height in view, so there is somewhere to pan to. */
+const SQUAD_MARGIN = 4;
+const SQUAD_MIN_SPAN = 12;
+const SQUAD_MAP_SHARE = 0.7;
 /** Power-flow dots: spacing in tiles, and speed in tiles per second. */
 const FLOW_SPACING = 2.5;
 /** Links that appear within this many ticks of a full snapshot were there already (designs may arrive after it). */
@@ -817,6 +822,10 @@ export class Renderer {
   private readonly bubbleLayer = new Container();
   private readonly bubbles = new Map<number, { box: Container; until: number }>();
   /** Supply/load labels shown while the Power meter is hovered, by building. */
+  private readonly nameLayer = new Container();
+  /** The names of units that matter (`state.unitNames`), and the list they were made for. */
+  private nameTags: { unit: number; tag: Container }[] = [];
+  private namesFor: ClientState['unitNames'] = [];
   private readonly powerLabelLayer = new Container();
   private readonly powerLabels = new Map<number, Text>();
   private readonly powerLabelColour = new WeakMap<Text, number>();
@@ -995,7 +1004,7 @@ export class Renderer {
     this.liquidFx.setMask({ mask: this.rockMask, inverse: true });
     this.zoneLayer.setMask({ mask: this.rockMask, inverse: true }); // the charge zone lies on the ground, never over rock
     this.rippleLayer.setMask({ mask: this.rockMask, inverse: true });
-    app.stage.addChild(this.mapGeo, this.liquidFx, this.zoneLayer, this.rippleLayer, this.trackLayer, this.linkLayer, this.shadowLayer, this.fieldGlow, this.fieldShards, this.groundLayer, this.beamLayer, this.layer, this.steamLayer, this.smokeLayer, this.lavaSteam, this.hissSteam, this.nightLayer, this.lightLayer, this.spotBeamLayer, this.shieldLayer, this.fogView, this.precipitation.view, this.radarLayer, this.softLayer, this.tongueLayer, this.glowLayer, this.overlay, this.dropLayer, this.barLayer, this.blastDiscLayer, this.blastFxLayer, this.poiGfx, this.haloLayer, this.damageLayer, this.bubbleLayer, this.powerLabelLayer, this.ghost);
+    app.stage.addChild(this.mapGeo, this.liquidFx, this.zoneLayer, this.rippleLayer, this.trackLayer, this.linkLayer, this.shadowLayer, this.fieldGlow, this.fieldShards, this.groundLayer, this.beamLayer, this.layer, this.steamLayer, this.smokeLayer, this.lavaSteam, this.hissSteam, this.nightLayer, this.lightLayer, this.spotBeamLayer, this.shieldLayer, this.fogView, this.precipitation.view, this.radarLayer, this.softLayer, this.tongueLayer, this.glowLayer, this.overlay, this.dropLayer, this.barLayer, this.blastDiscLayer, this.blastFxLayer, this.poiGfx, this.nameLayer, this.haloLayer, this.damageLayer, this.bubbleLayer, this.powerLabelLayer, this.ghost);
     app.ticker.add(() => this.frame());
     // Dev builds: `?oldgfx` keeps the flat art, to compare.
     this.setScene(!(__WST_DEV_TOOLS__ && new URLSearchParams(location.search).has('oldgfx')));
@@ -1107,8 +1116,10 @@ export class Renderer {
     let y0 = Infinity;
     let x1 = -Infinity;
     let y1 = -Infinity;
+    let squad = true;
     for (const e of unit.dense) {
       if (unit.f.owner[e] !== this.state.myId || !pos.has(e)) continue;
+      if (this.state.isStructure(e)) squad = false;
       const x = pos.f.x[e] / TILE;
       const y = pos.f.y[e] / TILE;
       if (x < x0) x0 = x;
@@ -1117,13 +1128,25 @@ export class Renderer {
       if (y > y1) y1 = y;
     }
     if (x0 === Infinity) return false;
-    const spanX = Math.max(START_MIN_SPAN, x1 - x0 + 2 * START_MARGIN);
-    const spanY = Math.max(START_MIN_SPAN, y1 - y0 + 2 * START_MARGIN);
+    const margin = squad ? SQUAD_MARGIN : START_MARGIN;
+    const least = squad ? SQUAD_MIN_SPAN : START_MIN_SPAN;
+    const spanX = Math.max(least, x1 - x0 + 2 * margin);
+    const spanY = Math.max(least, y1 - y0 + 2 * margin);
     const { width, height } = this.app.screen;
     const fit = this.fitScale();
-    this.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.min(width / spanX, height / spanY) / fit));
+    let scale = Math.min(width / spanX, height / spanY);
+    const { terrain } = this.state;
+    if (squad && spanX < terrain.width * SQUAD_MAP_SHARE && spanY < terrain.height * SQUAD_MAP_SHARE) scale = Math.max(scale, width / (terrain.width * SQUAD_MAP_SHARE), height / (terrain.height * SQUAD_MAP_SHARE));
+    this.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, scale / fit));
     this.camX = (x0 + x1) / 2;
     this.camY = (y0 + y1) / 2;
+    if (squad) {
+      // Not past the map's edge: there is nothing to see there. (A view wider than the map is centred by `layout`.)
+      const halfW = width / 2 / (fit * this.zoom);
+      const halfH = height / 2 / (fit * this.zoom);
+      this.camX = Math.max(halfW, Math.min(terrain.width - halfW, this.camX));
+      this.camY = Math.max(halfH, Math.min(terrain.height - halfH, this.camY));
+    }
     this.laidOutFor = '';
     return true;
   }
@@ -2510,6 +2533,33 @@ export class Renderer {
     }
   }
 
+  /** The name of each unit that matters, on a small plate under it, in the colour that name has in Comms. Built when the list changes, then only moved. */
+  private drawNames(): void {
+    if (this.namesFor !== this.state.unitNames) {
+      this.namesFor = this.state.unitNames;
+      for (const t of this.nameTags) t.tag.destroy({ children: true });
+      this.nameTags = this.namesFor.map(({ unit, name }) => {
+        const colour = speakerColour(name);
+        const label = new Text({ text: name, style: { fontFamily: TEXT_FONT, fontSize: 12, fontWeight: 'bold', fill: colour }, resolution: Math.max(2, window.devicePixelRatio) });
+        label.anchor.set(0.5);
+        const w = label.width + 12;
+        const h = label.height + 4;
+        const tag = new Container();
+        tag.addChild(new Graphics().roundRect(-w / 2, -h / 2, w, h, 4).fill({ color: 0x0d1117, alpha: 0.75 }).stroke({ width: 1, color: colour, alpha: 0.6 }), label);
+        this.nameLayer.addChild(tag);
+        return { unit, tag };
+      });
+    }
+    this.nameLayer.visible = !this.state.sceneOn;
+    for (const { unit, tag } of this.nameTags) {
+      tag.visible = this.sprites.has(unit);
+      if (!tag.visible) continue;
+      const p = this.screenOf(unit);
+      const size = this.state.blueprints.get(this.state.world.store(Unit).f.blueprint[unit])?.stats.footprint ?? 1;
+      tag.position.set(Math.round(p.x), Math.round(p.y + (this.scale * Math.max(1, size)) / 2 + 10));
+    }
+  }
+
   /** Keeps a radar dish turning on top of a radar-equipped sprite (a child, so it moves and scales with it). */
   private spinDish(e: number, s: Sprite, now: number): void {
     let dish = this.dishes.get(e);
@@ -3105,6 +3155,7 @@ export class Renderer {
     this.drawGlows(now);
     this.drawDamageNumbers(now);
     this.drawBubbles(now);
+    this.drawNames();
     this.drawPowerLabels();
     this.drawGhost();
   }

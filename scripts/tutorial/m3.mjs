@@ -1,5 +1,5 @@
 // Mission 3, Power Up: energy. TUTORIAL_CAMPAIGN.md section 6.
-import { field, label, mission, rough, say, terrain, unit, YOU } from './lib.mjs';
+import { field, hero, label, mission, rough, say, terrain, unit, YOU } from './lib.mjs';
 
 const W = 48;
 const H = 48;
@@ -48,8 +48,8 @@ export default mission({
     unit(YOU, 'Harvester', 9, 11, 'Harvester_One'),
     unit(YOU, 'Harvester', 10, 11, 'Harvester_Two'),
     unit(YOU, 'Harvester', 11, 11, 'Harvester_Three'),
-    unit(YOU, 'Builder', 7, 11, 'Tully'),
-    unit(YOU, 'Scout', 20, 10, 'Pip', { energy: 20 }),
+    hero(YOU, 'Builder', 7, 11, 'Tully'),
+    hero(YOU, 'Scout', 20, 10, 'Pip', { energy: 20 }),
     unit(YOU, 'Scout', 18, 10, 'Scout_Two', { energy: 20 }),
     // Waits east of the outpost, clear of the Comms panel, until it is flattened.
     unit(YOU, 'Scout', 29, 11, 'Stranded'),

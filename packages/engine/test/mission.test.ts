@@ -934,6 +934,17 @@ describe('overlays and effect, sound and music cues', () => {
     expect(u.d.overlays.length).toBe(8);
   });
 
+  it('lists the units whose name players see, until they are gone', () => {
+    const t = start('on(Start, () => {\n});', T1, [], { objects: missionDoc('').objects.map((o) => ('name' in o && o.name === 'Hero' ? { ...o, showName: true } : o)) });
+    t.run(1);
+    expect(t.d.shownNames()).toEqual([{ unit: t.entity('Hero'), name: 'Hero' }]);
+    const before = t.d.revision;
+    t.sim.damage(t.entity('Hero'), 1_000_000, 2);
+    t.run(2);
+    expect(t.d.shownNames()).toEqual([]);
+    expect(t.d.revision).toBeGreaterThan(before);
+  });
+
   it('an arrow on a unit that is destroyed goes with it', () => {
     const t = start('on(Start, () => {\n  arrow(U_HERO);\n});', T1);
     t.run(1);

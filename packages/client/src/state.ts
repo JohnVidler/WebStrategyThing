@@ -1,6 +1,6 @@
 import { CombatLog } from './combatFocus';
 import type { DropState } from './dropPod';
-import type { OverlayInfo } from '@wst/engine';
+import type { OverlayInfo, UnitName } from '@wst/engine';
 import type { Poi } from './poi';
 import type { UnitRoute } from './prediction';
 import {
@@ -104,6 +104,8 @@ export class ClientState {
   pois: readonly Poi[] = [];
   /** Highlights and arrows the mission put on the map (`missionState`). */
   overlays: readonly OverlayInfo[] = [];
+  /** Units and buildings that matter in the mission, with the name shown under each (`missionState`). */
+  unitNames: readonly UnitName[] = [];
   /** Own units' task queues: entity -> [type, x, y, targetEntity, ...]. */
   readonly tasks = new Map<number, number[]>();
   /** The next waypoints of own units on the move (sent by the server as they change), for drawing them while a tick is late. */

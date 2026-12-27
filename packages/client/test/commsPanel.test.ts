@@ -3,7 +3,7 @@ import { UI_PARTS, type CommsEntry } from '@wst/engine';
 import { CommsHistory, HISTORY_MAX, cutsOff, missionTime, plainText, readCommsLog, speakerColour } from '../src/commsState';
 import { CommsVoice, DUCK_AFTER_MS, FADE_MS } from '../src/commsVoice';
 import { currentBinding, keyTags } from '../src/keyTags';
-import { readOverlays } from '../src/overlays';
+import { NAMES_MAX, readNames, readOverlays } from '../src/overlays';
 import { heldBack } from '../src/soundbank';
 import type { SoundHandle } from '../src/sound';
 import { UI_SELECTORS, UiPointer, uiPartsOf, type PointHost } from '../src/uiPoint';
@@ -176,6 +176,16 @@ describe('pointing at the interface', () => {
     expect(uiPartsOf(list)).toEqual(['units']);
     expect(readOverlays(list).filter((o) => !o.ui).map((o) => o.id)).toEqual([2]);
     expect(uiPartsOf(undefined)).toEqual([]);
+  });
+
+  it('reads the names shown on units, dropping anything malformed', () => {
+    expect(readNames([{ unit: 4, name: ' Pip ' }, { unit: -1, name: 'x' }, { unit: 1.5, name: 'x' }, { unit: 2, name: '  ' }, { unit: 3, name: 5 }, null, 'x', { unit: 9, name: 'y'.repeat(99) }])).toEqual([{ unit: 4, name: 'Pip' }, { unit: 9, name: 'y'.repeat(32) }]);
+    expect(readNames(undefined)).toEqual([]);
+    const before = readNames([{ unit: 4, name: 'Pip' }]);
+    expect(readNames([{ unit: 4, name: 'Pip' }], before)).toBe(before);
+    expect(readNames([{ unit: 5, name: 'Pip' }], before)).toEqual([{ unit: 5, name: 'Pip' }]);
+    expect(readNames(undefined, before)).toEqual([]);
+    expect(readNames(Array.from({ length: 200 }, (_, unit) => ({ unit, name: 'n' })))).toHaveLength(NAMES_MAX);
   });
 
   it('marks what is there, marks rebuilt elements, and clears up', () => {

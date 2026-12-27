@@ -32,7 +32,7 @@ export function sampleDoc(): LevelDoc {
     objects: [
       { type: 'field', x: 10, y: 10, amount: 900 },
       { type: 'unit', owner: 2, class: 'Resource Silo', x: 30, y: 6, hp: 100, energy: 100 },
-      { type: 'unit', owner: 2, class: 'Laser Turret', x: 28, y: 10, hp: 50, energy: 25, name: 'Gate_Turret' },
+      { type: 'unit', owner: 2, class: 'Laser Turret', x: 28, y: 10, hp: 50, energy: 25, name: 'Gate_Turret', showName: true },
       { type: 'unit', owner: 2, class: 'Guard', x: 26, y: 12, hp: 100, energy: 100 },
       { type: 'unit', owner: 1, class: 'Solar Array', x: 5, y: 12, hp: 100, energy: 100, site: true },
       { type: 'unit', owner: 1, class: 'Harvester', x: 8, y: 9, hp: 80, energy: 100, cargo: 10, name: 'First_Harvester' },

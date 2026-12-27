@@ -1,6 +1,6 @@
 // Mission 4, Call to Arms: build a force, gather it and win a fight with it. TUTORIAL_CAMPAIGN.md section 6.
 import { FIGHTER_PROGRAM } from '../../packages/engine/src/index.ts';
-import { DRONES, field, label, mission, rough, say, terrain, unit, YOU } from './lib.mjs';
+import { DRONES, field, hero, label, mission, rough, say, terrain, unit, YOU } from './lib.mjs';
 
 const W = 56;
 const H = 56;
@@ -82,7 +82,7 @@ export default mission({
     unit(YOU, 'Harvester', 11, 7, 'Harvester_One'),
     unit(YOU, 'Harvester', 12, 7),
     unit(YOU, 'Harvester', 13, 7),
-    unit(YOU, 'Builder', 11, 10, 'Tully'),
+    hero(YOU, 'Builder', 11, 10, 'Tully'),
     field(15, 9, 3000),
     field(16, 9, 3000),
     field(16, 10, 3000),

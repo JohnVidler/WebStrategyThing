@@ -1,5 +1,5 @@
 // Mission 2, Groundwork: matter. TUTORIAL_CAMPAIGN.md section 6.
-import { field, label, mission, rough, say, terrain, unit, YOU } from './lib.mjs';
+import { field, hero, label, mission, rough, say, terrain, unit, YOU } from './lib.mjs';
 
 const W = 48;
 const H = 48;
@@ -52,7 +52,7 @@ export default mission({
     unit(YOU, 'Power Pylon', 13, 9),
     unit(YOU, 'Power Pylon', 19, 12),
     unit(YOU, 'Harvester', 9, 9, 'Harvester_One'),
-    unit(YOU, 'Builder', 7, 10, 'Tully'),
+    hero(YOU, 'Builder', 7, 10, 'Tully'),
     // Four home patches: with `fieldsToChooseFrom: 4` no Harvester sets off for the far field by itself.
     field(13, 4, 750),
     field(15, 6, 750),

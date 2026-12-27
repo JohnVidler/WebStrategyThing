@@ -1009,7 +1009,9 @@ export class Ui {
       text = nodes === 1 ? name : `${nodes} × ${name}`;
     } else if (ids.length === 1) {
       const name = blueprints.get(unit.f.blueprint[ids[0]])?.name;
-      if (name) text = this.state.isMine(ids[0]) ? name : `${name} (${unit.f.owner[ids[0]] === 0 ? 'neutral' : 'enemy'})`;
+      const own = this.state.unitNames.find((n) => n.unit === ids[0])?.name;
+      const what = own && name ? `${own} · ${name}` : name;
+      if (what) text = this.state.isMine(ids[0]) ? what : `${what} (${unit.f.owner[ids[0]] === 0 ? 'neutral' : 'enemy'})`;
     } else {
       const own = ids.filter((e) => this.state.isMine(e));
       if (own.length > 1) {

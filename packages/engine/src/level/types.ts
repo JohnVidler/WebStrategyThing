@@ -108,6 +108,8 @@ export interface LevelPlaced {
   cargo?: number;
   /** A name for scripts, unique across the level's objects. */
   name?: string;
+  /** Somebody who matters: players see the name (underscores as spaces) under it in the match. Needs a `name`. */
+  showName?: boolean;
 }
 
 export type LevelObject = LevelField | LevelPlaced;

@@ -7,7 +7,7 @@
 
 ## 2026-12-27
 ### A brand new tutorial, pause your solo game, and smoother movement
-Sergeant Marlow is ready for you! The Training Range is a brand new, fully voiced tutorial: seven missions that take you from your very first order to landing a base of your own, learning one idea at a time. New commanders are offered it on their first visit, and if you already know a lesson, you can skip straight past it. You will have lively company on the radio, from eager Scout pilot Pip to Control, calling down from the mothership. Each mission begins when you press Start, and the music dips while your crew are talking, so you can catch every word. Mission messages have a fresh home too: they appear at the bottom of the screen, and the Comms panel keeps every one to read again.
+Sergeant Marlow is ready for you! The Training Range is a brand new, fully voiced tutorial: seven missions that take you from your very first order to landing a base of your own, learning one idea at a time. New commanders are offered it on their first visit, and if you already know a lesson, you can skip straight past it. You will have lively company on the radio, from eager Scout pilot Pip to Control, calling down from the mothership. Each mission begins when you press Start, and the music and the sounds of battle dip while your crew are talking, so you can catch every word. Familiar faces are easy to spot, too, with name tags on the battlefield. Mission messages have a fresh home too: they appear at the bottom of the screen, and the Comms panel keeps every one to read again.
 
 Menus are ready sooner too: they now load just their own sounds, and gather the battle sounds quietly while you browse.
 
@@ -19,7 +19,9 @@ Two changes to take note of. The Training Range takes the place of the earlier T
 - The main menu loads much less before it is ready, and fetches the battle sounds in the background while you browse. Matches have every sound and the Designer ready before you join, so nothing is still loading once you are playing.
 - Meet the Training Range, under Campaigns: seven new voiced missions covering orders, matter, power, attacking, scouting, defence and your first full landing. It replaces the earlier Tutorial campaign.
 - Marlow, Pip, Tully, Grist and Seven each bring their own personality to the radio, and Control calls down from the mothership with a chime of her own, so you always know who is talking.
-- Training missions wait for you to press Start, conversations leave a breath between lines, and the music turns itself down while someone is speaking to you.
+- Training missions wait for you to press Start, conversations leave a breath between lines, and the music and battle sounds turn themselves down while someone is speaking to you.
+- Pip, Tully and Grist now wear name tags on the battlefield, so you can pick them out at a glance.
+- Your first training mission opens close in on your Scouts, with plenty of room to look around, and older messages turn see-through so you can keep an eye on the action.
 - Already know a lesson? Skip a training mission from its briefing, from the list of levels or after a defeat. It opens the next one, and you can come back and play the one you skipped at any time.
 - On your first visit, the game now offers to start you off in the Training Range.
 - Mission messages now appear as small notes at the bottom of the screen. Hover over one, click it or press L to open Comms, where you can read back through all of them.

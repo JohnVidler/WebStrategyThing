@@ -390,7 +390,7 @@ This replaces the queue the game has now, where a quick player hears about step 
 - Open ground, with a rock wall down column 26 and one gap at rows 17 to 22. East of the gap is the "canyon".
 - Player: Scouts `Pip` (6,20), `Scout_Two` (5,18), `Scout_Three` (5,20), `Scout_Four` (5,22). `start: none`.
 - Drones: six unarmed `Range Target` units (level class: light chassis, basic CPU, small motor, no program). Three on the range at (22,8), (24,8), (23,10); three in the canyon at (29,19), (32,21), (36,19).
-- Regions: `Pad_One` (11,18, 4x4), `Pad_Two` (17,20, 6x6), `Range` (20,5, 6x8). Markers: `Range` (23,8), `Canyon_End` (36,20).
+- Regions: `Pad_One` (11,18, 4x4), `Pad_Two` (17,17, 6x6), `Range` (20,5, 6x8). Markers: `Range` (23,8), `Canyon_End` (36,20).
 - Decorate the pads with scenery so they look like places, not only outlines.
 
 **Full script**

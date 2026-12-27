@@ -58,6 +58,13 @@ export interface SoundHandle {
   readonly ended: boolean;
 }
 
+/** How far effects are turned down under a mission's voice, and how quickly they go down and come back (time constants, seconds). */
+const EFFECTS_DUCK_LEVEL = 0.3;
+const EFFECTS_DUCK_S = 0.08;
+const EFFECTS_RISE_S = 0.35;
+/** The fade of a unit's voice cut short by a mission's line. */
+const TALK_FADE_MS = 60;
+
 /** Where the view is, in tiles: centre and how far away things can still be heard. */
 interface Listener {
   x: number;
@@ -78,6 +85,11 @@ export class SoundPlayer {
   private early: OfflineAudioContext | undefined;
   private master: GainNode | undefined;
   private readonly saved = loadSaved();
+  /** Everything but a mission's recorded lines goes through here on its way to `master`, to be turned down under them. */
+  private effects: GainNode | undefined;
+  private ducked = false;
+  /** The unit and operator voices now sounding, to be cut short when a mission's line begins. */
+  private readonly talking = new Set<SoundHandle>();
   private muted = false;
   /** The recorded line being said, if any: other voices are dropped while it sounds. */
   private line: SoundHandle | undefined;
@@ -215,6 +227,24 @@ export class SoundPlayer {
     return handle;
   }
 
+  /**
+   * While a mission's line is on (from its words appearing until a second after its voice): the effects are turned
+   * down, and nobody else talks. A unit that had just begun to (the answer to the click that set the line off) stops.
+   */
+  duck(on: boolean): void {
+    if (on === this.ducked) return;
+    this.ducked = on;
+    if (on) {
+      for (const h of this.talking) h.stop(TALK_FADE_MS);
+      this.talking.clear();
+    }
+    const gain = this.effects?.gain;
+    if (!gain || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    gain.cancelScheduledValues(now);
+    gain.setTargetAtTime(on ? EFFECTS_DUCK_LEVEL : 1, now, on ? EFFECTS_DUCK_S : EFFECTS_RISE_S);
+  }
+
   /** Whether a mission's recorded line would be heard now: there is one, and sound is allowed and turned up. */
   canSpeak(tag: string): boolean {
     return !!this.bank?.pool(tag).sounds.length && this.ctx?.state === 'running' && !this.muted && this.saved.volume > 0 && this.saved.operator > 0;
@@ -261,7 +291,8 @@ export class SoundPlayer {
     const sound = pick(pool);
     if (!sound) return undefined;
     const kind = clipKind(sound.file);
-    if (!options?.speech && this.line && !this.line.ended && heldBack(tag, sound.file)) return undefined;
+    const talk = !options?.speech && heldBack(tag, sound.file);
+    if (talk && (this.ducked || (this.line && !this.line.ended))) return undefined;
     // Background chatter is unit talk: it follows the unit voice volume.
     if (kind === 'chatter') {
       if (this.saved.voice <= 0) return undefined;
@@ -280,7 +311,13 @@ export class SoundPlayer {
     const buffer = this.buffer(sound);
     if (!buffer) return undefined; // still loading: skipped this once
     pool.lastPlayed = now;
-    return this.start(ctx, this.master, pool, sound, buffer, gain, options?.level === undefined ? rollVolume(sound.volume) : volumeAt(sound.volume, options.level), pan, cutoff, options);
+    const out = options?.speech ? this.master : this.effects!;
+    const handle = this.start(ctx, out, pool, sound, buffer, gain, options?.level === undefined ? rollVolume(sound.volume) : volumeAt(sound.volume, options.level), pan, cutoff, options);
+    if (talk) {
+      for (const h of this.talking) if (h.ended) this.talking.delete(h);
+      this.talking.add(handle);
+    }
+    return handle;
   }
 
   /** Moves the looping bed on `layer` to `level` 0..1 of its volume range (quiet at 0, loudest at 1); a bed that starts later starts there. */
@@ -502,6 +539,9 @@ export class SoundPlayer {
         return;
       }
       this.master = this.ctx.createGain();
+      this.effects = this.ctx.createGain();
+      this.effects.gain.value = this.ducked ? EFFECTS_DUCK_LEVEL : 1;
+      this.effects.connect(this.master);
       // A fixed limiter after the volume control, so a big fight (many overlapping explosions and shots)
       // is squashed instead of clipping. One native node, run by the audio thread: no per-play cost.
       const limiter = this.ctx.createDynamicsCompressor();

@@ -331,7 +331,8 @@
       "y": 19,
       "hp": 100,
       "energy": 100,
-      "name": "Tully"
+      "name": "Tully",
+      "showName": true
     },
     {
       "type": "unit",
@@ -341,7 +342,8 @@
       "y": 17,
       "hp": 100,
       "energy": 100,
-      "name": "Grist"
+      "name": "Grist",
+      "showName": true
     }
   ],
   "regions": [

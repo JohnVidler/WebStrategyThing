@@ -1,6 +1,6 @@
 // Mission 6, Hold the Line: defend a place with powered turrets, repair and flak. TUTORIAL_CAMPAIGN.md section 6.
 import { programFromText } from '../../packages/engine/src/index.ts';
-import { DRONES, label, mission, rough, say, terrain, unit, field, YOU } from './lib.mjs';
+import { DRONES, hero, label, mission, rough, say, terrain, unit, field, YOU } from './lib.mjs';
 
 /** The Gauntlet's hand-drawn ground (a wall across the middle with three narrow gaps, a ridge in the north). */
 const GAUNTLET = [
@@ -76,8 +76,8 @@ export default mission({
     unit(YOU, 'Harvester', 13, 18),
     unit(YOU, 'Harvester', 13, 19),
     unit(YOU, 'Harvester', 13, 20),
-    unit(YOU, 'Builder', 14, 19, 'Tully'),
-    unit(YOU, 'Tank', 24, 17, 'Grist'),
+    hero(YOU, 'Builder', 14, 19, 'Tully'),
+    hero(YOU, 'Tank', 24, 17, 'Grist'),
   ],
   classes: [{
     name: 'Training Drone',

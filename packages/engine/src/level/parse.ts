@@ -450,6 +450,7 @@ function readObjects(
       else {
         names.add(name.toLowerCase());
         placed.name = name;
+        if (o.showName === true) placed.showName = true;
       }
     }
     out.push(placed);

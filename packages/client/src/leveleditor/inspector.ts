@@ -158,6 +158,7 @@ export function drawSelection(host: HTMLElement, h: Host): void {
     const o = doc.objects[one.i];
     if (o?.type === 'field') parts.push(num('le-s-amount', 'Amount', o.amount, 1, 100000, 100));
     if (o?.type === 'unit') parts.push(`<label>Name <input id="le-s-name" maxlength="32" value="${esc(o.name ?? '')}" placeholder="(none)" /></label>`);
+    if (o?.type === 'unit' && o.name) parts.push(`<label class="le-check"><input id="le-s-show-name" type="checkbox"${o.showName ? ' checked' : ''} /> Show the name to players</label>`);
   }
   if (one && one.kind !== 'object' && one.kind !== 'feature') parts.push(`<label>Name <input id="le-s-name" maxlength="32" value="${esc((one.kind === 'region' ? doc.regions[one.i] : one.kind === 'marker' ? doc.markers[one.i] : doc.paths[one.i])?.name ?? '')}" /></label>`);
   if (one) {
@@ -176,6 +177,7 @@ export function drawSelection(host: HTMLElement, h: Host): void {
   on('le-s-energy', (v) => v !== '' && patch({ energy: Number(v) }));
   on('le-s-cargo', (v) => patch({ cargo: v === '' ? null : Number(v) }));
   on('le-s-site', (_v, el) => patch({ site: el.checked }));
+  on('le-s-show-name', (_v, el) => patch({ showName: el.checked }));
   on('le-s-amount', (v) => patch({ amount: Number(v) }));
   on('le-s-name', (v) => {
     if (!one) return;

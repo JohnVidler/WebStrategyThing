@@ -30,6 +30,7 @@ const object = (o: LevelObject) =>
         ...(o.site && { site: true }),
         ...(o.cargo !== undefined && { cargo: o.cargo }),
         ...(o.name !== undefined && { name: o.name }),
+        ...(o.name !== undefined && o.showName && { showName: true }),
       };
 
 const condition = (c: LevelCondition) =>

@@ -204,6 +204,11 @@ describe('object properties', () => {
     const low = patchObjects(doc, [0, 1], { hp: 40, cargo: 10 });
     expect(low.objects[1]).toMatchObject({ hp: 40, cargo: 10 });
     expect(patchObjects(low, [1], { cargo: null }).objects[1]).not.toHaveProperty('cargo');
+    const named = { ...doc, objects: doc.objects.map((o, i) => (i === 0 ? { ...o, name: 'Pip' } : o)) } as typeof doc;
+    const shown = patchObjects(named, [0, 1], { showName: true });
+    expect(shown.objects[0]).toHaveProperty('showName', true);
+    expect(shown.objects[1]).not.toHaveProperty('showName'); // it has no name to show
+    expect(patchObjects(shown, [0], { showName: false }).objects[0]).not.toHaveProperty('showName');
     const owned = patchObjects(doc, [0, 2], { owner: 2 });
     expect(owned.objects[0]).toMatchObject({ owner: 2 });
     expect(owned.objects[2]).toMatchObject({ owner: 2 });

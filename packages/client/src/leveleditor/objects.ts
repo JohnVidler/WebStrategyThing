@@ -397,6 +397,8 @@ export interface ObjectPatch {
   /** `null` takes the cargo setting away. */
   cargo?: number | null;
   site?: boolean;
+  /** Players see the object's name in the match (it needs one). */
+  showName?: boolean;
   /** A field's amount. */
   amount?: number;
 }
@@ -436,6 +438,8 @@ export function patchObjects(doc: LevelDoc, indices: readonly number[], patch: O
       if (patch.site) next.site = true;
       else delete next.site;
     }
+    if (patch.showName && next.name) next.showName = true;
+    else if (patch.showName === false) delete next.showName;
     if (JSON.stringify(next) === JSON.stringify(o)) return o;
     changed = true;
     return next;

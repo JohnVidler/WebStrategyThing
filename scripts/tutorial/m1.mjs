@@ -1,5 +1,5 @@
 // Mission 1, First Orders: look, select, move, attack. TUTORIAL_CAMPAIGN.md section 6.
-import { DRONES, label, mission, rough, say, terrain, unit, YOU } from './lib.mjs';
+import { DRONES, hero, label, mission, rough, say, terrain, unit, YOU } from './lib.mjs';
 
 const W = 40;
 const H = 40;
@@ -39,7 +39,7 @@ export default mission({
     { kind: 'ruin', x: 33, y: 16 },
   ],
   objects: [
-    unit(YOU, 'Scout', 6, 20, 'Pip'),
+    hero(YOU, 'Scout', 6, 20, 'Pip'),
     unit(YOU, 'Scout', 5, 18, 'Scout_Two'),
     unit(YOU, 'Scout', 5, 20, 'Scout_Three'),
     unit(YOU, 'Scout', 5, 22, 'Scout_Four'),
@@ -49,8 +49,8 @@ export default mission({
   starters: ['Scout'],
   regions: [
     { name: 'Pad_One', x: 11, y: 18, w: 4, h: 4 },
-    // In the middle of the opening view: further south it would be under the Comms panel.
-    { name: 'Pad_Two', x: 17, y: 20, w: 6, h: 6 },
+    // Level with the Scouts, so it is in the opening view: further south it would be under the Comms panel.
+    { name: 'Pad_Two', x: 17, y: 17, w: 6, h: 6 },
     { name: 'Range', x: 20, y: 5, w: 6, h: 8 },
   ],
   markers: [

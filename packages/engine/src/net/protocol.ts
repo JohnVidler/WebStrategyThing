@@ -107,6 +107,12 @@ export interface OverlayInfo {
   ui?: UiPart;
 }
 
+/** Somebody who matters in the mission: the name shown under the unit or building with entity index `unit`. */
+export interface UnitName {
+  unit: number;
+  name: string;
+}
+
 export type CloseReason = 'paused' | 'ended';
 
 export type ServerMessage =
@@ -216,7 +222,7 @@ export type ServerMessage =
   /** Dev tools: sunlight and wind are fixed at these levels the sky forced to a `Sky` (-1: natural), all weather scaled to `intensity` 0..100, and changes taking `change` seconds (-1: natural). Sent to everyone when they change, and on joining. */
   | { t: 'weather'; sun: number; wind: number; sky: number; intensity: number; change: number }
   /** A campaign level's mission objectives and their states (`hidden`, `shown`, `done`, `failed`). Sent to the player when any changes, and on joining a level that has objectives. `triggers` (the trigger names) goes only to a server started with dev tools, for the Dev Options Mission tab. */
-  | { t: 'missionState'; objectives: { key: string; text: string; state: string }[]; clock?: MissionClock; triggers?: string[]; scene?: SceneMode; skipping?: boolean; pois?: { id: number; x: number; y: number }[]; overlays?: OverlayInfo[] }
+  | { t: 'missionState'; objectives: { key: string; text: string; state: string }[]; clock?: MissionClock; triggers?: string[]; scene?: SceneMode; skipping?: boolean; pois?: { id: number; x: number; y: number }[]; overlays?: OverlayInfo[]; names?: UnitName[] }
   /** The mission's messages so far, oldest first, sent once to a client that joins a mission under way (before the cues now on show). */
   | { t: 'commsLog'; entries: CommsEntry[] }
   /** Dev tools only: the mission log. `from` is the number of the first entry (entries are numbered from 0 as they are made); a server sends the entries made since the last message, and the whole log (at most 200) to a client that joins. */

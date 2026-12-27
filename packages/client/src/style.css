@@ -1733,13 +1733,14 @@ body:has(#docs-overlay:not([hidden]), #designer-overlay:not([hidden])) #comms .c
 /* The small messages: portrait and words, newest at the bottom; hovering or clicking them opens the panel. */
 .comms-toasts { flex: 0 1 auto; min-height: 0; max-height: 45%; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; width: min(460px, calc(100% - 16px)); margin-bottom: 6px; pointer-events: auto; cursor: pointer; }
 .comms-toasts[hidden], .comms-panel[hidden] { display: none; }
-.comms-toast { flex: none; box-sizing: border-box; display: flex; gap: 10px; align-items: flex-start; padding: 6px 12px 6px 6px; background: rgb(22 27 34 / 0.85); backdrop-filter: blur(6px); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 14px rgb(0 0 0 / 0.4); transition: opacity 220ms; animation: comms-up 220ms ease-out both; }
+.comms-toast { flex: none; box-sizing: border-box; display: flex; gap: 10px; align-items: flex-start; padding: 6px 12px 6px 6px; background: rgb(22 27 34 / 0.85); backdrop-filter: blur(6px); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 14px rgb(0 0 0 / 0.4); transition: opacity 220ms; animation: comms-up 220ms ease-out backwards; }
 .comms-toast .portrait-box { width: 44px; height: 55px; }
 .comms-toast .comms-speaker { margin-bottom: 1px; font-size: 11px; }
 .comms-toast .comms-text { min-height: 2.8em; font-size: 13px; line-height: 1.4; }
 .comms-toast .comms-text p { margin: 0; }
 .comms-toast .comms-help { margin-top: 3px; font-size: 12px; }
-.comms-toast.past { opacity: 0.7; }
+.comms-toast.past { opacity: 0.45; backdrop-filter: none; box-shadow: none; }
+.comms-toasts:hover .comms-toast.past { opacity: 1; }
 .comms-toast.past .portrait-box { width: 28px; height: 35px; }
 .comms-toast.past .comms-text { min-height: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 .comms-toast.past .comms-help { display: none; }

@@ -113,7 +113,10 @@ export class CommsView {
     play: (tag, onEnd) => sound.speak(tag, onEnd),
     canPlay: (tag) => sound.canSpeak(tag),
     load: (tag) => sound.loadLine(tag),
-    duck: (on) => musicPlayer()?.duck(on),
+    duck: (on) => {
+      musicPlayer()?.duck(on);
+      sound.duck(on);
+    },
   });
   private readonly modal: CommsBox;
   private readonly backdrop: HTMLDivElement;

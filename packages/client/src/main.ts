@@ -30,7 +30,7 @@ import { readPois } from './poi';
 import { readColours } from './factionColours';
 import { playCue } from './cueEffects';
 import { portraitUrl } from './portraitBox';
-import { readOverlays } from './overlays';
+import { readNames, readOverlays } from './overlays';
 import { uiPartsOf, UiPointer } from './uiPoint';
 import { UiUsage, watchTopBar } from './uiUsed';
 import { ClientState } from './state';
@@ -466,6 +466,7 @@ async function main(): Promise<void> {
         setOwnerColours(readColours(msg.colours));
         state.pois = [];
         state.overlays = [];
+        state.unitNames = [];
         state.unitCap = msg.unitCap ?? MAX_UNITS_PER_PLAYER;
         state.partLimits = msg.limits && { ...(msg.limits.chassis && { chassis: new Set(msg.limits.chassis) }), ...(msg.limits.modules && { modules: new Set(msg.limits.modules) }), ...(msg.limits.counts && { counts: msg.limits.counts }), ...(msg.limits.designs !== undefined && { designs: msg.limits.designs }) };
         state.tickRate = msg.tickRate;
@@ -622,6 +623,7 @@ async function main(): Promise<void> {
         objectives.update(msg.objectives, msg.clock);
         state.pois = readPois(msg.pois);
         state.overlays = readOverlays(msg.overlays).filter((o) => !o.ui);
+        state.unitNames = readNames(msg.names, state.unitNames);
         uiPointer.set(uiPartsOf(msg.overlays));
         usage.mission(() => renderer.listener());
         scene.update(msg);

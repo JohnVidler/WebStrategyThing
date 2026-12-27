@@ -212,7 +212,8 @@
       "y": 11,
       "hp": 100,
       "energy": 100,
-      "name": "Tully"
+      "name": "Tully",
+      "showName": true
     },
     {
       "type": "unit",
@@ -222,7 +223,8 @@
       "y": 10,
       "hp": 100,
       "energy": 20,
-      "name": "Pip"
+      "name": "Pip",
+      "showName": true
     },
     {
       "type": "unit",

@@ -33,7 +33,7 @@ describe('First Orders', () => {
     t.go([t.named('Pip')], 12, 19);
     expect(t.runUntil(() => t.state('move') === 'done', 200)).toBe(true);
     t.run(100);
-    t.go(squad(t), 19, 22);
+    t.go(squad(t), 19, 19);
     expect(t.runUntil(() => t.state('squad') === 'done', 300)).toBe(true);
     t.run(80);
     shoot(t, RANGE);
@@ -49,7 +49,7 @@ describe('First Orders', () => {
     ready(t);
     t.go([t.named('Pip')], 12, 19);
     t.runUntil(() => t.state('move') === 'done', 200);
-    t.go(squad(t), 19, 22);
+    t.go(squad(t), 19, 19);
     t.runUntil(() => t.state('squad') === 'done', 300);
     shoot(t, [...RANGE, ...CANYON]);
     expect(t.runUntil(() => t.state('sweep') === 'done', 300)).toBe(true);

@@ -140,7 +140,8 @@
       "y": 20,
       "hp": 100,
       "energy": 100,
-      "name": "Pip"
+      "name": "Pip",
+      "showName": true
     },
     {
       "type": "unit",
@@ -238,7 +239,7 @@
     {
       "name": "Pad_Two",
       "x": 17,
-      "y": 20,
+      "y": 17,
       "w": 6,
       "h": 6
     },

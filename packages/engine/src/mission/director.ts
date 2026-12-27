@@ -203,6 +203,8 @@ export class MissionDirector implements MissionCalls {
   private starterOwner = -1;
   private readonly objectHandles: number[] = [];
   private readonly nameOf = new Map<number, number>();
+  /** Object numbers whose name players see (`showName`). */
+  private readonly shown = new Set<number>();
   private readonly classIndex = new Map<string, number>();
   private started = false;
   private readonly waits: { token: number; due: number; handler: number }[] = [];
@@ -305,6 +307,7 @@ export class MissionDirector implements MissionCalls {
       const e = build.named.get(n);
       this.objectHandles.push(e === undefined ? -1 : this.sim.world.handle(e));
       if (e !== undefined) this.nameOf.set(e, i);
+      if (doc.objects.some((o) => o.type === 'unit' && o.name === n && o.showName)) this.shown.add(i);
     });
     const human = doc.factions.find((f) => f.kind === 'player');
     if (human && (this.names.hq >= 0 || this.names.builder >= 0)) this.starterOwner = build.owners.get(human.slot) ?? -1;
@@ -617,6 +620,7 @@ export class MissionDirector implements MissionCalls {
       const e = d[i];
       const u = this.nameOf.get(e) ?? -1;
       if (u >= 0) this.nameOf.delete(e);
+      if (this.shown.has(u)) this.revision++;
       if (!this.program!.byEvent[MissionEvent.Destroyed]) continue;
       const slot = this.slotOf.get(d[i + 1]) ?? -1;
       this.f0 = u;
@@ -806,6 +810,16 @@ export class MissionDirector implements MissionCalls {
 
   // --- world calls ------------------------------------------------------------------------------
 
+  /** The living units and buildings whose name players see. `revision` is bumped when one is gone. */
+  shownNames(): { unit: number; name: string }[] {
+    const out: { unit: number; name: string }[] = [];
+    for (const i of this.shown) {
+      const e = this.entityOf(i);
+      if (e >= 0) out.push({ unit: e, name: this.names.objects[i].replaceAll('_', ' ') });
+    }
+    return out;
+  }
+
   private entityOf(obj: number): number {
     const h = this.objectHandles[obj];
     return h === undefined || h < 0 ? -1 : this.sim.world.resolve(h);
@@ -921,6 +935,7 @@ export class MissionDirector implements MissionCalls {
     if (e < 0) return 0;
     this.nameOf.delete(e);
     this.sim.destroyEntity(e);
+    if (this.shown.has(obj)) this.revision++;
     return 1;
   }
 

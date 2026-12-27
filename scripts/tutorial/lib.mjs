@@ -32,6 +32,8 @@ export const rough = (x, y, seed = 1) => {
 
 /** A placed unit or building. `extra` takes `energy`, `hp` and so on. */
 export const unit = (owner, cls, x, y, name, extra = {}) => ({ type: 'unit', owner, class: cls, x, y, hp: 100, energy: 100, ...(name && { name }), ...extra });
+/** One of the cast: players see the name under it. */
+export const hero = (owner, cls, x, y, name, extra = {}) => unit(owner, cls, x, y, name, { showName: true, ...extra });
 export const field = (x, y, amount) => ({ type: 'field', x, y, amount });
 
 /** The number in a mission's recordings and tags: `story.tutorial.m1.welcome`. */

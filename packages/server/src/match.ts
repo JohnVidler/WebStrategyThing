@@ -509,7 +509,7 @@ export class Match {
       spectating: player.spectating,
     });
     if (!this.started) this.send(player, this.lobbyMessage());
-    if (this.levelRoom && (this.levelRoom.director.objectives.length || this.levelRoom.director.scene || this.levelRoom.director.pois.length || this.levelRoom.director.overlays.length || (this.devTools && this.levelRoom.director.triggers.length))) {
+    if (this.levelRoom && (this.levelRoom.director.objectives.length || this.levelRoom.director.scene || this.levelRoom.director.pois.length || this.levelRoom.director.overlays.length || this.levelRoom.director.shownNames().length || (this.devTools && this.levelRoom.director.triggers.length))) {
       // Whole, so a refresh in the middle of a scene recovers it: the scene, then what is on show in it.
       this.send(player, this.missionMessage(this.levelRoom.director));
       if (this.devTools) this.send(player, this.missionLogMessage(this.levelRoom.director, 0));
@@ -871,11 +871,13 @@ export class Match {
   private missionMessage(director: MissionDirector): ServerMessage {
     const objectives = director.objectives.map((o) => ({ key: o.key, text: o.text, state: o.state }));
     const left = director.clockLeft();
+    const names = director.shownNames();
     const scene = {
       ...(left ? { clock: { seconds: Math.ceil(left.ticks / TICK_RATE), limit: left.limit } } : {}),
       ...(director.scene ? { scene: director.scene, ...(director.skipping ? { skipping: true } : {}) } : {}),
       ...(director.pois.length ? { pois: director.pois.map((p) => ({ id: p.id, x: p.x, y: p.y })) } : {}),
       ...(director.overlays.length ? { overlays: director.overlays.map((o) => ({ id: o.id, x: o.x, y: o.y, w: o.w, h: o.h, unit: o.unit, ...(o.ui && { ui: o.ui }) })) } : {}),
+      ...(names.length ? { names } : {}),
     };
     // Trigger names are for the Dev Options Mission tab: only a server started with dev tools sends them.
     return this.devTools ? { t: 'missionState', objectives, triggers: director.triggers.map((t) => t.name), ...scene } : { t: 'missionState', objectives, ...scene };
