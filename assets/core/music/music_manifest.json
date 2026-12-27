@@ -142,5 +142,23 @@
         "license": "Licensed under Creative Commons: By Attribution 4.0 License",
         "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
         "tags": ["credits"]
+    },
+    {
+        "filename": "music/Pariah.mp3",
+        "name": "Pariah",
+        "composer": "Scott Buckley",
+        "url": "https://www.scottbuckley.com.au/library/pariah/",
+        "license": "Licensed under Creative Commons: By Attribution 4.0 License",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "tags": ["combat"]
+    },
+    {
+        "filename": "music/Red.mp3",
+        "name": "Red",
+        "composer": "Scott Buckley",
+        "url": "https://www.scottbuckley.com.au/library/red/",
+        "license": "Licensed under Creative Commons: By Attribution 4.0 License",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "tags": ["menu","idle"]
     }
 ]

@@ -94,6 +94,26 @@
     {
       "tier": "core",
       "kind": "music",
+      "file": "Pariah.mp3",
+      "page": "https://www.scottbuckley.com.au/library/pariah/",
+      "license": "Licensed under Creative Commons: By Attribution 4.0 License",
+      "download": null,
+      "sha256": "1e7dd38578d52081de5ec643e22e730a1a82b91110288606a5efa442f85a1676",
+      "bytes": 3614728
+    },
+    {
+      "tier": "core",
+      "kind": "music",
+      "file": "Red.mp3",
+      "page": "https://www.scottbuckley.com.au/library/red/",
+      "license": "Licensed under Creative Commons: By Attribution 4.0 License",
+      "download": null,
+      "sha256": "ed72defef8012ce963263409bf775e949cf16411dbbddf2b3d53a8297e9b288f",
+      "bytes": 8528635
+    },
+    {
+      "tier": "core",
+      "kind": "music",
       "file": "Satiate Strings.mp3",
       "page": "http://incompetech.com",
       "license": "Licensed under Creative Commons: By Attribution 4.0 License",

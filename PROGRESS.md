@@ -33,6 +33,11 @@ Asked for by John, from their notes on missions 1 to 3.
 - 2020 tests, the 21 performance tests and the type check pass in a separate copy without the Harvester fix, which was half written in this checkout at the time.
 - Dev control: none needed; the dialog, the pauses and the music are there on opening any Training Range mission.
 
+## 2026-12-27 (Music: "Pariah" and "Red" added, not yet tagged)
+Asked for by John.
+- Added both (Scott Buckley, CC BY 4.0, checked on each track's page) to `assets/core/music` and its manifest with empty `tags`, so they do not play or appear on the Credits screen. `assets.lock.json` rebuilt with `npm run assets:lock`.
+- Dev control and changelog entry: none until they are tagged.
+
 ## 2026-12-27 (New tutorial goes live: mission skip, first-visit offer, power overlay)
 Asked for by John.
 - `campaigns/training` is no longer archived and `campaigns/tutorial` is. **Campaigns shows in every build, so players see this from the next deploy.** The old campaign stays where it is instead of moving to `campaigns/archive/` (the flag is enough, and tests read its files). Saved progress and campaign designs for it stay in the browser, unused.
@@ -116,6 +121,9 @@ Asked for by John. New `TUTORIAL_CAMPAIGN.md`: seven missions for first-time pla
 - The per-building power overlay on the map (`showPowerLabels`) cannot be reached: `ui.ts` looks for an `.env-power` tile that is no longer drawn. Not fixed; listed in the plan.
 - `[play]` sounds in mission messages are silent with Reduce motion on, which matters once lines are voiced. Not fixed; listed in the plan.
 - The mission 1 script in the plan was compiled and played headless. The other missions are designs only.
+
+## 2026-12-27 (Plan for running matches in worker threads)
+Asked for by John. New `TODO_WORKERS.md`: what to do first, the proposed shape, steps and concerns. No code changed, so no dev control or changelog entry.
 
 ## 2026-12-27 (Units glide through late ticks: movement prediction, and graded network graphs)
 Asked for by John: movement stuttered from the network, in single player too. `REVIEW.md` P1. No buffer, so nothing is shown later than before.
