@@ -3,7 +3,7 @@ import { configInt, configInts, handles, type FlowProgram } from '../flow/compil
 import { CommsLink, EventId, OrderPolicy } from '../flow/events';
 import { clampControl } from '../flow/controls';
 import { FlowError } from '../flow/ir';
-import { createFlow, raise, type FlowState } from '../flow/run';
+import { createFlow, dropOrderContinuations, raise, type FlowState } from '../flow/run';
 import type { Alert } from '../net/codec';
 import { Rng } from '../util/rng';
 import { COMMON_ACTION_BY_TASK, compileUnitProgram } from './actions';
@@ -1226,7 +1226,7 @@ export class Simulation {
    * Right-click: queue the context-appropriate task on one unit. The unit's
    * script decides what to do with it; `queue` only changes the URGENT flag.
    */
-  issueOrder(owner: number, e: number, x: number, y: number, target: number, queue: boolean): boolean {
+  issueOrder(owner: number, e: number, x: number, y: number, target: number, queue: boolean, picked = true): boolean {
     this.ownedBlueprint(owner, e);
     const s = this.stats(e);
     let type: number = TaskType.Move;
@@ -1254,7 +1254,7 @@ export class Simulation {
         y = this.tileY(this.pos.f.y[target]);
       }
     }
-    const flags = TaskFlag.Player | (queue ? 0 : TaskFlag.Urgent);
+    const flags = TaskFlag.Player | (queue ? 0 : TaskFlag.Urgent) | (picked && type === TaskType.Harvest ? TaskFlag.Picked : 0);
     x = this.clampTile(x, this.config.width);
     y = this.clampTile(y, this.config.height);
     if (type === TaskType.Move && handle < 0) [x, y] = this.freeMoveTile(e, x, y);
@@ -1342,7 +1342,9 @@ export class Simulation {
       x = this.tileX(this.pos.f.x[goal]);
       y = this.tileY(this.pos.f.y[goal]);
     }
-    const flags = TaskFlag.Player | (queue ? 0 : TaskFlag.Urgent);
+    // Only a field the command named is the player's choice; the bare Harvest button leaves it to the nearest.
+    const picked = task === TaskType.Harvest && goal === target;
+    const flags = TaskFlag.Player | (queue ? 0 : TaskFlag.Urgent) | (picked ? TaskFlag.Picked : 0);
     const handle = goal >= 0 ? this.world.handle(goal) : -1;
     x = this.clampTile(x, this.config.width);
     y = this.clampTile(y, this.config.height);
@@ -1379,9 +1381,12 @@ export class Simulation {
       this.refuse(e, flags);
       return true;
     }
+    // A depot may not line up another field behind one the harvester is holding for its player.
+    if (flags & TaskFlag.Building && type === TaskType.Harvest && q.flags(0) & TaskFlag.Held) return false;
     if (flags & TaskFlag.Urgent && f.program.byEvent[EventId.Order]!.some((h) => configInt(f.program.handlers[h], 'urgent') === OrderPolicy.Replace)) {
       q.clear();
       cancelActivity(this, e, true, true);
+      dropOrderContinuations(f);
     }
     // A player's order joins the command group being given (if any): one of the group answers it aloud.
     if (flags & TaskFlag.Player) flags |= this.voices.groupBits(this.tick);
@@ -1480,12 +1485,26 @@ export class Simulation {
     if (!q || !this.flowFor(e)) return false;
     cancelActivity(this, e);
     // The new order keeps who gave the old one (and its voice group), so a player's job swapped for another stays the player's.
-    const kept = q.count > 0 ? q.flags(0) & ~TaskFlag.Urgent : 0;
+    let kept = q.count > 0 ? q.flags(0) & ~TaskFlag.Urgent : 0;
+    // But the player only picked the field they named: another one is not theirs.
+    if (q.type(0) !== type || q.target(0) !== handle) kept &= ~(TaskFlag.Picked | TaskFlag.Held);
     if (q.count > 0) q.remove(0);
     if (!q.push(type, x, y, handle, kept)) return false;
     q.toFront(q.count - 1);
     this.raiseFrontOrder(e);
     return true;
+  }
+
+  /**
+   * Holds the order being worked on if it is a field the player picked: the field a depot has already queued behind it
+   * is dropped, and later ones are refused (see `pushOrder`). Returns 1 if the order is held.
+   */
+  holdOrder(e: number): number {
+    const q = this.tasks[e];
+    if (!q || q.type(0) !== TaskType.Harvest || !(q.flags(0) & TaskFlag.Picked)) return 0;
+    q.setFlags(0, TaskFlag.Held);
+    for (let i = q.count - 1; i > 0; i--) if (q.type(i) === TaskType.Harvest && q.flags(i) & TaskFlag.Building) q.remove(i);
+    return 1;
   }
 
   /** Drops every order and stops the current activity. */

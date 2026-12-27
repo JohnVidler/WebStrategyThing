@@ -2,6 +2,7 @@
 
 Outstanding actions. Tick items off (or delete them) as they are done, and log the change in PROGRESS.md. Done items were removed on 2026-10-27; the long per-item wording is in git (`git show b449816:TODO.md`). Everything under "Look at in a browser" passes tests but has never been seen by a person.
 
+- [ ] **Try sending a Harvester to a far field (2026-12-27, tests only)**: in any match, right-click the field while it is full, part loaded and just unloading; it should keep going back. Also in tutorial mission 2, and listen that it does not repeat its "harvesting" line each trip.
 - [ ] **Before the next deploy: the new tutorial goes live with it (2026-12-27)**: Campaigns shows in every build, so play the seven missions first (items below), or put `"archived": true` back in `campaigns/training/campaign.json` and take it out of `campaigns/tutorial/campaign.json`.
 - [ ] **Try skipping, the first-visit offer and the power overlay (2026-12-27, checked by script, never used by a person)**: main menu > "Dev: first visit again" and judge the offer's wording; skip a mission from its briefing, from the level list, and after losing one (Dev Options, defeat); hover over Energy in a real base with several grids and at night: are the numbers readable, or in the way?
 - [ ] **Listen to the UI beeps (2026-12-27, never heard)**: menu buttons and hover, Back, an Options switch and slider, the build menu, an illegal placement. Say if any are too loud or grating; tune `tools/voice/ui_beeps.py` or `volume` in the sound manifest.

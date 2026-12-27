@@ -1,4 +1,4 @@
-/** Generated once from the unmodified unit host. Regenerated on purpose (with the owner's agreement) on 2026-12-24 for the voice lines: the built-in programs now say things. Do not regenerate otherwise. */
+/** Generated once from the unmodified unit host. Regenerated on purpose (with the owner's agreement) on 2026-12-24 for the voice lines: the built-in programs now say things. The HARVESTER_CLASS and block:HarvestLoop entries only were updated, with John's agreement, on 2026-12-27: a harvester now keeps the field its player picked. Do not regenerate otherwise. */
 export const GOLDEN: Record<string, Record<string, string>> = {
  "AEGIS_CLASS:Aegis": {
   "code": "d860d34c6965b90b",
@@ -89,12 +89,12 @@ export const GOLDEN: Record<string, Record<string, string>> = {
   "roundtrip": "eadaaa2926749c13"
  },
  "HARVESTER_CLASS:Harvester": {
-  "code": "21d2db43e0b4814c",
-  "vars": "3ec7f73429de2679",
-  "handlers": "63a518b49863fb6d",
-  "byEvent": "f92bf46f1083fb75",
-  "tables": "e44b5c9d905cb20f",
-  "strings": "9933b4ee34e459b9",
+  "code": "71b9060e72a0349b",
+  "vars": "d153c56132e8c1e2",
+  "handlers": "ba8175f0ea35aee4",
+  "byEvent": "c20b94db26500d62",
+  "tables": "9d90761bbc6e7375",
+  "strings": "476ecc57e7b93d4a",
   "ui": "d08749adc990d107",
   "text": "93b87cad8714f20f",
   "roundtrip": "93b87cad8714f20f"
@@ -474,12 +474,12 @@ export const GOLDEN: Record<string, Record<string, string>> = {
   "roundtrip": "7ee2778719256573"
  },
  "block:HarvestLoop": {
-  "code": "2f5cc5abbf7de621",
-  "vars": "3ec7f73429de2679",
-  "handlers": "348fb508c8b6a4cb",
-  "byEvent": "6675188638895af8",
-  "tables": "675f15b3e0932c8f",
-  "strings": "c5e0f7d0539750a9",
+  "code": "bb3aaa6d6b249ae2",
+  "vars": "d153c56132e8c1e2",
+  "handlers": "8731456e047e193d",
+  "byEvent": "a3dcc464705ba2da",
+  "tables": "09ddde7fb44eb92f",
+  "strings": "b452543bbd378ccd",
   "ui": "d08749adc990d107",
   "text": "5ea574ed74566a4f",
   "roundtrip": "5ea574ed74566a4f"

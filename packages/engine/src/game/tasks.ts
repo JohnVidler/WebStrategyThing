@@ -20,6 +20,10 @@ export const TaskFlag = {
   Building: 2,
   /** Issued without Shift: the player wants this instead of the current plan. */
   Urgent: 4,
+  /** A harvest order whose field the player named, rather than one the game, a depot or a program chose. */
+  Picked: 8,
+  /** The program keeps this picked order across unloading (`holdOrder()`), so depots may not queue another field behind it. */
+  Held: 16,
 } as const;
 
 export const MAX_TASKS = 16;
@@ -74,6 +78,13 @@ export class TaskQueue {
     this.data.copyWithin(i * STRIDE, (i + 1) * STRIDE, this.count * STRIDE);
     this.count--;
     this.dirty = true;
+    return true;
+  }
+
+  /** Sets flag bits on task i (not sent to clients, so the queue is not marked dirty). */
+  setFlags(i: number, bits: number): boolean {
+    if (i < 0 || i >= this.count) return false;
+    this.data[i * STRIDE + F_FLAGS] |= bits;
     return true;
   }
 

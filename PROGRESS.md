@@ -2,6 +2,18 @@
 
 Changes to the codebase, grouped by day (newest first). Recent days are in detail; older days are summarised in "Earlier work". The full pre-2026-10-27 log is in git (commit `b449816`, `git show b449816:PROGRESS.md`).
 
+## 2026-12-27 (Harvesters keep the field the player picked)
+Asked for by John, who chose the block fix and agreed to updating the harvest entries of the golden fingerprints.
+- **Cause**: a full Harvester docked, `HarvestLoop` finished the order, and the depot's `DispatchHarvesters` sent it elsewhere.
+- **Fix**: a new `Picked` task flag marks a harvest order whose field was named (right-click, or a command with a target; not the starting orders, drop landing or the bare Harvest command). `HarvestLoop` calls the new `holdOrder()`, which drops and refuses depot harvest orders behind it, and `orderHeld()` to return to the field after unloading. With nowhere to unload it waits and tries again. A queued player order takes over after the load in hand; a spent or unreachable field is swapped as before and depots take over again. Bots' harvest commands with a field count as picked.
+- **Two older ways an order was lost, fixed on the way**: (1) an urgent order arriving after a job ended but before its follow-up ran was removed by the follow-up's `nextOrder()`. This affected every order type; urgent replacement now drops those queued follow-ups (`dropOrderContinuations`). (2) `HarvestLoop`'s Free handler takes ticks to choose a field and then overwrote an order given meanwhile. Still possible, in a window of a few ticks: an order given while the block is choosing a replacement for a spent or blocked field.
+- **Saved programs**: `use(HarvestLoop)` gets the new behaviour; an already expanded copy behaves as before. The new calls are at the end of `UNIT_API`, so other programs compile to the same code.
+- **Fixtures**: only `HARVESTER_CLASS` and `block:HarvestLoop` changed in `flow-host-golden.ts`. `client/test/fixtures/unit-editor-golden.json` also updated: the two new calls, the block's description and the pages that show them.
+- **Cost**: `holdOrder()` is 1 cycle per order and `orderHeld()` is free; the block has more code. Perf tests pass; no timing comparison was made. No random draws added.
+- Mission 2: the hint and the test's retry loop are back to a single order; levels rebuilt (only that line changed).
+- Tests: `harvest-picked.test.ts`; `npm test` and the type check pass. Not looked at in a browser.
+- Dev control: none needed; right-click a field in any match.
+
 ## 2026-12-27 (New tutorial goes live: mission skip, first-visit offer, power overlay)
 Asked for by John.
 - `campaigns/training` is no longer archived and `campaigns/tutorial` is. **Campaigns shows in every build, so players see this from the next deploy.** The old campaign stays where it is instead of moving to `campaigns/archive/` (the flag is enough, and tests read its files). Saved progress and campaign designs for it stay in the browser, unused.

@@ -42,6 +42,15 @@ const quote = (s: string): string => `'${s.replace(/(['\\])/g, '\\$1')}'`;
 /** Timer id EngageEnemies uses to resume an attack-move after a fight (a program's own `after` should pick another). */
 const REGROUP_TIMER = 900;
 
+/** Timer id HarvestLoop uses to try again when it cannot unload while holding the player's field. */
+const UNLOAD_TIMER = 901;
+/** What HarvestLoop does when a delivery fails: hold on to a field the player picked and try again, else give the order up. */
+const retryUnload = (c: BlockContext): string => `if (orderHeld() && orderCount() === 1) {${c.num('voice') ? '\n  if (cargo() >= cargoMax()) {\n    voice(VOICE_CARGO_FULL);\n  }' : ''}
+  after(${c.num('interval')}, ${UNLOAD_TIMER});
+} else {
+  nextOrder();
+}`;
+
 /**
  * Statements that choose a field to work: first a home depot (the nearest to the caller, but each harvester already
  * working round it counts against it beyond `crowdLimit`, so a crowded depot loses to another one), then the field
@@ -133,17 +142,34 @@ export const BLOCKS: readonly BlockDef[] = [
   },
   {
     name: 'HarvestLoop', group: 'Work',
-    doc: 'Harvest, unload at the nearest depot when full, and swap an empty or unreachable field for another. It prefers fields close to a depot and moves on to another depot (and its fields) when one is overcrowded. When free it unloads any cargo and finds a field itself. Raises Delivered(amount) after each unload.',
+    doc: 'Harvest, unload at the nearest depot when full, and swap an empty or unreachable field for another. A field the player picked is returned to after each unload, until it is spent or unreachable or another order is given. It prefers fields close to a depot and moves on to another depot (and its fields) when one is overcrowded. When free it unloads any cargo and finds a field itself. Raises Delivered(amount) after each unload.',
     emits: ['Delivered'],
     settings: [...FIELD_SETTINGS, int('interval', 50, 1, 6000, 'Ticks between looks for work while the unit is free'), VOICE_SETTING],
-    text: (c) => `on(Order, { types: [HARVEST] }, (type, tx, ty, field) => {
-${voiceIf(c, 'ORDER_HARVEST')}  harvest(field, {
+    text: (c) => `let ${c.v('field')} = -1;
+
+on(Order, { types: [HARVEST] }, (type, tx, ty, field) => {
+${voiceIf(c, 'ORDER_HARVEST')}  ${c.v('field')} = field;
+  holdOrder();
+  harvest(field, {
     full: () => {
       const load = cargo();
       dock(nearestDepot(), {
         docked: () => {
           emit(Delivered, load);
-          nextOrder();
+          if (orderHeld() && orderCount() === 1) {
+            swapOrder(HARVEST, 0, 0, field);
+          } else {
+            nextOrder();
+          }
+        },
+        noRoom: () => {
+          ${indent(retryUnload(c), '          ')}
+        },
+        lost: () => {
+          ${indent(retryUnload(c), '          ')}
+        },
+        blocked: () => {
+          ${indent(retryUnload(c), '          ')}
         },
       });
     },
@@ -174,6 +200,20 @@ ${voiceIf(c, 'ORDER_HARVEST')}  harvest(field, {
   });
 });
 
+on(Timer, { ids: [${UNLOAD_TIMER}] }, () => {
+  if (orderType() === HARVEST && orderHeld()) {
+    if (activity() === A_NONE) {
+      if (orderCount() > 1) {
+        nextOrder();
+      } else {
+        swapOrder(HARVEST, 0, 0, ${c.v('field')});
+      }
+    } else if (activity() !== A_HARVEST && activity() !== A_DOCK) {
+      after(${c.num('interval')}, ${UNLOAD_TIMER});
+    }
+  }
+});
+
 on(Order, { types: [DOCK] }, (type, tx, ty, depot) => {
 ${voiceIf(c, 'ORDER_DOCK')}  dock(depot${c.num('voice') ? `, {\n    docked: () => {\n      voice(VOICE_DONE_DOCK);\n      nextOrder();\n    },\n  }` : ''});
 });
@@ -186,7 +226,8 @@ on(Free, { repeat: ${c.num('interval')} }, () => {
     }${c.num('voice') ? ` else if (cargo() >= cargoMax()) {\n      voice(VOICE_CARGO_FULL);\n    }` : ''}
   } else {
     ${indent(chooseField(c), '    ')}
-    if (${c.v('pick')} >= 0) {
+    // Choosing takes a few ticks: an order given meanwhile stands.
+    if (${c.v('pick')} >= 0 && orderCount() === 0) {
       swapOrder(HARVEST, 0, 0, ${c.v('pick')});
     }
   }

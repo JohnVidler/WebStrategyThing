@@ -123,7 +123,7 @@ export function dropSystem(sim: Simulation): void {
           if (group.cls === BUILDER_CLASS) builder = e;
           else if (bp.stats.cargo > 0) {
             const field = nearestResource(sim, e);
-            if (field >= 0) sim.issueOrder(plan.owner, e, 0, 0, field, false);
+            if (field >= 0) sim.issueOrder(plan.owner, e, 0, 0, field, false, false);
           }
         }
       }

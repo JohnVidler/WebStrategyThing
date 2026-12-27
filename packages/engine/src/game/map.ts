@@ -301,7 +301,7 @@ export function setUpPlayer(sim: Simulation, owner: number, corner: Corner, reso
       const e = sim.spawnUnit(bp, x * TILE + TILE / 2, y * TILE + TILE / 2);
       if (bp.stats.cargo > 0) {
         const field = nearestResource(sim, e);
-        if (field >= 0) sim.issueOrder(owner, e, 0, 0, field, false);
+        if (field >= 0) sim.issueOrder(owner, e, 0, 0, field, false, false);
       }
     }
   }

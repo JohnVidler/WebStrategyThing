@@ -273,7 +273,7 @@ function api(
 const ACTIONS: ReadonlySet<string> = new Set([
   'after', 'alert', 'notify', 'radioSend', 'laserSend', 'radarPulse', 'moveTo', 'move', 'stop', 'fire', 'weaponFire', 'giveEnergy', 'order', 'queueUnit',
   'goTo', 'approach', 'harvest', 'dock', 'take', 'build', 'repair', 'charge', 'supply', 'engage', 'suspendActivity', 'resumeActivity',
-  'nextOrder', 'swapOrder', 'clearOrders', 'smoke', 'recallDrones', 'voice', 'setVoice',
+  'nextOrder', 'swapOrder', 'holdOrder', 'clearOrders', 'smoke', 'recallDrones', 'voice', 'setVoice',
 ]);
 /** Runtime settings: persistent standing settings of a module or the CPU, written config.name(...). */
 const SETTINGS: ReadonlySet<string> = new Set(['rest', 'laserPower', 'aim', 'weaponLaserPower', 'weaponAim', 'setModule', 'storageMode', 'shieldAngle', 'shieldArc', 'shieldRange', 'lightAngle', 'lightPower', 'buildDrone']);
@@ -701,6 +701,11 @@ export const UNIT_API: HostApi<UnitContext> = [
       c.sim.setVoice(c.e, a[0]);
       return 0;
     }),
+  api('Orders', 'holdOrder()', 1,
+    'For a harvester: if the order being worked on is to harvest a field your player picked, keep it, and stop depots lining up another field behind it. Does nothing for a field chosen by a depot or a program. Ask orderHeld() whether it worked, and finish the order with nextOrder or swapOrder as usual.',
+    (c) => c.sim.holdOrder(c.e)),
+  api('Orders', 'orderHeld()', 0, '1 if the order being worked on is held by holdOrder(), else 0.',
+    (c) => { const t = c.sim.tasks[c.e]; return t && t.flags(0) & TaskFlag.Held ? 1 : 0; }),
 ];
 
 /** Weapons on this unit (modules, working or not): a script indexes them 0 up. */

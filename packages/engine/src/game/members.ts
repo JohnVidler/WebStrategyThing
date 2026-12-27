@@ -19,13 +19,13 @@
 /** Read-only values of the unit, written without brackets: `self.hp`. */
 const SELF_PROPERTIES: readonly string[] = [
   'x', 'y', 'hp', 'hpMax', 'energy', 'energyMax', 'cargo', 'cargoMax', 'caps', 'tick', 'credits', 'size', 'climb', 'wade',
-  'flying', 'moving', 'activity', 'orderCount', 'orderType', 'moduleCount',
+  'flying', 'moving', 'activity', 'orderCount', 'orderType', 'orderHeld', 'moduleCount',
 ];
 
 /** Things the unit does or asks, written `self.name(...)`. */
 const SELF_METHODS: readonly string[] = [
   'rest', 'after', 'moveTo', 'move', 'stop', 'goTo', 'approach', 'harvest', 'dock', 'take', 'build', 'repair', 'charge', 'supply',
-  'engage', 'suspendActivity', 'resumeActivity', 'nextOrder', 'swapOrder', 'clearOrders', 'alert', 'notify', 'voice', 'setVoice', 'giveEnergy',
+  'engage', 'suspendActivity', 'resumeActivity', 'nextOrder', 'swapOrder', 'holdOrder', 'clearOrders', 'alert', 'notify', 'voice', 'setVoice', 'giveEnergy',
   'moduleKind', 'moduleOn', 'moduleBroken', 'setModule',
 ];
 

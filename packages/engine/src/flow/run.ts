@@ -38,6 +38,8 @@ export interface Pending {
   readonly run?: number;
   /** Set when a suspended blocking call is resumed: the value its statement gets as the call's result. */
   readonly result?: number;
+  /** Set when an order replaced the one this chain belongs to: it is skipped (see `dropOrderContinuations`). */
+  dead?: boolean;
 }
 
 /** A handler suspended in a blocking call: it carries on at `entry`, in a copy of its locals, once the host resumes `token`. */
@@ -256,6 +258,14 @@ export function enqueueContinuation(fs: FlowState, handler: number, entry: numbe
 }
 
 /**
+ * Forgets the queued chains of jobs that belonged to orders (an order replaced them): left in the queue, a finished
+ * job's `nextOrder()` would remove the new order instead. Each keeps its slot until its turn comes and is then skipped.
+ */
+export function dropOrderContinuations(fs: FlowState): void {
+  for (const p of fs.pendings) if (p?.order) p.dead = true;
+}
+
+/**
  * Resumes the handler suspended in a blocking call, at the statement after it with its locals as they were (`result`
  * is what the call's own result, if bound with `const`, becomes). It is queued like any event and runs in its own
  * budget of COST.HANDLER_LIMIT cycles. Returns false, leaving it suspended so the host can try again, if the token is
@@ -408,7 +418,7 @@ export function runFlow<Ctx>(fs: FlowState, api: HostApi<Ctx>, ctx: Ctx, cyclesP
           // A chain of a long-running call: start it with the frame it was made in.
           const pending = fs.pendings[-1 - handler];
           fs.pendings[-1 - handler] = undefined;
-          if (!pending) continue;
+          if (!pending || pending.dead) continue;
           fs.running = pending.handler;
           fs.orderContext = pending.order;
           fs.run = pending.run ?? ++fs.runSeq;

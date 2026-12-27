@@ -10,7 +10,7 @@
   "#/m-code": "1e339cd4309359c4",
   "#/m-graph": "e1bbcd2074d86ddf",
   "#/m-recipes": "c6601025c25d1941",
-  "#/m-blocks": "9d16f9f30bb8bcd9",
+  "#/m-blocks": "b46bdb10292384ab",
   "#/m-help": "88c72b77a7948d71",
   "#/start": "4da94c537c8dff09",
   "#/language": "2eaba38de96ae218",
@@ -18,7 +18,7 @@
   "#/cost": "88f161ff70999800",
   "#/orders": "42477051248ff31b",
   "#/lists": "564f8153a4e83e35",
-  "#/blocks": "a7fdddb8b65166a6",
+  "#/blocks": "30ddf874a26bdd62",
   "#/fog": "c1e337dca935f0e7",
   "#/buttons": "4fc474dc6bf97ece",
   "#/buildings": "d5dde926a85f4771",
@@ -26,9 +26,9 @@
   "#/construction": "92b77cec7a5ff249",
   "#/modules": "95474977e801fac7",
   "#/movement": "08874d555800cb67",
-  "#/api/index": "1b4d8253cc15048f",
+  "#/api/index": "c63c25e17e23b637",
   "#/api/self": "60019a383defe8db",
-  "#/api/orders": "96188ff8c9ff510f",
+  "#/api/orders": "26eca44624bfb825",
   "#/api/sensing": "d1989c05f9c28d3d",
   "#/api/lists": "b88d00b6c60ec61d",
   "#/api/movement": "70ebd2f6d383cbd0",
@@ -77,7 +77,7 @@
    "label": "HarvestLoop",
    "group": "Blocks",
    "kind": "block",
-   "doc": "Harvest, unload at the nearest depot when full, and swap an empty or unreachable field for another. It prefers fields close to a depot and moves on to another depot (and its fields) when one is overcrowded. When free it unloads any cargo and finds a field itself. Raises Delivered(amount) after each unload."
+   "doc": "Harvest, unload at the nearest depot when full, and swap an empty or unreachable field for another. A field the player picked is returned to after each unload, until it is spent or unreachable or another order is given. It prefers fields close to a depot and moves on to another depot (and its fields) when one is overcrowded. When free it unloads any cargo and finds a field itself. Raises Delivered(amount) after each unload."
   },
   {
    "id": "bl:BuildJobs",
@@ -1388,6 +1388,20 @@
    "group": "Actions",
    "kind": "action",
    "doc": "Choose who speaks for this unit: a VOICE_* speaker constant (VOICE_MARINE, VOICE_VETERAN, VOICE_SCOUT, VOICE_OPERATOR, VOICE_MACHINE or VOICE_DRONE). It decides which voice its voice lines sound in; a unit that never calls this speaks as VOICE_MARINE. Do it once, when the unit starts."
+  },
+  {
+   "id": "st:call:holdOrder",
+   "label": "holdOrder()",
+   "group": "Actions",
+   "kind": "action",
+   "doc": "For a harvester: if the order being worked on is to harvest a field your player picked, keep it, and stop depots lining up another field behind it. Does nothing for a field chosen by a depot or a program. Ask orderHeld() whether it worked, and finish the order with nextOrder or swapOrder as usual."
+  },
+  {
+   "id": "ex:call:orderHeld",
+   "label": "orderHeld()",
+   "group": "Queries",
+   "kind": "query",
+   "doc": "1 if the order being worked on is held by holdOrder(), else 0."
   },
   {
    "id": "ex:bin:+",
