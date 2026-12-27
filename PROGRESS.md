@@ -2,6 +2,16 @@
 
 Changes to the codebase, grouped by day (newest first). Recent days are in detail; older days are summarised in "Earlier work". The full pre-2026-10-27 log is in git (commit `b449816`, `git show b449816:PROGRESS.md`).
 
+## 2026-12-27 (Each page loads only its own sounds)
+Asked for by John: stop loading every voice line on the main menu, and fetch match sounds quietly while they browse.
+- **Cause**: `sound.load` fetched every file in the manifest on every page and decoded all of them after the first click.
+- **Now**: `soundGroups.ts` lists the tag groups for the menus and for a match. The menu loads its own, then downloads a match's into the browser cache (four at a time, low priority, not decoded). A match fetches and decodes all of its sounds, unit voices included, before it opens its connection (John: nothing should load during play), waiting at most 45 s because an empty room is only kept for 60. The Designer, its flow-graph editor and the campaign design panel are fetched in the same wait (module load only; the Designer is still built on first open: 20 ms in Chrome, 79 ms in Firefox, nothing fetched). Mission lines (`story.`) are in no group: the Start list, each comms line (`SoundPlayer.loadLine`) and each briefing ask for their own. The level editor loads interface sounds only. Any other sound loads when first asked for, and that first play is silent.
+- **Numbers** (before, every page: 1,027 files, 13.0 MB, about 315 MB decoded, worked out from durations): the menu waits for 78 files, 1.1 MB (about 26 MB decoded); a match waits for 885 files, 9.6 MB (220 MB decoded). So the menu saves a lot; a match leaves out only the mission lines.
+- **Measured** on a local server, headless, page load to the match connecting, all 885 decoded by then: Firefox 1.8 s with nothing cached and 1.1 s from the cache; Chrome 1.0 s and 0.4 s. A real network will be slower with nothing cached.
+- **Checked** the same way: the menu fetched a match's files and the match then took every one from the cache (Chrome); no page fetched a mission line outside a mission. In Chrome, mission 1 had its 14 lines ready before Start and spoke the first. Nothing was listened to. `npm test` and the type check pass.
+- Test: `soundGroups.test.ts` fails if a manifest tag belongs to no group.
+- Dev control: none needed; it happens on every page load (browser Network tab, filter `sound/`).
+
 ## 2026-12-27 (Harvesters keep the field the player picked)
 Asked for by John, who chose the block fix and agreed to updating the harvest entries of the golden fingerprints.
 - **Cause**: a full Harvester docked, `HarvestLoop` finished the order, and the depot's `DispatchHarvesters` sent it elsewhere.

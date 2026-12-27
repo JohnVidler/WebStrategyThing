@@ -112,6 +112,7 @@ export class CommsView {
   private readonly voice = new CommsVoice({
     play: (tag, onEnd) => sound.speak(tag, onEnd),
     canPlay: (tag) => sound.canSpeak(tag),
+    load: (tag) => sound.loadLine(tag),
     duck: (on) => musicPlayer()?.duck(on),
   });
   private readonly modal: CommsBox;

@@ -2,6 +2,8 @@ import { ASSET_QUERY } from './version';
 import { clipKind, heldBack, pick, rollVolume, SoundBank, spatialise, volumeAt, type Pool, type SoundFileInfo, type SoundManifest } from './soundbank';
 
 const STORAGE_KEY = 'wst-sfx';
+/** Quiet downloads at once: few, so they stay out of the way of everything else the page asks for. */
+const QUIET_AT_ONCE = 4;
 /** Seconds a looping bed takes to ease to a new level (`SoundHandle.setLevel`). */
 const LEVEL_EASE_S = 1;
 
@@ -72,7 +74,7 @@ interface Listener {
 export class SoundPlayer {
   private bank: SoundBank | undefined;
   private ctx: AudioContext | undefined;
-  /** Decodes before the page has been clicked, when there may be no `ctx` yet (`prepare`). */
+  /** Decodes before the page has been clicked, when there may be no `ctx` yet. */
   private early: OfflineAudioContext | undefined;
   private master: GainNode | undefined;
   private readonly saved = loadSaved();
@@ -100,8 +102,12 @@ export class SoundPlayer {
     for (const type of ['pointerdown', 'mousedown', 'touchend', 'keydown', 'click']) window.addEventListener(type, this.onGesture, true);
   }
 
-  /** Fetches the manifest and starts fetching its files. Safe to call once; a missing server just means no effects. */
-  async load(apiBase: string, onProgress?: (done: number, total: number) => void, onBytes?: (bytes: number) => void): Promise<void> {
+  /**
+   * Fetches the manifest, then fetches and decodes the files of `groups` (tags or the starts of tags, see
+   * `soundGroups.ts`), so they can play at once; any other sound is fetched when first asked for. Resolves when they are
+   * all ready (or have failed). Safe to call once; a missing server just means no effects.
+   */
+  async load(apiBase: string, groups: readonly string[], onProgress?: (done: number, total: number) => void, onBytes?: (bytes: number) => void): Promise<void> {
     this.apiBase = apiBase;
     this.onBytes = onBytes;
     for (let attempt = 0; attempt < 4 && !this.bank; attempt++) {
@@ -112,19 +118,34 @@ export class SoundPlayer {
         const bank = new SoundBank({ sounds: manifest.sounds ?? [], tags: manifest.tags ?? [] });
         for (const w of bank.warnings) console.warn(w);
         this.bank = bank;
-        for (const sound of manifest.sounds ?? []) this.fetchRaw(sound.file);
-        this.decodeAll();
         if (this.layers.size) this.syncAmbient();
       } catch {
         await new Promise((done) => setTimeout(done, 3000));
       }
     }
     this.onListed();
-    // Resolve once every file has arrived (or failed), reporting each one as it lands, so a loading screen can show real progress.
-    const pending = [...this.raw.values()];
+    // Each file is reported as it becomes ready, so a loading screen can show real progress.
+    const pending = [...this.filesOf(groups)].map((file) => this.ready(file));
     let done = 0;
     onProgress?.(0, pending.length);
     await Promise.all(pending.map((p) => p.then(() => onProgress?.(++done, pending.length))));
+  }
+
+  /**
+   * Downloads the sounds of `groups` into the browser's cache for a later page: a few at a time, in order, at low
+   * priority, keeping and decoding nothing.
+   */
+  async prefetch(groups: readonly string[]): Promise<void> {
+    await this.listed;
+    const files = this.filesOf(groups).values();
+    const next = async (): Promise<void> => {
+      for (const file of files) {
+        if (this.raw.has(file)) continue;
+        // The body has to be read for the browser to cache it.
+        await fetch(this.url(file), { priority: 'low' }).then((res) => res.arrayBuffer()).catch(() => undefined);
+      }
+    };
+    await Promise.all(Array.from({ length: QUIET_AT_ONCE }, next));
   }
 
   /** Every event tag the loaded manifest knows, sorted (empty until it loads); for editors' autocompletion. */
@@ -202,11 +223,13 @@ export class SoundPlayer {
   /** Fetches and decodes the sounds of these tags, even before the page's first click, so they can play at once. Resolves when done. */
   async prepare(tags: readonly string[]): Promise<void> {
     await this.listed;
-    const files = new Set(tags.flatMap((tag) => this.bank?.pool(tag).sounds.map((s) => s.file) ?? []));
-    await Promise.all([...files].map((file) => {
-      if (!this.decoded.has(file)) this.decode(file, (this.early ??= new OfflineAudioContext(1, 1, 48_000)));
-      return this.decoded.get(file);
-    }));
+    await Promise.all([...this.filesOf(tags)].map((file) => this.ready(file)));
+  }
+
+  /** Loading for a recorded line that is not ready to play; undefined when there is nothing to wait for. */
+  loadLine(tag: string): Promise<void> | undefined {
+    const ready = this.bank?.pool(tag).sounds.every((s) => this.decoded.get(s.file) instanceof AudioBuffer || this.decoded.get(s.file) === null);
+    return ready ? undefined : this.prepare([tag]);
   }
 
   /** Plays one of the sounds for `tag`, if there are any. Returns a handle for looping sounds. */
@@ -379,11 +402,35 @@ export class SoundPlayer {
 
   // --- loading ----------------------------------------------------------------------
 
+  /** The files of every tag that is, or starts with, one of `groups`, in that order. */
+  private filesOf(groups: readonly string[]): Set<string> {
+    const files = new Set<string>();
+    const bank = this.bank;
+    if (!bank) return files;
+    const known = bank.tags();
+    for (const group of groups) {
+      const tags = known.filter((t) => t === group || t.startsWith(`${group}.`));
+      // A tag nobody listed plays its parent's sounds.
+      for (const tag of tags.length ? tags : [group]) for (const s of bank.pool(tag).sounds) files.add(s.file);
+    }
+    return files;
+  }
+
+  private url(file: string): string {
+    // Each folder is its own URL segment: some proxies mangle an encoded slash.
+    return `${this.apiBase}/sound/${file.split('/').map(encodeURIComponent).join('/')}${ASSET_QUERY}`;
+  }
+
+  /** Fetches and decodes a file, even before the page's first click. */
+  private ready(file: string): Promise<unknown> {
+    if (!this.decoded.has(file)) this.decode(file, this.ctx ?? (this.early ??= new OfflineAudioContext(1, 1, 48_000)));
+    return Promise.resolve(this.decoded.get(file));
+  }
+
   private fetchRaw(file: string): Promise<ArrayBuffer | undefined> {
     let raw = this.raw.get(file);
     if (!raw) {
-      // Each folder is its own URL segment: some proxies mangle an encoded slash.
-      raw = fetch(`${this.apiBase}/sound/${file.split('/').map(encodeURIComponent).join('/')}${ASSET_QUERY}`).then(
+      raw = fetch(this.url(file)).then(
         (res) => (res.ok ? this.readBody(res) : undefined),
         () => undefined,
       );
@@ -444,11 +491,6 @@ export class SoundPlayer {
     this.decoded.set(file, done);
   }
 
-  private decodeAll(): void {
-    if (!this.ctx || !this.bank) return;
-    for (const file of this.raw.keys()) if (!this.decoded.has(file)) this.decode(file);
-  }
-
   // --- browser audio unlock ---------------------------------------------------------
 
   /** Browsers only allow audio after the page has been clicked or typed into. */
@@ -471,7 +513,6 @@ export class SoundPlayer {
       this.master.connect(limiter);
       limiter.connect(this.ctx.destination);
       this.applyGain();
-      this.decodeAll();
     }
     if (this.ctx.state === 'suspended') void this.ctx.resume().catch(() => undefined);
     if (this.layers.size) this.syncAmbient();

@@ -6,7 +6,7 @@
  */
 import { briefingBlocks, parseBriefingScript, type BriefingBlock } from '@wst/engine';
 import { PortraitBox, type PortraitUrl } from './portraitBox';
-import { playSound } from './sound';
+import { playSound, sound } from './sound';
 import { reduceMotion } from './settings';
 
 /** Characters typed per tick and the tick length: about 125 characters a second. */
@@ -81,6 +81,10 @@ export function playBriefing(el: HTMLElement, story: readonly string[], options:
     finish();
     return { skip() {}, stop() { finished = true; } };
   }
+
+  // Fetch the briefing's sounds ahead of the words that play them.
+  const tags = steps.flatMap((s) => (s.kind === 'play' ? [s.sound] : []));
+  if (sounds && tags.length) void sound.prepare(tags);
 
   let step = 0;
   let typed = 0;

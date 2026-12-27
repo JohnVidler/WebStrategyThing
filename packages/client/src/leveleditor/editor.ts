@@ -83,7 +83,7 @@ export interface LevelEditorHandle {
 /** Opens the editor over the page. `named` is the `?editor=<campaign>/<level>` value, if any. */
 export async function openLevelEditor(apiBase: string, named = ''): Promise<LevelEditorHandle> {
   installUiSounds();
-  void sound.load(apiBase);
+  void sound.load(apiBase, ['ui', 'menu']);
 
   const root = document.createElement('div');
   root.id = 'level-editor';

@@ -298,6 +298,8 @@ Also done and folded into this note on 2026-12-25 (wording in `git show 6079985:
 - [ ] Pick up the engineering follow-ups in `PLAN.md` ("Open work"): the power-floor bug, bots fielding new tiers, unit-cap weight per tier, security S7 to S17, campaign triggers.
 - [ ] Docs: engine/design notes go in `docs/game.md`, UI/controls in `docs/client.md`, server/network in `docs/server.md`, run/Docker/music in `docs/deployment.md`.
 
+- [ ] **Listen after the per-page sound loading (2026-12-27; counted in headless browsers, not heard)**: menu clicks and radio chatter, the two Options volume previews, the drop-in, a skirmish (effects, alerts, unit voices from the first order), a tutorial mission including a replay from Comms after rejoining, and a briefing.
+
 ## Ideas
 - Fog: remembered ("ghost") enemy buildings in explored areas; per-tick visibility cost if unit counts grow (use the spatial grid).
 - Action buttons: scripts enable/disable or relabel their own buttons at runtime (needs owner-only replication).

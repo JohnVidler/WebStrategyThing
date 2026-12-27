@@ -25,6 +25,7 @@ import { ownerColour, Renderer, setOwnerColours } from './renderer';
 import { ObjectivesPanel } from './objectivesPanel';
 import { SceneView } from './sceneView';
 import { playSound, sound } from './sound';
+import { MATCH_SOUNDS, MENU_SOUNDS } from './soundGroups';
 import { readPois } from './poi';
 import { readColours } from './factionColours';
 import { playCue } from './cueEffects';
@@ -112,6 +113,8 @@ async function main(): Promise<void> {
   const levelIndex = info?.campaign?.index ?? 0;
   // A newcomer following a room link meets the welcome form first; someone with a name goes straight in and sees it on their next menu visit.
   const known = noticeSeen() || !!getSavedPlayerName();
+  /** The longest joining a match waits for its sounds and panels. */
+  const LOAD_WAIT_MS = 45_000;
   // Background music follows the game: menu tracks in the lobby, idle or combat tracks in a match.
   const music = new MusicPlayer(apiBase, !!room && known);
   const musicLoaded = music.load();
@@ -130,7 +133,11 @@ async function main(): Promise<void> {
   });
   // Sound effects: the manifest loads in the background, and every button on the page gets its click sound.
   installUiSounds();
-  const soundLoaded = sound.load(apiBase, (d, n) => connecting.assets(d, n), (b) => connecting.bytes(b));
+  // Only this page's sounds; going between the menu and a match reloads the page.
+  const inMatch = !!room && known;
+  const soundLoaded = sound.load(apiBase, inMatch ? MATCH_SOUNDS : MENU_SOUNDS, (d, n) => connecting.assets(d, n), (b) => connecting.bytes(b));
+  // The menu then quietly downloads a match's sounds into the browser's cache.
+  if (!inMatch) void soundLoaded.then(() => sound.prefetch(MATCH_SOUNDS));
   void musicLoaded.then(() => connecting.step(STAGE.music));
   void soundLoaded.then(() => connecting.step(STAGE.sound));
   if (!room || !known) {
@@ -150,6 +157,11 @@ async function main(): Promise<void> {
     toOptions();
     return;
   }
+  // Every sound, and the code of the Designer and its panels, is here before the match is joined, so none loads during
+  // play. An empty room is only kept for a minute, so a very slow connection joins anyway and the rest keep arriving.
+  // A download that fails is tried again when the panel is opened.
+  const panels = Promise.all([import('./designer'), import('./flow/graphView'), import('./designStoresUi')]).catch(() => undefined);
+  await Promise.race([Promise.all([soundLoaded, panels]), new Promise((done) => setTimeout(done, LOAD_WAIT_MS))]);
 
   // The cover from the top of main() stays up until the server has sent the map.
 

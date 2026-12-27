@@ -75,7 +75,7 @@ export class ConnectingScreen {
     this.label.textContent = complete
       ? 'Ready'
       : downloading
-        ? `Downloading ${this.assetsDone} of ${this.assetsTotal} assets`
+        ? `Loading ${this.assetsDone} of ${this.assetsTotal} assets`
         : this.stagesDone.size === 0
           ? 'Starting'
           : `Step ${this.stagesDone.size} of ${total}`;

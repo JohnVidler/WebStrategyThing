@@ -18,6 +18,8 @@ export interface VoiceHost {
   canPlay(tag: string): boolean;
   /** Turns the music down, or back up. */
   duck(on: boolean): void;
+  /** Loading for a line that is not ready to play; undefined when there is nothing to wait for. */
+  load?(tag: string): Promise<void> | undefined;
 }
 
 export class CommsVoice {
@@ -25,6 +27,8 @@ export class CommsVoice {
   private startTimer = 0;
   private duckTimer = 0;
   private ducked = false;
+  /** Counts lines, so one that finishes loading after another has taken over stays quiet. */
+  private turn = 0;
 
   constructor(private readonly host: VoiceHost) {}
 
@@ -33,11 +37,18 @@ export class CommsVoice {
     this.stop();
     if (!tag) return;
     if (this.host.canPlay(tag)) this.duck();
-    if (delayMs > 0) this.startTimer = setTimeout(() => this.start(tag), delayMs) as unknown as number;
-    else this.start(tag);
+    const loading = this.host.load?.(tag);
+    const turn = this.turn;
+    const go = (): void => {
+      if (loading) void loading.then(() => turn === this.turn && this.start(tag));
+      else this.start(tag);
+    };
+    if (delayMs > 0) this.startTimer = setTimeout(go, delayMs) as unknown as number;
+    else go();
   }
 
   stop(): void {
+    this.turn++;
     clearTimeout(this.startTimer);
     this.handle?.stop(FADE_MS);
     this.handle = undefined;
