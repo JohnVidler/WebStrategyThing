@@ -90,7 +90,7 @@ describe('power links', () => {
 function shape(sim: Simulation) {
   const keys = Object.keys(emptyNetwork()).filter((k) => !['supply', 'demand', 'stored', 'capacity', 'delivered', 'flow'].includes(k));
   return {
-    networks: sim.networks.map((n) => Object.fromEntries(keys.map((k) => [k, structuredClone((n as unknown as Record<string, unknown>)[k])]))),
+    networks: sim.networks.map((n) => Object.fromEntries(keys.map((k) => [k, JSON.parse(JSON.stringify((n as unknown as Record<string, unknown>)[k])) as unknown]))),
     of: sim.powerNodes().map((n) => [n.e, sim.networkOf[n.e], sim.ventsUnder[n.e]]),
   };
 }
