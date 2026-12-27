@@ -66,9 +66,9 @@ import {
   type ObjectiveState,
 } from '@wst/engine';
 import type { MatchReport, SideResult } from '@wst/hub/protocol';
-import { WebSocket } from 'ws';
 import { buildLevelRoom, HUMAN_OWNER, levelOutcome, missionResult, setUpHuman, setUpOpponent, successorOf, type LevelRoom } from './levelMatch';
 import { credentialOf } from './hub';
+import { SOCKET_OPEN, type MatchSocket } from './socket';
 import { payloadBytes, traffic } from './traffic';
 
 /** How long a disconnected player's base is kept for them to come back to. */
@@ -117,7 +117,7 @@ interface BotSide extends Side {
 interface Player extends Side {
   /** Lets a dropped connection pick its player back up (see Match.join). */
   token?: string;
-  socket: WebSocket;
+  socket: MatchSocket;
   lastCredits: string;
   /** What this client currently holds of the world (fog of war). */
   readonly interest: Interest;
@@ -191,7 +191,7 @@ function ignoreRefused(fn: () => void): void {
 export class Match {
   readonly map: MapDefinition;
   readonly sim: ReturnType<typeof createMatch>;
-  private readonly players = new Map<WebSocket, Player>();
+  private readonly players = new Map<MatchSocket, Player>();
   /** Per building: energy taken minus given since the last network report. */
   private readonly flowSums = new Map<number, number>();
   private readonly pending: Command[] = [];
@@ -432,7 +432,7 @@ export class Match {
     }
   }
 
-  join(socket: WebSocket, token?: string): void {
+  join(socket: MatchSocket, token?: string): void {
     if (this.crashed) {
       socket.close(1011, 'Match crashed');
       return;
@@ -531,7 +531,7 @@ export class Match {
   }
 
   /** A returning player gets everything the owner-only channels would have told them. */
-  private rejoin(socket: WebSocket, player: Player): void {
+  private rejoin(socket: MatchSocket, player: Player): void {
     player.socket = socket;
     player.lastCredits = '';
     player.lastNetworks = '';
@@ -554,7 +554,7 @@ export class Match {
   }
 
   /** Players with a token keep their base for a while after disconnecting, so they can reconnect. */
-  leave(socket: WebSocket): void {
+  leave(socket: MatchSocket): void {
     const player = this.players.get(socket);
     if (!player) return;
     const until = this.awayUntil(); // before the Designer flag goes: an open Designer holds the game too
@@ -716,7 +716,7 @@ export class Match {
     }
   }
 
-  receive(socket: WebSocket, msg: ClientMessage): void {
+  receive(socket: MatchSocket, msg: ClientMessage): void {
     const player = this.players.get(socket);
     if (!player) return;
     if (msg.t === 'resign') this.resign(player);
@@ -771,7 +771,7 @@ export class Match {
       net.members.forEach((e, i) => this.flowSums.set(e, (this.flowSums.get(e) ?? 0) + (net.flow[i] ?? 0)));
     }
     for (const p of this.players.values()) {
-      if (p.socket.readyState !== WebSocket.OPEN) continue;
+      if (p.socket.readyState !== SOCKET_OPEN) continue;
       if (p.spectating) unfiltered ??= encodeTick(this.sim.world, this.sim.tick, this.sim.events, false, undefined, this.sim.alerts);
       const frame =
         (p.spectating ? unfiltered : shared) ??
@@ -1893,7 +1893,7 @@ export class Match {
   }
 
   private send(player: Player, msg: ServerMessage): void {
-    if (player.socket.readyState !== WebSocket.OPEN) return;
+    if (player.socket.readyState !== SOCKET_OPEN) return;
     const text = JSON.stringify(msg);
     traffic.out += payloadBytes(text);
     player.socket.send(text);
@@ -1903,7 +1903,7 @@ export class Match {
     const text = JSON.stringify(msg);
     const size = payloadBytes(text);
     for (const p of this.players.values()) {
-      if (p.socket.readyState !== WebSocket.OPEN) continue;
+      if (p.socket.readyState !== SOCKET_OPEN) continue;
       traffic.out += size;
       p.socket.send(text);
     }
