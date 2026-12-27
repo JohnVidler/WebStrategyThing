@@ -1278,16 +1278,17 @@ html[data-reduce-motion] .menu-columns > .menu-news { transition: none; }
 .menu-main .menu-panel { box-sizing: border-box; }
 /* The big play buttons on the main menu centre their title and caption. */
 .menu-main .menu-buttons button { align-items: center; text-align: center; }
-/* "Playing now" indicator: floats over the backdrop to the right of the Multiplayer button (no panel); hidden on narrow windows. */
-.menu-anchor { position: relative; display: flex; flex-direction: column; }
-.menu-online { position: absolute; left: calc(100% + 44px); top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 10px; white-space: nowrap; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line); background: rgba(10, 14, 22, 0.55); backdrop-filter: blur(4px); pointer-events: none; }
-.menu-online[hidden] { display: none; }
-.menu-online b { display: block; font-size: 0.95em; }
-.menu-online small { display: block; color: var(--muted); font-size: 0.7em; }
-.menu-online-dot { width: 10px; height: 10px; border-radius: 50%; background: #4cd964; box-shadow: 0 0 8px #4cd964; animation: online-pulse 2.4s ease-in-out infinite; }
-html[data-reduce-motion] .menu-online-dot { animation: none; }
+/* Who is playing: one panel floating over the backdrop, right of the play buttons and level with their top; hidden on narrow windows. */
+.menu-main { position: relative; }
+.menu-online { box-sizing: border-box; width: 250px; position: absolute; left: calc(100% + 24px); top: 0; white-space: nowrap; pointer-events: none; }
+.menu-online[hidden], .menu-online li[hidden] { display: none; }
+.menu-online ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 0.85em; }
+.menu-online li { display: flex; align-items: center; gap: 8px; }
+.menu-online li::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: #4cd964; box-shadow: 0 0 8px #4cd964; animation: online-pulse 2.4s ease-in-out infinite; }
+.menu-online span { color: var(--muted); }
+html[data-reduce-motion] .menu-online li::before { animation: none; }
 @keyframes online-pulse { 50% { opacity: 0.45; } }
-@media (max-width: 1000px) { .menu-online { display: none; } }
+@media (max-width: 1020px) { .menu-online { display: none; } }
 .menu-links { flex-direction: row; }
 .menu-links button { flex: 1; align-items: center; text-align: center; padding: 6px 10px; font-size: 1em; }
 .menu-news { box-sizing: border-box; max-height: 70vh; display: flex; flex-direction: column; gap: 10px; }

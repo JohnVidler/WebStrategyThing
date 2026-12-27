@@ -176,10 +176,15 @@ const announceMenuPresence = (apiBase: string) => {
   }
 };
 
-/** Keeps the main menu's "playing now" indicator up to date while it is on screen and the tab is visible; hidden until the server answers. */
+/** Keeps the main menu's activity panel up to date while it is on screen and the tab is visible; hidden until the server answers. */
 const watchOnline = (apiBase: string, box: HTMLElement) => {
-  const playing = box.querySelector<HTMLElement>('.menu-online-playing')!;
-  const total = box.querySelector<HTMLElement>('.menu-online-total')!;
+  /** Fills one line, or hides it when the server does not report that figure (an older one). */
+  const line = (id: string, count: number | undefined, label: string) => {
+    const row = box.querySelector<HTMLElement>(id)!;
+    row.hidden = !Number.isFinite(count);
+    row.querySelector('b')!.textContent = String(count);
+    row.querySelector('span')!.textContent = label;
+  };
   let timer: ReturnType<typeof setTimeout> | undefined;
   const poll = async () => {
     timer = undefined;
@@ -187,10 +192,11 @@ const watchOnline = (apiBase: string, box: HTMLElement) => {
     if (!document.hidden) {
       try {
         const res = await fetch(`${apiBase}/menu`, { cache: 'no-store' });
-        const stats = (await res.json()) as { playing?: number; online?: number };
-        if (res.ok && Number.isFinite(stats.playing) && Number.isFinite(stats.online)) {
-          playing.textContent = `${stats.playing} playing now`;
-          total.textContent = `${stats.online} online`;
+        const stats = (await res.json()) as { playing?: number; solo?: number; online?: number };
+        if (res.ok && Number.isFinite(stats.online)) {
+          line('#menu-online-total', stats.online, stats.online === 1 ? 'player online' : 'players online');
+          line('#menu-online-solo', stats.solo, stats.solo === 1 ? 'single-player game' : 'single-player games');
+          line('#menu-online-multi', stats.playing, 'playing multiplayer');
           box.hidden = false;
         }
       } catch {
@@ -649,10 +655,14 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
           <button data-go="campaigns" data-sound="menu.click"><b>Campaigns</b><small>Story missions and the tutorial</small></button>
           ${devMode() ? '<button id="menu-level-editor" data-sound="menu.click"><b>Level editor</b><small>Build and edit campaign levels (developer builds)</small></button>' : ''}
           <button data-go="solo" data-sound="menu.click"><b>Single Player</b><small>You against a bot that sends waves of units</small></button>
-          <div class="menu-anchor"><button data-go="multi" data-sound="menu.click"><b>Multiplayer</b><small>Free-for-all, or co-op against bots</small></button>
-          <aside class="menu-online" aria-live="polite" hidden><span class="menu-online-dot" aria-hidden="true"></span><span><b class="menu-online-playing"></b><small class="menu-online-total"></small></span></aside></div>
+          <button data-go="multi" data-sound="menu.click"><b>Multiplayer</b><small>Free-for-all, or co-op against bots</small></button>
           <button id="menu-designer" data-sound="menu.click"><b>Designer</b><small>Design units and buildings and write their programs</small></button>
         </nav></section>
+        <section class="menu-online" aria-label="Players right now" aria-live="polite" hidden><ul>
+          <li id="menu-online-total"><b></b> <span></span></li>
+          <li id="menu-online-solo"><b></b> <span></span></li>
+          <li id="menu-online-multi"><b></b> <span></span></li>
+        </ul></section>
         <section class="menu-panel"><nav class="menu-buttons menu-links" aria-label="Player">
           <button data-go="player" data-sound="menu.click"><b>Player</b><small class="player-button-name">${esc(noticeSeen() ? getPlayerName() : '')}</small></button>
         </nav><nav class="menu-buttons menu-links" aria-label="Options, manual and credits">

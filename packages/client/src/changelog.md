@@ -11,7 +11,7 @@ Sergeant Marlow is ready for you! The Training Range is a brand new, fully voice
 
 Need to step away? You can now pause a Single Player game, look around and line up orders while time stands still, then carry on where you left off. Units also glide across the battlefield even when your connection does not! When an update from the server runs late, your units carry on along their way and settle gently into place, so a patchy connection is much less likely to make them stop and jump. It works in solo games as well, and your orders reach the server just as quickly as before.
 
-Artillery has learned to trust your scouts: give an Attack order on a target an ally can see, and your big guns open fire from where they are. Open the Energy list and your whole base shows where its power is made and used. Buttons and menus now answer with their own little beeps.
+Artillery has learned to trust your scouts: give an Attack order on a target an ally can see, and your big guns open fire from where they are. Open the Energy list and your whole base shows where its power is made and used. Buttons and menus now answer with their own little beeps, and the main menu shows how many other commanders are out there with you.
 
 Two changes to take note of. The Training Range takes the place of the earlier Tutorial campaign, so those older missions are no longer listed. Progress in them does not carry over, and neither do designs you saved for that campaign; your design library and your progress in Digital Chaos are not affected. And matches no longer stay open for ever: a match now closes 5 minutes after it is won or lost, a paused one closes after 30 minutes if nobody clicks or presses a key, and watching as a spectator is only offered while two or more other people are still playing.
 - Meet the Training Range, under Campaigns: seven new voiced missions covering orders, matter, power, attacking, scouting, defence and your first full landing. It replaces the earlier Tutorial campaign.
@@ -26,6 +26,7 @@ Two changes to take note of. The Training Range takes the place of the earlier T
 - After a defeat, Spectate is offered only while two or more other players are still in the game.
 - Units keep moving smoothly through short connection hiccups, and your own follow their route round corners while they do.
 - Curious about your connection? The network graph in the console now marks each figure as good, fair or poor, and shows how closely movement on your screen matches the server.
+- A new panel beside the main menu buttons shows, live, how many players are online, how many solo and campaign games are in progress, and how many people are playing multiplayer, so you can see when there is company to join.
 - Artillery now makes full use of your scouts: order a Mortar Truck, Mortar Tower, Howitzer or Rocket Artillery to attack something your side can see or a radar has just shown, and it fires from range without driving up to it.
 
 ## 2026-12-26

@@ -105,6 +105,14 @@ In a real match in headless Firefox (41 units, 8 s a link, `scripts/match-motion
 All tests, the performance tests and the type check pass. Not watched in motion by a person, not tried in Chrome or on the live server.
 Dev control: Dev Options, World, "Simulate network" and "Network graph".
 
+## 2026-12-27 (Main menu: single-player games in progress)
+Asked for by John: some measure of active players when people play alone.
+- `GET /api/v1/menu` also answers `solo`: single-player and campaign matches under way with someone in them. Only the number; the rooms stay out of every list. This server only, not other servers on the hub.
+- The main menu shows it in one panel to the right of the play buttons, from the existing 5 s poll: "N players online" (everyone connected), "N single-player games", "N playing multiplayer". It replaces the "playing now" pill beside Multiplayer. `playing` now counts players in multiplayer matches only. A figure the server does not send is left out.
+- Covered in `http.test.ts`. All tests and the type check pass. Looked at in headless Chrome with 0, 1 and 2 solo games; not in Firefox.
+- `changelog.test.ts` wanted more than five bullets on the newest day, which fails on the first small entry of any day. It now wants at least one on every day and more than five in all.
+- No dev control needed: the panel is always on the main menu, and starting a Single Player game in a second tab changes it.
+
 ## 2026-12-26 (Dome Projector: a full-circle shield building)
 Branch `graphics-update`. A power stress test asked for by John.
 - New part `shield.dome` (buildings only): 360 degrees, 12 tiles, 60 energy a tick. 12 keeps it inside a long sensor's 14.

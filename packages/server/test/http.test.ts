@@ -70,6 +70,17 @@ describe('opening rooms', () => {
     expect(solo).toMatch(/^solo-/);
     expect(((await (await get('/api/v1/rooms')).json()) as { name: string }[]).some((r) => r.name === solo)).toBe(false);
     expect((await get(`/api/v1/rooms/${solo}`)).status).toBe(200);
+    // The menu counts it, as a number only, while someone is playing it.
+    const menu = async () => (await (await get('/api/v1/menu')).json()) as { solo: number; playing: number };
+    const soloGames = async () => (await menu()).solo;
+    expect(await soloGames()).toBe(0);
+    const ws = new WebSocket(`ws://127.0.0.1:${server.port}/api/v1/ws?room=${solo}`);
+    await new Promise((resolve) => ws.on('open', resolve));
+    await vi.waitFor(async () => expect(await soloGames()).toBe(1));
+    // `playing` is about multiplayer matches only.
+    expect((await menu()).playing).toBe(0);
+    ws.close();
+    await vi.waitFor(async () => expect(await soloGames()).toBe(0));
   });
 
   it('refuses a campaign room for a level that does not exist, and a room that is not there', async () => {

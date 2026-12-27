@@ -178,14 +178,18 @@ const http = createServer((req, res) => {
   }
   if (req.method === 'GET' && path === MENU_PATH) {
     res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'cache-control': 'no-store' });
-    // `players` is who sits on a menu; `playing` humans in a started match (solo included); `online` everyone connected.
+    // `players` is who sits on a menu; `playing` humans in a started multiplayer match; `online` everyone connected.
+    // `solo` is games, not people: single-player and campaign matches under way (only the number; the rooms stay private).
     let playing = 0;
+    let solo = 0;
     let inRooms = 0;
     for (const { match } of rooms.values()) {
       inRooms += match.playerCount;
-      if (!match.inLobby && !match.isOver) playing += match.playerCount;
+      if (match.inLobby || match.isOver) continue;
+      if (!isPrivate(match)) playing += match.playerCount;
+      else if (match.playerCount > 0) solo++;
     }
-    res.end(JSON.stringify({ players: menuSockets.size, playing, online: menuSockets.size + inRooms }));
+    res.end(JSON.stringify({ players: menuSockets.size, playing, solo, online: menuSockets.size + inRooms }));
     return;
   }
   if (req.method === 'GET' && path === ROOMS_PATH) {
@@ -252,8 +256,10 @@ interface Room {
   campaign?: { id: string; level: string; index: number };
 }
 const rooms = new Map<string, Room>();
+/** Single-player rooms: a free game against bots, or a campaign level. */
+const isPrivate = (match: Match) => match.mode === 'solo' || match.mode === 'campaign';
 /** Rooms anyone may see: single-player rooms are private and never appear in a list. */
-const publicRooms = () => [...rooms].filter(([, { match }]) => match.playerCount > 0 && match.mode !== 'solo' && match.mode !== 'campaign');
+const publicRooms = () => [...rooms].filter(([, { match }]) => match.playerCount > 0 && !isPrivate(match));
 /** Set while listening, when a hub is configured. */
 let hub: HubLink | undefined;
 
