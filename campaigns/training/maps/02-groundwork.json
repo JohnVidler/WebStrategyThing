@@ -384,7 +384,7 @@
       "text": "Everything out here is built from matter, and matter comes out of the ground.",
       "voice": {
         "tag": "story.tutorial.m2.welcome",
-        "ms": 4590
+        "ms": 5094
       }
     },
     "harvester": {
@@ -392,7 +392,7 @@
       "text": "This is a Harvester. It digs matter out of those fields and carries it home to your silo.",
       "voice": {
         "tag": "story.tutorial.m2.harvester",
-        "ms": 5612
+        "ms": 6606
       }
     },
     "matter_tile": {
@@ -400,7 +400,7 @@
       "text": "Your matter is at the top. Hover over it to see where it's kept.",
       "voice": {
         "tag": "story.tutorial.m2.matter_tile",
-        "ms": 3892
+        "ms": 4634
       }
     },
     "first_load": {
@@ -408,7 +408,7 @@
       "text": "Fill, unload, repeat. It knows its job, so let it work.",
       "voice": {
         "tag": "story.tutorial.m2.first_load",
-        "ms": 4128
+        "ms": 5265
       }
     },
     "grow": {
@@ -417,7 +417,7 @@
       "help": "Click the HQ, open Build Units, then click Harvester twice",
       "voice": {
         "tag": "story.tutorial.m2.grow",
-        "ms": 5583
+        "ms": 6868
       }
     },
     "grow_hint": {
@@ -429,15 +429,15 @@
       "text": "Three. Now we're getting somewhere.",
       "voice": {
         "tag": "story.tutorial.m2.grow_done",
-        "ms": 2365
+        "ms": 3127
       }
     },
     "builder": {
       "speaker": "Sergeant Marlow",
-      "text": "Now, meet Tully, your Builder. Every building you'll ever own gets put up by a Builder.",
+      "text": "Now, meet Tully... your Builder. Every building you'll ever own gets put up by a Builder.",
       "voice": {
         "tag": "story.tutorial.m2.builder",
-        "ms": 5460
+        "ms": 7269
       }
     },
     "look": {
@@ -446,7 +446,7 @@
       "help": "Click Tully, then right-click the field",
       "voice": {
         "tag": "story.tutorial.m2.look",
-        "ms": 4947
+        "ms": 5621
       }
     },
     "tully_go": {
@@ -454,7 +454,7 @@
       "text": "On my way. I'll bring a level.",
       "voice": {
         "tag": "story.tutorial.m2.tully_go",
-        "ms": 2129
+        "ms": 2681
       }
     },
     "look_hint": {
@@ -463,10 +463,10 @@
     },
     "tully_there": {
       "speaker": "Tully",
-      "text": "Good ground, this. Barely needs flattening.",
+      "text": "Good ground. Barely needs flattening.",
       "voice": {
         "tag": "story.tutorial.m2.tully_there",
-        "ms": 2808
+        "ms": 2766
       }
     },
     "silo": {
@@ -475,7 +475,7 @@
       "help": "Select Tully, pick Resource Silo in the left pane, then click the ground: green fits, red does not",
       "voice": {
         "tag": "story.tutorial.m2.silo",
-        "ms": 5267
+        "ms": 5424
       }
     },
     "silo_hint": {
@@ -487,7 +487,7 @@
       "text": "You're short. Take this, and don't tell the quartermaster.",
       "voice": {
         "tag": "story.tutorial.m2.top_up",
-        "ms": 3713
+        "ms": 4403
       }
     },
     "tully_silo": {
@@ -495,7 +495,7 @@
       "text": "Straight, level and full of room. Lovely.",
       "voice": {
         "tag": "story.tutorial.m2.tully_silo",
-        "ms": 2672
+        "ms": 3475
       }
     },
     "reassign": {
@@ -504,7 +504,7 @@
       "help": "Click a Harvester, then right-click the field",
       "voice": {
         "tag": "story.tutorial.m2.reassign",
-        "ms": 3881
+        "ms": 4459
       }
     },
     "reassign_hint": {
@@ -516,7 +516,7 @@
       "text": "That's the whole trick. Close fields, close silos.",
       "voice": {
         "tag": "story.tutorial.m2.reassign_done",
-        "ms": 3556
+        "ms": 4813
       }
     },
     "bank": {
@@ -524,7 +524,7 @@
       "text": "Now watch the total climb. If it turns red, you're spending faster than you earn.",
       "voice": {
         "tag": "story.tutorial.m2.bank",
-        "ms": 5081
+        "ms": 5961
       }
     },
     "tully_done": {
@@ -532,7 +532,7 @@
       "text": "Listen to that. Silo's filling.",
       "voice": {
         "tag": "story.tutorial.m2.tully_done",
-        "ms": 2190
+        "ms": 2675
       }
     },
     "done": {
@@ -540,7 +540,7 @@
       "text": "That's an economy. Everything else you build stands on it.",
       "voice": {
         "tag": "story.tutorial.m2.done",
-        "ms": 3582
+        "ms": 3639
       }
     }
   }

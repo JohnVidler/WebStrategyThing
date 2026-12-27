@@ -83,11 +83,11 @@ Six characters, the same six in every mission. Write every line for one of them.
 - **Never:** shouts, mocks, uses jargon without explaining it, or says "simply" or "just".
 - **Sounds like:** "One isn't enough. It's never enough. Queue two more."
 
-**Control** (she/her), the command-post operator. *Alarms, waves, weather, nightfall, mission results.*
-- **Who she is:** the voice players already hear for alerts in every match. Reports facts and has a queue of other people waiting.
-- **How she talks:** clipped and level, most important word first. No opinions, no jokes, though her timing is sometimes suspicious.
+**Control** (she/her), a dispatcher in the control room of the mothership. *Alarms, waves, weather, nightfall, mission results.*
+- **Who she is:** she watches the whole range from orbit and passes what she sees down to the commander. Calm, professional, and always on several channels at once.
+- **How she talks:** like a dispatcher: says who she is calling, then what she sees, in short whole sentences. No opinions, no jokes, though her timing is sometimes suspicious. When it is urgent she skips the greeting.
 - **Never:** teaches, or tells the player what to do about it.
-- **Sounds like:** "Contacts, south east. Moving fast."
+- **Sounds like:** "Commander, this is Control. We're tracking contacts to the south east, moving fast."
 
 **Pip** (she/her), Scout pilot. *Missions 1, 3, 5 and 7.*
 - **Who she is:** the first unit the player ever commands. Quick, curious, and convinced she is the best pilot on the range. She may be right.
@@ -99,7 +99,7 @@ Six characters, the same six in every mission. Write every line for one of them.
 - **Who he is:** a careful engineer who likes things level, linked and labelled. Fond of his buildings.
 - **How he talks:** unhurried and practical. Mild, wounded sighs when something he built gets shot.
 - **Never:** panics, or talks about fighting.
-- **Sounds like:** "Lights are on. Best sound in the world, that hum."
+- **Sounds like:** "The lights are back on. Best sound in the world, that electrical hum."
 
 **Grist** (he/him), Tank commander. *Missions 4, 6 and 7.*
 - **Who he is:** an old hand who has known Marlow for twenty years. Tired, loyal, very good at this.
@@ -128,24 +128,26 @@ Echo and the Warden belong to the Digital Chaos story. Keep them out of the tuto
 
 ### One voice per character
 
-| Character | Profile | Kokoro voice | Radio effect | Why |
-|---|---|---|---|---|
-| Marlow | `marlow` (new) | `af_heart` | light, clearer than `comms`, with a little static before and after | Chosen by John from three samples. Not used anywhere else in the game |
-| Control | `operator` | `af_nicole` | `comms` | Already the voice of match alerts |
-| Pip | `scout` | `bf_emma` | `field` | Scouts already sound like this |
-| Tully | `marine` | `am_michael` | `field` | Builders already sound like this |
-| Grist | `veteran` | `bm_lewis` | `battered` | Tanks already sound like this |
-| Seven | `machine` | `am_onyx` | `machine` | Robot voice; in matches only heavy carriers use it |
+Every voice is made by Qwen3-TTS from a description in plain words (`tools/voice/tutorial.yaml`). John chose them on 2026-12-27 from samples, in place of the first Kokoro voices, which could not act.
 
-Pip, Tully and Grist keep the voice of the unit they drive, so their story lines match what the player hears when clicking that unit.
+| Character | Voice | Radio effect |
+|---|---|---|
+| Marlow | American woman in her early fifties, warm, a little weathered, dry | `briefing`: light, with a little static before and after |
+| Control | American woman in her thirties, soft, cool, professional | `comms`, opened by a rising two-note chime, as she calls from space |
+| Pip | Southern English woman in her late twenties, slightly husky, quick and mischievous | `field` |
+| Tully | American man in his forties, gentle and warm | `field` |
+| Grist | British man in his late fifties, deep and gravelly | `battered` |
+| Seven | Calm, flat, deep computer voice | `machine` |
+
+In matches, Scouts, Builders, Tanks and the alerts still use the Kokoro voices that Pip, Tully, Grist and Control had before, so they no longer match.
 
 **Marlow's static.** She is on the radio too, so each of her clips opens and closes with a short burst: about 150 ms before and 200 ms after, well under the level of her voice (start at -18 dB). The tool's standard `{static}` is 400 ms at -9 dB, too long and loud to hear on every line. Add the two bursts once, to her profile, so nobody has to type them into each line; that is a small change to `generate.py`. The other characters already open and close with a radio click or a burst.
 
 **To keep a voice the same in every line and every later re-recording:**
 
-- **Use the Kokoro engine only.** Each of its voices is a fixed file. Chatterbox copies a voice from a sample and varies from take to take, so it can drift.
-- Keep the cast in one new file, `tools/voice/tutorial.yaml`, copying the existing profiles exactly. A line names its character and never a voice, engine or speed.
-- One take per line: `inflections: ["flat"]`, no random tempo, and the one speed its delivery hint gives (section 6). The unit lines are made in several versions and picked at random, which is wrong for dialogue.
+- **Compare every take with approved ones.** Qwen3-TTS makes a slightly different speaker each time, so `pick_takes.py` makes several takes of a line and keeps the one closest to the takes John approved. The number of the take is stored, so the same clip can be made again.
+- Keep the cast in one file, `tools/voice/tutorial.yaml`. A line names its character and never a voice or engine; `line_mood` there directs a single line, and `line_say` respells a word the voice gets wrong.
+- One take per line: `inflections: ["flat"]`, and the mood its delivery hint gives (section 6). The unit lines are made in several versions and picked at random, which is wrong for dialogue.
 - Set `pitchVariance: 0` and a fixed volume for these clips. Unit clips shift pitch a little on every play.
 - Emotion comes from the words and the delivery hints, never from changing the voice.
 - Changing a character's voice means re-recording all of that character's lines, in one go.
@@ -170,7 +172,7 @@ So add a `voice` field to a level's strings (clip tag and length), played by the
 
 `npm run voice:install` owns the clips named `voice-*` and has a separate mode for menu chatter. It needs a third mode for story clips (now installed under `campaign/<campaign>/<level>/`), so that installing one set never removes another.
 
-Size: 144 lines in the scripts in section 6, about half of them Marlow's. A few repeat between missions (such as "Headquarters lost. Mission over.") and need recording only once.
+Size: 144 lines in the scripts in section 6, about half of them Marlow's. A few repeat between missions (such as "Control to all units. Headquarters is lost. We're calling off the mission.") and need recording only once.
 
 ### Who talks when
 
@@ -369,23 +371,7 @@ These are complete drafts, written for John to review the flow. Nothing is recor
 - Lines listed together play one after another, unless the player moves on. The Comms panel also shows the bracketed text.
 - Endings may use three characters. Everywhere else the limit is two in one step.
 
-**Delivery hints.** Kokoro reads a line; it cannot be told to act. We control the speed, the pauses, the punctuation and the volume, and the words do the rest. So the first word of each hint picks a setting below, and anything after it is only a note for judging the take. Speeds are starting guesses to tune by ear.
-
-| Hint | Speed | How it should come across |
-|---|---|---|
-| plain | 1.0 | Clear and even. The default for teaching |
-| dry | 0.96 | Deadpan. Leave a short pause before the last sentence |
-| warm | 0.97 | Relaxed and kind, never gushing |
-| brisk | 1.06 | An order. No gaps |
-| concerned | 0.95 | Slightly slower. Something is wrong, but no panic |
-| hushed | 0.9 | Quieter, as if somebody might hear |
-| bright (Pip) | 1.1 | Fast, sentences running together |
-| gentle, quiet, wounded (Tully) | 0.94 | Unhurried |
-| weary, gruff (Grist) | 0.86 | Slow and low |
-| level (Control) | 1.0 | Clipped. "Faster" means 1.08 |
-| machine (Seven) | 0.95 | Every sentence the same. Never a joke voice |
-
-These need their own recipes in `tutorial.yaml`. The unit recipes will not do: several add a random "Hmm..." or a groan before the line, or turn full stops into exclamation marks.
+**Delivery hints.** The first word of each hint picks how the line is said, in words the voice model is given (`mood` in `tools/voice/tutorial.yaml`, set for each character); anything after it is only a note for judging the take. Pace is asked for in words too: there is no speed setting. Excited lines ask for a low, understated voice, or they come out high and over-eager.
 
 **Interruptions.** Any line may be cut off by the next, unless it is marked **critical** after its id. Section 3, "Who talks when", has the rules. Cut-off lines stay readable in the Comms panel.
 
@@ -492,11 +478,11 @@ This replaces the queue the game has now, where a quick player hears about step 
 - *Done when:* `Held { what: UNITS, class: C_HARVESTER, atLeast: 3 }`.
 
 **3. Look first.** *Objective "Send Tully to the eastern field". Marker and outline on `East_Field`.*
-- **Marlow** (plain) `builder`: "Now, meet Tully, your Builder. Every building you'll ever own gets put up by a Builder."
+- **Marlow** (plain) `builder`: "Now, meet Tully... your Builder. Every building you'll ever own gets put up by a Builder."
 - **Marlow** (plain) `look`: "There's a richer field to the east. We only build where we can see, so send Tully." [Click Tully, then right-click the field]
 - **Tully** (gentle) `tully_go`: "On my way. I'll bring a level."
 - *Hint after 40 seconds:* "Tully is the Builder near your HQ."
-- *When Tully arrives (silent if another Builder goes instead):* **Tully** (gentle) `tully_there`: "Good ground, this. Barely needs flattening."
+- *When Tully arrives (silent if another Builder goes instead):* **Tully** (gentle) `tully_there`: "Good ground. Barely needs flattening."
 - *Done when:* a Builder is in `R_EAST_FIELD`.
 
 **4. Expand.** *Objective "Build a Resource Silo beside the rich field". Outline stays. Interface: Build tabs.*
@@ -556,7 +542,7 @@ This replaces the queue the game has now, where a quick player hears about step 
 
 **1. Try it.** *Starts with the mission. Arrow on `Outpost_Factory`. No objective.*
 - **Marlow** (plain) `welcome`: "That outpost is ours, and it's gone dark. Select its factory, and order a Scout." [Click the Light Factory, then click Scout]
-- *After 15 seconds, whatever the player did:* **Tully** (gentle, sorry for it) `tully_dark`: "Nothing. No link, no power. Poor thing."
+- *After 15 seconds, whatever the player did:* **Tully** (gentle, frustrated) `tully_dark`: "Ugh, no power at all. It's completely dead."
 - *Done when:* 15 seconds pass (the script cannot see a queue).
 
 **2. Read it.** *Objective "Open the Energy list". Interface: Energy tile and the gaps in its bar.*
@@ -573,7 +559,7 @@ This replaces the queue the game has now, where a quick player hears about step 
 **4. Proof.** *Objective "Build a Scout at the outpost". Arrow on `Outpost_Factory`.*
 - **Marlow** (plain) `proof`: "That's the link made. Now order a Scout from that factory, if you haven't already."
 - *Hint after 30 seconds:* "No Scout yet? Check that one is queued, and that the pylon reaches both sides."
-- *When the Scout rolls out:* **Tully** (quiet, content) `tully_lights`: "Lights are on. Best sound in the world, that hum."
+- *When the Scout rolls out:* **Tully** (quiet, content) `tully_lights`: "The lights are back on. Best sound in the world, that electrical hum."
 - *Straight after:* **Pip** (bright) `pip_out`: "Finally! It was so dark in there."
 - *Done when:* there is one more Scout in `R_OUTPOST` than before.
 
@@ -584,25 +570,25 @@ This replaces the queue the game has now, where a quick player hears about step 
 - *Done when:* `Built { class: C_STEAM_PLANT, region: R_VENT }`.
 
 **6. Night.** *Starts a few seconds after the Steam Plant. Objectives "Build a Wind Turbine" and "Build a Small Energy Storage". Interface: World section of the Energy list.*
-- *At dusk:* **Control** (level) `sunset`: "Sunset. Solar output falling."
-- *If it is already night:* **Control** (level) `night`: "Night. Solar output zero."
+- *At dusk:* **Control** (level) `sunset`: "Commander, this is Control. The sun's setting at your position. Expect solar output to fall."
+- *If it is already night:* **Control** (level) `night`: "Control to ground. It's full night down there. Solar output is zero."
 - **Marlow** (dry) `wind`: "Solar stops at night. Have Tully build a Wind Turbine, and an Energy Storage to save the spare."
 - *Hint after 60 seconds:* "Keep both close to your other buildings, so they link up."
-- *When both are built:* **Tully** (gentle) `tully_night`: "Turbine's turning, storage is filling. Let it get dark."
+- *When both are built:* **Tully** (gentle) `tully_night`: "Generator's turning and storage is filling. Bring on the darkness..."
 - *Done when:* both classes are built. Anything built earlier counts.
 
 **7. Charge.** *Objective "Build a Charging Pad at the outpost". Outline on `Outpost`. Interface: a Scout's energy bar.*
-- **Marlow** (plain) `charge`: "Units run on batteries. Have Tully build a Charging Pad at the outpost, and they'll top themselves up."
+- **Marlow** (plain) `charge`: "Units run on batteries. Have Tully build a Charging Pad at the outpost, and they'll top themselves up automatically." Then `charge_low`: "All units will attempt to recharge themselves when they get low." Then `charge_far`: "But be careful, if they're too far from a pad they'll run empty before they make it back."
 - *Hint after 45 seconds:* "Place the Charging Pad inside the outline, close to the factory."
 - *Done when:* `Built { class: C_CHARGING_PAD, region: R_OUTPOST }`.
 
-**Optional: rescue the stranded Scout.** *Starts 15 seconds into step 7. Arrow on `U_STRANDED`.*
+**Optional: rescue the stranded Scout.** *Starts 15 seconds into step 7, once Marlow has finished speaking. Arrow on `U_STRANDED`.*
 - **Marlow** (concerned) `stranded` **critical**: "A Scout's gone flat. Select a charged unit, and send it to the flat one to share some energy." [Click a charged unit, then right-click the flat Scout]
 - *Rescued:* **Marlow** (warm) `rescued`: "Up and moving. Kindly done."
-- *Too late:* **Control** (level) `stranded_lost`: "Scout lost. No power."
+- *Too late:* **Control** (level) `stranded_lost`: "Commander, we've lost the signal from that Scout. It never got its power back."
 
 **Ending: win**
-- **Pip** (bright) `pip_charge` **critical**: "Ooh. It tingles."
+- *If the stranded Scout was saved:* **Pip** (bright) `pip_charge` **critical**: "Thanks for the jump!"
 - **Marlow** (dry) `done` **critical**: "More bases die of a missing link than of gunfire. Yours won't."
 
 **Script notes**
@@ -658,8 +644,8 @@ This replaces the queue the game has now, where a quick player hears about step 
 - **Marlow** (plain) `group`: "Now make them a group. Select all six and give them a number, to call them from anywhere." [Ctrl + 1 to save, 1 to select]
 
 **4. Skirmish.** *15 seconds later, or after 5 minutes in any case. Alarm, marker on `Choke`. Objective "Stop the attack".*
-- **Control** (level) `contacts` **critical**: "Contacts on the road. Small group."
-- *If the player has a Scout:* **Marlow** (brisk) `defend`: "That's your Scouts' first fight. Select them, and attack-move down the road to meet the drones."
+- **Control** (level) `contacts` **critical**: "Commander, this is Control. We're tracking contacts on the road. It's a small group, heading your way."
+- *If the player has a Scout:* **Marlow** (brisk) `first_fight`: "That's your Scouts' first fight." Then `defend`: "Select them, and using the attack action, select down the road to meet the drones, weapons hot."
 - **Seven** (machine) `seven_scheduled`: "This is a scheduled attack. Please do not be alarmed."
 - *When it is beaten:* **Seven** (machine) `seven_early`: "The scheduled attack has concluded early."
 - *Done when:* spawn group 1 is empty.
@@ -684,7 +670,7 @@ This replaces the queue the game has now, where a quick player hears about step 
 - *Otherwise:* **Marlow** (plain, kind) `done_hard` **critical**: "You won. Now count who came back, and we'll work on that."
 
 **Ending: HQ lost**
-- **Control** (level) `hq_lost` **critical**: "Headquarters lost. Mission over."
+- **Control** (level) `hq_lost` **critical**: "Control to all units. Headquarters is lost. We're calling off the mission."
 - **Marlow** (warm) `lost` **critical**: "It happens. It happened to me. Go again."
 
 **Lose:** `Destroyed { unit: U_HQ }`.
@@ -724,7 +710,7 @@ This replaces the queue the game has now, where a quick player hears about step 
 *Skip text:* "This one teaches scouting: the minimap, radar, and artillery that needs a spotter."
 
 **1. Minimap.** *Starts with the mission. Interface: minimap and its Sight button. Not checked.*
-- **Control** (level) `beacons_out`: "Three beacons silent. Cause unknown."
+- **Control** (level) `beacons_out`: "Commander, this is Control. Three beacons have gone silent, and we can't see why from up here."
 - **Marlow** (dry) `welcome`: "No sunrise today. Pip, you're with us."
 - **Pip** (bright) `pip_dark`: "In the dark? Yes!"
 - **Marlow** (plain) `minimap`: "Check the small map, top left. Black is where we've never been. Dim is where we have." [Click or drag on the minimap to look around]
@@ -769,7 +755,7 @@ This replaces the queue the game has now, where a quick player hears about step 
 - *Done when:* the camp is empty.
 
 **If Pip's Scout is destroyed, at any time**
-- **Control** (level) `pip_down`: "Scout down. Pilot recovered."
+- **Control** (level) `pip_down`: "Commander, your Scout is down. Recovery has the pilot, safe and well."
 
 **Ending: win**
 - **Seven** (machine) `seven_found` **critical**: "Search complete. The source was you."
@@ -777,7 +763,7 @@ This replaces the queue the game has now, where a quick player hears about step 
 - **Marlow** (warm) `done` **critical**: "They never saw you. That's how it's supposed to go."
 
 **Ending: HQ lost**
-- **Control** (level) `hq_lost` **critical**: "Headquarters lost. Mission over."
+- **Control** (level) `hq_lost` **critical**: "Control to all units. Headquarters is lost. We're calling off the mission."
 - **Marlow** (dry, kind) `lost` **critical**: "They found you first. Look sooner next time."
 
 **Lose:** `Destroyed { unit: U_HQ }`.
@@ -827,7 +813,7 @@ This replaces the queue the game has now, where a quick player hears about step 
 - *Done when:* two Laser Turrets are in `R_MID_GAP`.
 
 **2. First wave.** *Alarm. Objective "Protect the beacon", which stays to the end. Interface: alerts.*
-- **Control** (level) `wave_one` **critical**: "Contacts. Heading for the gap."
+- **Control** (level) `wave_one` **critical**: "Commander, this is Control. We're tracking contacts, and they're heading for the gap."
 - *Straight after:* **Marlow** (brisk) `protect`: "Here they come. Keep that beacon standing, and have Grist hold the gap."
 - *When it is beaten, if Grist is alive:* **Grist** (weary) `grist_polite`: "That was them being polite."
 - *Done when:* spawn group 1 is empty.
@@ -839,38 +825,38 @@ This replaces the queue the game has now, where a quick player hears about step 
 - *Done when:* `Produced { class: C_REPAIR_DRONE }`.
 
 **4. Second wave.** *Alarm.*
-- **Control** (level) `wave_two` **critical**: "More contacts. Larger group."
+- **Control** (level) `wave_two` **critical**: "Control here. More contacts on the scope, Commander. This group's larger."
 - **Seven** (machine) `seven_attendance`: "Attendance has improved."
 - *When it is beaten:* **Seven** (machine) `seven_declined`: "Attendance has declined."
 - *Done when:* spawn group 2 is empty.
 
 **5. Flak.** *Objective "Build a Flak Turret near the gap".*
 - *If Grist is alive:* **Grist** (weary) `grist_rockets`: "Rocket Trucks next. They'll sit back and shell us."
-- *If not:* **Control** (level) `rockets`: "Rocket Trucks sighted. Long range."
+- *If not:* **Control** (level) `rockets`: "Be advised, Commander. We've sighted Rocket Trucks, and they have long range."
 - **Marlow** (brisk) `flak`: "Then we shoot the rockets down. Have Tully build a Flak Turret near the gap."
 - *When it is built, if Grist is alive:* **Grist** (gruff) `grist_flak`: "That'll do it."
 - *Done when:* `Built { class: C_FLAK_TURRET }`.
 
 **6. Third wave.** *Explosion and outline on `East_Gap`, then the alarm.*
-- **Control** (level, faster) `wave_three` **critical**: "Explosion, east wall. Second way in."
+- **Control** (level, faster) `wave_three` **critical**: "Commander, explosion at the east wall! They've opened a second way in."
 - **Marlow** (dry, enjoying it) `interesting`: "Now it's interesting. Watch both gaps, and keep everything you've got close to the beacon."
 - *Done when:* spawn group 3 is empty.
 
 **First hit on the beacon, at any time**
-- **Control** (level) `beacon_hit` **critical**: "Beacon under fire."
+- **Control** (level) `beacon_hit` **critical**: "Commander, your beacon is under fire."
 
 **Ending: win**
 - **Seven** (machine) `seven_noted` **critical**: "The beacon remains. This is noted with disappointment."
-- *If Tully is alive:* **Tully** (warm) `tully_done` **critical**: "Not a scratch on it. Well. A few scratches."
+- *If Tully is alive:* **Tully** (warm) `tully_done` **critical**: "Not a scratch on it. Well... only a few scratches."
 - **Marlow** (warm) `done` **critical**: "Nobody remembers the ones who hold. I do."
 
 **Ending: beacon lost**
-- **Control** (level) `beacon_lost` **critical**: "Beacon lost. Mission over."
+- **Control** (level) `beacon_lost` **critical**: "Control to all units. The beacon is gone. We're calling off the mission."
 - **Tully** (quiet) `tully_lost` **critical**: "I'll build another one."
 
 **Ending: HQ lost**
-- **Control** (level) `hq_lost` **critical**: "Headquarters lost. Mission over."
-- **Marlow** (plain, kind) `lost` **critical**: "You watched the gap and lost the house. Watch both."
+- **Control** (level) `hq_lost` **critical**: "Control to all units. Headquarters is lost. We're calling off the mission."
+- **Marlow** (plain, kind) `lost` **critical**: "You watched the gap and lost the house. Next time, watch both."
 
 **Lose:** `Destroyed { unit: U_RIDGE_BEACON }` or `Destroyed { unit: U_HQ }`, each playing its lines and then calling `lose()`. The preset `destroy-named` defeat ends the mission at once, with no time for a line.
 
@@ -940,10 +926,10 @@ This replaces the queue the game has now, where a quick player hears about step 
 
 | When | Line |
 |---|---|
-| First dusk | **Control** (level) `sunset`: "Sunset. Solar output falling." |
-| First Tank built, only if nobody is talking | **Grist** (weary) `grist_ready`: "Tank ready. Back isn't." |
+| First dusk | **Control** (level) `sunset`: "Commander, this is Control. The sun's setting at your position. Expect solar output to fall." |
+| First Tank built, only if nobody is talking | **Grist** (weary) `grist_ready`: "Tank ready... My back isn't." |
 | Silo built in the centre | **Marlow** (dry) `centre`: "The middle is yours. Keep it that way." |
-| First hit on the HQ | **Control** (level, faster) `hq_hit` **critical**: "Headquarters under attack." |
+| First hit on the HQ | **Control** (level, faster) `hq_hit` **critical**: "Commander, your headquarters is under attack!" |
 | Enemy base first seen | **Pip** (hushed) `pip_found`: "Found them. That's... a lot of lights." |
 | Straight after | **Marlow** (brisk) `attack_base`: "That's their base. Gather your fighters, charge up, then attack-move in together." |
 | First enemy building destroyed | **Seven** (machine) `seven_building`: "A building is missing. Please return it." |
@@ -959,7 +945,7 @@ This replaces the queue the game has now, where a quick player hears about step 
 `campaign.json` gets an `epilogue` pointing to Single Player, the Digital Chaos story and the Manual.
 
 **Ending: HQ lost**
-- **Control** (level) `hq_lost` **critical**: "Headquarters lost. Mission over."
+- **Control** (level) `hq_lost` **critical**: "Control to all units. Headquarters is lost. We're calling off the mission."
 - **Marlow** (warm) `lost` **critical**: "That one got away from you. Same pod, same ground. Go again."
 
 **Script notes:** a class count needs one `count()` call per class, so "fighters" is a short sum. `Damaged { unit: U_HQ }` gives the first hit. For "never seen", put a `poi` on the enemy base at the start and ask `poiShown(id)`.

@@ -184,1462 +184,1492 @@
     {
       "tier": "core",
       "kind": "sound",
-      "file": "campaign/training/01-first-orders/camera_more.dry.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+      "file": "campaign/training/01-first-orders/camera_more.dry.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
       "download": null,
-      "sha256": "0aafdd203251fa27b497db0e3e48d812a5e50b5a9d778d28216b2c1008b116af",
-      "bytes": 35448
+      "sha256": "faaba4786b6d488bedea4e7b51ecb7bd4af99cd85fdd013b866df0661e34b278",
+      "bytes": 36120
     },
     {
       "tier": "core",
       "kind": "sound",
-      "file": "campaign/training/01-first-orders/camera.dry.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+      "file": "campaign/training/01-first-orders/camera.dry.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
       "download": null,
-      "sha256": "e281342e71252cf7f84126955d493c02f33a7aff1965f1127bd19cb0feea4bbb",
-      "bytes": 29688
+      "sha256": "e6e8691b26ea398b1103593f632f4942b2f2f24bdcf8dbf1fffa757ed43f8d48",
+      "bytes": 33768
     },
     {
       "tier": "core",
       "kind": "sound",
-      "file": "campaign/training/01-first-orders/done.warm.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+      "file": "campaign/training/01-first-orders/done.warm.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
       "download": null,
-      "sha256": "bf861da4d13fa6b97697a1f0cf1b9ed48baabbb15e761a6cd40f28b86d29108d",
-      "bytes": 17424
+      "sha256": "2180362c79404e4c6227ad460ccab1e318d33e47cb5941897fc96826abb59123",
+      "bytes": 18600
     },
     {
       "tier": "core",
       "kind": "sound",
-      "file": "campaign/training/01-first-orders/move.warm.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+      "file": "campaign/training/01-first-orders/move.warm.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
       "download": null,
-      "sha256": "a317b7d5e121df6353b4afa69c491c896efaa765759a1654447888d6f0271408",
-      "bytes": 26616
+      "sha256": "21ee4dd357eb2087df31b2b73404b0171d25a8ff4b4b02f1d43414b4214686fa",
+      "bytes": 25656
     },
     {
       "tier": "core",
       "kind": "sound",
-      "file": "campaign/training/01-first-orders/pip_done.bright.kokoro.pip.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+      "file": "campaign/training/01-first-orders/pip_done.bright.qwen.pip.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
       "download": null,
-      "sha256": "bd437fdb98a5e33b6366df2457f5440f72478c3d6fb61d2e90dc0155e0402746",
-      "bytes": 16992
+      "sha256": "be50af5830ea757306e44aff905d8d30fe4cb1d92d4d051c06a6c31a631f97f8",
+      "bytes": 29880
     },
     {
       "tier": "core",
       "kind": "sound",
-      "file": "campaign/training/01-first-orders/pip_ready.bright.kokoro.pip.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+      "file": "campaign/training/01-first-orders/pip_ready.bright.qwen.pip.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
       "download": null,
-      "sha256": "df67fadde3e11eaa4ea8b6f6a827dbb6949bae1150d9f07903ff8ddc28465176",
-      "bytes": 13608
+      "sha256": "f39d0eac6f414bb9651b294191a44bff423166c286928c83fbbfca7480e0f26f",
+      "bytes": 30672
     },
     {
       "tier": "core",
       "kind": "sound",
-      "file": "campaign/training/01-first-orders/pip_there.bright.kokoro.pip.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+      "file": "campaign/training/01-first-orders/pip_there.bright.qwen.pip.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
       "download": null,
-      "sha256": "8d7799a668e4897de0de1a724cb2899ddff68fb12f0f81d6720aeedd47e660c9",
-      "bytes": 21552
+      "sha256": "563e1803e7c4e6e29a33a44b3861deac170960c0e35a801fbec89a560ccdaefd",
+      "bytes": 33096
     },
     {
       "tier": "core",
       "kind": "sound",
-      "file": "campaign/training/01-first-orders/seven_targets.machine.kokoro.seven.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+      "file": "campaign/training/01-first-orders/seven_targets.machine.qwen.seven.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
       "download": null,
-      "sha256": "cc6a1014cf1fa804b15f7caab54830aa11e79be038ab95c481059967255eb63b",
-      "bytes": 21024
+      "sha256": "9c928b71fff18c0294b3c7294b95f0f0a57dfe97553d1b10cee571daf9a52af8",
+      "bytes": 21696
     },
     {
       "tier": "core",
       "kind": "sound",
-      "file": "campaign/training/01-first-orders/squad_done.dry.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+      "file": "campaign/training/01-first-orders/squad_done.dry.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
       "download": null,
-      "sha256": "f5b2d9855ce94217704f7e79775066ecff0d76a7b67824634fb64c0c2134dcad",
-      "bytes": 17688
+      "sha256": "be4201ec7cb2eab2b89013eb888db95b6a3d039021596300504d688e63f93883",
+      "bytes": 22128
     },
     {
       "tier": "core",
       "kind": "sound",
-      "file": "campaign/training/01-first-orders/squad.dry.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+      "file": "campaign/training/01-first-orders/squad.dry.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
       "download": null,
-      "sha256": "3969e7f9bf728e78406280a0cff62b2d243166d66eaae0775bf8dd89b28927eb",
-      "bytes": 34920
+      "sha256": "781035cd3d33adfb0c7732464a13c7e52df0e71b78ae75d099b566455451859f",
+      "bytes": 33888
     },
     {
       "tier": "core",
       "kind": "sound",
-      "file": "campaign/training/01-first-orders/sweep_go.brisk.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "6b27a87c0dfc22d3385a7cf9823886a267271c5da75093c5737131304b42e704",
-      "bytes": 28464
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/01-first-orders/sweep.plain.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "0d3d4e281a164d26651d50fbb87780f48d137b33eacacac74f8d09141b60fac7",
-      "bytes": 28968
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/01-first-orders/targets.brisk.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "aa33697a1f381326126950f7328d2ad74a6eff73c12befb86a6eee3de1e49724",
-      "bytes": 30816
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/01-first-orders/welcome.warm.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "5f705633682564d17dfd2f8c678d669fb1fa014cc7fd0c10a8c38dd65d17298c",
-      "bytes": 30072
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/02-groundwork/bank.plain.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "bdc55a6f9a668d282608c59b3bbd8c14bfbcfdb7bcb78c6eeda903c5e6dd177e",
-      "bytes": 38520
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/02-groundwork/builder.plain.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "c579dabe5b0d783285c23c4471f842f15ceb37dea823754265418acbc8c0b0f7",
-      "bytes": 40824
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/02-groundwork/done.warm.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "cca7b9d5c79c2ce93ed6b1f5d90a98f67aeb668a374856f63a7372c33b1c1396",
-      "bytes": 27792
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/02-groundwork/first_load.dry.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "33bb38b96eaeb302e6b80d3aff7666bd1bdf9574ac0396f35dded77b9364cbf9",
-      "bytes": 30552
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/02-groundwork/grow_done.dry.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "a81df7afbcca0c9d3172db2ac277c060df9af9dc143131531de2aea90a78f6b3",
-      "bytes": 18144
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/02-groundwork/grow.dry.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "9affbf06d2f3c44ead9596e2a8158741b9091617c3a7e08df6abb5de1f0bacc3",
-      "bytes": 40992
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/02-groundwork/harvester.plain.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "405c6a6c226ba0ddd87b3dac430bcddc15a9f91cfc25ed22e5db9986c1df97fa",
-      "bytes": 41784
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/02-groundwork/look.plain.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "68e0a7d28399bf6b5b7aaa063c3a93c1df0741b0f3f0fa5eeaa00a59f3d2b198",
-      "bytes": 35832
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/02-groundwork/matter_tile.plain.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "779c83cbd1bd5cc26f44aed3cb5db5bec3597afbafb7c6396f278608e2e58231",
-      "bytes": 28632
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/02-groundwork/reassign_done.dry.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "41c1fb9ca281e9ccad6e05f76c92cb166b4083ac46a40405be475216d3015696",
-      "bytes": 26424
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/02-groundwork/reassign.plain.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "77e07327cc5efe197a04b2cecdf0e1912b55ab18da4c9c5af05b4b1a7d180751",
-      "bytes": 29496
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/02-groundwork/silo.plain.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "91f41ab6a36dff4c88e413bc7847119b34dc64ed41b43cdf8d5eadd59b081830",
-      "bytes": 40128
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/02-groundwork/top_up.dry.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "f379a51fcea75a80248b62db0e3fae55775e8238e9f53d2c95f483ea972b2d80",
-      "bytes": 29664
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/02-groundwork/tully_done.gentle.kokoro.tully.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "a0aaf85891d00474f64257469245016b39d8becd964e34db856d5f7833f17ded",
-      "bytes": 17856
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/02-groundwork/tully_go.gentle.kokoro.tully.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "130829172a06d33ca13dbc3e63e64a49108c938c5fe364e34a45ee82e5a68541",
-      "bytes": 17640
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/02-groundwork/tully_silo.gentle.kokoro.tully.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "e52db95a1f5d4a961fad380d70e5d203d843d123a90ca8ae72e720a3d796253f",
-      "bytes": 20784
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/02-groundwork/tully_there.gentle.kokoro.tully.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "63b0b1d60a663a50cf9e75da120b7e500be91f1d03d3b073920150cf928e94c3",
-      "bytes": 23328
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/02-groundwork/welcome.plain.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "138c760cbf1710a20bc34812f6f42a2732f36d615d709b55f96050fdab4f8523",
-      "bytes": 34080
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/03-power-up/charge.plain.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "2dc5f2bd56449ecac6fca00e72b64a99e76ede2a046b6a6ed2bbf0fe2cf6b7b3",
-      "bytes": 48864
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/03-power-up/done.dry.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "120f5dd5e48c9b55d0d53a8cb8a655dbae54fad0bf3e78ba8924c415a3b96335",
-      "bytes": 32856
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/03-power-up/gap.dry.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "5a059b32727525e209842cbc67c407d52dfd9917a444e92ff4cc7ae76467c76a",
-      "bytes": 28608
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/03-power-up/link.plain.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "73f6daa08f02c8767203930a889011d76f088da22b45149d61d290469859384d",
-      "bytes": 44832
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/03-power-up/night.level.kokoro.control.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "70e0a604a825f55d05a114d3f02b6fdeb7fb5cef9aede55642adf023eccd70bc",
-      "bytes": 17016
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/03-power-up/pip_charge.bright.kokoro.pip.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "06a55f4e99802dce05cd43022a66a91bc18a8b326d151327c5b19e96cfc83bfe",
-      "bytes": 10584
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/03-power-up/pip_out.bright.kokoro.pip.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "a30fa9c917aaa71a101eb0c2d8854dd5991ec4d644f5f5fcf9a8dc757c8e262f",
-      "bytes": 15672
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/03-power-up/proof.plain.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "3e5ac401eec5331060ae31adf26ae578bc2ebcb40eb3ac7a8233799e20d202f6",
-      "bytes": 38496
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/03-power-up/read.plain.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "c4e7d088c3bf3bef4b9bec9438a211277f9c593b925aca767a272529c4c68da0",
-      "bytes": 42624
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/03-power-up/rescued.warm.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "8c023f626b0b157d21f7e1c6abca858f91f0ad3888f20f443639731c259912c3",
-      "bytes": 17472
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/03-power-up/steam.plain.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "a2ff9205f50178c6e2d1bc99410aed1c36d5ee5f5f1ce2ab8433225307668cfb",
-      "bytes": 38136
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/03-power-up/stranded_lost.level.kokoro.control.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "dfc896a1a4eafccdfb15ffd91cef8fa90026142f6b7cee28c55ce6146e5a86d3",
-      "bytes": 18576
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/03-power-up/stranded.concerned.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "e37e32382b5caa531a63524c0e1636b8b3c450f9b2cbe80d1472b3999aa3f235",
-      "bytes": 47544
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/03-power-up/tully_dark.gentle.kokoro.tully.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "4f6296516194457927fd0f69d3b19d5614b76cd841adc3afbdba1cc6dccd0946",
-      "bytes": 20760
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/03-power-up/tully_lights.gentle.kokoro.tully.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "539fa941bc7a992188689748dd394d2a967309d381cd6d144dc16d4e25bebf98",
-      "bytes": 25704
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/03-power-up/tully_link.gentle.kokoro.tully.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "10b987654217e3b19d05b78129bbfce76d952e5d3f1b824cb11f0559a6b2fb3d",
-      "bytes": 25680
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/03-power-up/tully_night.gentle.kokoro.tully.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "f717fd990f635cb99db5aa5a7ab94aa5560604799595e67ef4cb4dfca98872c9",
-      "bytes": 28920
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/03-power-up/tully_steam.gentle.kokoro.tully.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "8f9c01745293282683a3d3bd772b2d4444472381a8da992186ee1f2a1d4752bb",
-      "bytes": 18312
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/03-power-up/welcome.plain.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "5ed74ec772c3e4da5904c74d9acd48ad64ffa62dd869044500779a67af25759c",
-      "bytes": 40296
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/03-power-up/wind.dry.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "67b39ab6d7a2faa2fcfe2df44942e27d1c98e848f4cbe835b160a481e1608859",
-      "bytes": 47664
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/04-call-to-arms/assault_eyes.dry.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "011d2df9e22c2083b629e3ddc81b8001e2e239087445bf3a9c4544bbfb3393a4",
-      "bytes": 27216
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/04-call-to-arms/assault.brisk.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "5b584c5777c7877dd80b1612ced8b6ce8bc471b194a658e7575f8f8a6f20e0f5",
-      "bytes": 43776
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/04-call-to-arms/contacts.level.kokoro.control.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "950e8c6ff9e5451cba70531e45f7f45c4d93b5b140940ba86677eb5b539d08ce",
-      "bytes": 24096
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/04-call-to-arms/defend.brisk.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "2c7d0e79d157aabcb6593ba0a81731f9f19354f489c2ecff3573b873f6d870cd",
-      "bytes": 41880
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/04-call-to-arms/done_hard.plain.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "1be8099b0b35a4f947a8375efc5445671d8f54cf25e74b693e257b9e4305492e",
-      "bytes": 25800
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/04-call-to-arms/done_well.warm.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "6cd466d36b2a16a48722a476350629120a8b115e4312b68cab2ffe83644fd674",
-      "bytes": 27048
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/04-call-to-arms/early.dry.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "d480772af7a37278cd9e81833195a7fc375bd5afd07afc8f6bbb877270fc8f66",
-      "bytes": 37368
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/04-call-to-arms/factory.dry.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "9fceac8e2630f24a9adcffcf28327e57fbdecfc238db60883f1c1f54d6ba53fc",
-      "bytes": 45480
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/04-call-to-arms/grist_done.weary.kokoro.grist.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "3fd6ee913d907ede6e6f62138ce33ed0b065791cfd7713c1f70b9c1734e3eb90",
-      "bytes": 13584
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/04-call-to-arms/grist_turrets.weary.kokoro.grist.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "a092f853d2d7b66ec558c0e6e6fe14e5d83acf16462175dda1295736703fa666",
-      "bytes": 20616
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/04-call-to-arms/grist_two.weary.kokoro.grist.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "e26fb2d5d7d7850beea30cde2230805a87b7e57f255b84e18910b1f8a39b6656",
-      "bytes": 16032
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/04-call-to-arms/group.plain.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "33b220b68f5a80f708ac86c3ba25ef1e8a918f4f9ebaa0eb3e1027029bdbf58d",
-      "bytes": 40560
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/04-call-to-arms/lost.warm.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "3189413af2206274a559545f56ce33af2049ee3ae4cb260ba707da7e3e06a5c0",
-      "bytes": 22368
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/04-call-to-arms/muster.brisk.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "a9680d4b2b14373211577a364f9f449845cd677629a306bccf8ef4d55fcf8882",
-      "bytes": 30888
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/04-call-to-arms/rally.dry.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "a170b74883853385a59b58900a7c55f8b64a5a04f0da46d89de7dd17b689737a",
-      "bytes": 49968
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/04-call-to-arms/seven_early.machine.kokoro.seven.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "670b65bb0dfdc8432cbbd859416d756efa6dec712a2fb98fb0386fa3dcaf4eab",
-      "bytes": 16056
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/04-call-to-arms/seven_outpost.machine.kokoro.seven.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "49dadb14cc31ab71b73bfe406b5b48702da33fd9eec12cb5f52032f132fb2449",
-      "bytes": 19824
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/04-call-to-arms/seven_scheduled.machine.kokoro.seven.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "b881227bbb133378ad09ee73f872e1d8f189c7991c2b08877b58b8bf934d057f",
-      "bytes": 21576
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/04-call-to-arms/tanks.plain.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "4ea936e6335c472ddf43c0100ae5bb87e93324d18e520f01e9a4c7fdf59483d7",
-      "bytes": 47952
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/04-call-to-arms/tully_factory.warm.kokoro.tully.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "32260ef2dfc24f75df6ca15b75a92c28581917a90f3d1b655baca74c8e726e79",
-      "bytes": 15024
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/04-call-to-arms/tully_flat.gentle.kokoro.tully.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "dd96e117e2cdd9bc65122f16765887d0b045ed1ae740c3adfb8d960667ab2600",
-      "bytes": 13344
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/04-call-to-arms/welcome.brisk.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "f0f894b3898d983f538d2511c127c000bca060aef1558a8106519061f30e44c6",
-      "bytes": 29952
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/05-eyes-open/beacons_out.level.kokoro.control.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "ab9e8db4c17d996a68690af8ddbf8f0c1d5827590e6d29328ea4587b36cb1ead",
-      "bytes": 26760
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/05-eyes-open/beacons.plain.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "501419d038f08a763c9f12752a3e79b4bf9fee8cab0c7e4bf645117685a35f38",
-      "bytes": 42792
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/05-eyes-open/done.warm.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "df1a1971a0ac646b265d66ef3be1e934e009d8eaad0641648e90b27aa87a7de2",
-      "bytes": 24984
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/05-eyes-open/eyes_on.hushed.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "64148b6e9509bc37869edf2e3af56c5bdbdc8c11a4335786859a7f82d9989b97",
-      "bytes": 38304
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/05-eyes-open/lost.dry.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "b2c6a1cafbfbe85323bb01d05b8de8157fa714e74e39c0b136755adb492bec6d",
-      "bytes": 22032
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/05-eyes-open/minimap.plain.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "df3a14c985daf9d7f7e2d67fe05a48fed1a64f7d50c3b626eafa543cb0123449",
-      "bytes": 37368
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/05-eyes-open/mortars.plain.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "546b0375f6975d3a55c8d08b38cb1e959901c6d43a2ad871c0836a3110411a2a",
-      "bytes": 49848
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/05-eyes-open/next_gun.hushed.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "ac4f08848ba6245432922853bb8bf82b27f1d26928c3951e2efffbb4579aa878",
-      "bytes": 41304
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/05-eyes-open/one.plain.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "0742fd740e02daf5ec3379713f8552617ee053a5b5df49430489f54bba4e0365",
-      "bytes": 9864
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/05-eyes-open/pathfinder.dry.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "1efdf12f049293b115110f58d94e0b9f4eba7b0ea2d7f99a9f325bf32dfc3d35",
-      "bytes": 44640
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/05-eyes-open/pip_dark.bright.kokoro.pip.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "18ff09b9321d2f9cc452668fa3b6b36eb04753fe854e10c5ff77d9e070386a59",
-      "bytes": 11232
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/05-eyes-open/pip_done.bright.kokoro.pip.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "1885ad9a654a6367e8d92fe2ed4e0aa2bd8fad28a3c96172c215f48fc3d0c1f5",
-      "bytes": 20712
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/05-eyes-open/pip_down.level.kokoro.control.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "2da9ff76fa34e37c371075ba599d4eceb50ef26c70b0e9b919caf15e46b2a4f7",
-      "bytes": 21240
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/05-eyes-open/pip_one.bright.kokoro.pip.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "38d2e443598aa508ac4590fe6102386790c11b42666a145383f2b9f34acaac40",
-      "bytes": 7728
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/05-eyes-open/pip_quick.bright.kokoro.pip.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "ecf666700e1ce5ef490ba395533f0b02a825a91831a13b4e8b9f6c058a0833dc",
-      "bytes": 19128
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/05-eyes-open/pip_three.bright.kokoro.pip.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "753a44045dd2abf1cc61d365bcf26ad99f666cbfa6c98d7bf1b98bce93e61b3a",
-      "bytes": 16944
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/05-eyes-open/pip_two.bright.kokoro.pip.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "466757a6d2e9aa64b96c672685a8df12e5503c0c98a8b03743adc90e99402ff3",
-      "bytes": 9576
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/05-eyes-open/radar.plain.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "fc4d01d1a41ef3d3a641ffc25336628b791a6864e3c5fd9a7f3c28784d85d908",
-      "bytes": 39048
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/05-eyes-open/seven_found.machine.kokoro.seven.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "1642336ec791c5e69eb7e9f1612bdbe85c905a750b848439b30612ac0228b428",
-      "bytes": 16032
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/05-eyes-open/seven_radar.machine.kokoro.seven.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "5f300bfb5eec7bbf23acbacc7d15b62a6e2def14ec1ccda425515b6af3812d00",
-      "bytes": 18192
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/05-eyes-open/seven_searching.machine.kokoro.seven.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "51e4f15a378fdca0dd080b626d045a252957e88fbe6e636344fa17876e333049",
-      "bytes": 21408
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/05-eyes-open/spotlight.dry.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "6cf181f8ade1d5673e0703d9cc7a8dbfa677fd49a4b536456c32b8f217c73140",
-      "bytes": 42768
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/05-eyes-open/spotter.hushed.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "a1f1a8790dc812f67e7afef5277b32a26687713f6e4db6e8c43e3354ec3e2abb",
-      "bytes": 43728
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/05-eyes-open/three.hushed.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "1188a7672115f6c25c7600e4fa9077b9102facd3ac7245297cd41b1416c27bc5",
-      "bytes": 20472
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/05-eyes-open/two.plain.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "ddfd960c349aef203ab083438270b9ad06ad4e0f1f08c06e5a4e0f377d0d2545",
-      "bytes": 13392
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/05-eyes-open/welcome.dry.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "4344845688adc9eedf83f425b45dc38af8275c496b66c3133220dbd3edfed18c",
-      "bytes": 22848
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/06-hold-the-line/beacon_hit.level.kokoro.control.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "d8989f664bb4aeae990e316d96c23cac471a3b43432d0787c1a27760bf69661a",
-      "bytes": 13152
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/06-hold-the-line/beacon_lost.level.kokoro.control.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "1713f57cb4a143a5f6e8dd971e5d1c15dbef622e86c35fb7323b945b43166877",
-      "bytes": 19728
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/06-hold-the-line/done.warm.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "9007753697bae965eaf49e5b6690994f1bf226994deb94acd8c0bb6115eb183a",
-      "bytes": 23976
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/06-hold-the-line/flak.brisk.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "96e6baebb1dc1190a160c835a3deef814ccd256a67c5a46d8be1cef416f9b267",
-      "bytes": 32352
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/06-hold-the-line/grist_flak.weary.kokoro.grist.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "f6ef04e8a1148014c3b5de2ca143fd61f184fd7a6d682e8d94333f6b392260e0",
-      "bytes": 11040
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/06-hold-the-line/grist_polite.weary.kokoro.grist.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "47020492d28e15b9d84b583f6446202bc80cef61dcc5ca7f22d21706976729bd",
-      "bytes": 18528
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/06-hold-the-line/grist_rockets.weary.kokoro.grist.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "5d7647fe34d7203fa42707a6657045933a8596943e86493a11c346a9b93645de",
-      "bytes": 27312
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/06-hold-the-line/interesting.dry.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "b6f222d014857b1f3d02272cba492056ddd5f49e58c768a019ece6884c017236",
-      "bytes": 40296
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/06-hold-the-line/lost.plain.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "765867f69e044da0d1a852220e96df3dd11f0a146e4bfcf2ef3a3bd37763c7a6",
-      "bytes": 27744
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/06-hold-the-line/protect.brisk.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "bb1e1578d7d3723c41e2089206e00fc3966b19e18e1ef3578c139951af04cbfc",
-      "bytes": 31464
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/06-hold-the-line/repair.plain.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "854c26dc3e009c4ca1a55ceba3a8d9c394dfc1ddb120cf4e4f536f1f5064ccec",
-      "bytes": 47304
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/06-hold-the-line/rockets.level.kokoro.control.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "5e6c92a1071d92f50d076baf5e1d3128da8b919c4ae403ccb8c91fc064506a9e",
-      "bytes": 25248
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/06-hold-the-line/seven_attendance.machine.kokoro.seven.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "2d05b382ee5bf44ec661c886f14f3c205641d2ce38f493fe8cb0ad693325a339",
-      "bytes": 13008
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/06-hold-the-line/seven_declined.machine.kokoro.seven.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "b909ef02837836b39d39057e557904372c4d420c08b1ae81b4224ecb94250907",
-      "bytes": 13896
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/06-hold-the-line/seven_noted.machine.kokoro.seven.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "5f92addf2c3fa4ba63c7769710fe4ce2c37819291775b1fad4f52fd10ee8b971",
-      "bytes": 20952
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/06-hold-the-line/tully_beacon.concerned.kokoro.tully.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "ef245f7ec54fef216fa9519001d021f6ef5910da2df1d31b6bbf7c1e2e5d849c",
-      "bytes": 12120
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/06-hold-the-line/tully_dent.gentle.kokoro.tully.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "db4eb6bd08c301bf7ebcd90223e704c1f0ad0bcf360126445e5926b7a508d780",
-      "bytes": 24696
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/06-hold-the-line/tully_done.gentle.kokoro.tully.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "036850a9d51963d11ec6b727e2d4cac190533554c010f6f70fce9f9784a308bc",
-      "bytes": 23592
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/06-hold-the-line/tully_drone.gentle.kokoro.tully.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "01540fb853cde1e2bad1b3ea2ae0468e7d8bd5255cb2e4023653775643587b37",
-      "bytes": 13464
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/06-hold-the-line/tully_lost.gentle.kokoro.tully.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "a224c5803945a32668343b485bbce171410816af1f4d858c63e4046a38fee9fc",
-      "bytes": 12912
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/06-hold-the-line/tully_turrets.gentle.kokoro.tully.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "1b0dc870dfb5b03aed406990bf232a4f31387f0a6d97a6906b7b4fc8e979b345",
-      "bytes": 31272
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/06-hold-the-line/turrets.brisk.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "8e396f97a75a262530a894c599d35a284682a4209f13468a0ff19573a6a56e89",
-      "bytes": 46320
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/06-hold-the-line/wave_one.level.kokoro.control.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "97f578e86546618edb5bf5d392d0951735e5e3479e917f336560fa7ef3505ed7",
-      "bytes": 17304
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/06-hold-the-line/wave_three.urgent.kokoro.control.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "4afea974a7d043619ac29b7114b923b12e3673286d32a5cad111104b09ae9564",
-      "bytes": 26232
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/06-hold-the-line/wave_two.level.kokoro.control.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "a08b1f2392535cc105fe14840f1867d835b769028c03c382a4c2d41a0d5c1c89",
-      "bytes": 21384
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/06-hold-the-line/welcome.brisk.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "687c7a390d6c6bfa108b67b67eb27e3da80741c715a7067a3ca5d44b19a3969d",
-      "bytes": 35400
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/07-full-drop/attack_base.brisk.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "3563b8e25726be921d5936287217b26b4e8e4f0137c9d2cd49c89e870fae2f40",
-      "bytes": 37392
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/07-full-drop/centre.dry.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "df98326991562de1c5ae83a5f311e15da385ce90efde54128c9d2848b704c27a",
-      "bytes": 19896
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/07-full-drop/done.warm.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "8f3c00b49aa1d886c24d19a77f0633d9d930fca7311f40f7aacb6a0529d00136",
-      "bytes": 20160
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/07-full-drop/grist_done.weary.kokoro.grist.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "4ecfa952ae7679bb06223305b6ab36f1c8ca6a8e781cc5631aee4438eb20bea2",
-      "bytes": 10224
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/07-full-drop/grist_ready.weary.kokoro.grist.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "11ce689b8f18a9282732c06c3717a63bf985498be8bbf129446350e8e5d0d5dc",
-      "bytes": 16704
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/07-full-drop/hq_hit.urgent.kokoro.control.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "8cad375526d3f5bede18c25db389ab9a1b2506a5d48077c766eeadc6dcf2fea0",
-      "bytes": 14736
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/07-full-drop/lost.warm.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "d344286bd634fb0da5f03d521dc34ae960d89bb65f771e7fb64b2afbd0270655",
-      "bytes": 30408
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/07-full-drop/medal.warm.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "7a50d2bf63def3e433d96d1fcc1726e727ba9b2195a383790ececbb50967a2ba",
-      "bytes": 15144
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/07-full-drop/more_harvesters.plain.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "2250a0cf7597ffeacd8a30cff2d72e43381401ae71ddf5156ccafdc1093efece",
-      "bytes": 45768
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/07-full-drop/no_army.dry.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "f5f45dfc5f0d7f8f342ac80cf40d9d5e72674c2af668eddaadb64f07ebc457fb",
-      "bytes": 37272
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/07-full-drop/no_factory.plain.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "a6abd0c684cf86fa00f3a00a0a2388a6774f4064dfb5105236e699a45d971830",
-      "bytes": 35928
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/07-full-drop/pip_corner.bright.kokoro.pip.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "66b0239e4a67a35f3d0cfb6e1bd2be4d72a938e6880dd1108c05fd4df77377f8",
-      "bytes": 29640
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/07-full-drop/pip_down.bright.kokoro.pip.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "e565dafa620a8933204bf299e83e35430fff409ebab09adad4e1adfb9d480fc1",
-      "bytes": 12456
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/07-full-drop/pip_found.hushed.kokoro.pip.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "03a6606417fa97ea112b254c74a68e07a39721fa5eb9798febf21c00471d3e44",
-      "bytes": 18216
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/07-full-drop/seven_building.machine.kokoro.seven.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "51013a5a2f3b80e53deb5f6ef84c80ff9b8ff4817da74a9f358b52a45c7e5ccb",
-      "bytes": 16920
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/07-full-drop/seven_closed.machine.kokoro.seven.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "bc21ad919ca49bd02fb4a7cbde9309630fcff43da893d82d942240a078468540",
-      "bytes": 22824
-    },
-    {
-      "tier": "core",
-      "kind": "sound",
-      "file": "campaign/training/07-full-drop/welcome.plain.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-      "download": null,
-      "sha256": "e4709874fc5f02967dafd9f0d8801884a74e2fe333c0f7c9cbb88988babf4ffb",
+      "file": "campaign/training/01-first-orders/sweep_go.brisk.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "37437e2e63d2ebc324a337e925d59feabeec50a56e07f1fa1dbf8bea4da81059",
       "bytes": 31704
     },
     {
       "tier": "core",
       "kind": "sound",
-      "file": "campaign/training/07-full-drop/yours.warm.kokoro.marlow.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+      "file": "campaign/training/01-first-orders/sweep.plain.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
       "download": null,
-      "sha256": "b604a6fc4da3a2fe7175637ba42a997cf71fa89865ca5ef0a26c263e3784a8ad",
-      "bytes": 38568
+      "sha256": "9f2e613b0123f81176bbc364bf0cc774bd7ea79eb06632604e2d85ff94d5c483",
+      "bytes": 28128
     },
     {
       "tier": "core",
       "kind": "sound",
-      "file": "campaign/training/hq_lost.level.kokoro.control.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+      "file": "campaign/training/01-first-orders/targets.brisk.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
       "download": null,
-      "sha256": "e7fb2327e1461a9e800eb28de2662f9e2bbb1972db188d4b5b5a98030d8b7330",
-      "bytes": 22224
+      "sha256": "990244150a8698da3ad39389e95e2ca58ba3787dcaee3ecbd866b4c212b245da",
+      "bytes": 30504
     },
     {
       "tier": "core",
       "kind": "sound",
-      "file": "campaign/training/sunset.level.kokoro.control.flat.1.mp3",
-      "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-      "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
+      "file": "campaign/training/01-first-orders/welcome.warm.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
       "download": null,
-      "sha256": "571fbd839704dd5807658f7d57ea1d388d6ae36e2db08113cf3dbbfa39274fa2",
-      "bytes": 21072
+      "sha256": "a13831d8a84a028248724abd8be3500990558f4121d00e8287080b647d7bdb74",
+      "bytes": 34536
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/02-groundwork/bank.plain.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "3b6ab9456d51c9ac4f18a8b5feaa74182efe16db5bff36a09dd8dd2d2839d3f7",
+      "bytes": 41328
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/02-groundwork/builder.plain.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "2cf32730f4d50571558841b81d32166827a9ef15a2faabd9d4d1761e3b5fc587",
+      "bytes": 49440
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/02-groundwork/done.warm.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "2192ded56990f2708c50df26a341bc78e317d04874a4c069dc6a07aa6da9e349",
+      "bytes": 26184
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/02-groundwork/first_load.dry.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "e03c6a23f072a6d3d4707b3d61ff79ff7c058cbd2c4b4b71f98b1adf336191ff",
+      "bytes": 35088
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/02-groundwork/grow_done.dry.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "24211fe5326b886d670aad5a2844c591340547d5c825ea80373da4b30c098a3b",
+      "bytes": 21360
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/02-groundwork/grow.dry.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "1b6661fb905e5dd252e76034e2b770221f088776b4fc1733ad38fee9802965b6",
+      "bytes": 46080
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/02-groundwork/harvester.plain.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "4bdc9a85c62ddc58fe66775c8e9d3bf4bd3e0ceee03b72edf68e91b8065e0721",
+      "bytes": 45768
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/02-groundwork/look.plain.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "c77e6790f955a06e5a1b323fd44c388accce04335beda8f002265c4158f04cb0",
+      "bytes": 40176
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/02-groundwork/matter_tile.plain.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "d6e5d942d72de5ece9dde79276b34ae47843df52c685e3883d9bdd88104045cf",
+      "bytes": 30312
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/02-groundwork/reassign_done.dry.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "00f39a52b70eb76137817573aa1df0775fef0124764be02dbdb6a4bcda7fa8fc",
+      "bytes": 32832
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/02-groundwork/reassign.plain.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "2b1e8e9967e7fb4e163c1a8b47d95de29971226c92d9102fd7db360c32f1e7de",
+      "bytes": 31728
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/02-groundwork/silo.plain.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "b524167aea45fd7525236cee2d581de3abdababd83d5fd9d3a8b27f0d03c24f3",
+      "bytes": 38616
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/02-groundwork/top_up.dry.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "429ee0df51b2c5f46cdd1b8607737d0830c707bf1ee10d47660bc7bc8da544b9",
+      "bytes": 31032
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/02-groundwork/tully_done.gentle.qwen.tully.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "0aa4de2293060e6bdf310285fe0a6005de0ec65c00faba082be5042d624126a7",
+      "bytes": 20928
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/02-groundwork/tully_go.gentle.qwen.tully.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "e408443de4b168d7ca193eaad0119a8baed7c72f9ea9725ed19c4aeaf5a1c5ee",
+      "bytes": 22272
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/02-groundwork/tully_silo.gentle.qwen.tully.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "451c6c2624ad0e5420b2a78c427df73658c5bed21cbb38419d7b46ca0ebdef55",
+      "bytes": 26568
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/02-groundwork/tully_there.gentle.qwen.tully.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "b2a97617fa28bc3a74b7fc1aab4ca360d37a09d21321fbcd89f5dd29dc39603e",
+      "bytes": 21912
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/02-groundwork/welcome.plain.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "3ae1365347a0b6ad4107c6b3fd228a992f76e8741ccf28428dde3f7b91eb2415",
+      "bytes": 35688
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/03-power-up/charge_far.plain.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "e4442f49ead8a63a6c02a18935d0f6ff1c962dc4d878bdaf5bf9848e1321bd52",
+      "bytes": 33864
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/03-power-up/charge_low.plain.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "a72ab06887089b7113d7cf61aa4204ae17f6e7da1a39656b22b46800e5221df5",
+      "bytes": 29184
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/03-power-up/charge.plain.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "17f2864c0f143697f83aa253a024fe4f9e5dbc6db82f0239fa03fd66ed3f28e3",
+      "bytes": 50328
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/03-power-up/done.dry.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "454562769f1b34f12984d7fa64a77f1555b180c8db4888da933c9ab35e4995be",
+      "bytes": 31752
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/03-power-up/gap.dry.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "5a89b040b55ad77885f9512254e871fe8c37f93f308507dc3e321543948fe88b",
+      "bytes": 37728
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/03-power-up/link.plain.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "4c69e5ddd50010637a7318d379e3576af435980b145fad1bb3284792447ae7dc",
+      "bytes": 42624
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/03-power-up/night.level.qwen.control.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "2b87293c3de24ffaeebf5d5d886e9d0c616e8df38d53c1a5649aad299932ec2a",
+      "bytes": 34224
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/03-power-up/pip_charge.bright.qwen.pip.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "8e16d9b37aa78727ae8519af844a54ecd719879004c467558d7dc77218b11409",
+      "bytes": 16344
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/03-power-up/pip_out.bright.qwen.pip.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "7f9190d2338addcb466d93d7180f559a4f906339aaef22307331591c4dac050c",
+      "bytes": 24312
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/03-power-up/proof.plain.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "2d36cb690359cf3c2363ee8108273fed901658227b681c8c39bb9ce0fb37de22",
+      "bytes": 39720
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/03-power-up/read.plain.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "01f4f5b164eff4e7b11b035f909c32e5943831ad6c7b5df07f0a3b4ff1c2a652",
+      "bytes": 45936
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/03-power-up/rescued.warm.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "fa1ceb72959d2141652c70975c4bc3853c9d2d9d930f59ac4699b716bfa55e6d",
+      "bytes": 21240
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/03-power-up/steam.plain.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "303fc0b2fc1042e35fc9602c719b29b36b0aad7bc027d513ba1ea248195bc69c",
+      "bytes": 39672
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/03-power-up/stranded_lost.level.qwen.control.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "06bed4cd69da4445c179d5c2875590d2a960135fe1f8639c0e1a1765bd107127",
+      "bytes": 39336
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/03-power-up/stranded.concerned.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "607a3e6715ed180acb0067d783411c6cbda4c10e9ca6db6c2fc02a14f9de61b3",
+      "bytes": 42000
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/03-power-up/tully_dark.gentle.qwen.tully.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "bb111793c3794cfb2fbff0717175d434a5d729860716f18cd6a276f4bbb33f6c",
+      "bytes": 28824
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/03-power-up/tully_lights.gentle.qwen.tully.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "445a24010300510f96a5f003e6635ea3a675a2acd25a0e919eb0db07f219c252",
+      "bytes": 34104
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/03-power-up/tully_link.gentle.qwen.tully.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "070c1af1b3f1fc0fecbac11a417fe441f454a16f9984835cfbceb9e3b0af2e0b",
+      "bytes": 30408
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/03-power-up/tully_night.gentle.qwen.tully.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "da57d993cee34af752528d6d40b3f8c17bcb39214576a5ed3cba5e42288b377c",
+      "bytes": 33072
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/03-power-up/tully_steam.gentle.qwen.tully.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "7701f7c0839341fab4ccddf97471336df203cb13305669a8869f86b0b17a8d4d",
+      "bytes": 25752
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/03-power-up/welcome.plain.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "c2b2c740da0eebefd04aa27c77df231294de371a7d556674c2928293e808f7a5",
+      "bytes": 43968
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/03-power-up/wind.dry.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "a24caf146e9481cd9ac876cba3e80e3ba68df41068b28dd829bb668a767a31f9",
+      "bytes": 42384
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/04-call-to-arms/assault_eyes.dry.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "f1d9e6ea6b86b2f5e39d94de724c6474a1d83f20df4757287d55e813d9eda514",
+      "bytes": 26424
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/04-call-to-arms/assault.brisk.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "d86461acc4477c3e8cafce5925e5ae0bcae089353d25c4f4a8026e7a377c632a",
+      "bytes": 45384
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/04-call-to-arms/contacts.level.qwen.control.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "34bed5ef97370b3337d157f0a4d74754aee52d202c22000a0d395a27fdbcac7f",
+      "bytes": 43152
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/04-call-to-arms/defend.brisk.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "9bf36cbe31722439e9389f63b4d9d71a8f4e542cac05233fe0876c4e7e3b9be3",
+      "bytes": 57480
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/04-call-to-arms/done_hard.plain.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "9c26f858dc2e9646a11c72c114f97a16226bf4b07180597d5ea4fa36430da549",
+      "bytes": 29136
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/04-call-to-arms/done_well.warm.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "a1d6d4b3ad179b19204cd30aa3faef9d9e1219e2a952cdf1237dfd62d29e85e2",
+      "bytes": 28248
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/04-call-to-arms/early.dry.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "75c4f70919eb6f6b2f365623362ae59a65f822509ab26711bea81d98b9b28e46",
+      "bytes": 43056
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/04-call-to-arms/factory.dry.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "7f02a461c0f08f7e14a679097a3ea1e893fcfbab4db553024ea3d987b2e70ba1",
+      "bytes": 51144
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/04-call-to-arms/first_fight.brisk.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "1ab3074bd98e4ed75d2b5a2bb1db24826188fd470237511982b3d2aed17e4b18",
+      "bytes": 15576
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/04-call-to-arms/grist_done.weary.qwen.grist.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "e80bbf657b2171ad13760cb639cb4e0cc830d1b35894c6b97740e3a65b6d44b5",
+      "bytes": 20256
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/04-call-to-arms/grist_turrets.weary.qwen.grist.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "40f77f5b8e9f3452526724518595c40d206f460c0f02e2d8fcbb2294fd733459",
+      "bytes": 29184
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/04-call-to-arms/grist_two.weary.qwen.grist.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "af15b1312aa85bd2613a4f5785c7c2a4d6ef823bb25d85fc4cb44f2f76fa5d99",
+      "bytes": 21984
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/04-call-to-arms/group.plain.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "150419fdad71d8949d7ec1a2c697949f8128924097f6032105a27de224b254d5",
+      "bytes": 41712
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/04-call-to-arms/lost.warm.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "8cc3b25d24240cfd7aaa630a6a70ff12b27c12c393fd032ecb25c9a44d32004d",
+      "bytes": 27816
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/04-call-to-arms/muster.brisk.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "695fcad5c03ae38f95627cca9356010383ade8070307d8845f24e2d17d622de4",
+      "bytes": 26952
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/04-call-to-arms/rally.dry.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "114ccd802f7678dca51a4197a2a3f750bd779eda9ef52fa624d592190dd2c45f",
+      "bytes": 50472
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/04-call-to-arms/seven_early.machine.qwen.seven.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "be7f52db80a114f2f417d30a3c4bb285b27b851cc47f71949c8bf26706003f89",
+      "bytes": 15960
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/04-call-to-arms/seven_outpost.machine.qwen.seven.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "fc8f4135d4d9828bab6f93e93da39cc5d570272d3b75df47112bacfdce586013",
+      "bytes": 23520
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/04-call-to-arms/seven_scheduled.machine.qwen.seven.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "8c58edd01f8e20e93547b234c2a7de7e196bb19904b80f7f078faff01ed51f18",
+      "bytes": 22800
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/04-call-to-arms/tanks.plain.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "b56c495d999d53322ef6d01c0eaa2793d8d11fe155e9f14b0cb9a78ebb84acaa",
+      "bytes": 50088
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/04-call-to-arms/tully_factory.warm.qwen.tully.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "e5d24a777e474b3528d4321a210826ab2ee5f7f3a889bb35f61c2e55ebab0761",
+      "bytes": 20568
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/04-call-to-arms/tully_flat.gentle.qwen.tully.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "15eb82fd475444db70e04d18f2033175162598ac4eb1cc140af89cbd1a09c99a",
+      "bytes": 10848
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/04-call-to-arms/welcome.brisk.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "8ef0fd9068e1c3dc6616ab2b9732aa8a8fd0c31a9ec774f92c1493582dc8d20c",
+      "bytes": 27336
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/05-eyes-open/beacons_out.level.qwen.control.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "54601212b7187be45a3ad1553f7ea444f9038747e5a901464b164c90f3fd4182",
+      "bytes": 43608
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/05-eyes-open/beacons.plain.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "8c11cd29daf3c0b9787ae9d86c34b0ca71fee4a40ece51a66100af656debf0b2",
+      "bytes": 43224
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/05-eyes-open/done.warm.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "bee15db91d77883b547c576b43463761b445476f1fc663d6c8e7d07451dcea2b",
+      "bytes": 25272
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/05-eyes-open/eyes_on.hushed.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "399c71ba820ba1ee3059e465ddab47936f79fd11877f507a0def9fdd26839d22",
+      "bytes": 44544
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/05-eyes-open/lost.dry.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "ebafbc5ee5cfab1262109887cdd81729a14932bda000e001da3d781cd0445d97",
+      "bytes": 24744
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/05-eyes-open/minimap.plain.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "667a2f81822da8d0032c1d2e8a5bab51d1ab72782ea668be0893489a2f3ddc8b",
+      "bytes": 39984
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/05-eyes-open/mortars.plain.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "85256f4d8977dc37926975a56737b5824b24b40c7217a1090675cb916dd44afb",
+      "bytes": 51144
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/05-eyes-open/next_gun.hushed.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "73116fdae6e403974a9091e8fd179d822d51834c8e4d61cf821c142951a6d0cb",
+      "bytes": 39000
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/05-eyes-open/one.plain.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "3688b311b3847e77b014780f067ef2941af4423b8e1fcc1e6624fdd416754d16",
+      "bytes": 8784
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/05-eyes-open/pathfinder.dry.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "57b59e866f0d0ae302fd3c9cd1be2d8e50f16c08a2eccee51567941fa343f20b",
+      "bytes": 46344
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/05-eyes-open/pip_dark.bright.qwen.pip.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "21c3ff377d7a99406aeca4a8aa20e7a2fc22431b7126eff43a4b317c041e09e1",
+      "bytes": 18984
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/05-eyes-open/pip_done.bright.qwen.pip.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "48f1815ee8e845cecbc55a97b01a762bf81e8e605ce3f877e65949b41378ebc5",
+      "bytes": 29712
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/05-eyes-open/pip_down.level.qwen.control.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "bbb5cea30da4ea67515a3074d7da2ec5c5d623088660beb6b1670bb76af57a82",
+      "bytes": 38760
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/05-eyes-open/pip_one.bright.qwen.pip.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "c83a266350c486d5142dd5b469cba2e90a0894eb622f562240eb3371f946f958",
+      "bytes": 7080
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/05-eyes-open/pip_quick.bright.qwen.pip.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "0c0305c5082fe4d7ce114025c6c0cafd4c262705f4fdd9dd80e36431f02b7ba6",
+      "bytes": 28968
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/05-eyes-open/pip_three.bright.qwen.pip.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "d631655af11200b9e4288840fc7be24bde0cdc890f972a4b7aa0d5d6b8d898b8",
+      "bytes": 31224
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/05-eyes-open/pip_two.bright.qwen.pip.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "2638c28fcd98864dc769f3212762e5a1479c07c9a6ea9ddcb302058ecd9c8d91",
+      "bytes": 9072
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/05-eyes-open/radar.plain.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "03862e1489496cf6d1ba9302817894c6323c65e696b1843bedaa52d4a718a117",
+      "bytes": 37896
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/05-eyes-open/seven_found.machine.qwen.seven.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "fa3cf036b554d289b6789298dfe8b3e5d9bf2c197c616b9a7aa1b12c64d844cf",
+      "bytes": 18072
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/05-eyes-open/seven_radar.machine.qwen.seven.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "fbd7dec8b0c326e6052557a2cbb0cdad22bdf604fe7de0599b9a6d9cabd195f7",
+      "bytes": 16104
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/05-eyes-open/seven_searching.machine.qwen.seven.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "1af7abf6c76eac0cd7ec270cfa6459232b60805b1bb601544daf5e89526cad45",
+      "bytes": 28080
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/05-eyes-open/spotlight.dry.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "2b095082bc728f7f62d0721c128a3dfb60bcd82720867bc5283e6e8a88736e49",
+      "bytes": 54504
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/05-eyes-open/spotter.hushed.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "051abc45a2c09e0cd7be9bb702647ee03a8badbd31177a0781c6716a9eb8cb58",
+      "bytes": 40200
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/05-eyes-open/three.hushed.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "9c85a323e72cfa839ba99944c797a93feb7757736e63f8d2d935fc24216e91dc",
+      "bytes": 21120
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/05-eyes-open/two.plain.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "e915f5d00492d94751ffd455ac8287dd541be2bfa894e6a5ec9302ca55e4afb3",
+      "bytes": 16440
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/05-eyes-open/welcome.dry.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "b50a62c31a4574f9f509928a9c6d0ed5dd0f4ee111cefef7925f0577a50ba99a",
+      "bytes": 26976
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/06-hold-the-line/beacon_hit.level.qwen.control.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "7fc2e4379e8d553df449913d8878cb9546c1cbcb91ded40f28880af13942f85f",
+      "bytes": 21552
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/06-hold-the-line/beacon_lost.level.qwen.control.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "872a8cd30997ca7fc3475b7f13728e706ccb4b46c5eb22d069cfc206fe9b19d8",
+      "bytes": 35736
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/06-hold-the-line/done.warm.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "eba7ee480a05a900b328cbc004876191d8e8ce82b6ccf1c131f96619e15f8268",
+      "bytes": 24984
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/06-hold-the-line/flak.brisk.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "a8cce6b6847df3f74920fa8126afbb41eb2496a17ec71e61ef50a77cc82d0ad0",
+      "bytes": 49344
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/06-hold-the-line/grist_flak.weary.qwen.grist.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "77be2e0d22911265ede9c219f7f99563668265aa8a77d6f77dd0b691f7a304cf",
+      "bytes": 14496
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/06-hold-the-line/grist_polite.weary.qwen.grist.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "b255a7c0120da8850f70e62be304056250166a7bd3ff8fdd7b10839c5649d54c",
+      "bytes": 16152
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/06-hold-the-line/grist_rockets.weary.qwen.grist.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "82f6d750f624352fc2e4cc46134ac6513e6c4b4033ed3ccee11bb9f00c703403",
+      "bytes": 35088
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/06-hold-the-line/interesting.dry.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "e7a050ca441090b299995a76100976bf35b6bab0503cdf94ca0a40f85683cc9a",
+      "bytes": 44808
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/06-hold-the-line/lost.plain.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "ab246248b823e3b49ced50fbab8378dfd684f6fe71c204c13e40130fb2ab92dd",
+      "bytes": 34008
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/06-hold-the-line/protect.brisk.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "4b58f9f04c14593b280fbd8b5ce37909a25efcc8c48210eabdacae10c0a9b70f",
+      "bytes": 37776
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/06-hold-the-line/repair.plain.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "7ea36907cc01d9142d6c2cac3f513bfd98847541d19391ade944d46bf20a05e0",
+      "bytes": 46992
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/06-hold-the-line/rockets.level.qwen.control.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "ff3e62c3cdc6326b56c5ced9d192ba0ddcf82833f29eef7cb3f5f9aabe9fe2f1",
+      "bytes": 41880
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/06-hold-the-line/seven_attendance.machine.qwen.seven.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "51c998b859e52615a1b12222ab5efc71459935263ca2baae097a2660b8f7c207",
+      "bytes": 11040
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/06-hold-the-line/seven_declined.machine.qwen.seven.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "7f792168435fa263df03df5ef533ae310276599e96bc2fd9b3bbc6f668b061c1",
+      "bytes": 13128
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/06-hold-the-line/seven_noted.machine.qwen.seven.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "e9764fa08ca70216c2633d424e921528082642ef02d3c622b06da2555c06a1ba",
+      "bytes": 21336
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/06-hold-the-line/tully_beacon.concerned.qwen.tully.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "e3c346909e16358e3d58422d235f186aac4538e1eec2aba9943730c6ac664548",
+      "bytes": 12504
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/06-hold-the-line/tully_dent.gentle.qwen.tully.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "ca18e5f63f6ef11f555ee8779d982f101544980b155e08ac7c12c5525f08daa0",
+      "bytes": 32688
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/06-hold-the-line/tully_done.gentle.qwen.tully.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "578991f75c904daec53edb4a6b778c16b8c9319f9742c437d466b5577a0d5370",
+      "bytes": 35616
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/06-hold-the-line/tully_drone.gentle.qwen.tully.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "c8dc14e291a44624172eb7a1507fc40679b9de8e2baff1b1c14b6ecdb85255aa",
+      "bytes": 15000
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/06-hold-the-line/tully_lost.gentle.qwen.tully.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "7329dd82b689ed0c41291d7e11c34912d063f4b0e36c90cefa4e0d14070489cc",
+      "bytes": 10584
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/06-hold-the-line/tully_turrets.gentle.qwen.tully.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "853b6924393a89fece2a9981d027bb16fbcaedb4f96ee8eec3d89f5ed1a337e7",
+      "bytes": 43512
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/06-hold-the-line/turrets.brisk.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "c52fc606cd58357d562e6c5efc8c84dbfce4e17078263905ef5f50c25a7963d3",
+      "bytes": 46056
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/06-hold-the-line/wave_one.level.qwen.control.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "c96fcf11a3ad930dd481a5b055748944ad4e02c092d4cfd272e0eab202d7b60d",
+      "bytes": 39024
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/06-hold-the-line/wave_three.urgent.qwen.control.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "87e1dbfaf191cfc4af47e3f347469e5cd1ccadb4acd0f180e29993b4cbab5652",
+      "bytes": 36264
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/06-hold-the-line/wave_two.level.qwen.control.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "e4fe298a8fc8916b94ac7af8bf86588ae75c4ae80d6c4e9b7a497b20fd3a96d5",
+      "bytes": 35784
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/06-hold-the-line/welcome.brisk.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "83d0e7946b37a5dee0380f87fec2eff83f7ddf6a63183b25c4d3e53f24a6a287",
+      "bytes": 41064
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/07-full-drop/attack_base.brisk.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "3faba09d472215e24e808c9943f789f1c1d36223d3d6a88213349520a2121fac",
+      "bytes": 40632
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/07-full-drop/centre.dry.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "444d30e9ae62da7a17df614e39fbbabeedf6567abfe5f8c11a0cba9957fee7fb",
+      "bytes": 21024
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/07-full-drop/done.warm.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "8ce9546178a8388507d0b301a62591c8fcecd7fbbd98a59bf429c47bd27976a1",
+      "bytes": 18624
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/07-full-drop/grist_done.weary.qwen.grist.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "c2457e1fbe2f55368cb0e29c7230686b444b8d27d597a69a307df6a97500d0a6",
+      "bytes": 12552
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/07-full-drop/grist_ready.weary.qwen.grist.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "3ae3dca9a6c5c6c7e2ace589114c4af1252217ded24e35ec0a838d7566ef48dc",
+      "bytes": 23664
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/07-full-drop/hq_hit.urgent.qwen.control.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "7be845e503bcdd3761461cf57ba44423184f55a85cd2f8dd095c4d4b85c9fdbc",
+      "bytes": 20496
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/07-full-drop/lost.warm.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "c140e0c77a39ceaa8d51e6b6a8004e1fde2e26d64c4286dd7c2b07c963d67f8a",
+      "bytes": 39432
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/07-full-drop/medal.warm.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "20fadd81e2a2c631ba562de65eb225749185a9c8814dc37892def3ec5cabcda8",
+      "bytes": 16056
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/07-full-drop/more_harvesters.plain.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "a6803866ff63546a98d001c556ca47947c8cbc1790dd5ffbb9f872a9d2939c6a",
+      "bytes": 42744
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/07-full-drop/no_army.dry.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "57e3f389efaa2062cb42ce65cc128031b0b2155ad13b8172b9c6792d5282d3c8",
+      "bytes": 44760
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/07-full-drop/no_factory.plain.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "aeae1eb79b6c41334abbbe7b61e212ae99b6aac595eb7a59d9e4895dea1f6da8",
+      "bytes": 38304
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/07-full-drop/pip_corner.bright.qwen.pip.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "dfd3b5389e358a50ec69c079a31d4b7ad62609021b253c182d1244cce80fd4b9",
+      "bytes": 35904
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/07-full-drop/pip_down.bright.qwen.pip.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "a829bb7eaadccdf80d4fc44be94d5fb6b1bf27592af57c721ace8238ac4b6851",
+      "bytes": 17304
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/07-full-drop/pip_found.hushed.qwen.pip.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "ecda0d74b27fb8b01b72df12874b68f039a04c52c73ab6039867ee022e6b4652",
+      "bytes": 23376
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/07-full-drop/seven_building.machine.qwen.seven.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "f1be2f93391a6e8e0a796f521bac2c60d2a11082394a79bb9c555e222c77e15f",
+      "bytes": 15672
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/07-full-drop/seven_closed.machine.qwen.seven.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "1761e6edbbc56276ad4b58fd9c1fd474d132406f1e325eee0470bb5fc13a308f",
+      "bytes": 28104
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/07-full-drop/welcome.plain.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "616f7d829915b48f941ce7dc2450b24f763e628d4afa3f99daa5d39c92ef40a7",
+      "bytes": 29832
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/07-full-drop/yours.warm.qwen.marlow.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "173a1bdd7daa86a12c86082e351beb459d1a0d3b4f291144b959081ad36c3d2e",
+      "bytes": 46536
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/hq_lost.level.qwen.control.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "d43d8af454d1b959e2fbe0de57316fcfea8c8f2ead096d436e9f480cc10b34b1",
+      "bytes": 41256
+    },
+    {
+      "tier": "core",
+      "kind": "sound",
+      "file": "campaign/training/sunset.level.qwen.control.flat.1.mp3",
+      "page": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+      "download": null,
+      "sha256": "dc5bc40517b4be85176428bc94b3cd7510d84476a428b793b1c50ae6cf1e258a",
+      "bytes": 43896
     },
     {
       "tier": "core",

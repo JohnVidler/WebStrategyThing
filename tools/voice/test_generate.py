@@ -22,6 +22,7 @@ sys.path.insert(0, str(HERE))
 import engines  # noqa: E402
 import generate  # noqa: E402
 import install  # noqa: E402
+import pick_takes  # noqa: E402
 import tutorial  # noqa: E402
 
 PY = sys.executable  # the interpreter running the tests also runs the tone worker (it has numpy and soundfile)
@@ -505,6 +506,18 @@ class InstallTests(unittest.TestCase):
         self.assertEqual(install.campaign_folder([("training", "01"), ("training", "01")]), "campaign/training/01")
         self.assertEqual(install.campaign_folder([("training", "01"), ("training", "02")]), "campaign/training")
         self.assertEqual(install.campaign_folder([("training", "01"), ("storyline", "01")]), "campaign")
+
+    def test_choosing_a_take(self):
+        self.assertEqual(pick_takes.misheard("Six Scouts, any more?", "6 scouts anymore"), 0.0)
+        self.assertGreater(pick_takes.misheard("Tank ready. Back isn't.", "Tank ready."), 0.3)
+        approved = [{"voice": [1.0, 0.0], "hz": 200.0}, {"voice": [0.96, 0.28], "hz": 250.0}]
+        take = {"voice": [1.0, 0.0], "hz": 230.0, "seconds": 1.5, "heard": "Got one!"}
+        best = pick_takes.judge("Got one!", take, approved)
+        self.assertTrue(best["good"])
+        for worse in ({"voice": [0.0, 1.0]}, {"hz": 450.0}, {"heard": "Got wound up."}, {"seconds": 9.0}):
+            other = pick_takes.judge("Got one!", {**take, **worse}, approved)
+            self.assertFalse(other["good"], worse)
+            self.assertLess(other["score"], best["score"], worse)
 
     def test_the_same_line_in_two_missions_is_one_recording(self):
         def line(n: int, key: str, text: str):

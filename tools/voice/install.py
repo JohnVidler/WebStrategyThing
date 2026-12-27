@@ -66,7 +66,8 @@ def own_audio(assets: Path, prefix: str) -> set[str]:
     for top in assets.glob(prefix + "*"):
         found += top.rglob("*") if top.is_dir() else [top]
     if prefix == STORY:  # under campaign/, only names shaped like a recording
-        found += (assets / "campaign").rglob("*.kokoro.*.flat.*")
+        for engine in ("kokoro", "qwen"):
+            found += (assets / "campaign").rglob(f"*.{engine}.*.flat.*")
     else:
         found += (assets / prefix[:-1]).rglob("*")
     return {f.relative_to(assets).as_posix() for f in found if f.is_file() and f.suffix in AUDIO}

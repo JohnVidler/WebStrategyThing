@@ -29,7 +29,8 @@ function inOrder(t: Training) {
   queue(t, 2);
   till(t, 'grow', 300);
   const three = t.sim.tick;
-  t.run(130);
+  // Tully is introduced and asked for before being sent.
+  expect(t.runUntil(() => t.heard().includes('tully_go'), 300)).toBe(true);
   sendTully(t);
   till(t, 'look', 300);
   t.run(60);

@@ -135,7 +135,7 @@ export default mission({
     camp: 'Destroy the drone camp',
   },
   lines: {
-    beacons_out: say('control', 'level', 'Three beacons silent. Cause unknown.'),
+    beacons_out: say('control', 'level', "Commander, this is Control. Three beacons have gone silent, and we can't see why from up here."),
     welcome: say('marlow', 'dry', "No sunrise today. Pip, you're with us."),
     pip_dark: say('pip', 'bright', 'In the dark? Yes!'),
     minimap: say('marlow', 'plain', "Check the small map, top left. Black is where we've never been. Dim is where we have.", 'Click or drag on the minimap to look around'),
@@ -162,11 +162,11 @@ export default mission({
     next_gun: say('marlow', 'hushed', "That's one gun. Move your eyes up, then your trucks, and do it again until the camp's gone.", 'The trucks can only hit what a Pathfinder, a Scout or radar can see'),
     camp_hint: label('Select the Mortar Trucks and right-click a turret. Mortars silent? Keep a scout watching, and bring the trucks closer.'),
     seven_searching: say('seven', 'machine', 'Damage detected. Source not found. Searching.'),
-    pip_down: say('control', 'level', 'Scout down. Pilot recovered.'),
+    pip_down: say('control', 'level', 'Commander, your Scout is down. Recovery has the pilot, safe and well.'),
     seven_found: say('seven', 'machine', 'Search complete. The source was you.'),
     pip_done: say('pip', 'bright', 'Did you see that? I saw that! I saw all of it!'),
     done: say('marlow', 'warm', "They never saw you. That's how it's supposed to go."),
-    hq_lost: say('control', 'level', 'Headquarters lost. Mission over.'),
+    hq_lost: say('control', 'level', "Control to all units. Headquarters is lost. We're calling off the mission."),
     lost: say('marlow', 'dry', 'They found you first. Look sooner next time.'),
   },
   script: `// Eyes Open. step: 1 scouting, 2 beacons, 3 radar, 4 mortars, 5 spotter, 6 the camp, 9 over. Destroying a turret early skips to 6.

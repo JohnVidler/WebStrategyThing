@@ -1,0 +1,1170 @@
+{
+  "approved": {
+    "marlow": [
+      {
+        "text": "Marlow here. You have four Scouts, and nothing out here can hurt them.",
+        "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+        "mood": "Warm and relaxed, reassuring.",
+        "seed": 2
+      },
+      {
+        "text": "A Scout's gone flat. Select a charged unit, and send it to the flat one to share some energy.",
+        "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+        "mood": "Clear and steady, explaining what to do next.",
+        "seed": 2
+      },
+      {
+        "text": "It happens. It happened to me. Go again.",
+        "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+        "mood": "Dry and kind, consoling, with short pauses.",
+        "seed": 2
+      }
+    ],
+    "pip": [
+      {
+        "text": "Me? Me! Where are we going?",
+        "voice": "Adult female voice, late twenties, low to medium pitch, slightly husky, southern English accent. Confident, quick and mischievous scout pilot talking over the radio. Natural acting.",
+        "mood": "A little surprised, then quietly pleased. Relaxed, low in her chest, dry humour, medium pace.",
+        "seed": 2
+      },
+      {
+        "text": "Did you see that? I saw that! I saw all of it!",
+        "voice": "Adult female voice, late twenties, low to medium pitch, slightly husky, southern English accent. Confident, quick and mischievous scout pilot talking over the radio. Natural acting.",
+        "mood": "Quietly thrilled, low husky voice, a smile in it, slightly breathless, understated.",
+        "seed": 7
+      },
+      {
+        "text": "Found them. That's... a lot of lights.",
+        "voice": "Adult female voice, late twenties, low to medium pitch, slightly husky, southern English accent. Confident, quick and mischievous scout pilot talking over the radio. Natural acting.",
+        "mood": "Hushed and tense, suddenly serious and a little awed, with a worried pause.",
+        "seed": 1
+      }
+    ],
+    "tully": [
+      {
+        "text": "Good ground, this. Barely needs flattening.",
+        "voice": "Adult American man in his forties, gentle, warm, medium-low pitch. A careful, practical engineer who is fond of his buildings. Unhurried, natural acting.",
+        "mood": "Quietly satisfied, inspecting the ground.",
+        "seed": 2
+      },
+      {
+        "text": "Lights are on. Best sound in the world, that hum.",
+        "voice": "Adult American man in his forties, gentle, warm, medium-low pitch. A careful, practical engineer who is fond of his buildings. Unhurried, natural acting.",
+        "mood": "Contented and fond.",
+        "seed": 2
+      },
+      {
+        "text": "They've dented it. I only finished that this morning.",
+        "voice": "Adult American man in his forties, gentle, warm, medium-low pitch. A careful, practical engineer who is fond of his buildings. Unhurried, natural acting.",
+        "mood": "Quietly wounded, a mild sigh in his voice.",
+        "seed": 2
+      }
+    ],
+    "control": [
+      {
+        "text": "Contacts on the road. Small group.",
+        "voice": "Adult American woman in her thirties, soft, cool, medium pitch, close to the microphone. A command-post radio operator: clipped, level and professional, no emotion.",
+        "mood": "Level and factual.",
+        "seed": 2
+      },
+      {
+        "text": "Scout down. Pilot recovered.",
+        "voice": "Adult American woman in her thirties, soft, cool, medium pitch, close to the microphone. A command-post radio operator: clipped, level and professional, no emotion.",
+        "mood": "Level and factual, slightly softer.",
+        "seed": 2
+      },
+      {
+        "text": "Explosion, east wall. Second way in.",
+        "voice": "Adult American woman in her thirties, soft, cool, medium pitch, close to the microphone. A command-post radio operator: clipped, level and professional, no emotion.",
+        "mood": "Level but a little quicker, urgent and controlled.",
+        "seed": 2
+      }
+    ],
+    "seven": [
+      {
+        "text": "This is a scheduled attack. Please do not be alarmed.",
+        "voice": "A calm male computer voice, deep, flat and precise, evenly paced, with no emotion and exact pronunciation. Polite and formal, like a machine reading a record.",
+        "mood": "Flat and polite.",
+        "seed": 2
+      },
+      {
+        "text": "Search complete. The source was you.",
+        "voice": "A calm male computer voice, deep, flat and precise, evenly paced, with no emotion and exact pronunciation. Polite and formal, like a machine reading a record.",
+        "mood": "Flat and exact.",
+        "seed": 2
+      },
+      {
+        "text": "Range closed. You were an above-average inconvenience.",
+        "voice": "A calm male computer voice, deep, flat and precise, evenly paced, with no emotion and exact pronunciation. Polite and formal, like a machine reading a record.",
+        "mood": "Flat, formal and sincere.",
+        "seed": 2
+      }
+    ],
+    "grist": [
+      {
+        "text": "They've got turrets. Course they do.",
+        "voice": "British man in his late fifties, deep, low, gravelly voice. A tired, loyal old tank commander who grumbles. Slow, few words, deadpan, natural acting.",
+        "mood": "Weary, unsurprised grumble.",
+        "seed": 2
+      },
+      {
+        "text": "That was them being polite.",
+        "voice": "British man in his late fifties, deep, low, gravelly voice. A tired, loyal old tank commander who grumbles. Slow, few words, deadpan, natural acting.",
+        "mood": "Dry and ominous, deadpan.",
+        "seed": 2
+      },
+      {
+        "text": "Tank ready. Back isn't.",
+        "voice": "British man in his late fifties, deep, low, gravelly voice. A tired, loyal old tank commander who grumbles. Slow, few words, deadpan, natural acting.",
+        "mood": "Weary, grumbling about his sore back.",
+        "seed": 2
+      }
+    ]
+  },
+  "lines": {
+    "m1-welcome": {
+      "who": "marlow",
+      "text": "Marlow here. You have four Scouts, and nothing out here can hurt them.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Warm and relaxed, reassuring.",
+      "seed": 2
+    },
+    "m1-camera": {
+      "who": "marlow",
+      "text": "Have a look around first. You can't command what you can't see.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Dry and deadpan, understated, with short pauses.",
+      "seed": 4
+    },
+    "m1-camera_more": {
+      "who": "marlow",
+      "text": "Slide the view to the edges and back. The range isn't going anywhere.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Dry and deadpan, understated, with short pauses.",
+      "seed": 3
+    },
+    "m1-move": {
+      "who": "marlow",
+      "text": "That's Pip. Pick her out and send her to the marked pad.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Warm and relaxed, reassuring.",
+      "seed": 1
+    },
+    "m1-pip_ready": {
+      "who": "pip",
+      "text": "Me? Me! Where are we going?",
+      "voice": "Adult female voice, late twenties, low to medium pitch, slightly husky, southern English accent. Confident, quick and mischievous scout pilot talking over the radio. Natural acting.",
+      "mood": "A little surprised, then quietly pleased. Relaxed, low in her chest, dry humour, medium pace.",
+      "seed": 2
+    },
+    "m1-pip_there": {
+      "who": "pip",
+      "text": "There! Did you time that? Tell me you timed that.",
+      "voice": "Adult female voice, late twenties, low to medium pitch, slightly husky, southern English accent. Confident, quick and mischievous scout pilot talking over the radio. Natural acting.",
+      "mood": "Quietly thrilled, low husky voice, a smile in it, slightly breathless, understated.",
+      "seed": 4
+    },
+    "m1-squad": {
+      "who": "marlow",
+      "text": "One Scout's a rumour. Four's a patrol. Bring them all to the next pad.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Dry and deadpan, understated, with short pauses.",
+      "seed": 2
+    },
+    "m1-squad_done": {
+      "who": "marlow",
+      "text": "Good. Nobody got lost.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Dry and deadpan, understated, with short pauses.",
+      "seed": 2
+    },
+    "m1-targets": {
+      "who": "marlow",
+      "text": "Targets to the north. Pick one, and your Scouts will do the rest.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Brisk and sure, giving an order without raising her voice.",
+      "seed": 3
+    },
+    "m1-seven_targets": {
+      "who": "seven",
+      "text": "Targets destroyed. The targets have been informed.",
+      "voice": "A calm male computer voice, deep, flat and precise, evenly paced, with no emotion and exact pronunciation. Polite and formal, like a machine reading a record.",
+      "mood": "Flat and polite.",
+      "seed": 3
+    },
+    "m1-sweep": {
+      "who": "marlow",
+      "text": "Now the canyon. Pick up the whole squad from the Units list.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Clear and steady, explaining what to do next.",
+      "seed": 3
+    },
+    "m1-sweep_go": {
+      "who": "marlow",
+      "text": "Attack-move to the far end. They'll deal with anything on the way.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Brisk and sure, giving an order without raising her voice.",
+      "seed": 4
+    },
+    "m1-pip_done": {
+      "who": "pip",
+      "text": "All clear! Again? Can we go again?",
+      "voice": "Adult female voice, late twenties, low to medium pitch, slightly husky, southern English accent. Confident, quick and mischievous scout pilot talking over the radio. Natural acting.",
+      "mood": "Quietly thrilled, low husky voice, a smile in it, slightly breathless, understated.",
+      "seed": 1
+    },
+    "m1-done": {
+      "who": "marlow",
+      "text": "Good spacing. That'll do.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Warm and relaxed, reassuring.",
+      "seed": 4
+    },
+    "m2-welcome": {
+      "who": "marlow",
+      "text": "Everything out here is built from matter, and matter comes out of the ground.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Clear and steady, explaining what to do next.",
+      "seed": 4
+    },
+    "m2-harvester": {
+      "who": "marlow",
+      "text": "This is a Harvester. It digs matter out of those fields and carries it home to your silo.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Clear and steady, explaining what to do next.",
+      "seed": 2
+    },
+    "m2-matter_tile": {
+      "who": "marlow",
+      "text": "Your matter is at the top. Hover over it to see where it's kept.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Clear and steady, explaining what to do next.",
+      "seed": 3
+    },
+    "m2-first_load": {
+      "who": "marlow",
+      "text": "Fill, unload, repeat. It knows its job, so let it work.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Dry and brisk. One quick, flowing sentence after another, hardly pausing at the commas.",
+      "seed": 4
+    },
+    "m2-grow": {
+      "who": "marlow",
+      "text": "One Harvester isn't enough. Your HQ builds them, so select it and queue two more.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Dry and deadpan, understated, with short pauses.",
+      "seed": 2
+    },
+    "m2-grow_done": {
+      "who": "marlow",
+      "text": "Three. Now we're getting somewhere.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Dry and pleased, quick, going straight on without a pause.",
+      "seed": 4
+    },
+    "m2-builder": {
+      "who": "marlow",
+      "text": "Now, meet Tully... your Builder. Every building you'll ever own gets put up by a Builder.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Clear and steady, explaining what to do next.",
+      "seed": 3
+    },
+    "m2-look": {
+      "who": "marlow",
+      "text": "There's a richer field to the east. We only build where we can see, so send Tully.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Clear and steady, explaining what to do next.",
+      "seed": 3
+    },
+    "m2-tully_go": {
+      "who": "tully",
+      "text": "On my way. I'll bring a level.",
+      "voice": "Adult American man in his forties, gentle, warm, medium-low pitch. A careful, practical engineer who is fond of his buildings. Unhurried, natural acting.",
+      "mood": "Quietly satisfied, unhurried.",
+      "seed": 2
+    },
+    "m2-tully_there": {
+      "who": "tully",
+      "text": "Good ground. Barely needs flattening.",
+      "voice": "Adult American man in his forties, gentle, warm, medium-low pitch. A careful, practical engineer who is fond of his buildings. Unhurried, natural acting.",
+      "mood": "Quietly satisfied, inspecting the ground.",
+      "seed": 3
+    },
+    "m2-silo": {
+      "who": "marlow",
+      "text": "A silo stores what your Harvesters bring in. Have Tully put one beside that field.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Clear and steady, explaining what to do next.",
+      "seed": 3
+    },
+    "m2-top_up": {
+      "who": "marlow",
+      "text": "You're short. Take this, and don't tell the quartermaster.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Dry and deadpan, understated, with short pauses.",
+      "seed": 1
+    },
+    "m2-tully_silo": {
+      "who": "tully",
+      "text": "Straight, level and full of room. Lovely.",
+      "voice": "Adult American man in his forties, gentle, warm, medium-low pitch. A careful, practical engineer who is fond of his buildings. Unhurried, natural acting.",
+      "mood": "Quietly satisfied, unhurried.",
+      "seed": 3
+    },
+    "m2-reassign": {
+      "who": "marlow",
+      "text": "Shorter trip, more matter. Send a Harvester to the rich field.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Clear and steady, explaining what to do next.",
+      "seed": 2
+    },
+    "m2-reassign_done": {
+      "who": "marlow",
+      "text": "That's the whole trick. Close fields, close silos.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Dry and deadpan, understated, with short pauses.",
+      "seed": 2
+    },
+    "m2-bank": {
+      "who": "marlow",
+      "text": "Now watch the total climb. If it turns red, you're spending faster than you earn.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Clear and steady, explaining what to do next.",
+      "seed": 2
+    },
+    "m2-tully_done": {
+      "who": "tully",
+      "text": "Listen to that. Silo's filling.",
+      "voice": "Adult American man in his forties, gentle, warm, medium-low pitch. A careful, practical engineer who is fond of his buildings. Unhurried, natural acting.",
+      "mood": "Quietly satisfied, unhurried.",
+      "seed": 4
+    },
+    "m2-done": {
+      "who": "marlow",
+      "text": "That's an economy. Everything else you build stands on it.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Warm and relaxed, reassuring.",
+      "seed": 1
+    },
+    "m3-welcome": {
+      "who": "marlow",
+      "text": "That outpost is ours, and it's gone dark. Select its factory, and order a Scout.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Clear and steady, explaining what to do next.",
+      "seed": 2
+    },
+    "m3-tully_dark": {
+      "who": "tully",
+      "text": "Ugh, no power at all. It's completely dead.",
+      "voice": "Adult American man in his forties, gentle, warm, medium-low pitch. A careful, practical engineer who is fond of his buildings. Unhurried, natural acting.",
+      "mood": "Frustrated and exasperated, starting with a groan.",
+      "seed": 1
+    },
+    "m3-read": {
+      "who": "marlow",
+      "text": "Let's find out why. Hover over Energy, up top, to see what your whole base makes and uses.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Clear and steady, explaining what to do next.",
+      "seed": 3
+    },
+    "m3-gap": {
+      "who": "marlow",
+      "text": "See the gap in the bar? That's the outpost, all on its own.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Dry and deadpan, understated, with short pauses.",
+      "seed": 1
+    },
+    "m3-link": {
+      "who": "marlow",
+      "text": "The outpost needs a link to your base. Have Tully build a Power Pylon halfway between them.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Clear and steady, explaining what to do next.",
+      "seed": 4
+    },
+    "m3-tully_link": {
+      "who": "tully",
+      "text": "Right away. Show me the spot, and I'll run the cable.",
+      "voice": "Adult American man in his forties, gentle, warm, medium-low pitch. A careful, practical engineer who is fond of his buildings. Unhurried, natural acting.",
+      "mood": "Quietly satisfied, unhurried.",
+      "seed": 3
+    },
+    "m3-proof": {
+      "who": "marlow",
+      "text": "That's the link made. Now order a Scout from that factory, if you haven't already.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Clear and steady, explaining what to do next.",
+      "seed": 1
+    },
+    "m3-tully_lights": {
+      "who": "tully",
+      "text": "The lights are back on. Best sound in the world, that electrical hum.",
+      "voice": "Adult American man in his forties, gentle, warm, medium-low pitch. A careful, practical engineer who is fond of his buildings. Unhurried, natural acting.",
+      "mood": "Contented and fond.",
+      "seed": 2
+    },
+    "m3-pip_out": {
+      "who": "pip",
+      "text": "Finally! It was so dark in there.",
+      "voice": "Adult female voice, late twenties, low to medium pitch, slightly husky, southern English accent. Confident, quick and mischievous scout pilot talking over the radio. Natural acting.",
+      "mood": "Quietly thrilled, low husky voice, a smile in it, slightly breathless, understated.",
+      "seed": 4
+    },
+    "m3-steam": {
+      "who": "marlow",
+      "text": "Now you need more power. Have Tully build a Steam Plant, right on top of that vent.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Clear and steady, explaining what to do next.",
+      "seed": 3
+    },
+    "m3-tully_steam": {
+      "who": "tully",
+      "text": "Nice and snug. Mind the steam.",
+      "voice": "Adult American man in his forties, gentle, warm, medium-low pitch. A careful, practical engineer who is fond of his buildings. Unhurried, natural acting.",
+      "mood": "Quietly satisfied, unhurried.",
+      "seed": 3
+    },
+    "m3-sunset": {
+      "who": "control",
+      "text": "Commander, this is Control. The sun's setting at your position. Expect solar output to fall.",
+      "voice": "Adult American woman in her thirties, soft, cool, medium pitch, close to the microphone. A command-post radio operator: clipped, level and professional, no emotion.",
+      "mood": "A dispatcher in a busy control room, calling the commander over the radio. Natural and conversational, calm and professional.",
+      "seed": 3
+    },
+    "m3-night": {
+      "who": "control",
+      "text": "Control to ground. It's full night down there. Solar output is zero.",
+      "voice": "Adult American woman in her thirties, soft, cool, medium pitch, close to the microphone. A command-post radio operator: clipped, level and professional, no emotion.",
+      "mood": "A dispatcher in a busy control room, calling the commander over the radio. Natural and conversational, calm and professional.",
+      "seed": 2
+    },
+    "m3-wind": {
+      "who": "marlow",
+      "text": "Solar stops at night. Have Tully build a Wind Turbine, and an Energy Storage to save the spare.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Dry and deadpan, understated, with short pauses.",
+      "seed": 1
+    },
+    "m3-tully_night": {
+      "who": "tully",
+      "text": "Generator's turning and storage is filling. Bring on the darkness...",
+      "voice": "Adult American man in his forties, gentle, warm, medium-low pitch. A careful, practical engineer who is fond of his buildings. Unhurried, natural acting.",
+      "mood": "Pleased with himself and ready for anything, with a touch of mock drama at the end.",
+      "seed": 4
+    },
+    "m3-charge": {
+      "who": "marlow",
+      "text": "Units run on batteries. Have Tully build a Charging Pad at the outpost, and they'll top themselves up automatically.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Clear and steady, explaining what to do next.",
+      "seed": 2
+    },
+    "m3-charge_low": {
+      "who": "marlow",
+      "text": "All units will attempt to recharge themselves when they get low.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Clear and steady, explaining what to do next.",
+      "seed": 1
+    },
+    "m3-charge_far": {
+      "who": "marlow",
+      "text": "But be careful, if they're too far from a pad they'll run empty before they make it back.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Clear and steady, explaining what to do next.",
+      "seed": 1
+    },
+    "m3-stranded": {
+      "who": "marlow",
+      "text": "A Scout's gone flat. Select a charged unit, and send it to the flat one to share some energy.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Clear and steady, explaining what to do next.",
+      "seed": 2
+    },
+    "m3-rescued": {
+      "who": "marlow",
+      "text": "Up and moving. Kindly done.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Warm and relaxed, reassuring.",
+      "seed": 2
+    },
+    "m3-stranded_lost": {
+      "who": "control",
+      "text": "Commander, we've lost the signal from that Scout. It never got its power back.",
+      "voice": "Adult American woman in her thirties, soft, cool, medium pitch, close to the microphone. A command-post radio operator: clipped, level and professional, no emotion.",
+      "mood": "A dispatcher in a busy control room, calling the commander over the radio. Natural and conversational, calm and professional.",
+      "seed": 1
+    },
+    "m3-pip_charge": {
+      "who": "pip",
+      "text": "Thanks for the jump!",
+      "voice": "Adult female voice, late twenties, low to medium pitch, slightly husky, southern English accent. Confident, quick and mischievous scout pilot talking over the radio. Natural acting.",
+      "mood": "Quietly thrilled, low husky voice, a smile in it, slightly breathless, understated.",
+      "seed": 3
+    },
+    "m3-done": {
+      "who": "marlow",
+      "text": "More bases die of a missing link than of gunfire. Yours won't.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Dry and deadpan, understated, with short pauses.",
+      "seed": 2
+    },
+    "m4-welcome": {
+      "who": "marlow",
+      "text": "The drones have dug in to the south east. We're going to dig them out.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Brisk and sure, giving an order without raising her voice.",
+      "seed": 1
+    },
+    "m4-factory": {
+      "who": "marlow",
+      "text": "First, a factory. Have Tully build a Light Factory near your other buildings, so it has power.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Dry and deadpan, understated, with short pauses.",
+      "seed": 4
+    },
+    "m4-tully_flat": {
+      "who": "tully",
+      "text": "Somewhere flat, please.",
+      "voice": "Adult American man in his forties, gentle, warm, medium-low pitch. A careful, practical engineer who is fond of his buildings. Unhurried, natural acting.",
+      "mood": "Quietly satisfied, unhurried.",
+      "seed": 4
+    },
+    "m4-tully_factory": {
+      "who": "tully",
+      "text": "There. Still smells of paint.",
+      "voice": "Adult American man in his forties, gentle, warm, medium-low pitch. A careful, practical engineer who is fond of his buildings. Unhurried, natural acting.",
+      "mood": "Contented and fond.",
+      "seed": 1
+    },
+    "m4-rally": {
+      "who": "marlow",
+      "text": "Tell the factory where to send its Scouts. Select it, then set its rally point on the outlined ground.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Dry and deadpan, understated, with short pauses.",
+      "seed": 1
+    },
+    "m4-muster": {
+      "who": "marlow",
+      "text": "Now order six Scouts from it, and they'll gather there by themselves.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Brisk and lively, speaking quickly, giving an order without raising her voice.",
+      "seed": 3
+    },
+    "m4-group": {
+      "who": "marlow",
+      "text": "Now make them a group. Select all six and give them a number, to call them from anywhere.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Clear and steady, explaining what to do next.",
+      "seed": 1
+    },
+    "m4-contacts": {
+      "who": "control",
+      "text": "Commander, this is Control. We're tracking contacts on the road. It's a small group, heading your way.",
+      "voice": "Adult American woman in her thirties, soft, cool, medium pitch, close to the microphone. A command-post radio operator: clipped, level and professional, no emotion.",
+      "mood": "A dispatcher in a busy control room, calling the commander over the radio. Natural and conversational, calm and professional.",
+      "seed": 3
+    },
+    "m4-first_fight": {
+      "who": "marlow",
+      "text": "That's your Scouts' first fight.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Brisk and sure, giving an order without raising her voice.",
+      "seed": 3
+    },
+    "m4-defend": {
+      "who": "marlow",
+      "text": "Select them, and using the attack action, select down the road to meet the drones, weapons hot.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Brisk and sure, giving an order without raising her voice.",
+      "seed": 3
+    },
+    "m4-seven_scheduled": {
+      "who": "seven",
+      "text": "This is a scheduled attack. Please do not be alarmed.",
+      "voice": "A calm male computer voice, deep, flat and precise, evenly paced, with no emotion and exact pronunciation. Polite and formal, like a machine reading a record.",
+      "mood": "Flat and polite.",
+      "seed": 2
+    },
+    "m4-seven_early": {
+      "who": "seven",
+      "text": "The scheduled attack has concluded early.",
+      "voice": "A calm male computer voice, deep, flat and precise, evenly paced, with no emotion and exact pronunciation. Polite and formal, like a machine reading a record.",
+      "mood": "Flat and polite.",
+      "seed": 3
+    },
+    "m4-tanks": {
+      "who": "marlow",
+      "text": "Next, Tanks. They outrange turrets. Have Tully build a Vehicle Factory, then order two Tanks from it.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Clear and steady, explaining what to do next.",
+      "seed": 1
+    },
+    "m4-grist_turrets": {
+      "who": "grist",
+      "text": "They've got turrets. Course they do.",
+      "voice": "British man in his late fifties, deep, low, gravelly voice. A tired, loyal old tank commander who grumbles. Slow, few words, deadpan, natural acting.",
+      "mood": "Weary, unsurprised grumble.",
+      "seed": 2
+    },
+    "m4-grist_two": {
+      "who": "grist",
+      "text": "Two of us. Luxury.",
+      "voice": "British man in his late fifties, deep, low, gravelly voice. A tired, loyal old tank commander who grumbles. Slow, few words, deadpan, natural acting.",
+      "mood": "Weary, unsurprised grumble.",
+      "seed": 2
+    },
+    "m4-assault": {
+      "who": "marlow",
+      "text": "Time to finish this. Charge up, select your Tanks and Scouts, and attack-move into the outpost.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Brisk and sure, giving an order without raising her voice.",
+      "seed": 1
+    },
+    "m4-assault_eyes": {
+      "who": "marlow",
+      "text": "Tanks shoot further than they see. Keep the Scouts in front.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Dry and deadpan, understated, with short pauses.",
+      "seed": 1
+    },
+    "m4-early": {
+      "who": "marlow",
+      "text": "Early. Bold. Carry on, then, and destroy every turret and drone in there.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Dry and deadpan, understated, with short pauses.",
+      "seed": 3
+    },
+    "m4-seven_outpost": {
+      "who": "seven",
+      "text": "Outpost lost. It has been removed from the inventory.",
+      "voice": "A calm male computer voice, deep, flat and precise, evenly paced, with no emotion and exact pronunciation. Polite and formal, like a machine reading a record.",
+      "mood": "Flat and polite.",
+      "seed": 4
+    },
+    "m4-grist_done": {
+      "who": "grist",
+      "text": "Told you. Turrets.",
+      "voice": "British man in his late fifties, deep, low, gravelly voice. A tired, loyal old tank commander who grumbles. Slow, few words, deadpan, natural acting.",
+      "mood": "Weary, unsurprised grumble.",
+      "seed": 2
+    },
+    "m4-done_well": {
+      "who": "marlow",
+      "text": "You brought most of them home. That's the part I look at.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Warm and relaxed, reassuring.",
+      "seed": 2
+    },
+    "m4-done_hard": {
+      "who": "marlow",
+      "text": "You won. Now count who came back, and we'll work on that.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Clear and steady, explaining what to do next.",
+      "seed": 3
+    },
+    "m4-hq_lost": {
+      "who": "control",
+      "text": "Control to all units. Headquarters is lost. We're calling off the mission.",
+      "voice": "Adult American woman in her thirties, soft, cool, medium pitch, close to the microphone. A command-post radio operator: clipped, level and professional, no emotion.",
+      "mood": "A dispatcher in a busy control room, calling the commander over the radio. Natural and conversational, calm and professional.",
+      "seed": 1
+    },
+    "m4-lost": {
+      "who": "marlow",
+      "text": "It happens. It happened to me. Go again.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Dry and kind, consoling, with short pauses.",
+      "seed": 2
+    },
+    "m5-beacons_out": {
+      "who": "control",
+      "text": "Commander, this is Control. Three beacons have gone silent, and we can't see why from up here.",
+      "voice": "Adult American woman in her thirties, soft, cool, medium pitch, close to the microphone. A command-post radio operator: clipped, level and professional, no emotion.",
+      "mood": "A dispatcher in a busy control room, calling the commander over the radio. Natural and conversational, calm and professional.",
+      "seed": 3
+    },
+    "m5-welcome": {
+      "who": "marlow",
+      "text": "No sunrise today. Pip, you're with us.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Dry and deadpan, understated, with short pauses.",
+      "seed": 4
+    },
+    "m5-pip_dark": {
+      "who": "pip",
+      "text": "In the dark? Yes!",
+      "voice": "Adult female voice, late twenties, low to medium pitch, slightly husky, southern English accent. Confident, quick and mischievous scout pilot talking over the radio. Natural acting.",
+      "mood": "Quietly thrilled, low husky voice, a smile in it, slightly breathless, understated.",
+      "seed": 3
+    },
+    "m5-minimap": {
+      "who": "marlow",
+      "text": "Check the small map, top left. Black is where we've never been. Dim is where we have.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Clear and steady, explaining what to do next.",
+      "seed": 1
+    },
+    "m5-pathfinder": {
+      "who": "marlow",
+      "text": "A Pathfinder is fast, unarmed and sees a long way. Order one from your Light Factory.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Dry and deadpan, understated, with short pauses.",
+      "seed": 4
+    },
+    "m5-pip_quick": {
+      "who": "pip",
+      "text": "Ooh, it's quick. Not as quick as me. Is it?",
+      "voice": "Adult female voice, late twenties, low to medium pitch, slightly husky, southern English accent. Confident, quick and mischievous scout pilot talking over the radio. Natural acting.",
+      "mood": "Quietly thrilled, low husky voice, a smile in it, slightly breathless, understated.",
+      "seed": 4
+    },
+    "m5-beacons": {
+      "who": "marlow",
+      "text": "Now find those three beacons. Send a scout to each marker, and stay clear of the patrols.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Clear and steady, explaining what to do next.",
+      "seed": 3
+    },
+    "m5-pip_one": {
+      "who": "pip",
+      "text": "Got one!",
+      "voice": "Adult female voice, late twenties, low to medium pitch, slightly husky, southern English accent. Confident, quick and mischievous scout pilot talking over the radio. Natural acting.",
+      "mood": "Quietly thrilled, low husky voice, a smile in it, slightly breathless, understated.",
+      "seed": 2
+    },
+    "m5-one": {
+      "who": "marlow",
+      "text": "That's one.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Clear and steady, explaining what to do next.",
+      "seed": 1
+    },
+    "m5-pip_two": {
+      "who": "pip",
+      "text": "That's two!",
+      "voice": "Adult female voice, late twenties, low to medium pitch, slightly husky, southern English accent. Confident, quick and mischievous scout pilot talking over the radio. Natural acting.",
+      "mood": "Quietly thrilled, low husky voice, a smile in it, slightly breathless, understated.",
+      "seed": 5
+    },
+    "m5-two": {
+      "who": "marlow",
+      "text": "Two. Keep going.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Clear and steady, explaining what to do next.",
+      "seed": 2
+    },
+    "m5-pip_three": {
+      "who": "pip",
+      "text": "Three! ... There's something behind that ridge.",
+      "voice": "Adult female voice, late twenties, low to medium pitch, slightly husky, southern English accent. Confident, quick and mischievous scout pilot talking over the radio. Natural acting.",
+      "mood": "Quietly thrilled, low husky voice, a smile in it, slightly breathless, understated.",
+      "seed": 3
+    },
+    "m5-three": {
+      "who": "marlow",
+      "text": "Three. And something behind that ridge.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Quiet, keeping her voice down.",
+      "seed": 3
+    },
+    "m5-radar": {
+      "who": "marlow",
+      "text": "Radar finds what you can't see. Have your Builder put up a Radar Tower near your base.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Clear and steady, explaining what to do next.",
+      "seed": 1
+    },
+    "m5-seven_radar": {
+      "who": "seven",
+      "text": "A radar has been detected. Hello.",
+      "voice": "A calm male computer voice, deep, flat and precise, evenly paced, with no emotion and exact pronunciation. Polite and formal, like a machine reading a record.",
+      "mood": "Flat and polite.",
+      "seed": 3
+    },
+    "m5-spotlight": {
+      "who": "marlow",
+      "text": "That pass is very dark. If there's matter to spare, build a Spotlight Tower to light it up.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Dry and deadpan, understated, with short pauses.",
+      "seed": 2
+    },
+    "m5-mortars": {
+      "who": "marlow",
+      "text": "Mortar Trucks fire over ridges, but only at what somebody can see. Order two from the Vehicle Factory.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Clear and steady, explaining what to do next.",
+      "seed": 1,
+      "say": "Morter Trucks fire over ridges, but only at what somebody can see. Order two from the Vehicle Factory."
+    },
+    "m5-spotter": {
+      "who": "marlow",
+      "text": "Now they need eyes. Send a Pathfinder to the overlook, and keep it there to watch the pass.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Quiet, keeping her voice down.",
+      "seed": 1
+    },
+    "m5-eyes_on": {
+      "who": "marlow",
+      "text": "Eyes on. Now select your Mortar Trucks, and send them at the turret on the pass.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Quiet, keeping her voice down.",
+      "seed": 4
+    },
+    "m5-next_gun": {
+      "who": "marlow",
+      "text": "That's one gun. Move your eyes up, then your trucks, and do it again until the camp's gone.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Quiet, keeping her voice down.",
+      "seed": 4
+    },
+    "m5-seven_searching": {
+      "who": "seven",
+      "text": "Damage detected. Source not found. Searching.",
+      "voice": "A calm male computer voice, deep, flat and precise, evenly paced, with no emotion and exact pronunciation. Polite and formal, like a machine reading a record.",
+      "mood": "Flat and polite.",
+      "seed": 3
+    },
+    "m5-pip_down": {
+      "who": "control",
+      "text": "Commander, your Scout is down. Recovery has the pilot, safe and well.",
+      "voice": "Adult American woman in her thirties, soft, cool, medium pitch, close to the microphone. A command-post radio operator: clipped, level and professional, no emotion.",
+      "mood": "A dispatcher in a busy control room, calling the commander over the radio. Natural and conversational, calm and professional.",
+      "seed": 1
+    },
+    "m5-seven_found": {
+      "who": "seven",
+      "text": "Search complete. The source was you.",
+      "voice": "A calm male computer voice, deep, flat and precise, evenly paced, with no emotion and exact pronunciation. Polite and formal, like a machine reading a record.",
+      "mood": "Flat and exact.",
+      "seed": 2
+    },
+    "m5-pip_done": {
+      "who": "pip",
+      "text": "Did you see that? I saw that! I saw all of it!",
+      "voice": "Adult female voice, late twenties, low to medium pitch, slightly husky, southern English accent. Confident, quick and mischievous scout pilot talking over the radio. Natural acting.",
+      "mood": "Quietly thrilled, low husky voice, a smile in it, slightly breathless, understated.",
+      "seed": 7
+    },
+    "m5-done": {
+      "who": "marlow",
+      "text": "They never saw you. That's how it's supposed to go.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Warm and relaxed, reassuring.",
+      "seed": 3
+    },
+    "m5-lost": {
+      "who": "marlow",
+      "text": "They found you first. Look sooner next time.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Dry and deadpan, understated, with short pauses.",
+      "seed": 2
+    },
+    "m6-welcome": {
+      "who": "marlow",
+      "text": "That beacon guides every pod on this range. The drones want it gone.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Brisk and sure, giving an order without raising her voice.",
+      "seed": 2
+    },
+    "m6-tully_beacon": {
+      "who": "tully",
+      "text": "I built that beacon.",
+      "voice": "Adult American man in his forties, gentle, warm, medium-low pitch. A careful, practical engineer who is fond of his buildings. Unhurried, natural acting.",
+      "mood": "Quietly wounded, a mild sigh in his voice.",
+      "seed": 1
+    },
+    "m6-turrets": {
+      "who": "marlow",
+      "text": "Everything has to come through that gap. Have Tully build two Laser Turrets there, near a pylon.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Brisk and sure, giving an order without raising her voice.",
+      "seed": 1
+    },
+    "m6-tully_turrets": {
+      "who": "tully",
+      "text": "Linked, level and humming. An unlinked turret is a statue.",
+      "voice": "Adult American man in his forties, gentle, warm, medium-low pitch. A careful, practical engineer who is fond of his buildings. Unhurried, natural acting.",
+      "mood": "Enthusiastic and proud, delighted with his work, lively.",
+      "seed": 3
+    },
+    "m6-wave_one": {
+      "who": "control",
+      "text": "Commander, this is Control. We're tracking contacts, and they're heading for the gap.",
+      "voice": "Adult American woman in her thirties, soft, cool, medium pitch, close to the microphone. A command-post radio operator: clipped, level and professional, no emotion.",
+      "mood": "A dispatcher in a busy control room, calling the commander over the radio. Natural and conversational, calm and professional.",
+      "seed": 1
+    },
+    "m6-protect": {
+      "who": "marlow",
+      "text": "Here they come. Keep that beacon standing, and have Grist hold the gap.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Brisk and sure, giving an order without raising her voice.",
+      "seed": 3
+    },
+    "m6-grist_polite": {
+      "who": "grist",
+      "text": "That was them being polite.",
+      "voice": "British man in his late fifties, deep, low, gravelly voice. A tired, loyal old tank commander who grumbles. Slow, few words, deadpan, natural acting.",
+      "mood": "Dry and ominous, deadpan.",
+      "seed": 2
+    },
+    "m6-tully_dent": {
+      "who": "tully",
+      "text": "They've dented it. I only finished that this morning.",
+      "voice": "Adult American man in his forties, gentle, warm, medium-low pitch. A careful, practical engineer who is fond of his buildings. Unhurried, natural acting.",
+      "mood": "Quietly wounded, a mild sigh in his voice.",
+      "seed": 2
+    },
+    "m6-repair": {
+      "who": "marlow",
+      "text": "Let's patch things up. A Repair Drone mends what's damaged by itself. Order one from the HQ.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Clear and steady, explaining what to do next.",
+      "seed": 1
+    },
+    "m6-tully_drone": {
+      "who": "tully",
+      "text": "Oh, I like this one.",
+      "voice": "Adult American man in his forties, gentle, warm, medium-low pitch. A careful, practical engineer who is fond of his buildings. Unhurried, natural acting.",
+      "mood": "Quietly satisfied, unhurried.",
+      "seed": 6
+    },
+    "m6-wave_two": {
+      "who": "control",
+      "text": "Control here. More contacts on the scope, Commander. This group's larger.",
+      "voice": "Adult American woman in her thirties, soft, cool, medium pitch, close to the microphone. A command-post radio operator: clipped, level and professional, no emotion.",
+      "mood": "A dispatcher in a busy control room, calling the commander over the radio. Natural and conversational, calm and professional.",
+      "seed": 1
+    },
+    "m6-seven_attendance": {
+      "who": "seven",
+      "text": "Attendance has improved.",
+      "voice": "A calm male computer voice, deep, flat and precise, evenly paced, with no emotion and exact pronunciation. Polite and formal, like a machine reading a record.",
+      "mood": "Flat and polite.",
+      "seed": 3
+    },
+    "m6-seven_declined": {
+      "who": "seven",
+      "text": "Attendance has declined.",
+      "voice": "A calm male computer voice, deep, flat and precise, evenly paced, with no emotion and exact pronunciation. Polite and formal, like a machine reading a record.",
+      "mood": "Flat and polite.",
+      "seed": 2
+    },
+    "m6-grist_rockets": {
+      "who": "grist",
+      "text": "Rocket Trucks next. They'll sit back and shell us.",
+      "voice": "British man in his late fifties, deep, low, gravelly voice. A tired, loyal old tank commander who grumbles. Slow, few words, deadpan, natural acting.",
+      "mood": "Weary, unsurprised grumble.",
+      "seed": 3
+    },
+    "m6-rockets": {
+      "who": "control",
+      "text": "Be advised, Commander. We've sighted Rocket Trucks, and they have long range.",
+      "voice": "Adult American woman in her thirties, soft, cool, medium pitch, close to the microphone. A command-post radio operator: clipped, level and professional, no emotion.",
+      "mood": "A dispatcher in a busy control room, calling the commander over the radio. Natural and conversational, calm and professional.",
+      "seed": 2
+    },
+    "m6-flak": {
+      "who": "marlow",
+      "text": "Then we shoot the rockets down. Have Tully build a Flak Turret near the gap.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Brisk and sure, giving an order without raising her voice.",
+      "seed": 4
+    },
+    "m6-grist_flak": {
+      "who": "grist",
+      "text": "That'll do it.",
+      "voice": "British man in his late fifties, deep, low, gravelly voice. A tired, loyal old tank commander who grumbles. Slow, few words, deadpan, natural acting.",
+      "mood": "Weary, unsurprised grumble.",
+      "seed": 10
+    },
+    "m6-wave_three": {
+      "who": "control",
+      "text": "Commander, explosion at the east wall! They've opened a second way in.",
+      "voice": "Adult American woman in her thirties, soft, cool, medium pitch, close to the microphone. A command-post radio operator: clipped, level and professional, no emotion.",
+      "mood": "A dispatcher raising an alarm over the radio. Quick and urgent, but in control.",
+      "seed": 2
+    },
+    "m6-interesting": {
+      "who": "marlow",
+      "text": "Now it's interesting. Watch both gaps, and keep everything you've got close to the beacon.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Dry and deadpan, understated, with short pauses.",
+      "seed": 3
+    },
+    "m6-beacon_hit": {
+      "who": "control",
+      "text": "Commander, your beacon is under fire.",
+      "voice": "Adult American woman in her thirties, soft, cool, medium pitch, close to the microphone. A command-post radio operator: clipped, level and professional, no emotion.",
+      "mood": "A dispatcher in a busy control room, calling the commander over the radio. Natural and conversational, calm and professional.",
+      "seed": 9
+    },
+    "m6-seven_noted": {
+      "who": "seven",
+      "text": "The beacon remains. This is noted with disappointment.",
+      "voice": "A calm male computer voice, deep, flat and precise, evenly paced, with no emotion and exact pronunciation. Polite and formal, like a machine reading a record.",
+      "mood": "Flat and polite.",
+      "seed": 2
+    },
+    "m6-tully_done": {
+      "who": "tully",
+      "text": "Not a scratch on it. Well... only a few scratches.",
+      "voice": "Adult American man in his forties, gentle, warm, medium-low pitch. A careful, practical engineer who is fond of his buildings. Unhurried, natural acting.",
+      "mood": "Proud, then a little sheepish after the pause.",
+      "seed": 4
+    },
+    "m6-done": {
+      "who": "marlow",
+      "text": "Nobody remembers the ones who hold. I do.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Warm and relaxed, reassuring.",
+      "seed": 2
+    },
+    "m6-beacon_lost": {
+      "who": "control",
+      "text": "Control to all units. The beacon is gone. We're calling off the mission.",
+      "voice": "Adult American woman in her thirties, soft, cool, medium pitch, close to the microphone. A command-post radio operator: clipped, level and professional, no emotion.",
+      "mood": "A dispatcher in a busy control room, calling the commander over the radio. Natural and conversational, calm and professional.",
+      "seed": 3
+    },
+    "m6-tully_lost": {
+      "who": "tully",
+      "text": "I'll build another one.",
+      "voice": "Adult American man in his forties, gentle, warm, medium-low pitch. A careful, practical engineer who is fond of his buildings. Unhurried, natural acting.",
+      "mood": "Quietly wounded, but resolved.",
+      "seed": 10
+    },
+    "m6-lost": {
+      "who": "marlow",
+      "text": "You watched the gap and lost the house. Next time, watch both.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Clear and steady, explaining what to do next.",
+      "seed": 2
+    },
+    "m7-pip_down": {
+      "who": "pip",
+      "text": "Pod down! We're down!",
+      "voice": "Adult female voice, late twenties, low to medium pitch, slightly husky, southern English accent. Confident, quick and mischievous scout pilot talking over the radio. Natural acting.",
+      "mood": "Out of breath and relieved, low husky voice, a smile in it.",
+      "seed": 2
+    },
+    "m7-welcome": {
+      "who": "marlow",
+      "text": "Your Builder knows the plan, and your Harvesters are already working.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Clear and steady, explaining what to do next.",
+      "seed": 4
+    },
+    "m7-yours": {
+      "who": "marlow",
+      "text": "The rest is yours. Build up, hold your ground, then find their base and destroy it.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Warm and relaxed, reassuring.",
+      "seed": 3
+    },
+    "m7-more_harvesters": {
+      "who": "marlow",
+      "text": "Matter first. Order a couple more Harvesters from your HQ, and they'll pay for themselves.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Clear and steady, explaining what to do next.",
+      "seed": 2
+    },
+    "m7-no_factory": {
+      "who": "marlow",
+      "text": "You'll want a factory before they come looking. Have your Builder put up a Light Factory.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Clear and steady, explaining what to do next.",
+      "seed": 1
+    },
+    "m7-no_army": {
+      "who": "marlow",
+      "text": "Quiet won't last. Order some Scouts or Tanks, and keep them near your HQ.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Dry and deadpan, understated, with short pauses.",
+      "seed": 2
+    },
+    "m7-pip_corner": {
+      "who": "pip",
+      "text": "Has anybody looked in the far corner? I could look in the far corner.",
+      "voice": "Adult female voice, late twenties, low to medium pitch, slightly husky, southern English accent. Confident, quick and mischievous scout pilot talking over the radio. Natural acting.",
+      "mood": "Quietly thrilled, low husky voice, a smile in it, slightly breathless, understated.",
+      "seed": 3
+    },
+    "m7-grist_ready": {
+      "who": "grist",
+      "text": "Tank ready... My back isn't.",
+      "voice": "British man in his late fifties, deep, low, gravelly voice. A tired, loyal old tank commander who grumbles. Slow, few words, deadpan, natural acting.",
+      "mood": "Weary, grumbling about his sore back.",
+      "seed": 1
+    },
+    "m7-centre": {
+      "who": "marlow",
+      "text": "The middle is yours. Keep it that way.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Dry and deadpan, understated, with short pauses.",
+      "seed": 3
+    },
+    "m7-hq_hit": {
+      "who": "control",
+      "text": "Commander, your headquarters is under attack!",
+      "voice": "Adult American woman in her thirties, soft, cool, medium pitch, close to the microphone. A command-post radio operator: clipped, level and professional, no emotion.",
+      "mood": "A dispatcher raising an alarm over the radio. Quick and urgent, but in control.",
+      "seed": 1
+    },
+    "m7-pip_found": {
+      "who": "pip",
+      "text": "Found them. That's... a lot of lights.",
+      "voice": "Adult female voice, late twenties, low to medium pitch, slightly husky, southern English accent. Confident, quick and mischievous scout pilot talking over the radio. Natural acting.",
+      "mood": "Hushed and tense, suddenly serious and a little awed, with a worried pause.",
+      "seed": 1
+    },
+    "m7-attack_base": {
+      "who": "marlow",
+      "text": "That's their base. Gather your fighters, charge up, then attack-move in together.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Brisk and sure, giving an order without raising her voice.",
+      "seed": 3
+    },
+    "m7-seven_building": {
+      "who": "seven",
+      "text": "A building is missing. Please return it.",
+      "voice": "A calm male computer voice, deep, flat and precise, evenly paced, with no emotion and exact pronunciation. Polite and formal, like a machine reading a record.",
+      "mood": "Flat and polite.",
+      "seed": 2
+    },
+    "m7-seven_closed": {
+      "who": "seven",
+      "text": "Range closed. You were an above-average inconvenience.",
+      "voice": "A calm male computer voice, deep, flat and precise, evenly paced, with no emotion and exact pronunciation. Polite and formal, like a machine reading a record.",
+      "mood": "Flat, formal and sincere.",
+      "seed": 2
+    },
+    "m7-grist_done": {
+      "who": "grist",
+      "text": "Seen worse.",
+      "voice": "British man in his late fifties, deep, low, gravelly voice. A tired, loyal old tank commander who grumbles. Slow, few words, deadpan, natural acting.",
+      "mood": "Weary, unsurprised grumble.",
+      "seed": 9
+    },
+    "m7-medal": {
+      "who": "marlow",
+      "text": "From him, that's a medal.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Warm and relaxed, reassuring.",
+      "seed": 3
+    },
+    "m7-done": {
+      "who": "marlow",
+      "text": "Go and find a real fight, Commander.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Warm and relaxed, reassuring.",
+      "seed": 2
+    },
+    "m7-lost": {
+      "who": "marlow",
+      "text": "That one got away from you. Same pod, same ground. Go again.",
+      "voice": "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated.",
+      "mood": "Warm and relaxed, reassuring.",
+      "seed": 2
+    }
+  }
+}

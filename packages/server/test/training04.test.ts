@@ -36,8 +36,10 @@ const muster = (t: Training, factory: number) => {
   produce(t, factory, 'Scout', 6);
   expect(t.runUntil(() => t.state('muster') === 'done', 1500)).toBe(true);
 };
-const skirmish = (t: Training) => {
+/** `listen`: how long the player hears Control and Marlow out before attacking. */
+const skirmish = (t: Training, listen = 0) => {
   expect(t.runUntil(() => t.state('attack') === 'shown', 600)).toBe(true);
+  t.run(listen);
   attackMove(t, scouts(t), 29, 29);
   expect(t.runUntil(() => t.state('attack') === 'done', 900)).toBe(true);
   t.go(scouts(t), 22, 14);
@@ -92,7 +94,7 @@ describe('Call to Arms', () => {
     const lf = lightFactory(t);
     t.run(150);
     muster(t, lf);
-    skirmish(t);
+    skirmish(t, 200);
     t.run(150);
     twoTanks(t, lf);
     t.run(200);
@@ -100,7 +102,7 @@ describe('Call to Arms', () => {
     expect(t.d.outcome).toBe('won');
     expect(t.states()).not.toContain('shown');
     const heard = t.heard();
-    const want = ['welcome', 'factory', 'tully_flat', 'tully_factory', 'rally', 'muster', 'group', 'contacts', 'defend', 'seven_early', 'tanks', 'grist_turrets', 'grist_two', 'assault', 'assault_eyes', 'seven_outpost', 'grist_done'];
+    const want = ['welcome', 'factory', 'tully_flat', 'tully_factory', 'rally', 'muster', 'group', 'contacts', 'first_fight', 'defend', 'seven_early', 'tanks', 'grist_turrets', 'grist_two', 'assault', 'assault_eyes', 'seven_outpost', 'grist_done'];
     expect(heard.filter((k) => want.includes(k))).toEqual(want);
     expect(['done_well', 'done_hard']).toContain(heard.at(-1));
     expect(heard).not.toContain('early');

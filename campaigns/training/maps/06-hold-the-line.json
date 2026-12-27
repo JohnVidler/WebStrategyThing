@@ -535,7 +535,7 @@
       "text": "That beacon guides every pod on this range. The drones want it gone.",
       "voice": {
         "tag": "story.tutorial.m6.welcome",
-        "ms": 4560
+        "ms": 5752
       }
     },
     "tully_beacon": {
@@ -543,7 +543,7 @@
       "text": "I built that beacon.",
       "voice": {
         "tag": "story.tutorial.m6.tully_beacon",
-        "ms": 1418
+        "ms": 1371
       }
     },
     "turrets": {
@@ -552,7 +552,7 @@
       "help": "Click Tully, your Builder. Open Defence, choose Laser Turret, then click inside the outline. A gap in the Energy bar means one is not linked",
       "voice": {
         "tag": "story.tutorial.m6.turrets",
-        "ms": 6240
+        "ms": 6852
       }
     },
     "turrets_hint": {
@@ -564,15 +564,15 @@
       "text": "Linked, level and humming. An unlinked turret is a statue.",
       "voice": {
         "tag": "story.tutorial.m6.tully_turrets",
-        "ms": 3885
+        "ms": 5599
       }
     },
     "wave_one": {
       "speaker": "Control",
-      "text": "Contacts. Heading for the gap.",
+      "text": "Commander, this is Control. We're tracking contacts, and they're heading for the gap.",
       "voice": {
         "tag": "story.tutorial.m6.wave_one",
-        "ms": 2227
+        "ms": 5214
       }
     },
     "protect": {
@@ -581,7 +581,7 @@
       "help": "Click Grist, the Tank, then right-click the gap",
       "voice": {
         "tag": "story.tutorial.m6.protect",
-        "ms": 4294
+        "ms": 5332
       }
     },
     "grist_polite": {
@@ -589,7 +589,7 @@
       "text": "That was them being polite.",
       "voice": {
         "tag": "story.tutorial.m6.grist_polite",
-        "ms": 2221
+        "ms": 1825
       }
     },
     "tully_dent": {
@@ -597,7 +597,7 @@
       "text": "They've dented it. I only finished that this morning.",
       "voice": {
         "tag": "story.tutorial.m6.tully_dent",
-        "ms": 3173
+        "ms": 3767
       }
     },
     "repair": {
@@ -606,7 +606,7 @@
       "help": "Click your headquarters, open Build Units, then click Repair Drone",
       "voice": {
         "tag": "story.tutorial.m6.repair",
-        "ms": 6387
+        "ms": 6825
       }
     },
     "repair_hint": {
@@ -618,15 +618,15 @@
       "text": "Oh, I like this one.",
       "voice": {
         "tag": "story.tutorial.m6.tully_drone",
-        "ms": 1538
+        "ms": 1608
       }
     },
     "wave_two": {
       "speaker": "Control",
-      "text": "More contacts. Larger group.",
+      "text": "Control here. More contacts on the scope, Commander. This group's larger.",
       "voice": {
         "tag": "story.tutorial.m6.wave_two",
-        "ms": 2837
+        "ms": 4860
       }
     },
     "seven_attendance": {
@@ -634,7 +634,7 @@
       "text": "Attendance has improved.",
       "voice": {
         "tag": "story.tutorial.m6.seven_attendance",
-        "ms": 2045
+        "ms": 1555
       }
     },
     "seven_declined": {
@@ -642,7 +642,7 @@
       "text": "Attendance has declined.",
       "voice": {
         "tag": "story.tutorial.m6.seven_declined",
-        "ms": 2242
+        "ms": 1690
       }
     },
     "grist_rockets": {
@@ -650,15 +650,15 @@
       "text": "Rocket Trucks next. They'll sit back and shell us.",
       "voice": {
         "tag": "story.tutorial.m6.grist_rockets",
-        "ms": 3401
+        "ms": 4135
       }
     },
     "rockets": {
       "speaker": "Control",
-      "text": "Rocket Trucks sighted. Long range.",
+      "text": "Be advised, Commander. We've sighted Rocket Trucks, and they have long range.",
       "voice": {
         "tag": "story.tutorial.m6.rockets",
-        "ms": 3301
+        "ms": 5728
       }
     },
     "flak": {
@@ -667,7 +667,7 @@
       "help": "Click Tully, your Builder. Open Defence, choose Flak Turret, then click inside the outline",
       "voice": {
         "tag": "story.tutorial.m6.flak",
-        "ms": 4232
+        "ms": 7528
       }
     },
     "flak_hint": {
@@ -679,15 +679,15 @@
       "text": "That'll do it.",
       "voice": {
         "tag": "story.tutorial.m6.grist_flak",
-        "ms": 1266
+        "ms": 1652
       }
     },
     "wave_three": {
       "speaker": "Control",
-      "text": "Explosion, east wall. Second way in.",
+      "text": "Commander, explosion at the east wall! They've opened a second way in.",
       "voice": {
         "tag": "story.tutorial.m6.wave_three",
-        "ms": 3653
+        "ms": 4697
       }
     },
     "interesting": {
@@ -695,15 +695,15 @@
       "text": "Now it's interesting. Watch both gaps, and keep everything you've got close to the beacon.",
       "voice": {
         "tag": "story.tutorial.m6.interesting",
-        "ms": 5460
+        "ms": 6206
       }
     },
     "beacon_hit": {
       "speaker": "Control",
-      "text": "Beacon under fire.",
+      "text": "Commander, your beacon is under fire.",
       "voice": {
         "tag": "story.tutorial.m6.beacon_hit",
-        "ms": 1560
+        "ms": 2713
       }
     },
     "seven_noted": {
@@ -711,15 +711,15 @@
       "text": "The beacon remains. This is noted with disappointment.",
       "voice": {
         "tag": "story.tutorial.m6.seven_noted",
-        "ms": 3582
+        "ms": 3226
       }
     },
     "tully_done": {
       "speaker": "Tully",
-      "text": "Not a scratch on it. Well. A few scratches.",
+      "text": "Not a scratch on it. Well... only a few scratches.",
       "voice": {
         "tag": "story.tutorial.m6.tully_done",
-        "ms": 2866
+        "ms": 4350
       }
     },
     "done": {
@@ -727,15 +727,15 @@
       "text": "Nobody remembers the ones who hold. I do.",
       "voice": {
         "tag": "story.tutorial.m6.done",
-        "ms": 3067
+        "ms": 3557
       }
     },
     "beacon_lost": {
       "speaker": "Control",
-      "text": "Beacon lost. Mission over.",
+      "text": "Control to all units. The beacon is gone. We're calling off the mission.",
       "voice": {
         "tag": "story.tutorial.m6.beacon_lost",
-        "ms": 2588
+        "ms": 4758
       }
     },
     "tully_lost": {
@@ -743,23 +743,23 @@
       "text": "I'll build another one.",
       "voice": {
         "tag": "story.tutorial.m6.tully_lost",
-        "ms": 1489
+        "ms": 1190
       }
     },
     "hq_lost": {
       "speaker": "Control",
-      "text": "Headquarters lost. Mission over.",
+      "text": "Control to all units. Headquarters is lost. We're calling off the mission.",
       "voice": {
         "tag": "story.tutorial.m6.hq_lost",
-        "ms": 3058
+        "ms": 5663
       }
     },
     "lost": {
       "speaker": "Sergeant Marlow",
-      "text": "You watched the gap and lost the house. Watch both.",
+      "text": "You watched the gap and lost the house. Next time, watch both.",
       "voice": {
         "tag": "story.tutorial.m6.lost",
-        "ms": 3741
+        "ms": 4840
       }
     }
   }

@@ -1,0 +1,6 @@
+# Environment for workers/qwen_worker.py and workers/hear_worker.py (Apple Silicon only: they run on MLX).
+#   python3.14 -m venv tools/voice/.venv-qwen
+#   tools/voice/.venv-qwen/bin/pip install -r tools/voice/requirements-qwen.txt
+# The models (about 5 GB) download into tools/voice/models/hf on first use.
+mlx-audio==0.6.13
+soundfile==0.14.0

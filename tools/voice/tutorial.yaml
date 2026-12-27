@@ -4,25 +4,28 @@
 #   npm run voice:tutorial        make changed clips, install them, and note their lengths for the levels
 #   npm run assets:lock
 #
-# Changing a voice or its radio remakes every line of that character, which is what keeps a character consistent.
+# The voices are Qwen3-TTS (Apple Silicon only, see README.md), which makes a speaker from a description. Each take is a
+# slightly different speaker, so pick_takes.py makes several of every line and keeps the one nearest to the takes John
+# approved (tutorial_takes.json). Changing a character's description or a mood chooses new takes for those lines; new
+# words for a description also need newly approved takes. Changing a radio only remakes the clips.
 
 meta:
-  author: "Generated with Kokoro-82M"
-  license: "Apache 2.0 (Kokoro-82M model and voices); generated audio"
-  url: "https://huggingface.co/hexgrad/Kokoro-82M"
+  author: "Generated with Qwen3-TTS VoiceDesign"
+  license: "Apache 2.0 (Qwen3-TTS model); generated audio"
+  url: "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign"
   language: "en-gb"
   sample_rate: 24000
   format: "mp3"
   volume: { min: 1.0, max: 1.0 }
   pitchVariance: 0             # a story line sounds the same every time
   peak_db: -3.0
-  engines: ["kokoro"]
+  engines: ["qwen"]
   inflections: ["flat"]
   inflect_mode: "pitch"
   tempo_jitter: 0
 
 engine:
-  kokoro: { type: "kokoro", on_unsupported: "skip" }
+  qwen: { type: "exec", command: [".venv-qwen/bin/python", "workers/qwen_worker.py"], on_unsupported: "skip" }
 
 # Marlow's radio: a harsh burst of squelch before and after every line, clipped (`drive`) and cut off short, with a key
 # click as the channel closes. Put round the lines by tutorial.py (`wrap` below). The beeps are those of chatter.yaml.
@@ -34,6 +37,9 @@ event:
   keydown: { kind: "beep", freqs_hz: [2475], ms: 220, level_db: -10, pad_ms: 50 }
   pips: { kind: "beep", freqs_hz: [1800, 1800], ms: 60, gap_ms: 50, level_db: -9, pad_ms: 40 }
   roger: { kind: "beep", freqs_hz: [1500, 1100], ms: 80, gap_ms: 20, level_db: -9, pad_ms: 40 }
+
+  # Control calls down from the mothership, on another band: a clean rising chime opens every one of her lines.
+  uplink: { kind: "beep", freqs_hz: [740, 1110], ms: 150, gap_ms: 15, level_db: -9, pad_ms: 70 }
 
 # The unit radios are copied from voices.yaml, so a character sounds like the unit they drive.
 radio:
@@ -55,31 +61,97 @@ radio:
 
 profile:
   marlow:
-    voice: "af_heart"
+    voices:
+      qwen: "Adult American woman in her early fifties, warm, low to medium pitch, a little weathered. A retired drop commander, now a calm and dry-witted instructor. Natural acting, unhurried, understated."
     radio: "briefing"
-    speeds: [1.0]
     wrap: ["{static_in}", "{click} {static_out}"]
     sometimes:                 # about one line in four has one of these instead; the line's id decides, so it never changes
       - ["{static_in} {keyup}", "{keydown} {static_out}"]
       - ["{static_in} {pips}", "{click} {static_out}"]
       - ["{static_in}", "{roger} {static_out}"]
-  control: { voice: "af_nicole", radio: "comms", speeds: [1.0] }
-  pip: { voice: "bf_emma", radio: "field", speeds: [1.0] }
-  tully: { voice: "am_michael", radio: "field", speeds: [1.0] }
-  grist: { voice: "bm_lewis", radio: "battered", speeds: [1.0] }
-  seven: { voice: "am_onyx", radio: "machine", speeds: [1.0] }
+  control:
+    voices:
+      qwen: "Adult American woman in her thirties, soft, cool, medium pitch, close to the microphone. A command-post radio operator: clipped, level and professional, no emotion."
+    radio: "comms"
+    wrap: ["{uplink}", ""]
+  pip:
+    voices:
+      qwen: "Adult female voice, late twenties, low to medium pitch, slightly husky, southern English accent. Confident, quick and mischievous scout pilot talking over the radio. Natural acting."
+    radio: "field"
+  tully:
+    voices:
+      qwen: "Adult American man in his forties, gentle, warm, medium-low pitch. A careful, practical engineer who is fond of his buildings. Unhurried, natural acting."
+    radio: "field"
+  grist:
+    voices:
+      qwen: "British man in his late fifties, deep, low, gravelly voice. A tired, loyal old tank commander who grumbles. Slow, few words, deadpan, natural acting."
+    radio: "battered"
+  seven:
+    voices:
+      qwen: "A calm male computer voice, deep, flat and precise, evenly paced, with no emotion and exact pronunciation. Polite and formal, like a machine reading a record."
+    radio: "machine"
 
-# Delivery hints. Kokoro cannot act: these set the tempo, and the words do the rest. Starting values, to tune by ear.
-emotion:
+# How each character says each kind of delivery, in words for the voice model. "Low" and "understated" keep the excited
+# lines from going high and over-eager.
+mood:
+  marlow:
+    plain: "Clear and steady, explaining what to do next."
+    dry: "Dry and deadpan, understated, with short pauses."
+    warm: "Warm and relaxed, reassuring."
+    brisk: "Brisk and sure, giving an order without raising her voice."
+    concerned: "A little concerned, slower and careful, not alarmed."
+    hushed: "Quiet, keeping her voice down."
+  control:
+    level: "A dispatcher in a busy control room, calling the commander over the radio. Natural and conversational, calm and professional."
+    urgent: "A dispatcher raising an alarm over the radio. Quick and urgent, but in control."
+  pip:
+    bright: "Quietly thrilled, low husky voice, a smile in it, slightly breathless, understated."
+    hushed: "Hushed and tense, suddenly serious and a little awed, with a worried pause."
+  tully:
+    gentle: "Quietly satisfied, unhurried."
+    warm: "Contented and fond."
+    concerned: "Quietly wounded, a mild sigh in his voice."
+  grist:
+    weary: "Weary, unsurprised grumble."
+  seven:
+    machine: "Flat and polite."
+
+# Lines said another way than their delivery (the mood of the take John approved, or words that need it).
+line_mood:
+  m1-pip_ready: "A little surprised, then quietly pleased. Relaxed, low in her chest, dry humour, medium pace."
+  m3-stranded: "Clear and steady, explaining what to do next."
+  m4-lost: "Dry and kind, consoling, with short pauses."
+  m2-tully_there: "Quietly satisfied, inspecting the ground."
+  m3-tully_lights: "Contented and fond."
+  m2-first_load: "Dry and brisk. One quick, flowing sentence after another, hardly pausing at the commas."
+  m2-grow_done: "Dry and pleased, quick, going straight on without a pause."
+  m3-tully_night: "Pleased with himself and ready for anything, with a touch of mock drama at the end."
+  m4-muster: "Brisk and lively, speaking quickly, giving an order without raising her voice."
+  m6-tully_turrets: "Enthusiastic and proud, delighted with his work, lively."
+  m6-tully_done: "Proud, then a little sheepish after the pause."
+  m6-tully_dent: "Quietly wounded, a mild sigh in his voice."
+  m6-grist_polite: "Dry and ominous, deadpan."
+  m7-grist_ready: "Weary, grumbling about his sore back."
+  m5-seven_found: "Flat and exact."
+  m7-seven_closed: "Flat, formal and sincere."
+  m3-tully_dark: "Frustrated and exasperated, starting with a groan."
+  m6-tully_lost: "Quietly wounded, but resolved."
+  m7-pip_down: "Out of breath and relieved, low husky voice, a smile in it."
+
+# Lines spelled another way for the voice, where it says a word wrongly. The game shows the real words.
+line_say:
+  m5-mortars: "Morter Trucks fire over ridges, but only at what somebody can see. Order two from the Vehicle Factory."
+
+emotion:                       # the names of the deliveries; how they sound is in `mood`
+  bright: {}
+  brisk: {}
+  concerned: {}
+  dry: {}
+  gentle: {}
+  hushed: {}
+  level: {}
+  machine: {}
   plain: {}
-  dry: { speed: 0.96 }
-  warm: { speed: 0.97 }
-  brisk: { speed: 1.06 }
-  concerned: { speed: 0.95 }
-  hushed: { speed: 0.9 }
-  bright: { speed: 1.1 }
-  gentle: { speed: 0.94 }
-  weary: { speed: 0.86 }
-  level: { speed: 1.0 }
-  urgent: { speed: 1.08 }      # Control, "level, faster"
-  machine: { speed: 0.95 }
+  urgent: {}
+  warm: {}
+  weary: {}

@@ -123,8 +123,9 @@ export default mission({
     muster: say('marlow', 'brisk', "Now order six Scouts from it, and they'll gather there by themselves.", 'Click Scout six times, or hold [key fillQueue] and click once to fill the queue'),
     muster_hint: label('Scouts waiting at the factory? Select them and right-click the outlined ground.'),
     group: say('marlow', 'plain', 'Now make them a group. Select all six and give them a number, to call them from anywhere.', 'Select them, hold [key groupAssign] and press 1. Press 1 to pick them again'),
-    contacts: say('control', 'level', 'Contacts on the road. Small group.'),
-    defend: say('marlow', 'brisk', "That's your Scouts' first fight. Select them, and attack-move down the road to meet the drones.", 'Select your Scouts, press [key orderAttack], then click the drones on the road'),
+    contacts: say('control', 'level', "Commander, this is Control. We're tracking contacts on the road. It's a small group, heading your way."),
+    first_fight: say('marlow', 'brisk', "That's your Scouts' first fight."),
+    defend: say('marlow', 'brisk', 'Select them, and using the attack action, select down the road to meet the drones, weapons hot.', 'Select your Scouts, press [key orderAttack], then click the drones on the road'),
     seven_scheduled: say('seven', 'machine', 'This is a scheduled attack. Please do not be alarmed.'),
     attack_hint: label('Select your Scouts, press [key orderAttack], then click the drones on the road.'),
     seven_early: say('seven', 'machine', 'The scheduled attack has concluded early.'),
@@ -141,7 +142,7 @@ export default mission({
     grist_done: say('grist', 'weary', 'Told you. Turrets.'),
     done_well: say('marlow', 'warm', "You brought most of them home. That's the part I look at."),
     done_hard: say('marlow', 'plain', "You won. Now count who came back, and we'll work on that."),
-    hq_lost: say('control', 'level', 'Headquarters lost. Mission over.'),
+    hq_lost: say('control', 'level', "Control to all units. Headquarters is lost. We're calling off the mission."),
     lost: say('marlow', 'warm', 'It happens. It happened to me. Go again.'),
   },
   script: `// Call to Arms. step: 1 factory, 2 muster, 3 skirmish, 4 tanks, 5 assault, 9 over.
@@ -326,6 +327,7 @@ on(Timer, { ids: [2] }, () => {
     objective(O_ATTACK, SHOWN);
     comms(S_CONTACTS, CRITICAL);
     if (count(F_YOU, C_SCOUT, ANY) > 0) {
+      comms(S_FIRST_FIGHT, BOTTOM);
       comms(S_DEFEND, BOTTOM);
     }
     comms(S_SEVEN_SCHEDULED, BOTTOM);

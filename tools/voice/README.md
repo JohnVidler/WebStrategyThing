@@ -34,13 +34,20 @@ Checked SHA-256 (2026-12-24): `kokoro-v1.0.onnx` `7d5df8ec...36a6c5`, `voices-v1
 ## Tutorial lines
 
 ```
+npm run voice:tutorial -- --review  # record changed lines into out/tutorial only, to listen to first
 npm run voice:tutorial              # record changed lines, install them, rebuild the levels
 npm run assets:lock
 ```
 
-The words live in `scripts/tutorial/m<n>.mjs`, beside the script that plays them; the cast (one fixed Kokoro voice each) and the delivery settings are in `tutorial.yaml`. Each clip's length goes into `scripts/tutorial/voices.json`, and from there into the level, because the server times a line by its recording. A line whose words have changed since it was recorded plays silently, and a test fails, until this is run again. Clips are installed as `assets/core/sound/campaign/<campaign>/<level>/<line>.<delivery>.kokoro.<character>.flat.1.mp3`; no other clip is touched. Lines with the same character, delivery and words are one recording with all their tags, kept in `campaign/<campaign>/` when two or more levels share it (and `campaign/` when two or more campaigns do); if two shared recordings would get the same name, the later one keeps its mission number (`m4-lost`).
+The words live in `scripts/tutorial/m<n>.mjs`, beside the script that plays them; the cast (one described Qwen3-TTS voice each) and how they say each delivery are in `tutorial.yaml`. It needs `.venv-qwen` and `.venv-chatterbox` (see "Engines"). Each clip's length goes into `scripts/tutorial/voices.json`, and from there into the level, because the server times a line by its recording. A line whose words have changed since it was recorded plays silently, and a test fails, until this is run again. Clips are installed as `assets/core/sound/campaign/<campaign>/<level>/<line>.<delivery>.qwen.<character>.flat.1.mp3`; no other clip is touched. Lines with the same character, delivery and words are one recording with all their tags, kept in `campaign/<campaign>/` when two or more levels share it (and `campaign/` when two or more campaigns do); if two shared recordings would get the same name, the later one keeps its mission number (`m4-lost`).
 
-The recorder owns the manifest entries under `campaign/` whose tags are all `story.tutorial.*`, and unlisted files there named like its recordings (`*.kokoro.*.flat.*`). Other sounds can be added to the `campaign/` folders by hand (give them a manifest entry): they are left alone.
+The recorder owns the manifest entries under `campaign/` whose tags are all `story.tutorial.*`, and unlisted files there named like its recordings (`*.qwen.*.flat.*`, and the older `*.kokoro.*.flat.*`). Other sounds can be added to the `campaign/` folders by hand (give them a manifest entry): they are left alone.
+
+### Choosing takes
+
+Qwen3-TTS makes a slightly different speaker on every take, so `pick_takes.py` makes 4 of each new or changed line (6 more if none is good) and keeps the best: every word is heard (Whisper), the speaker is close to the takes a person approved (Chatterbox's voice encoder), and the pitch is in their range. `tutorial_takes.json` stores the number of the take, which makes the same recording again on the same setup; `approved` holds each character's takes that a person chose, for comparison. Delete a line's entry to choose again, or change its `seed` to use another take from `out/takes/<line>.<seed>.wav`. `out/takes/results.json` has the measurements. The checks cannot judge acting: listen.
+
+To change a character's description, approve takes for it first: put a few under `approved` in the file (`text`, the new `voice`, `mood`, `seed`). `line_mood` and `line_say` in `tutorial.yaml` direct one line, or respell a word the voice gets wrong.
 
 ## Use
 
@@ -95,6 +102,10 @@ makes its own clips, so the same line can be rendered by several engines to comp
   `text` is just the transcript. They get the profile's radio filter and the inflection, so they match the generated voices.
   Replace a file and only its clips are remade.
 - **exec**: any other engine, as a worker script in its own environment (`type: "exec"`, `command: [...]`).
+
+### Qwen3-TTS (Apple Silicon)
+
+[Qwen3-TTS VoiceDesign](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign) (1.7B, Apache 2.0 on its model card, checked 2026-12-27) makes a speaker from a description in plain words and takes a mood per line. Used for the tutorial. It runs on MLX, about 2 s a clip on an M6; the setup is in `requirements-qwen.txt`, the worker is `workers/qwen_worker.py`, and the models go in `models/hf`. A profile's voice for it is the description; `options: { qwen: { mood, seed } }` say how the line is said and which take to use.
 
 ### Chatterbox (CPU)
 

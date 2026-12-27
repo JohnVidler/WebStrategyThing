@@ -2,6 +2,17 @@
 
 Changes to the codebase, grouped by day (newest first). Recent days are in detail; older days are summarised in "Earlier work". The full pre-2026-10-27 log is in git (commit `b449816`, `git show b449816:PROGRESS.md`).
 
+## 2026-12-27 (Tutorial: the whole cast re-recorded with Qwen3-TTS)
+Asked for by John, who found Pip robotic, chose every voice from samples and listened to all the lines.
+- **Voices**: Qwen3-TTS VoiceDesign (Apache 2.0, runs on Apple Silicon only) makes each speaker from a description, with a mood per line (`tools/voice/tutorial.yaml`). It replaces Kokoro for the tutorial only: Scouts, Builders, Tanks and match alerts keep their old voices, so they no longer match Pip, Tully, Grist and Control.
+- **Steady voices**: takes differ, so `pick_takes.py` makes 4 to 10 of a line and keeps the one with the right words (Whisper) that is nearest in voice and pitch to the takes John approved. `tutorial_takes.json` keeps the take's number, which makes the same clip again. New: `workers/qwen_worker.py`, `hear_worker.py`, `likeness_worker.py`, `requirements-qwen.txt`. The models (about 8.5 GB with Chatterbox's) are git-ignored.
+- **Lines**: John's rewordings, and Control rewritten as a dispatcher on the mothership with a rising chime before every line (`uplink`). Two long ones are split to keep to 20 words: `charge`, `charge_low`, `charge_far` and `first_fight`, `defend`. "Mortar" is respelled for the voice in one line (`line_say`).
+- **Mission 3**: the stranded Scout waits until Marlow has finished about batteries, and Pip's thanks play only if it was saved.
+- **Tests**: the relaxed player in missions 2 and 4 now hears the longer lines out before acting; mission 3 expects no thanks for a lost Scout. `npm test`, the type check and the voice tool's tests pass.
+- **Seen**: missions 3 and 5 opened in headless Chrome, lines in order and not overlapping. The chime has not been listened to, and no mission has been played through with these recordings.
+- `requirements-chatterbox.txt` pins `setuptools`, without which Chatterbox does not start on a new install.
+- Dev control: none needed; the lines play in the missions, and the Comms panel replays them.
+
 ## 2026-12-27 (Each page loads only its own sounds)
 Asked for by John: stop loading every voice line on the main menu, and fetch match sounds quietly while they browse.
 - **Cause**: `sound.load` fetched every file in the manifest on every page and decoded all of them after the first click.

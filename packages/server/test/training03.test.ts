@@ -76,7 +76,7 @@ describe('Power Up', () => {
     expect(t.runUntil(() => t.d.outcome === 'won', 400)).toBe(true);
     process.stdout.write(`Power Up in order (s): ${JSON.stringify(at)}; won at ${t.sim.tick / 10}\n`);
     const said = t.heard().filter((k) => k !== 'sunset' && k !== 'night');
-    expect(said).toEqual(['welcome', 'tully_dark', 'read', 'gap', 'link', 'tully_link', 'proof', 'tully_lights', 'pip_out', 'steam', 'tully_steam', 'wind', 'tully_night', 'charge', 'stranded', 'rescued', 'pip_charge', 'done']);
+    expect(said).toEqual(['welcome', 'tully_dark', 'read', 'gap', 'link', 'tully_link', 'proof', 'tully_lights', 'pip_out', 'steam', 'tully_steam', 'wind', 'tully_night', 'charge', 'charge_low', 'charge_far', 'stranded', 'rescued', 'pip_charge', 'done']);
     expect(t.d.problems).toEqual([]);
   });
 
@@ -163,11 +163,13 @@ describe('Power Up', () => {
     build(t, 'Steam Plant', 23, 10);
     t.run(300);
     queueScout(t);
-    // With the pad up the stranded Scout is flattened at once; nobody helps it.
+    // With the pad up the stranded Scout is flattened as soon as Marlow has finished; nobody helps it.
     expect(t.runUntil(() => t.d.outcome === 'won', 2000), t.states()).toBe(true);
     expect(t.state('rescue')).toBe('failed');
     expect(t.heard()).toContain('stranded_lost');
-    expect(t.heard().slice(-2)).toEqual(['pip_charge', 'done']);
+    // Pip only gives thanks for a Scout that was saved.
+    expect(t.heard()).not.toContain('pip_charge');
+    expect(t.heard().at(-1)).toBe('done');
   });
 
   it('is won by the same orders given at once', () => {

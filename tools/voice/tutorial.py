@@ -2,7 +2,7 @@
 """Record the tutorial's spoken lines: `npm run voice:tutorial`, from the repository root.
 
 Reads the lines from scripts/tutorial/m<n>.mjs (through build-tutorial.mjs) and the cast from tutorial.yaml, makes the
-clips that changed (generate.py), installs them under `campaign/<campaign>/<level>/` (install.py; nothing else in the
+clips that changed (pick_takes.py chooses a take, generate.py makes the clip), installs them under `campaign/<campaign>/<level>/` (install.py; nothing else in the
 sound folder is touched; lines with the same speaker, delivery and words are one recording, kept as high as it is shared),
 notes each clip's length and words in scripts/tutorial/voices.json, and rebuilds the levels with them.
 With `--review` it only makes the clips, in tools/voice/out/tutorial, to listen to first.
@@ -19,7 +19,9 @@ from pathlib import Path
 import soundfile as sf
 import yaml
 
+import engines
 import install
+import pick_takes
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
@@ -70,17 +72,23 @@ def main() -> int:
     lines = json.loads(lines_path.read_text(encoding="utf8"))
     cfg = yaml.safe_load((HERE / "tutorial.yaml").read_text(encoding="utf8"))
     wraps = {name: (p.pop("wrap", ["", ""]), p.pop("sometimes", [])) for name, p in cfg["profile"].items()}
-    voices = [p["voice"] for p in cfg["profile"].values()]
+    moods, line_moods, line_say = cfg.pop("mood"), cfg.pop("line_mood"), cfg.pop("line_say")
+    voices = [p["voices"]["qwen"] for p in cfg["profile"].values()]
     if len(set(voices)) != len(voices):
         sys.exit("two characters share a voice")
     for n in lines:
         if n["who"] not in cfg["profile"] or n["delivery"] not in cfg["emotion"]:
             sys.exit(f"{n['id']}: no character {n['who']!r} or delivery {n['delivery']!r} in tutorial.yaml")
-    cfg["line"] = [{"id": n["id"], "text": wrapped(n["id"], n["text"], *wraps[n["who"]]),
+        n["voice"] = cfg["profile"][n["who"]]["voices"]["qwen"]
+        n["mood"] = line_moods.get(n["id"]) or moods[n["who"]][n["delivery"]]
+        n["say"] = line_say.get(n["id"])
+    cfg["line"] = [{"id": n["id"], "text": wrapped(n["id"], n["say"] or n["text"], *wraps[n["who"]]),
                     "tags": [n["tag"]], "emotion": n["delivery"], "profiles": [n["who"]]} for n in lines]
     takes, place = recordings(lines)  # a repeated line is recorded once, with every tag that plays it
     tags = {t["id"]: t["tags"] for t in takes}
-    cfg["line"] = [{**line, "tags": tags[line["id"]]} for line in cfg["line"] if line["id"] in tags]
+    chosen = pick_takes.pick(takes, engines.make_engine("qwen", cfg["engine"], cfg["meta"]), HERE / "out" / "takes")
+    cfg["line"] = [{**line, "tags": tags[line["id"]],
+                    "options": {"qwen": {"mood": chosen[line["id"]]["mood"], "seed": chosen[line["id"]]["seed"]}}} for line in cfg["line"] if line["id"] in tags]
     config = OUT / "config.yaml"
     config.write_text(yaml.safe_dump(cfg, sort_keys=False, allow_unicode=True), encoding="utf8")
     if subprocess.run([sys.executable, str(HERE / "generate.py"), "--config", str(config), "--out", str(OUT)]).returncode:

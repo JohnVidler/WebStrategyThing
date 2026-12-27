@@ -737,7 +737,7 @@
       "text": "Pod down! We're down!",
       "voice": {
         "tag": "story.tutorial.m7.pip_down",
-        "ms": 1374
+        "ms": 2222
       }
     },
     "welcome": {
@@ -745,7 +745,7 @@
       "text": "Your Builder knows the plan, and your Harvesters are already working.",
       "voice": {
         "tag": "story.tutorial.m7.welcome",
-        "ms": 4042
+        "ms": 4175
       }
     },
     "yours": {
@@ -753,7 +753,7 @@
       "text": "The rest is yours. Build up, hold your ground, then find their base and destroy it.",
       "voice": {
         "tag": "story.tutorial.m7.yours",
-        "ms": 5200
+        "ms": 6819
       }
     },
     "more_harvesters": {
@@ -762,7 +762,7 @@
       "help": "Click your headquarters, open Build Units, then click Harvester",
       "voice": {
         "tag": "story.tutorial.m7.more_harvesters",
-        "ms": 6358
+        "ms": 6219
       }
     },
     "no_factory": {
@@ -771,7 +771,7 @@
       "help": "Click your Builder, open Production, pick Light Factory, then click the ground",
       "voice": {
         "tag": "story.tutorial.m7.no_factory",
-        "ms": 4909
+        "ms": 5577
       }
     },
     "no_army": {
@@ -780,7 +780,7 @@
       "help": "Click a factory, open Build Units, then click a unit",
       "voice": {
         "tag": "story.tutorial.m7.no_army",
-        "ms": 5115
+        "ms": 6361
       }
     },
     "pip_corner": {
@@ -788,23 +788,23 @@
       "text": "Has anybody looked in the far corner? I could look in the far corner.",
       "voice": {
         "tag": "story.tutorial.m7.pip_corner",
-        "ms": 3540
+        "ms": 4573
       }
     },
     "sunset": {
       "speaker": "Control",
-      "text": "Sunset. Solar output falling.",
+      "text": "Commander, this is Control. The sun's setting at your position. Expect solar output to fall.",
       "voice": {
         "tag": "story.tutorial.m7.sunset",
-        "ms": 2760
+        "ms": 5858
       }
     },
     "grist_ready": {
       "speaker": "Grist",
-      "text": "Tank ready. Back isn't.",
+      "text": "Tank ready... My back isn't.",
       "voice": {
         "tag": "story.tutorial.m7.grist_ready",
-        "ms": 2011
+        "ms": 2864
       }
     },
     "centre": {
@@ -812,15 +812,15 @@
       "text": "The middle is yours. Keep it that way.",
       "voice": {
         "tag": "story.tutorial.m7.centre",
-        "ms": 2638
+        "ms": 3169
       }
     },
     "hq_hit": {
       "speaker": "Control",
-      "text": "Headquarters under attack.",
+      "text": "Commander, your headquarters is under attack!",
       "voice": {
         "tag": "story.tutorial.m7.hq_hit",
-        "ms": 1872
+        "ms": 2561
       }
     },
     "pip_found": {
@@ -828,7 +828,7 @@
       "text": "Found them. That's... a lot of lights.",
       "voice": {
         "tag": "story.tutorial.m7.pip_found",
-        "ms": 2155
+        "ms": 2990
       }
     },
     "attack_base": {
@@ -837,7 +837,7 @@
       "help": "Select them, press [key orderAttack], then click the drone base",
       "voice": {
         "tag": "story.tutorial.m7.attack_base",
-        "ms": 4939
+        "ms": 5873
       }
     },
     "seven_building": {
@@ -845,7 +845,7 @@
       "text": "A building is missing. Please return it.",
       "voice": {
         "tag": "story.tutorial.m7.seven_building",
-        "ms": 2867
+        "ms": 2474
       }
     },
     "players_hint": {
@@ -861,7 +861,7 @@
       "text": "Range closed. You were an above-average inconvenience.",
       "voice": {
         "tag": "story.tutorial.m7.seven_closed",
-        "ms": 3724
+        "ms": 4175
       }
     },
     "grist_done": {
@@ -869,7 +869,7 @@
       "text": "Seen worse.",
       "voice": {
         "tag": "story.tutorial.m7.grist_done",
-        "ms": 1170
+        "ms": 1390
       }
     },
     "medal": {
@@ -877,7 +877,7 @@
       "text": "From him, that's a medal.",
       "voice": {
         "tag": "story.tutorial.m7.medal",
-        "ms": 1950
+        "ms": 2068
       }
     },
     "done": {
@@ -885,15 +885,15 @@
       "text": "Go and find a real fight, Commander.",
       "voice": {
         "tag": "story.tutorial.m7.done",
-        "ms": 2652
+        "ms": 2617
       }
     },
     "hq_lost": {
       "speaker": "Control",
-      "text": "Headquarters lost. Mission over.",
+      "text": "Control to all units. Headquarters is lost. We're calling off the mission.",
       "voice": {
         "tag": "story.tutorial.m7.hq_lost",
-        "ms": 3058
+        "ms": 5663
       }
     },
     "lost": {
@@ -901,7 +901,7 @@
       "text": "That one got away from you. Same pod, same ground. Go again.",
       "voice": {
         "tag": "story.tutorial.m7.lost",
-        "ms": 4086
+        "ms": 5823
       }
     }
   }

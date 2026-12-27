@@ -402,7 +402,7 @@
       "text": "Marlow here. You have four Scouts, and nothing out here can hurt them.",
       "voice": {
         "tag": "story.tutorial.m1.welcome",
-        "ms": 4100
+        "ms": 4839
       }
     },
     "camera": {
@@ -411,7 +411,7 @@
       "help": "Arrow keys or WASD to move, wheel to zoom",
       "voice": {
         "tag": "story.tutorial.m1.camera",
-        "ms": 3934
+        "ms": 4736
       }
     },
     "seen_enough": {
@@ -432,7 +432,7 @@
       "help": "Arrow keys or WASD to move, wheel to zoom",
       "voice": {
         "tag": "story.tutorial.m1.camera_more",
-        "ms": 4477
+        "ms": 5399
       }
     },
     "move": {
@@ -441,7 +441,7 @@
       "help": "Click Pip, then right-click the pad",
       "voice": {
         "tag": "story.tutorial.m1.move",
-        "ms": 3315
+        "ms": 3501
       }
     },
     "pip_ready": {
@@ -449,7 +449,7 @@
       "text": "Me? Me! Where are we going?",
       "voice": {
         "tag": "story.tutorial.m1.pip_ready",
-        "ms": 1528
+        "ms": 3890
       }
     },
     "move_hint": {
@@ -461,7 +461,7 @@
       "text": "There! Did you time that? Tell me you timed that.",
       "voice": {
         "tag": "story.tutorial.m1.pip_there",
-        "ms": 2467
+        "ms": 4432
       }
     },
     "squad": {
@@ -470,7 +470,7 @@
       "help": "Drag a box round them, then right-click the pad",
       "voice": {
         "tag": "story.tutorial.m1.squad",
-        "ms": 4621
+        "ms": 4817
       }
     },
     "comms_hint": {
@@ -486,7 +486,7 @@
       "text": "Good. Nobody got lost.",
       "voice": {
         "tag": "story.tutorial.m1.squad_done",
-        "ms": 2163
+        "ms": 3057
       }
     },
     "targets": {
@@ -495,7 +495,7 @@
       "help": "Right-click a target",
       "voice": {
         "tag": "story.tutorial.m1.targets",
-        "ms": 4028
+        "ms": 4320
       }
     },
     "targets_hint": {
@@ -507,7 +507,7 @@
       "text": "Targets destroyed. The targets have been informed.",
       "voice": {
         "tag": "story.tutorial.m1.seven_targets",
-        "ms": 3388
+        "ms": 3147
       }
     },
     "sweep": {
@@ -516,7 +516,7 @@
       "help": "Hover over Units, then click Scout",
       "voice": {
         "tag": "story.tutorial.m1.sweep",
-        "ms": 3850
+        "ms": 4052
       }
     },
     "sweep_go": {
@@ -525,7 +525,7 @@
       "help": "Attack: [key orderAttack], then click the ground",
       "voice": {
         "tag": "story.tutorial.m1.sweep_go",
-        "ms": 3750
+        "ms": 4606
       }
     },
     "sweep_hint": {
@@ -537,7 +537,7 @@
       "text": "All clear! Again? Can we go again?",
       "voice": {
         "tag": "story.tutorial.m1.pip_done",
-        "ms": 1884
+        "ms": 3889
       }
     },
     "done": {
@@ -545,7 +545,7 @@
       "text": "Good spacing. That'll do.",
       "voice": {
         "tag": "story.tutorial.m1.done",
-        "ms": 2126
+        "ms": 2589
       }
     }
   }
