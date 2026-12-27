@@ -138,9 +138,10 @@ const http = createServer((req, res) => {
   if ((req.method === 'GET' || req.method === 'HEAD') && path === CAMPAIGNS_PATH) {
     // Re-read on every request, so edits to the campaigns folder show without a restart.
     void refreshCampaigns()
-      .then(({ info }) => {
+      .then(({ info, archived }) => {
         res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
-        res.end(JSON.stringify(info));
+        // A dev server lists the archived campaigns too, so they can be played.
+        res.end(JSON.stringify(devToolsEnabled() ? [...info, ...archived.map((c) => ({ ...c, name: `${c.name} (archived)` }))] : info));
       })
       .catch(() => failed(res));
     return;

@@ -29,6 +29,10 @@ export interface SceneHost {
   choose(n: number): void;
   /** Where a comms portrait comes from (`portraitUrl`). */
   portraitUrl: PortraitUrl;
+  /** The simulation tick now, for the Comms panel's mission times. */
+  tick(): number;
+  /** The player opened the Comms history. */
+  historyOpened(): void;
 }
 
 export class SceneView {
@@ -86,7 +90,8 @@ export class SceneView {
     this.root.append(this.fade, top, bottom, this.box, this.skipButton);
     host.append(this.root);
     this.banners = new CueBanners(host, api);
-    this.comms = new CommsView(host, api);
+    // The Comms panel sits along the bottom of the playfield.
+    this.comms = new CommsView(host, document.getElementById('stage') ?? host, api);
   }
 
   /** A new connection: whatever was on show is gone (the server sends the scene and its cues again). */
@@ -94,6 +99,21 @@ export class SceneView {
     this.setScene(undefined);
     this.banners.reset();
     this.comms.reset();
+  }
+
+  /** The mission's messages so far (`commsLog`, on joining). */
+  commsLog(entries: unknown): void {
+    this.comms.log(entries);
+  }
+
+  /** The player's Comms key. Nothing during a scene (the panel's history is put away). */
+  toggleComms(): void {
+    if (!this.scene) this.comms.toggleHistory();
+  }
+
+  /** A "Messages" button for an end screen, when there is anything to read. */
+  addMessagesButton(actions: HTMLElement): void {
+    this.comms.addButton(actions);
   }
 
   /** The scene part of a `missionState` message. */
@@ -122,6 +142,7 @@ export class SceneView {
     this.root.classList.remove('leaving', 'lines-only');
     this.skipButton.disabled = false;
     this.api.setLocked(true);
+    this.comms.closeHistory();
     document.body.classList.add('in-scene');
     window.addEventListener('keydown', this.onKey, true);
   }
@@ -149,6 +170,7 @@ export class SceneView {
     const ms = cueMs(cue.ticks, this.api.tickRate());
     switch (cue.kind) {
       case 'say':
+        this.comms.said(cue.id, cue.speaker, cue.text);
         this.say(cue.speaker, cue.text, ms);
         break;
       case 'camera':
@@ -164,6 +186,7 @@ export class SceneView {
         this.comms.cue(cue);
         break;
       case 'hint':
+        this.comms.hinted(cue.id, cue.text);
         this.banners.hint(cue.text, cue.ticks);
         break;
       case 'choice':

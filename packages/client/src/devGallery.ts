@@ -5,13 +5,15 @@
  * panel, scene bars, banners, map markers and Designer code are what you see. Imported only by `devTools.ts`, which main.ts
  * loads behind `__WST_DEV_TOOLS__`. Reduce motion is respected by the pieces themselves; this panel has no timers or animation.
  */
-import type { Cue, ServerMessage } from '@wst/engine';
+import { UI_PARTS, type CommsMode, type Cue, type ServerMessage, type UiPart } from '@wst/engine';
 import { setOwnerColours } from './renderer';
 import type { ClientState } from './state';
 import {
   ANNOTATED_TEXT,
   choiceCue,
   COMMS_PRESETS,
+  HELP_TEXT,
+  previewId,
   commsCue,
   emptyMission,
   fadeCue,
@@ -83,18 +85,41 @@ export function gallerySections(host: GalleryHost): HTMLElement[] {
   const custom = el('input', { type: 'text', value: 'Custom message.', maxLength: 400 });
   const text = (): string => (textKind.value === 'annotated' ? ANNOTATED_TEXT : textKind.value === 'long' ? LONG_TEXT : textKind.value === 'custom' ? custom.value : SHORT_TEXT);
   const ticks = el('input', { type: 'number', value: '0', min: '0', max: '6000', step: '1' });
-  const comms = (mode: 'bottom' | 'modal'): void => cue(commsCue(mode, speaker.value || 'Command', text(), portrait.value.trim(), Math.trunc(ticks.valueAsNumber) || 0));
+  const voiceTag = el('input', { type: 'text', value: '', maxLength: 100, placeholder: 'sound tag (none: silent)' });
+  const comms = (mode: CommsMode, extra: { help?: string; silent?: boolean } = {}, line = text()): void =>
+    cue(commsCue(mode, speaker.value || 'Command', line, portrait.value.trim(), Math.trunc(ticks.valueAsNumber) || 0, { ...extra, ...(voiceTag.value.trim() && !extra.silent ? { voice: voiceTag.value.trim() } : {}) }));
   const messages = section(
     'NPC messages',
     row(labelled('Speaker kind', preset), labelled('name', speaker), labelled('portrait file', portrait)),
-    row(labelled('Text', textKind), custom, labelled('ticks (0: by length)', ticks)),
+    row(labelled('Text', textKind), custom, labelled('ticks (0: by length)', ticks), labelled('voice', voiceTag)),
     row(
-      btn('Bottom box', () => comms('bottom'), 'The non-modal comms box over the bottom of the screen'),
+      btn('Bottom box', () => comms('bottom'), 'A small message (toast) at the bottom of the playfield; hover or click it for the Comms panel'),
+      btn('With help', () => comms('bottom', { help: HELP_TEXT }), 'A line with on-screen help, its key tags replaced by your keys'),
+      btn('Critical', () => comms('critical'), 'The same panel; on a mission the next line would wait for it'),
+      btn('Silent', () => comms('bottom', { silent: true }), 'A line that lost its turn: history only, with no sound (needs an earlier line to show the tab)'),
       btn('Modal', () => comms('modal'), 'Centred over a dimmed screen until closed (click, Esc or Enter)'),
-      btn('Three in a row', () => {
-        // The server sends queued messages one at a time as each one's turn starts; this stands in for that, four seconds apart.
-        [0, 1, 2].forEach((i) => window.setTimeout(() => comms('bottom'), i * 4000));
-      }, 'Three bottom messages, four seconds apart, as the director\u2019s one-at-a-time queue would send them (the Mission tab drives the real queue on a real mission)'),
+      btn('Four lines', () => {
+        // Stands in for the server: the second cuts the first off, and the last never gets its turn.
+        const lines = [() => comms('bottom', {}, `One. ${text()}`), () => comms('bottom', {}, `Two. ${text()}`), () => comms('critical', {}, `Three. ${text()}`), () => comms('bottom', { silent: true }, `Four, never spoken. ${text()}`)];
+        lines.forEach((say, i) => window.setTimeout(say, i * 1000));
+      }, 'Normal, normal, critical, silent, a second apart: a cut, the history and a silent line'),
+    ),
+  );
+
+  // --- Pointing at the interface ---
+  const part = select(UI_PARTS.map((p) => ({ value: p, label: p })));
+  const pointing = section(
+    'Point at the interface',
+    row(
+      labelled('Part', part),
+      btn('Point', () => {
+        mission.overlays = [...mission.overlays.filter((o) => !o.ui), { id: previewId(), x: 0, y: 0, w: 0, h: 0, unit: -1, ui: part.value as UiPart }];
+        send();
+      }, 'Outline that part of the screen, as point(UI_...) does; a part not on screen is outlined when it appears'),
+      btn('Stop', () => {
+        mission.overlays = mission.overlays.filter((o) => !o.ui);
+        send();
+      }),
     ),
   );
 
@@ -252,5 +277,5 @@ export function gallerySections(host: GalleryHost): HTMLElement[] {
     note('Campaign end screen, briefing, progress and design stores: Dev strips on the main menu and the campaign overview and briefing. Level editor panels: the Dev strip at the bottom right of the editor (Load sample level with everything). Real mission queue and triggers: Mission tab.'),
   );
 
-  return [messages, prompts, objectives, scene, markers, cues, colours, designer, links];
+  return [messages, pointing, prompts, objectives, scene, markers, cues, colours, designer, links];
 }

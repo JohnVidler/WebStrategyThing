@@ -22,6 +22,7 @@ sys.path.insert(0, str(HERE))
 import engines  # noqa: E402
 import generate  # noqa: E402
 import install  # noqa: E402
+import tutorial  # noqa: E402
 
 PY = sys.executable  # the interpreter running the tests also runs the tone worker (it has numpy and soundfile)
 
@@ -418,12 +419,13 @@ class InstallTests(unittest.TestCase):
         r = self.run_install()
         self.assertEqual(r["files"], 4)
         for name in ("a.neutral.kokoro.marine.flat.1.mp3", "c.neutral.kokoro.operator.flat.1.mp3"):
-            self.assertTrue((self.assets / f"voice-{name}").is_file())
+            self.assertTrue((self.assets / install.nested_name(f"voice-{name}")).is_file())
+        self.assertTrue((self.assets / "voice/a/neutral/kokoro/marine.flat.1.mp3").is_file())
         files = {e["filename"]: e for e in self.manifest() if "filename" in e}
-        e = files["sound/voice-a.neutral.kokoro.marine.flat.1.mp3"]
+        e = files["sound/voice/a/neutral/kokoro/marine.flat.1.mp3"]
         self.assertEqual((e["author"], e["license"], e["tags"], e["volume"]), ("A", "Apache 2.0 x", ["voice.marine.order.move"], {"min": 0.8, "max": 1.0}))
         # the operator's announcement joins the live tag entry; it gets no entry of its own
-        self.assertEqual(files["sound/voice-c.neutral.kokoro.operator.flat.1.mp3"]["tags"], ["alert.under_attack"])
+        self.assertEqual(files["sound/voice/c/neutral/kokoro/operator.flat.1.mp3"]["tags"], ["alert.under_attack"])
         self.assertNotIn("voice.operator.alert.under_attack", self.tags())
 
     def test_fallbacks(self):
@@ -454,14 +456,69 @@ class InstallTests(unittest.TestCase):
         self.run_install()
         self.set_clips({"b.neutral.kokoro.marine.flat.1.mp3": ["voice.marine.hit"]})
         self.run_install()
-        self.assertFalse((self.assets / "voice-a.neutral.kokoro.marine.flat.1.mp3").exists())
-        self.assertTrue((self.assets / "voice-b.neutral.kokoro.marine.flat.1.mp3").exists())
+        self.assertFalse((self.assets / "voice/a").exists())  # emptied folders go too
+        self.assertFalse((self.assets / "voice/c").exists())
+        self.assertTrue((self.assets / "voice/b/neutral/kokoro/marine.flat.1.mp3").exists())
         names = [e["filename"] for e in self.manifest() if "filename" in e]
-        self.assertEqual(sorted(names), ["sound/other.mp3", "sound/voice-b.neutral.kokoro.marine.flat.1.mp3"])
+        self.assertEqual(sorted(names), ["sound/other.mp3", "sound/voice/b/neutral/kokoro/marine.flat.1.mp3"])
         t = self.tags()
         self.assertNotIn("voice.marine.order.move", t)  # no line of that name any more
         self.assertEqual(t["voice.scout.hit"]["use"], ["voice.marine.hit"])
         self.assertIn("voice.hit", t)  # a generic entry is not ours: it stays
+
+    def test_the_three_sets_leave_each_other_alone(self):
+        self.run_install()
+        install.install(self.out, self.assets, [], prefix="chatter-")
+        story = {"story.tutorial.m1.a": "campaign/training/01-x/a.plain.kokoro.pip.flat.1.mp3"}
+
+        def record(tags: list, place: str):
+            self.set_clips({"m1-a.plain.kokoro.pip.flat.1.mp3": tags})
+            install.install(self.out, self.assets, [], prefix=install.STORY, place=lambda clip: place)
+
+        record(list(story), story["story.tutorial.m1.a"])
+        by_hand = self.assets / "campaign/training/siren.mp3"
+        by_hand.write_bytes(b"siren")
+        listed = self.assets / "campaign/training/01-x/horn.kokoro.x.flat.1.mp3"  # looks like a recording, listed by hand
+        listed.write_bytes(b"horn")
+        manifest = self.assets / "sound_manifest.json"
+        entries = ('  {"filename": "sound/campaign/training/siren.mp3", "tags": ["story.tutorial.m1.siren", "ui.click"]},\r\n'
+                   '  {"filename": "sound/campaign/training/01-x/horn.kokoro.x.flat.1.mp3", "tags": ["ui.click"]}')
+        manifest.write_bytes(manifest.read_bytes().replace(b"[\r\n", b"[\r\n" + entries.encode() + b",\r\n", 1))
+        voice = self.assets / "voice/a/neutral/kokoro/marine.flat.1.mp3"
+        chatter = self.assets / "chatter/a/neutral/kokoro/marine.flat.1.mp3"
+
+        record(list(story), "campaign/training/a.plain.kokoro.pip.flat.1.mp3")  # now shared: it moves up
+        self.assertTrue((self.assets / "campaign/training/a.plain.kokoro.pip.flat.1.mp3").is_file())
+        self.assertFalse((self.assets / story["story.tutorial.m1.a"]).exists())
+        for kept in (by_hand, listed, voice, chatter):
+            self.assertTrue(kept.is_file(), kept)
+        self.assertIn(entries.encode(), manifest.read_bytes())  # text kept byte for byte
+
+        self.set_clips({"b.neutral.kokoro.marine.flat.1.mp3": ["voice.marine.hit"]})
+        self.run_install()  # the voice set drops its stale clips, not the others'
+        self.assertFalse(voice.exists())
+        for kept in (by_hand, listed, chatter, self.assets / "campaign/training/a.plain.kokoro.pip.flat.1.mp3"):
+            self.assertTrue(kept.is_file(), kept)
+
+    def test_campaign_placement(self):
+        self.assertEqual(install.campaign_folder([("training", "01")]), "campaign/training/01")
+        self.assertEqual(install.campaign_folder([("training", "01"), ("training", "01")]), "campaign/training/01")
+        self.assertEqual(install.campaign_folder([("training", "01"), ("training", "02")]), "campaign/training")
+        self.assertEqual(install.campaign_folder([("training", "01"), ("storyline", "01")]), "campaign")
+
+    def test_the_same_line_in_two_missions_is_one_recording(self):
+        def line(n: int, key: str, text: str):
+            return {"id": f"m{n}-{key}", "tag": f"story.tutorial.m{n}.{key}", "who": "marlow", "delivery": "plain",
+                    "text": text, "campaign": "training", "level": f"0{n}"}
+
+        takes, place = tutorial.recordings([line(1, "lost", "Lost."), line(1, "hi", "Hi."), line(2, "lost", "Lost."),
+                                            line(3, "lost", "Gone."), line(4, "gone", "Gone."), line(5, "lost", "Over."),
+                                            line(6, "lost", "Over.")])
+        self.assertEqual([t["id"] for t in takes], ["m1-lost", "m1-hi", "m3-lost", "m5-lost"])
+        self.assertEqual(takes[0]["tags"], ["story.tutorial.m1.lost", "story.tutorial.m2.lost"])
+        self.assertEqual(place("m1-lost.plain.kokoro.marlow.flat.1.mp3"), "campaign/training/lost.plain.kokoro.marlow.flat.1.mp3")
+        self.assertEqual(place("m1-hi.a.mp3"), "campaign/training/01/hi.a.mp3")
+        self.assertEqual(place("m3-lost.a.mp3"), "campaign/training/m3-lost.a.mp3")  # the name is taken
 
 
 if __name__ == "__main__":

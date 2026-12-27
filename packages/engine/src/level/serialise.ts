@@ -83,7 +83,7 @@ function ordered(doc: LevelDoc): unknown {
     victory: condition(doc.victory),
     defeat: condition(doc.defeat),
     triggers: doc.triggers,
-    strings: Object.fromEntries(Object.entries(doc.strings).map(([k, s]) => [k, s.portrait ? { speaker: s.speaker, text: s.text, portrait: s.portrait } : { speaker: s.speaker, text: s.text }])),
+    strings: Object.fromEntries(Object.entries(doc.strings).map(([k, s]) => [k, { speaker: s.speaker, text: s.text, ...(s.help && { help: s.help }), ...(s.voice && { voice: { tag: s.voice.tag, ms: s.voice.ms } }), ...(s.portrait && { portrait: s.portrait }) }])),
     ...(doc.speakers && Object.keys(doc.speakers).length > 0 && { speakers: doc.speakers }),
   };
 }

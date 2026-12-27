@@ -1,0 +1,531 @@
+{
+  "format": "wst-level",
+  "version": 2,
+  "seed": 702,
+  "meta": {
+    "name": "Groundwork",
+    "description": "Harvest matter, store it, and get more of it.",
+    "briefing": {
+      "title": "Groundwork",
+      "story": [
+        "Everything you'll ever build is made of matter. Get some flowing."
+      ],
+      "objectives": [
+        "Build more Harvesters",
+        "Put a silo by the rich field"
+      ],
+      "tips": [
+        "Comms, at the bottom of the screen, keeps every message."
+      ]
+    }
+  },
+  "terrain": {
+    "width": 48,
+    "height": 48,
+    "rows": [
+      "333333333333333333333333333333333333333333333333",
+      "302000022202220000220222202200020000202232222203",
+      "320000000000000000000023000000000000003333330003",
+      "320000000000000000000023000000000000000333333023",
+      "300000000000000000000223000000000000033333333323",
+      "320000000000000000000223000000000000003333333003",
+      "300000000000000000000023000000000000033333333323",
+      "300000000000000000000023000000000000033333333023",
+      "300000000000000000000000000000000000000333003003",
+      "320000000000000000000000000000000000000000300003",
+      "320000000000000000000000000000000000000000000003",
+      "300000000000000000000000000000000000000000000023",
+      "320000000000000000000000000000000000000000000023",
+      "300000000000000000000000000000000000000000000003",
+      "320000000000000000000000000000000000000000000023",
+      "300000000000000000000000000000000000000000000003",
+      "300000000000000000000000000000000000000000000003",
+      "300000000000000000000000000000000000000000000003",
+      "300000000000000000000000000000000000000000000003",
+      "300000000000000000000000000000000000000000000023",
+      "320000000000000000000023000000000000000200000003",
+      "300000000000000000000023000000000000020222000003",
+      "300000000000000000000223200000000000222222000003",
+      "320000000000000000000023200000000000222222200023",
+      "320000000000000000000023200000000000222220000003",
+      "320000000000000000000223000000000000002222000003",
+      "300000000000000000000223200000000000000000000003",
+      "300000000000333000000223000000000000000000000023",
+      "300000000003333030000023200000000000000000000003",
+      "300000000003333300000023200000022200000000000023",
+      "320000000003333300000223200000222220000000000023",
+      "300000000033333300000023200000222222000000000023",
+      "320000000000333330000023000002222222000000000023",
+      "320000000000000300000023000022222222200000000003",
+      "320000000000000000000000000022222222000000000023",
+      "320000000000000000000000000000222222000040000003",
+      "322222222000000000000000000002222222000444444003",
+      "320222220200000000000000000000020020004444444423",
+      "322222222000000000000000000000000000044444444403",
+      "322222222000000000000002202000000000044444444423",
+      "322222222000000000000002220000000000444444444423",
+      "322222222000000000000222222200000000404444444403",
+      "300222220000000000000022222200000000004444444423",
+      "300002020000000000000022222000000000044444444423",
+      "300000000000000000000222222000000000040444444023",
+      "300000000000000000000002220000000000000404404003",
+      "300200220202200002220000222020200222222022202203",
+      "333333333333333333333333333333333333333333333333"
+    ]
+  },
+  "features": [
+    {
+      "kind": "shack",
+      "x": 3,
+      "y": 12
+    },
+    {
+      "kind": "tank",
+      "x": 4,
+      "y": 3
+    },
+    {
+      "kind": "ruin",
+      "x": 17,
+      "y": 3
+    },
+    {
+      "kind": "hall",
+      "x": 17,
+      "y": 20
+    },
+    {
+      "kind": "ruin",
+      "x": 38,
+      "y": 14
+    },
+    {
+      "kind": "tank",
+      "x": 36,
+      "y": 19
+    },
+    {
+      "kind": "shack",
+      "x": 8,
+      "y": 22
+    },
+    {
+      "kind": "ruin",
+      "x": 27,
+      "y": 25
+    }
+  ],
+  "factions": [
+    {
+      "slot": 1,
+      "name": "You",
+      "colour": 5153279,
+      "kind": "player",
+      "team": 0,
+      "matter": 700,
+      "start": {
+        "type": "none"
+      }
+    },
+    {
+      "slot": 2,
+      "name": "Training Drones",
+      "colour": 16739163,
+      "kind": "scripted",
+      "team": 0,
+      "matter": 0,
+      "start": {
+        "type": "none"
+      }
+    }
+  ],
+  "objects": [
+    {
+      "type": "unit",
+      "owner": 1,
+      "class": "HQ",
+      "x": 6,
+      "y": 6,
+      "hp": 100,
+      "energy": 100,
+      "name": "HQ"
+    },
+    {
+      "type": "unit",
+      "owner": 1,
+      "class": "Solar Array",
+      "x": 9,
+      "y": 6,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 1,
+      "class": "Resource Silo",
+      "x": 4,
+      "y": 6,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 1,
+      "class": "Charging Pad",
+      "x": 6,
+      "y": 5,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 1,
+      "class": "Power Pylon",
+      "x": 13,
+      "y": 9,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 1,
+      "class": "Power Pylon",
+      "x": 19,
+      "y": 12,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 1,
+      "class": "Harvester",
+      "x": 9,
+      "y": 9,
+      "hp": 100,
+      "energy": 100,
+      "name": "Harvester_One"
+    },
+    {
+      "type": "unit",
+      "owner": 1,
+      "class": "Builder",
+      "x": 7,
+      "y": 10,
+      "hp": 100,
+      "energy": 100,
+      "name": "Tully"
+    },
+    {
+      "type": "field",
+      "x": 13,
+      "y": 4,
+      "amount": 750
+    },
+    {
+      "type": "field",
+      "x": 15,
+      "y": 6,
+      "amount": 750
+    },
+    {
+      "type": "field",
+      "x": 13,
+      "y": 12,
+      "amount": 750
+    },
+    {
+      "type": "field",
+      "x": 11,
+      "y": 14,
+      "amount": 750
+    },
+    {
+      "type": "field",
+      "x": 29,
+      "y": 10,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 31,
+      "y": 10,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 30,
+      "y": 12,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 32,
+      "y": 13,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 29,
+      "y": 14,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 31,
+      "y": 15,
+      "amount": 3000
+    }
+  ],
+  "regions": [
+    {
+      "name": "East_Field",
+      "x": 25,
+      "y": 7,
+      "w": 9,
+      "h": 11
+    }
+  ],
+  "markers": [
+    {
+      "name": "East_Field",
+      "x": 30,
+      "y": 12
+    }
+  ],
+  "paths": [],
+  "classes": [],
+  "limits": {
+    "chassis": [],
+    "modules": [],
+    "starters": [
+      "HQ",
+      "Harvester",
+      "Builder",
+      "Resource Silo"
+    ],
+    "designs": 0
+  },
+  "climate": {
+    "skies": [
+      "dry"
+    ],
+    "windMin": 40,
+    "windMax": 60,
+    "startTime": 42,
+    "dayCycle": false
+  },
+  "fog": true,
+  "victory": {
+    "type": "script"
+  },
+  "defeat": {
+    "type": "script"
+  },
+  "triggers": {
+    "script": "// Groundwork. step: 1 watching, 2 grow, 3 look, 4 silo, 5 reassign, 6 bank, 7 over.\n// Each thing done is noted whenever it happens; the steps then skip what is already done.\nlet step = 1;\nlet loaded = 0;\nlet grown = 0;\nlet seen = 0;\nlet built = 0;\nlet sent = 0;\nlet banked = 0;\nlet idle = 0;\nlet low = 0;\nlet ring = 0;\nlet move = 0;\n\non(Start, () => {\n  immune(F_YOU, ON);\n  arrow(U_HARVESTER_ONE);\n  const id = point(UI_MATTER);\n  ring = id;\n  comms(S_WELCOME, BOTTOM);\n  comms(S_MATTER_TILE, BOTTOM);\n});\n\non(Held, { faction: F_YOU, what: HARVESTED, atLeast: 40 }, () => {\n  loaded = 1;\n});\n\non(Held, { faction: F_YOU, what: HARVESTED, atLeast: 1500 }, () => {\n  // Not ticked off here: one Harvester gets there by itself in the end. The objective is done when its step comes.\n  banked = 1;\n});\n\non(Interface, { action: ACT_OPEN, part: UI_MATTER }, () => {\n  if (ring > 0) {\n    clearOverlay(ring);\n    ring = 0;\n  }\n});\n\non(Every, { ticks: 5 }, () => {\n  if (step < 7) {\n    move = 0;\n    if (grown === 0 && count(F_YOU, C_HARVESTER, ANY) >= 3) {\n      grown = 1;\n      objective(O_GROW, DONE);\n      comms(S_GROW_DONE, BOTTOM);\n    }\n    if (seen === 0 && step >= 3 && count(F_YOU, C_BUILDER, R_EAST_FIELD) > 0) {\n      seen = 1;\n      objective(O_LOOK, DONE);\n      if (inRegion(U_TULLY, R_EAST_FIELD) && count(F_YOU, C_RESOURCE_SILO, R_EAST_FIELD) === 0) {\n        comms(S_TULLY_THERE, BOTTOM);\n      }\n    }\n    if (built === 0 && count(F_YOU, C_RESOURCE_SILO, R_EAST_FIELD) > 0) {\n      built = 1;\n      seen = 1;\n      objective(O_LOOK, DONE);\n      objective(O_SILO, DONE);\n      if (alive(U_TULLY)) {\n        comms(S_TULLY_SILO, BOTTOM);\n      }\n    }\n    if (sent === 0 && count(F_YOU, C_HARVESTER, R_EAST_FIELD) > 0) {\n      sent = 1;\n      objective(O_REASSIGN, DONE);\n      comms(S_REASSIGN_DONE, BOTTOM);\n    }\n\n    if (step === 1 && (grown === 1 || built === 1 || sent === 1)) {\n      move = 1;\n    }\n    if (step === 1 && loaded === 1 && speaking() === 0) {\n      comms(S_FIRST_LOAD, BOTTOM);\n      move = 1;\n    }\n    if ((step === 2 && grown === 1) || (step === 3 && seen === 1) || (step === 4 && built === 1) || (step === 5 && sent === 1) || (step === 6 && banked === 1)) {\n      move = 1;\n    }\n\n    if (move === 1) {\n      clearOverlay(ANY);\n      clearPoi(ANY);\n      ring = 0;\n      idle = 0;\n      if (step === 6) {\n        objective(O_BANK, DONE);\n      }\n      if (grown === 0) {\n        step = 2;\n        objective(O_GROW, SHOWN);\n        arrow(U_HQ);\n        point(UI_BUILD);\n        comms(S_GROW, BOTTOM);\n      } else if (seen === 0 && built === 0) {\n        step = 3;\n        objective(O_LOOK, SHOWN);\n        poi(MK_EAST_FIELD);\n        highlight(R_EAST_FIELD);\n        comms(S_LOOK, BOTTOM);\n        if (alive(U_TULLY)) {\n          arrow(U_TULLY);\n          comms(S_TULLY_GO, BOTTOM);\n        }\n      } else if (built === 0) {\n        step = 4;\n        objective(O_SILO, SHOWN);\n        highlight(R_EAST_FIELD);\n        point(UI_BUILD);\n        comms(S_SILO, BOTTOM);\n      } else if (sent === 0) {\n        step = 5;\n        objective(O_REASSIGN, SHOWN);\n        highlight(R_EAST_FIELD);\n        point(UI_SELECTION);\n        comms(S_REASSIGN, BOTTOM);\n      } else if (banked === 0) {\n        step = 6;\n        objective(O_BANK, SHOWN);\n        point(UI_MATTER);\n        comms(S_BANK, BOTTOM);\n      } else {\n        step = 7;\n        objective(O_BANK, DONE);\n        if (alive(U_TULLY)) {\n          comms(S_TULLY_DONE, CRITICAL);\n        }\n        commsWait(S_DONE, CRITICAL);\n        win();\n      }\n    }\n\n    if (step >= 2 && step <= 5) {\n      idle = idle + 5;\n      if (step === 2 && idle >= 400) {\n        hint(S_GROW_HINT);\n        idle = 0;\n      }\n      if (step === 3 && idle >= 400) {\n        hint(S_LOOK_HINT);\n        idle = 0;\n      }\n      if (step === 4 && idle >= 450) {\n        hint(S_SILO_HINT);\n        idle = 0;\n      }\n      if (step === 5 && idle >= 400) {\n        hint(S_REASSIGN_HINT);\n        idle = 0;\n      }\n    }\n\n    // Wasted matter must not stall the silo: top the pool up after a minute too poor for one.\n    if (step < 7 && built === 0 && pool(F_YOU) < 420) {\n      low = low + 5;\n      if (low >= 600) {\n        low = 0;\n        give(F_YOU, 200);\n        comms(S_TOP_UP, BOTTOM);\n      }\n    } else {\n      low = 0;\n    }\n  }\n});\n",
+    "triggers": [
+      {
+        "name": "start_1",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "held_2",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "held_3",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "interface_4",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "every_5",
+        "enabled": true,
+        "once": false
+      }
+    ],
+    "objectives": [
+      {
+        "key": "grow",
+        "text": "Have three Harvesters",
+        "state": "hidden"
+      },
+      {
+        "key": "look",
+        "text": "Send Tully to the eastern field",
+        "state": "hidden"
+      },
+      {
+        "key": "silo",
+        "text": "Build a Resource Silo beside the rich field",
+        "state": "hidden"
+      },
+      {
+        "key": "reassign",
+        "text": "Move a Harvester to the rich field",
+        "state": "hidden"
+      },
+      {
+        "key": "bank",
+        "text": "Harvest 1500 matter in all",
+        "state": "hidden"
+      }
+    ]
+  },
+  "strings": {
+    "welcome": {
+      "speaker": "Sergeant Marlow",
+      "text": "Everything out here is built from matter. That Harvester fetches it.",
+      "voice": {
+        "tag": "story.tutorial.m2.welcome",
+        "ms": 4345
+      }
+    },
+    "matter_tile": {
+      "speaker": "Sergeant Marlow",
+      "text": "Your matter is at the top. Hover over it to see where it's kept.",
+      "voice": {
+        "tag": "story.tutorial.m2.matter_tile",
+        "ms": 3892
+      }
+    },
+    "first_load": {
+      "speaker": "Sergeant Marlow",
+      "text": "Fill, unload, repeat. It knows its job, so let it work.",
+      "voice": {
+        "tag": "story.tutorial.m2.first_load",
+        "ms": 4128
+      }
+    },
+    "grow": {
+      "speaker": "Sergeant Marlow",
+      "text": "One isn't enough. It's never enough. Select the HQ and queue two more.",
+      "help": "Click the HQ, open Build Units, then click Harvester twice",
+      "voice": {
+        "tag": "story.tutorial.m2.grow",
+        "ms": 4851
+      }
+    },
+    "grow_hint": {
+      "speaker": "",
+      "text": "Click the HQ. Harvester is under Build Units in the left pane."
+    },
+    "grow_done": {
+      "speaker": "Sergeant Marlow",
+      "text": "Three. Now we're getting somewhere.",
+      "voice": {
+        "tag": "story.tutorial.m2.grow_done",
+        "ms": 2365
+      }
+    },
+    "look": {
+      "speaker": "Sergeant Marlow",
+      "text": "Richer field to the east. We only build where we can see, so send Tully.",
+      "help": "Click Tully, then right-click the field",
+      "voice": {
+        "tag": "story.tutorial.m2.look",
+        "ms": 4741
+      }
+    },
+    "tully_go": {
+      "speaker": "Tully",
+      "text": "On my way. I'll bring a level.",
+      "voice": {
+        "tag": "story.tutorial.m2.tully_go",
+        "ms": 2129
+      }
+    },
+    "look_hint": {
+      "speaker": "",
+      "text": "Tully is the Builder near your HQ."
+    },
+    "tully_there": {
+      "speaker": "Tully",
+      "text": "Good ground, this. Barely needs flattening.",
+      "voice": {
+        "tag": "story.tutorial.m2.tully_there",
+        "ms": 2808
+      }
+    },
+    "silo": {
+      "speaker": "Sergeant Marlow",
+      "text": "Put a silo beside that field. Green fits, red doesn't.",
+      "help": "Pick Resource Silo in the left pane, then click the ground",
+      "voice": {
+        "tag": "story.tutorial.m2.silo",
+        "ms": 3828
+      }
+    },
+    "silo_hint": {
+      "speaker": "",
+      "text": "Select Tully, choose Resource Silo, and click a green spot inside the outline."
+    },
+    "top_up": {
+      "speaker": "Sergeant Marlow",
+      "text": "You're short. Take this, and don't tell the quartermaster.",
+      "voice": {
+        "tag": "story.tutorial.m2.top_up",
+        "ms": 3713
+      }
+    },
+    "tully_silo": {
+      "speaker": "Tully",
+      "text": "Straight, level and full of room. Lovely.",
+      "voice": {
+        "tag": "story.tutorial.m2.tully_silo",
+        "ms": 2672
+      }
+    },
+    "reassign": {
+      "speaker": "Sergeant Marlow",
+      "text": "Shorter trip, more matter. Send a Harvester to the rich field.",
+      "help": "Click a Harvester, then right-click the field",
+      "voice": {
+        "tag": "story.tutorial.m2.reassign",
+        "ms": 3881
+      }
+    },
+    "reassign_hint": {
+      "speaker": "",
+      "text": "Right-click the field itself, not the ground beside it."
+    },
+    "reassign_done": {
+      "speaker": "Sergeant Marlow",
+      "text": "That's the whole trick. Close fields, close silos.",
+      "voice": {
+        "tag": "story.tutorial.m2.reassign_done",
+        "ms": 3556
+      }
+    },
+    "bank": {
+      "speaker": "Sergeant Marlow",
+      "text": "Now watch the total climb. If it turns red, you're spending faster than you earn.",
+      "voice": {
+        "tag": "story.tutorial.m2.bank",
+        "ms": 5081
+      }
+    },
+    "tully_done": {
+      "speaker": "Tully",
+      "text": "Listen to that. Silo's filling.",
+      "voice": {
+        "tag": "story.tutorial.m2.tully_done",
+        "ms": 2190
+      }
+    },
+    "done": {
+      "speaker": "Sergeant Marlow",
+      "text": "That's an economy. Everything else you build stands on it.",
+      "voice": {
+        "tag": "story.tutorial.m2.done",
+        "ms": 3582
+      }
+    }
+  }
+}

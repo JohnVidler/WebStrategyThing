@@ -4,7 +4,7 @@
  * anything that does not match the patterns is dropped, so no path can climb out of its folder.
  */
 
-export const MEDIA_LIMITS = { epilogueLines: 20, epilogueLine: 2000, nameLength: 100 } as const;
+export const MEDIA_LIMITS = { epilogueLines: 20, epilogueLine: 2000, nameLength: 100, skip: 200 } as const;
 
 /** A briefing image: a plain file name (no folders) of a web image type. */
 export const IMAGE_NAME = /^[A-Za-z0-9_-][A-Za-z0-9_. -]{0,98}\.(png|jpg|jpeg|webp)$/i;
@@ -32,6 +32,8 @@ export const isEnginePortrait = (v: string): boolean => ENGINE_PORTRAITS.include
 export interface LevelMedia {
   readonly image?: string;
   readonly music?: string;
+  /** What skipping the level misses, in a sentence. */
+  readonly skip?: string;
 }
 
 export interface CampaignMedia {
@@ -41,7 +43,7 @@ export interface CampaignMedia {
   readonly levels: Readonly<Record<string, LevelMedia>>;
 }
 
-/** What campaign.json says about media (`epilogue`, `music`, and `levels: { "<level id>": { image, music } }`); invalid parts are left out. */
+/** What campaign.json says about media (`epilogue`, `music`, and `levels: { "<level id>": { image, music, skip } }`); invalid parts are left out. */
 export function parseCampaignMedia(json: Record<string, unknown>): CampaignMedia {
   const epilogue = Array.isArray(json.epilogue)
     ? json.epilogue.filter((l): l is string => typeof l === 'string').map((l) => l.trim().slice(0, MEDIA_LIMITS.epilogueLine)).filter(Boolean).slice(0, MEDIA_LIMITS.epilogueLines)
@@ -53,7 +55,9 @@ export function parseCampaignMedia(json: Record<string, unknown>): CampaignMedia
       if (!/^[A-Za-z0-9_-]{1,40}$/.test(id) || !v || typeof v !== 'object') continue;
       const image = cleanImageName((v as Record<string, unknown>).image);
       const music = cleanMusicId((v as Record<string, unknown>).music);
-      if (image || music) levels[id] = { ...(image && { image }), ...(music && { music }) };
+      const said = (v as Record<string, unknown>).skip;
+      const skip = typeof said === 'string' ? said.trim().slice(0, MEDIA_LIMITS.skip) : '';
+      if (image || music || skip) levels[id] = { ...(image && { image }), ...(music && { music }), ...(skip && { skip }) };
     }
   }
   const music = cleanMusicId(json.music);
@@ -76,6 +80,7 @@ export function mediaProblems(json: Record<string, unknown>): string[] {
         else {
           if (m.image !== undefined && m.image !== '' && !cleanImageName(m.image)) out.push(`levels."${id}".image must be a png, jpg or webp file name in the images folder`);
           if (m.music !== undefined && m.music !== '' && !cleanMusicId(m.music)) out.push(`levels."${id}".music must be a track id`);
+          if (m.skip !== undefined && (typeof m.skip !== 'string' || m.skip.length > MEDIA_LIMITS.skip)) out.push(`levels."${id}".skip must be a text of up to ${MEDIA_LIMITS.skip} characters`);
         }
       }
   }

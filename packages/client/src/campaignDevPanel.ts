@@ -1,6 +1,6 @@
 /**
  * Dev panels of the campaign screens (dev builds only; loaded by a dynamic `import()` behind `devMode()` in `campaignMenu.ts`):
- * on a campaign's overview, the end screen (sample stats, with or without an epilogue and music), progress (set a level done, open or
+ * on a campaign's overview, the end screen (sample stats, with or without an epilogue and music), progress (set a level done, open, skipped or
  * locked, mark ended, reset, the stored JSON) and the design stores; on the briefing, a preview with or without an image, music and
  * an NPC speaker block, and the start choice's library picker. The logic is in `campaignDevLogic.ts`.
  */
@@ -39,7 +39,7 @@ export function mountOverviewDev(host: HTMLElement, c: CampaignInfo, api: Overvi
       const show = () => (out.textContent = storedProgress() ?? '(nothing stored)');
       const mark = (m: LevelMark) => () => (setProgress(c.id, order, markLevel(readProgress(c.id, order), order, level.value, m)), show(), api.refresh());
       body.append(
-        devRow(level, devButton('Done', mark('done')), devButton('Open', mark('open')), devButton('Locked', mark('locked'))),
+        devRow(level, devButton('Done', mark('done')), devButton('Open', mark('open')), devButton('Skipped', mark('skipped')), devButton('Locked', mark('locked'))),
         devRow(
           devButton('Mark ended', () => (setProgress(c.id, order, withEnded(readProgress(c.id, order), true)), show(), api.refresh())),
           devButton('Clear ended', () => (setProgress(c.id, order, withEnded(readProgress(c.id, order), false)), show(), api.refresh())),

@@ -1,5 +1,5 @@
 import { ASSET_QUERY } from './version';
-import { pick, rollVolume, SoundBank, spatialise, volumeAt, type Pool, type SoundFileInfo, type SoundManifest } from './soundbank';
+import { clipKind, heldBack, pick, rollVolume, SoundBank, spatialise, volumeAt, type Pool, type SoundFileInfo, type SoundManifest } from './soundbank';
 
 const STORAGE_KEY = 'wst-sfx';
 /** Seconds a looping bed takes to ease to a new level (`SoundHandle.setLevel`). */
@@ -34,6 +34,8 @@ export interface PlayOptions {
   fadeInMs?: number;
   /** Where in the sound's volume range to play it, 0 (its min) to 1 (its max), instead of a random level. Adjustable later with `SoundHandle.setLevel`. */
   level?: number;
+  /** A mission's recorded line: it takes the operator's volume, and is never held back. */
+  speech?: boolean;
   /** Stereo position, -1 (left) to 1 (right), for a sound with no place on the map. */
   pan?: number;
   /** Low-pass cutoff in Hz, to sound far off. */
@@ -71,6 +73,8 @@ export class SoundPlayer {
   private master: GainNode | undefined;
   private readonly saved = loadSaved();
   private muted = false;
+  /** The recorded line being said, if any: other voices are dropped while it sounds. */
+  private line: SoundHandle | undefined;
   private listener: Listener = { x: 0, y: 0, radius: 40 };
   private apiBase = '';
   /** Fetched but not yet decoded files, then decoded ones. */
@@ -173,6 +177,13 @@ export class SoundPlayer {
     this.listener.radius = Math.max(1, radius);
   }
 
+  /** Plays a mission's recorded line; until it ends or is stopped, unit and operator voices are held back. */
+  speak(tag: string): SoundHandle | undefined {
+    const handle = this.play(tag, { speech: true });
+    if (handle) this.line = handle;
+    return handle;
+  }
+
   /** Plays one of the sounds for `tag`, if there are any. Returns a handle for looping sounds. */
   play(tag: string, options?: PlayOptions): SoundHandle | undefined {
     const bank = this.bank;
@@ -201,15 +212,19 @@ export class SoundPlayer {
 
     const sound = pick(pool);
     if (!sound) return undefined;
-    const name = sound.file.split('/').pop() ?? '';
+    const kind = clipKind(sound.file);
+    if (!options?.speech && this.line && !this.line.ended && heldBack(tag, sound.file)) return undefined;
     // Background chatter is unit talk: it follows the unit voice volume.
-    if (name.startsWith('chatter-')) {
+    if (kind === 'chatter') {
       if (this.saved.voice <= 0) return undefined;
       gain *= this.saved.voice;
     }
-    // Spoken lines (the generated `voice-*` clips) have their own volumes: the unit voices (played on `voice.*` tags)
+    // Spoken lines (the generated `voice/` clips) have their own volumes: the unit voices (played on `voice.*` tags)
     // and the operator's announcements (the same clips on the alert, building and match tags).
-    if (name.startsWith('voice-')) {
+    if (options?.speech) {
+      if (this.saved.operator <= 0) return undefined;
+      gain *= this.saved.operator;
+    } else if (kind === 'voice') {
       const level = tag.startsWith('voice.') ? this.saved.voice : this.saved.operator;
       if (level <= 0) return undefined;
       gain *= level;
@@ -322,6 +337,7 @@ export class SoundPlayer {
       },
       stop: (fadeMs = 0) => {
         if (ended) return;
+        if (this.line === handle) this.line = undefined; // stopped: other voices may talk during the fade
         if (fadeMs > 0) {
           level.gain.cancelScheduledValues(ctx.currentTime);
           level.gain.setValueAtTime(level.gain.value, ctx.currentTime);

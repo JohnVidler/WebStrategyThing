@@ -193,6 +193,10 @@ export type LevelCondition =
 export interface LevelString {
   speaker: string;
   text: string;
+  /** Help shown under the line but never spoken; `[key orderAttack]` becomes the player's own key for that control. */
+  help?: string;
+  /** The recording of this line: its sound tag, and its length in milliseconds (the server times the line by it). */
+  voice?: { tag: string; ms: number };
   /** Optional portrait reference for this line: an image file name in the campaign's `images/` folder, or a shipped portrait id (`cleanPortrait`). Overrides the speaker table. */
   portrait?: string;
 }

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { completedCount, completeLevel, continueLevel, readProgress, resetCampaign, successorLevel } from '../src/campaignProgress';
+import { completedCount, completeLevel, continueLevel, readProgress, resetCampaign, skipLevel, successorLevel } from '../src/campaignProgress';
 
 const store = new Map<string, string>();
 beforeEach(() => {
@@ -74,6 +74,34 @@ describe('campaign progress', () => {
     expect(readProgress('a', ORDER).done).toEqual(['one']);
     resetCampaign('a');
     expect(readProgress('a', ORDER).open).toEqual(['one']);
+  });
+
+  it('skipping opens the next level without winning this one, and Continue goes past it', () => {
+    expect(skipLevel('a', ORDER, 'one')).toBe('two');
+    let p = readProgress('a', ORDER);
+    expect(p).toMatchObject({ done: [], open: ['one', 'two'], skipped: ['one'], ended: false });
+    expect(completedCount(p)).toBe(0);
+    expect(continueLevel(p, ORDER)).toBe('two');
+    skipLevel('a', ORDER, 'two');
+    skipLevel('a', ORDER, 'two');
+    p = readProgress('a', ORDER);
+    expect(p.skipped).toEqual(['one', 'two']);
+    expect(continueLevel(p, ORDER)).toBe('three');
+    // The last level cannot be skipped; winning it ends the campaign with one level won.
+    expect(skipLevel('a', ORDER, 'three')).toBe('');
+    expect(readProgress('a', ORDER)).toEqual(p);
+    completeLevel('a', ORDER, 'three');
+    p = readProgress('a', ORDER);
+    expect(p).toMatchObject({ done: ['three'], ended: true, skipped: ['one', 'two'] });
+  });
+
+  it('winning a skipped level clears its mark, and skipping a won one never sets it', () => {
+    skipLevel('a', ORDER, 'one');
+    completeLevel('a', ORDER, 'one');
+    expect(readProgress('a', ORDER)).toEqual({ done: ['one'], open: ['one', 'two'], ended: false, last: 'one' });
+    skipLevel('a', ORDER, 'one');
+    expect(readProgress('a', ORDER).skipped).toBeUndefined();
+    expect(skipLevel('a', ORDER, 'ghost')).toBe('');
   });
 
   it('survives unreadable storage', () => {

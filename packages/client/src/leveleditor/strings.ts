@@ -37,7 +37,11 @@ export function setString(doc: LevelDoc, key: string, patch: Partial<LevelString
   const next: LevelString = { speaker: (patch.speaker ?? was.speaker).slice(0, MAX_SPEAKER), text: (patch.text ?? was.text).slice(0, MAX_TEXT) };
   const portrait = 'portrait' in patch ? patch.portrait?.trim() : was.portrait;
   if (portrait && cleanPortrait(portrait)) next.portrait = portrait;
-  if (next.speaker === was.speaker && next.text === was.text && next.portrait === was.portrait) return doc;
+  const help = ('help' in patch ? patch.help : was.help)?.slice(0, MAX_TEXT);
+  if (help) next.help = help;
+  const voice = 'voice' in patch ? patch.voice : was.voice;
+  if (voice) next.voice = voice;
+  if (next.speaker === was.speaker && next.text === was.text && next.portrait === was.portrait && next.help === was.help && next.voice === was.voice) return doc;
   return { ...doc, strings: { ...doc.strings, [key]: next } };
 }
 

@@ -37,6 +37,10 @@ describe('campaign progress dev edits', () => {
     expect(locked.last).toBeUndefined();
     expect(markLevel(start, ORDER, 'c', 'open').open).toEqual(['a', 'c']);
     expect(markLevel(start, ORDER, 'zzz', 'done')).toBe(start);
+    const passed = markLevel(done, ORDER, 'b', 'skipped');
+    expect(passed.skipped).toEqual(['b']);
+    expect(passed.done).not.toContain('b');
+    expect(markLevel(passed, ORDER, 'b', 'done').skipped).toBeUndefined();
     expect(withEnded(start, true).ended).toBe(true);
   });
 

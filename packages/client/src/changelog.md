@@ -6,12 +6,19 @@
 # Other lines starting with # and blank lines are ignored.
 
 ## 2026-12-27
-### Pause your solo game, smarter artillery, and buttons that beep back
+### A brand new tutorial, pause your solo game, and smoother movement
+Sergeant Marlow is ready for you! The Training Range is a brand new, fully voiced tutorial: seven missions that take you from your very first order to landing a base of your own, learning one idea at a time. New commanders are offered it on their first visit, and if you already know a lesson, you can skip straight past it. Mission messages have a fresh home too: they appear at the bottom of the screen, and the Comms panel keeps every one to read again.
+
 Need to step away? You can now pause a Single Player game, look around and line up orders while time stands still, then carry on where you left off. Units also glide across the battlefield even when your connection does not! When an update from the server runs late, your units carry on along their way and settle gently into place, so a patchy connection is much less likely to make them stop and jump. It works in solo games as well, and your orders reach the server just as quickly as before.
 
-One change to take note of: matches no longer stay open for ever. A match now closes 5 minutes after it is won or lost, a paused one closes after 30 minutes if nobody clicks or presses a key, and watching as a spectator is only offered while two or more other people are still playing.
+Artillery has learned to trust your scouts: give an Attack order on a target an ally can see, and your big guns open fire from where they are. Open the Energy list and your whole base shows where its power is made and used. Buttons and menus now answer with their own little beeps.
 
-Artillery has learned to trust your scouts. Give an Attack order on a target an ally can see, and your big guns open fire from where they are. The controls have found their voice as well: buttons, switches, the build menu and refused placements now answer with their own little beeps.
+Two changes to take note of. The Training Range takes the place of the earlier Tutorial campaign, so those older missions are no longer listed. Progress in them does not carry over, and neither do designs you saved for that campaign; your design library and your progress in Digital Chaos are not affected. And matches no longer stay open for ever: a match now closes 5 minutes after it is won or lost, a paused one closes after 30 minutes if nobody clicks or presses a key, and watching as a spectator is only offered while two or more other people are still playing.
+- Meet the Training Range, under Campaigns: seven new voiced missions covering orders, matter, power, attacking, scouting, defence and your first full landing. It replaces the earlier Tutorial campaign.
+- Already know a lesson? Skip a training mission from its briefing, from the list of levels or after a defeat. It opens the next one, and you can come back and play the one you skipped at any time.
+- On your first visit, the game now offers to start you off in the Training Range.
+- Mission messages now appear as small notes at the bottom of the screen. Hover over one, click it or press L to open Comms, where you can read back through all of them.
+- Hover over Energy in the top bar and each of your buildings shows the power it is making or using, or that it has no power at all.
 - Menus, buttons, switches, the build menu and building placement now have interface beeps. The Effects volume in Options turns them up or down.
 - Pause a Single Player game with P, or from Designs and match in the side panel. Orders you give while paused start when you resume.
 - A paused game, or one left in the Designer, closes after 30 minutes with no click or key press. If your connection drops while paused, it is kept for up to 10 minutes.

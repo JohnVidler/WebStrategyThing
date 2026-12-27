@@ -2,7 +2,11 @@
 
 Tags a sound manifest entry can attach to. Several entries on one tag: pick one at random per trigger.
 
-A sound entry's `filename` is its path inside the sound folder, with or without a leading `sound/`, and may use subfolders. `assets/core/sound/ui/` holds the interface beeps, made by `tools/voice/ui_beeps.py` (change a beep there, run it, then `npm run assets:lock`).
+A sound entry's `filename` is its path inside the sound folder, with or without a leading `sound/`. It may be flat (`sound/gun.mp3`) or in subfolders. In `assets/core/sound`:
+
+- `voice/<line>/<delivery>/<engine or prefix>/` holds the generated unit and operator voices, and `chatter/<line>/…` the radio chatter (`tools/voice`).
+- `ui/` holds the interface beeps, made by `tools/voice/ui_beeps.py` (change a beep there, run it, then `npm run assets:lock`).
+- `campaign/<campaign>/<level>/` holds a level's own sounds (its mission lines); one used by several levels of a campaign sits in `campaign/<campaign>/`, and one used by several campaigns in `campaign/`.
 
 Manifest: the existing JSON array, with two kinds of entry.
 
@@ -111,7 +115,7 @@ Naming: `group.event`. Falling back to a parent tag is automatic (see below), so
 | `camera.pan_edge` | Optional: map edge reached | ui |
 | `camera.zoom` | Optional: zoom step | ui |
 | `ui.minimap_click` | Minimap jump | ui |
-| `ui.power_overlay` | Power meter hover/overlay toggled | ui |
+| `ui.power_overlay` | Energy list opened, which shows each building's power on the map | ui |
 | `ui.designer_save` / `ui.designer_run` / `ui.designer_error` | Designer compile/save/test results (`programResult`) | msg |
 | `ui.design_upload` / `ui.design_download` / `ui.design_reset` | Design file actions (`designsLoaded`) | msg |
 

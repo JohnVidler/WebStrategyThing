@@ -34,6 +34,8 @@ export interface Pending {
   readonly frame: Int32Array;
   /** The call that ended was made while handling an order, so the chain is part of working that order. */
   readonly order: boolean;
+  /** The run a resumed blocking call belongs to (see `FlowState.run`); a chain with none starts a run of its own. */
+  readonly run?: number;
   /** Set when a suspended blocking call is resumed: the value its statement gets as the call's result. */
   readonly result?: number;
 }
@@ -45,6 +47,8 @@ export interface Parked {
   readonly entry: number;
   readonly frame: Int32Array;
   readonly order: boolean;
+  /** The run that made the call (see `FlowState.run`). */
+  readonly run: number;
 }
 
 /** Per-unit execution state (the flyweight's extrinsic state). Server and sandbox only. */
@@ -106,6 +110,9 @@ export interface FlowState {
   /** Tokens handed out so far, and the token of the blocking call being made right now (a builtin reads it to find the suspension again). */
   blockSeq: number;
   blockToken: number;
+  /** Which run of a handler is executing: a new number for each start by an event, kept across its blocking calls (the mission groups a run's lines into one conversation). */
+  run: number;
+  runSeq: number;
 }
 
 export function createFlow(program: FlowProgram, memSlots: number, queueCapacity: number, tick: number, reason = 0): FlowState {
@@ -148,6 +155,8 @@ export function createFlow(program: FlowProgram, memSlots: number, queueCapacity
     parked: [],
     blockSeq: 0,
     blockToken: 0,
+    run: 0,
+    runSeq: 0,
   };
   boot(fs, tick, reason);
   return fs;
@@ -258,7 +267,7 @@ export function resumeBlocked(fs: FlowState, token: number, result = 0): boolean
   const p = fs.parked[at];
   let slot = fs.pendings.findIndex((x) => x === undefined);
   if (slot < 0) slot = fs.pendings.length;
-  fs.pendings[slot] = { handler: p.handler, entry: p.entry, frame: p.frame, order: p.order, result };
+  fs.pendings[slot] = { handler: p.handler, entry: p.entry, frame: p.frame, order: p.order, run: p.run, result };
   if (!enqueue(fs, -1 - slot, 0, 0, 0, 0)) {
     fs.pendings[slot] = undefined;
     return false;
@@ -402,6 +411,7 @@ export function runFlow<Ctx>(fs: FlowState, api: HostApi<Ctx>, ctx: Ctx, cyclesP
           if (!pending) continue;
           fs.running = pending.handler;
           fs.orderContext = pending.order;
+          fs.run = pending.run ?? ++fs.runSeq;
           fs.pc = pending.entry;
           fs.sp = 0;
           // A resumed blocking call: its result is on the stack for the instruction after the call.
@@ -425,6 +435,7 @@ export function runFlow<Ctx>(fs: FlowState, api: HostApi<Ctx>, ctx: Ctx, cyclesP
       if (handler !== -2) {
         fs.orderContext = p.handlers[handler].event.id === EventId.Order;
         fs.running = handler;
+        fs.run = ++fs.runSeq;
         fs.pc = p.handlers[handler].entry;
         fs.sp = 0;
         fs.handlerCycles = 0;
@@ -576,7 +587,7 @@ export function runFlow<Ctx>(fs: FlowState, api: HostApi<Ctx>, ctx: Ctx, cyclesP
           sp -= n;
           for (let k = 0; k < n; k++) ARGS[k] = stack[sp + k];
           const token = ++fs.blockSeq;
-          fs.parked.push({ token, handler: fs.running, entry: pc, frame: locals.slice(0, Math.max(1, p.nLocals)), order: fs.orderContext });
+          fs.parked.push({ token, handler: fs.running, entry: pc, frame: locals.slice(0, Math.max(1, p.nLocals)), order: fs.orderContext, run: fs.run });
           fs.blockToken = token;
           fs.pc = pc;
           b.fn(ctx, ARGS);

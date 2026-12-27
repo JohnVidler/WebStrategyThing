@@ -668,6 +668,15 @@ function speakers(v: unknown, warnings: string[]): { speakers?: Record<string, s
   return Object.keys(out).length ? { speakers: out } : {};
 }
 
+/** A string's recording, if it is well formed. */
+export function cleanVoice(v: unknown): LevelString['voice'] {
+  const e = rec(v);
+  if (!e || typeof e.tag !== 'string' || !VOICE_TAG.test(e.tag) || typeof e.ms !== 'number' || !Number.isInteger(e.ms) || e.ms < 100 || e.ms > 60_000) return undefined;
+  return { tag: e.tag, ms: e.ms };
+}
+
+const VOICE_TAG = /^[a-z0-9][a-z0-9._-]{0,79}$/;
+
 function readStrings(v: unknown, warnings: string[]): Record<string, LevelString> {
   const out: Record<string, LevelString> = {};
   const s = rec(v);
@@ -689,6 +698,16 @@ function readStrings(v: unknown, warnings: string[]): Record<string, LevelString
       const p = cleanPortrait(e.portrait);
       if (p) line.portrait = p;
       else warnings.push(portraitWarning(`strings: "${key.slice(0, 40)}"`));
+    }
+    if (e.help !== undefined) {
+      const help = text(e.help, LEVEL_CAPS.textLength);
+      if (help) line.help = help;
+      else warnings.push(`strings: "${key.slice(0, 40)}": "help" must be text; dropped.`);
+    }
+    if (e.voice !== undefined) {
+      const voice = cleanVoice(e.voice);
+      if (voice) line.voice = voice;
+      else warnings.push(`strings: "${key.slice(0, 40)}": "voice" needs a "tag" (a sound tag of small letters, digits, dots, hyphens and underscores) and "ms" (a whole number from 100 to 60000); dropped.`);
     }
     out[key] = line;
   }

@@ -3,7 +3,7 @@
  * `missionState`; this file is the pure part the renderer draws from (reading the list, the pulse and the bob).
  * Both are static under Reduce motion.
  */
-import type { OverlayInfo } from '@wst/engine';
+import { UI_PARTS, type OverlayInfo } from '@wst/engine';
 
 /** Most overlays at once (the mission API's cap). */
 export const OVERLAY_MAX = 8;
@@ -21,7 +21,7 @@ export function readOverlays(list: unknown): OverlayInfo[] {
   const out: OverlayInfo[] = [];
   for (const o of list) {
     if (out.length >= OVERLAY_MAX) break;
-    if (o && typeof o === 'object' && num(o.id) && num(o.x) && num(o.y) && num(o.w) && num(o.h) && num(o.unit) && o.w >= 0 && o.h >= 0) out.push({ id: o.id, x: o.x, y: o.y, w: o.w, h: o.h, unit: o.unit });
+    if (o && typeof o === 'object' && num(o.id) && num(o.x) && num(o.y) && num(o.w) && num(o.h) && num(o.unit) && o.w >= 0 && o.h >= 0) out.push({ id: o.id, x: o.x, y: o.y, w: o.w, h: o.h, unit: o.unit, ...((UI_PARTS as readonly unknown[]).includes(o.ui) && { ui: o.ui }) });
   }
   return out;
 }

@@ -18,9 +18,12 @@ let nextId = 9000;
 export const previewId = (): number => nextId++;
 
 /** A comms cue, as the director sends it. An empty portrait leaves the field out (the CRT static shows). */
-export function commsCue(mode: CommsMode, speaker: string, text: string, portrait = '', ticks = 0): Cue {
-  return { kind: 'comms', id: previewId(), ticks, mode, speaker, text, ...(portrait ? { portrait } : {}) };
+export function commsCue(mode: CommsMode, speaker: string, text: string, portrait = '', ticks = 0, extra: { help?: string; voice?: string; silent?: boolean } = {}): Cue {
+  return { kind: 'comms', id: previewId(), ticks, mode, speaker, text, ...(portrait ? { portrait } : {}), ...extra };
 }
+
+/** On-screen help with key tags, for the comms preview. */
+export const HELP_TEXT = 'Drag a box round them, then [key order] on the ground. [key commsLog] opens messages.';
 
 export const hintCue = (text: string, ticks = 0): Cue => ({ kind: 'hint', id: previewId(), ticks, text });
 export const choiceCue = (prompt: string, options: readonly string[]): Cue => ({ kind: 'choice', id: previewId(), ticks: 0, prompt, options: [...options] });

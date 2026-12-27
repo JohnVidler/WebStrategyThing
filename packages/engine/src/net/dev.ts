@@ -4,6 +4,7 @@
  * not compiled into a production build.
  */
 
+import { UI_PARTS, type UiPart } from '../mission/cues';
 import { cleanPortrait } from '../game/campaignMedia';
 import { VOICE_SPEAKER_NAMES } from '../game/voice';
 
@@ -78,6 +79,8 @@ export type DevCommand =
   /** Mission: put a highlight (a 6 by 6 region round the spot) or an arrow at a spot (tile coordinates) on the map, or clear every overlay. */
   | { kind: 'missionOverlay'; action: 'region' | 'arrow'; x: number; y: number }
   | { kind: 'missionOverlay'; action: 'clear' }
+  /** Mission: point at a part of the screen, as `point` does. */
+  | { kind: 'missionPoint'; part: UiPart }
   /** Mission: send the client a visual effect (`effect` 0 explosion, 1 sparks, 2 smoke) at a spot, a sound (0 to 3), or a music track id (empty: usual music). */
   | { kind: 'missionCue'; cue: 'effect'; effect: number; x: number; y: number }
   | { kind: 'missionCue'; cue: 'sound'; sound: number }
@@ -89,8 +92,8 @@ export type DevCommand =
   | { kind: 'missionChoice'; choice: number }
   /** Mission: raise a hint banner with this text for `ticks` server ticks (0: the length follows the text), as the hint call does. */
   | { kind: 'missionHint'; text: string; ticks: number }
-  /** Mission: raise an NPC comms message (`bottom` or `modal`), as the comms call does; `portrait` is a safe image reference or empty (the CRT static shows). */
-  | { kind: 'missionComms'; mode: 'bottom' | 'modal'; speaker: string; text: string; portrait: string; ticks: number }
+  /** Mission: raise an NPC comms message (`bottom`, `modal` or `critical`), as the comms call does; `portrait` is a safe image reference or empty (the CRT static shows). */
+  | { kind: 'missionComms'; mode: 'bottom' | 'modal' | 'critical'; speaker: string; text: string; portrait: string; ticks: number }
   /** Mission: raise a choice prompt (2 to 4 options), as the ask calls do; the pick raises PlayerChoice. */
   | { kind: 'missionAsk'; prompt: string; options: string[] }
   /** Mission: the computer faction in this slot thinks again (`on`), stops thinking (`off`), or sends its idle fighters to tile (x, y) (`attack`). */
@@ -188,6 +191,10 @@ export function parseDevCommand(raw: unknown): DevCommand | null {
     case 'missionOverlay':
       if (m.action === 'clear') return { kind: 'missionOverlay', action: 'clear' };
       return (m.action === 'region' || m.action === 'arrow') && inRange(m.x, 0, 4096) && inRange(m.y, 0, 4096) ? { kind: 'missionOverlay', action: m.action, x: m.x, y: m.y } : null;
+    case 'missionPoint': {
+      const part = UI_PARTS.find((p) => p === m.part);
+      return part ? { kind: 'missionPoint', part } : null;
+    }
     case 'missionCue':
       if (m.cue === 'effect') return inRange(m.effect, 0, 2) && inRange(m.x, 0, 4096) && inRange(m.y, 0, 4096) ? { kind: 'missionCue', cue: 'effect', effect: m.effect, x: m.x, y: m.y } : null;
       if (m.cue === 'sound') return inRange(m.sound, 0, 3) ? { kind: 'missionCue', cue: 'sound', sound: m.sound } : null;
@@ -204,7 +211,7 @@ export function parseDevCommand(raw: unknown): DevCommand | null {
     case 'missionHint':
       return typeof m.text === 'string' && m.text.length > 0 && m.text.length <= 400 && inRange(m.ticks, 0, 6000) && Number.isInteger(m.ticks) ? { kind: 'missionHint', text: m.text, ticks: m.ticks } : null;
     case 'missionComms':
-      return (m.mode === 'bottom' || m.mode === 'modal') && typeof m.speaker === 'string' && m.speaker.length <= 48 && typeof m.text === 'string' && m.text.length > 0 && m.text.length <= 400 && typeof m.portrait === 'string' && (m.portrait === '' || cleanPortrait(m.portrait) !== undefined) && Number.isInteger(m.ticks) && inRange(m.ticks, 0, 6000)
+      return (m.mode === 'bottom' || m.mode === 'modal' || m.mode === 'critical') && typeof m.speaker === 'string' && m.speaker.length <= 48 && typeof m.text === 'string' && m.text.length > 0 && m.text.length <= 400 && typeof m.portrait === 'string' && (m.portrait === '' || cleanPortrait(m.portrait) !== undefined) && Number.isInteger(m.ticks) && inRange(m.ticks, 0, 6000)
         ? { kind: 'missionComms', mode: m.mode, speaker: m.speaker, text: m.text, portrait: m.portrait, ticks: m.ticks }
         : null;
     case 'missionAsk':

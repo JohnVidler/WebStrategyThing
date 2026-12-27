@@ -15,10 +15,10 @@ import { TILE } from '../game/rules';
 import { inSight, viewersOf } from '../game/vision';
 import type { Simulation } from '../game/simulation';
 import type { LevelBuild } from '../level/build';
-import type { LevelDoc } from '../level/types';
+import type { LevelDoc, LevelString } from '../level/types';
 import { briefingLength } from '../level/briefingScript';
 import { portraitOf } from '../level/types';
-import { COMMS_MODES, CUE_EFFECTS, CUE_LIMITS, CUE_SOUNDS, type Cue, type SceneMode } from './cues';
+import { COMMS_MODES, CUE_EFFECTS, CUE_LIMITS, CUE_SOUNDS, UI_ACTIONS, UI_PARTS, type CommsEntry, type Cue, type SceneMode, type UiAction, type UiPart } from './cues';
 import { MISSION_API, MissionEvent, missionHostFor, MISSION_CONSTANTS, type MissionCalls } from './host';
 import { levelNames, mangle, OBJECTIVE_STATES, readMissionScript, type MissionNames, type MissionScript, type ObjectiveState, type TriggerMeta } from './script';
 
@@ -62,6 +62,12 @@ export const MISSION_LIMITS = {
   eventsPerStep: 16,
   doneQueue: 16,
   choices: 4,
+  /** Interface events raised in one step, and reports waiting. */
+  uiPerStep: 4,
+  uiQueue: 8,
+  /** Silent comms cues sent in one step (they are outside the 8-cue budget), and runs remembered as interrupted. */
+  silentPerStep: 16,
+  interrupted: 64,
   /** World-changing calls that cost a scan or a rebuild (drop, terrain, explode, fire) per step; the rest are refused and logged. */
   heavyPerStep: 8,
   explodeUnits: 128,
@@ -74,6 +80,18 @@ export const MISSION_LIMITS = {
 } as const;
 
 const HOLD_UNTIL = 0x3fffffff;
+
+type CommsCue = Extract<Cue, { kind: 'comms' }>;
+
+/** A message not yet finished with: its cue (the id is given when it is sent), the run that sent it, and the wait of the `commsWait` that holds for it. */
+interface CommsLine {
+  readonly cue: CommsCue;
+  readonly run: number;
+  wait: { due: number } | undefined;
+}
+
+/** A line no later line cuts off (CRITICAL and MODAL). */
+const holdsFloor = (line: CommsLine): boolean => line.cue.mode !== 'bottom';
 const BUILT_IN: readonly ClassTemplate[] = [...STARTER_CLASSES, ...DRONE_PRESETS, NEUTRAL_CLASS];
 
 export interface MissionLogEntry {
@@ -161,8 +179,10 @@ export class MissionDirector implements MissionCalls {
   skipping = false;
   /** Points of interest on the map now (tile coordinates of the centre). `revision` is bumped when the list changes, so a server resends `missionState`. */
   readonly pois: { id: number; x: number; y: number }[] = [];
+  /** The mission's messages so far (`CUE_LIMITS.commsLog` of them at most), for a client that joins. */
+  readonly commsLog: CommsEntry[] = [];
   /** Highlighted regions and arrows on units now. A region has its tile rectangle; an arrow has `unit` (the entity index the client knows it by) and, for a fixed arrow (dev tool), a spot. `revision` is bumped when the list changes. */
-  readonly overlays: { id: number; kind: 'region' | 'arrow'; x: number; y: number; w: number; h: number; unit: number; handle: number }[] = [];
+  readonly overlays: { id: number; kind: 'region' | 'arrow' | 'ui'; x: number; y: number; w: number; h: number; unit: number; handle: number; ui?: UiPart }[] = [];
   /** Whether the match has fog of war; the server keeps it current. With no fog nothing is hidden, so a point of interest is never "seen" and stays until cleared. */
   fog: boolean;
 
@@ -208,10 +228,14 @@ export class MissionDirector implements MissionCalls {
   private cuesMade = 0;
   /** What a client that joins mid-scene needs: the line on show, where the camera is, and whether the screen is black. */
   private lastSay: { cue: Extract<Cue, { kind: 'say' }>; end: number } | undefined;
-  /** Comms: the message on show, the messages waiting (each with the tick it starts), and the tick the channel is free again. */
-  private commsShown: { cue: Extract<Cue, { kind: 'comms' }>; end: number } | undefined;
-  private readonly commsPending: { at: number; cue: Extract<Cue, { kind: 'comms' }> }[] = [];
-  private commsFree = 0;
+  /** Comms: the message that has the floor (`sent` false: the tick's cues were used up, so it goes out on the next), and those waiting. */
+  private commsShown: { line: CommsLine; cue: CommsCue; end: number; sent: boolean; entry?: CommsEntry } | undefined;
+  private readonly commsPending: CommsLine[] = [];
+  /** Runs cut off: their later BOTTOM lines are not spoken. */
+  private readonly interrupted: number[] = [];
+  private silentMade = 0;
+  /** Each dev-tool message is a run of its own, numbered downwards so it never meets a script's. */
+  private devRuns = 0;
   private lastCamera: Extract<Cue, { kind: 'camera' | 'follow' }> | undefined;
   /** The unit the camera is following (its handle, its last tile position and zoom, and the wait of the trigger that asked), if any. */
   private following: { handle: number; x: number; y: number; zoom: number; wait: { due: number } | undefined } | undefined;
@@ -230,6 +254,8 @@ export class MissionDirector implements MissionCalls {
   /** Objectives that became DONE and choices the player made, raised at the next step. */
   private readonly doneQueue: number[] = [];
   private readonly choiceQueue: number[] = [];
+  /** Interface reports waiting, as [action, part, unit] triples. */
+  private readonly uiQueue: number[] = [];
   private readonly acceptFn = (h: number): boolean => this.accept(h);
   private readonly visitFn = (e: number): void => this.visit(e);
   private readonly cycles: number;
@@ -337,6 +363,7 @@ export class MissionDirector implements MissionCalls {
   step(): void {
     this.clock++;
     this.cuesMade = 0;
+    this.silentMade = 0;
     this.heavy = 0;
     this.heavyNoted = false;
     if (this.scene && this.clock - this.sceneStart > CUE_LIMITS.sceneTicks) {
@@ -394,6 +421,38 @@ export class MissionDirector implements MissionCalls {
       }
       choices.length = 0;
     }
+    const ui = this.uiQueue;
+    if (ui.length) {
+      const n = Math.min(ui.length, MISSION_LIMITS.uiPerStep * 3);
+      for (let i = 0; i < n; i += 3) {
+        this.f0 = ui[i];
+        this.f1 = ui[i + 1];
+        this.f2 = ui[i + 2];
+        this.raiseEvent(MissionEvent.Interface, this.f0, this.f1, this.f2, 0);
+      }
+      ui.splice(0, n);
+    }
+  }
+
+  /**
+   * The player's client says they used the interface: the Interface event is raised at the next step. A hint only, as a client can claim
+   * anything. A `unit` (an entity index) that `owner` does not own makes the whole report ignored. False when ignored or dropped.
+   */
+  uiUsed(owner: number, action: UiAction, part?: UiPart, unit?: number): boolean {
+    if (!this.program?.byEvent[MissionEvent.Interface] || this.uiQueue.length >= MISSION_LIMITS.uiQueue * 3) return false;
+    const a = UI_ACTIONS.indexOf(action);
+    const p = part === undefined ? -1 : UI_PARTS.indexOf(part);
+    if (a < 0 || (part !== undefined && p < 0)) return false;
+    let named = -1;
+    if (unit !== undefined) {
+      const sim = this.sim;
+      if (!Number.isInteger(unit) || unit < 0 || unit >= sim.world.capacity || !sim.unit.has(unit) || sim.unit.f.owner[unit] !== owner) return false;
+      const n = this.nameOf.get(unit);
+      // Entity numbers are reused: the name counts only while it still belongs to this unit.
+      if (n !== undefined && this.objectHandles[n] === sim.world.handle(unit)) named = n;
+    }
+    this.uiQueue.push(a, p, named);
+    return true;
   }
 
   /** The player chose option `n` (1 to 99): the PlayerChoice event is raised at the next step. False when the match has no such trigger or too many choices are waiting. */
@@ -449,6 +508,9 @@ export class MissionDirector implements MissionCalls {
         break;
       case MissionEvent.ObjectiveDone:
         ok = s[0] < 0 || s[0] === this.f0;
+        break;
+      case MissionEvent.Interface:
+        ok = (s[0] < 0 || s[0] === this.f0) && (s[1] < 0 || s[1] === this.f1) && (s[2] < 0 || s[2] === this.f2);
         break;
       case MissionEvent.PlayerChoice:
       case MissionEvent.Seen:
@@ -1212,8 +1274,12 @@ export class MissionDirector implements MissionCalls {
     this.skipping = true;
     for (const w of this.waits) if (w.handler === this.sceneOwner) w.due = 0;
     this.lastSay = undefined;
-    this.commsPending.length = 0;
-    this.commsFree = Math.min(this.commsFree, this.commsShown?.end ?? 0);
+    // What was waiting is not spoken (it stays readable); the line already on show stays.
+    if (this.commsShown && !this.commsShown.sent) {
+      this.silence(this.commsShown.line);
+      this.commsShown = undefined;
+    }
+    for (const line of this.commsPending.splice(0)) this.silence(line);
     this.sceneRevision++;
     this.note('the scene was skipped');
     return true;
@@ -1227,13 +1293,20 @@ export class MissionDirector implements MissionCalls {
     return true;
   }
 
-  private cue(c: Cue): void {
-    if (this.skipping) return;
+  private cue(c: Cue): boolean {
+    if (this.skipping) return false;
     if (this.cuesMade++ >= CUE_LIMITS.perTick) {
       if (this.cuesMade === CUE_LIMITS.perTick + 1) this.note('too many cues in one tick; the rest were dropped');
-      return;
+      return false;
     }
     this.cues.push(c);
+    return true;
+  }
+
+  private remember(entry: CommsEntry): CommsEntry {
+    if (this.commsLog.length >= CUE_LIMITS.commsLog) this.commsLog.shift();
+    this.commsLog.push(entry);
+    return entry;
   }
 
   private cueTicks(ticks: number): number {
@@ -1251,21 +1324,147 @@ export class MissionDirector implements MissionCalls {
     // Left out, the length follows the text: a short pause, then about a tenth of a second for each character and a bit.
     const length = ticks > 0 ? this.cueTicks(ticks) : Math.min(CUE_LIMITS.ticks, 30 + Math.ceil(text.length * 0.7));
     const cue: Extract<Cue, { kind: 'say' }> = { kind: 'say', id: ++this.cueSeq, ticks: length, speaker: line.speaker.slice(0, CUE_LIMITS.speakerLength), text };
-    this.cue(cue);
+    if (this.cue(cue)) {
+      const portrait = portraitOf(this.doc, line);
+      this.remember({ id: cue.id, tick: this.sim.tick, kind: 'line', speaker: cue.speaker, text, ...(line.help && { help: line.help }), ...(portrait && { portrait }), ...(line.voice && { voice: line.voice.tag }) });
+    }
     if (!this.skipping) this.lastSay = { cue, end: this.clock + length };
     return this.block(length);
   }
 
-  /** Queued comms messages whose turn has come are sent now (one channel: a message starts when the one before it has ended). */
+  /** The line that has had its whole length leaves the floor, and the next one waiting takes it. */
   private releaseComms(): void {
-    if (this.commsShown && this.commsShown.end <= this.clock) this.commsShown = undefined;
-    while (this.commsPending.length && this.commsPending[0].at <= this.clock) {
-      const { at, cue } = this.commsPending.shift()!;
-      if (this.skipping) continue;
-      const shown = { ...cue, id: ++this.cueSeq };
-      this.cues.push(shown);
-      this.commsShown = { cue: shown, end: at + cue.ticks };
+    const shown = this.commsShown;
+    if (shown) {
+      if (!shown.sent) {
+        this.send(shown);
+        return;
+      }
+      if (shown.end > this.clock) return;
+      this.commsShown = undefined;
     }
+    const next = this.commsPending.shift();
+    if (next) this.present(next);
+  }
+
+  /** Gives the line the floor; it is sent now if the tick has a cue left, else on the next. */
+  private present(line: CommsLine): void {
+    const shown = { line, cue: line.cue, end: this.clock + line.cue.ticks, sent: false };
+    this.commsShown = shown;
+    if (this.cuesMade < CUE_LIMITS.perTick) this.send(shown);
+  }
+
+  private send(shown: NonNullable<MissionDirector['commsShown']>): void {
+    this.cuesMade++;
+    shown.cue = { ...shown.line.cue, id: ++this.cueSeq };
+    shown.end = this.clock + shown.cue.ticks;
+    shown.sent = true;
+    this.cues.push(shown.cue);
+    shown.entry = this.remember(this.entryOf(shown.cue));
+    if (shown.line.wait) shown.line.wait.due = shown.end;
+  }
+
+  private entryOf(cue: CommsCue): CommsEntry {
+    return { id: cue.id, tick: this.sim.tick, kind: 'line', speaker: cue.speaker, text: cue.text, ...(cue.help && { help: cue.help }), ...(cue.portrait && { portrait: cue.portrait }), ...(cue.voice && { voice: cue.voice }) };
+  }
+
+  /** A line that will not be spoken: it goes to the history only, and whoever waits for it carries on. */
+  private silence(line: CommsLine): void {
+    if (line.wait && line.wait.due > this.clock) line.wait.due = this.clock;
+    const cue: CommsCue = { ...line.cue, id: ++this.cueSeq, ticks: 0, silent: true };
+    this.remember({ ...this.entryOf(cue), cut: true });
+    if (this.silentMade++ >= MISSION_LIMITS.silentPerStep) {
+      if (this.silentMade === MISSION_LIMITS.silentPerStep + 1) this.note('comms: too many unspoken messages in one tick; the rest are not sent');
+      return;
+    }
+    this.cues.push(cue);
+  }
+
+  private interrupt(run: number): void {
+    if (this.interrupted.includes(run)) return;
+    if (this.interrupted.length >= MISSION_LIMITS.interrupted) this.interrupted.shift();
+    this.interrupted.push(run);
+  }
+
+  /** Every waiting BOTTOM line of a run other than `run` goes unspoken: the newest conversation is the one that is heard. */
+  private silenceWaiting(run: number): void {
+    const waiting = this.commsPending;
+    for (let i = 0; i < waiting.length; i++) {
+      const line = waiting[i];
+      if (line.run === run || holdsFloor(line)) continue;
+      waiting.splice(i--, 1);
+      this.interrupt(line.run);
+      this.silence(line);
+    }
+  }
+
+  /** Puts a line in the queue at `at`. A full queue makes room for a CRITICAL line by giving up a BOTTOM one. False if it goes unspoken. */
+  private queueLine(line: CommsLine, at: number): boolean {
+    const waiting = this.commsPending;
+    if (waiting.length >= CUE_LIMITS.commsQueue) {
+      let drop = -1;
+      if (holdsFloor(line)) for (let i = waiting.length - 1; i >= 0 && drop < 0; i--) if (!holdsFloor(waiting[i])) drop = i;
+      this.note('comms: too many messages waiting; one was not spoken');
+      if (drop < 0) {
+        this.silence(line);
+        return false;
+      }
+      this.silence(waiting.splice(drop, 1)[0]);
+      if (drop < at) at--;
+    }
+    waiting.splice(at, 0, line);
+    return true;
+  }
+
+  /**
+   * Who talks when. A run's lines are one conversation and play in order. A line from another run cuts off a BOTTOM line, and the
+   * rest of that conversation is not spoken; it waits for a CRITICAL or MODAL one, where only the newest BOTTOM conversation is kept.
+   * False if the line will not be spoken.
+   */
+  private admit(line: CommsLine): boolean {
+    if (!holdsFloor(line) && this.interrupted.includes(line.run)) {
+      this.silence(line);
+      return false;
+    }
+    const waiting = this.commsPending;
+    // Nothing is ever left waiting with the floor empty (see `releaseComms` and `skipScene`).
+    const shown = this.commsShown;
+    if (!shown) {
+      this.present(line);
+      return true;
+    }
+    const floor = shown.line;
+    if (floor.run === line.run) {
+      // Straight after the rest of its conversation, but never ahead of a CRITICAL line that was waiting first.
+      let at = 0;
+      for (let i = 0; i < waiting.length; i++) if (waiting[i].run === line.run || holdsFloor(waiting[i])) at = i + 1;
+      return this.queueLine(line, at);
+    }
+    if (holdsFloor(floor)) {
+      this.silenceWaiting(line.run);
+      return this.queueLine(line, waiting.length);
+    }
+    // Cut off what has the floor. Sent, it only has to be marked; not sent yet, it goes out unspoken.
+    this.interrupt(floor.run);
+    this.commsShown = undefined;
+    if (!shown.sent) this.silence(floor);
+    else {
+      if (shown.entry) shown.entry.cut = true;
+      if (floor.wait && floor.wait.due > this.clock) floor.wait.due = this.clock;
+    }
+    this.silenceWaiting(line.run);
+    // A BOTTOM line plays at once; a CRITICAL one keeps its place behind any that were already waiting.
+    if (!holdsFloor(line) || !waiting.length) {
+      this.present(line);
+      return true;
+    }
+    this.present(waiting.shift()!);
+    return this.queueLine(line, waiting.length);
+  }
+
+  speaking(): number {
+    const shown = this.commsShown;
+    return (shown && (!shown.sent || shown.end > this.clock)) || this.commsPending.length ? 1 : 0;
   }
 
   comms(str: number, mode: number, ticks: number, wait: boolean): number {
@@ -1276,39 +1475,46 @@ export class MissionDirector implements MissionCalls {
       return wait ? this.block(0) : 0;
     }
     if (!Number.isInteger(mode) || mode < 0 || mode >= COMMS_MODES.length) {
-      this.note('comms: the mode is BOTTOM or MODAL');
+      this.note('comms: the mode is BOTTOM or MODAL or CRITICAL');
       return wait ? this.block(0) : 0;
     }
-    return this.raiseComms(line.speaker, line.text, portraitOf(this.doc, line), COMMS_MODES[mode], ticks, wait);
+    return this.raiseComms(line, portraitOf(this.doc, line), COMMS_MODES[mode], ticks, wait, this.fs!.run);
   }
 
   /** A comms message for free text (the dev tool); the same cue a script's `comms` makes. */
   devComms(speaker: string, text: string, portrait: string | undefined, mode: number, ticks: number): number {
     if (!Number.isInteger(mode) || mode < 0 || mode >= COMMS_MODES.length) return 0;
-    return this.raiseComms(speaker, text, portrait, COMMS_MODES[mode], ticks, false);
+    return this.raiseComms({ speaker, text }, portrait, COMMS_MODES[mode], ticks, false, --this.devRuns);
   }
 
-  private raiseComms(speaker: string, raw: string, portrait: string | undefined, mode: (typeof COMMS_MODES)[number], ticks: number, wait: boolean): number {
-    const text = raw.slice(0, CUE_LIMITS.textLength);
-    if (this.skipping) return wait ? this.block(0) : 0;
-    if (this.commsPending.length >= CUE_LIMITS.commsQueue) {
-      this.note('comms: too many messages waiting; this one was dropped');
+  private raiseComms(from: LevelString, portrait: string | undefined, mode: (typeof COMMS_MODES)[number], ticks: number, wait: boolean, run: number): number {
+    const text = from.text.slice(0, CUE_LIMITS.textLength);
+    let length: number;
+    if (ticks > 0) length = this.cueTicks(ticks);
+    else if (from.voice) length = this.cueTicks(Math.ceil(from.voice.ms / 100) + 3);
+    else {
+      // Left out, the length follows the text: a short pause, then about a tenth of a second a character and a bit, plus the waits.
+      const { chars, waitMs } = briefingLength(text);
+      length = Math.min(CUE_LIMITS.ticks, 30 + Math.ceil(chars * 0.7) + Math.ceil(waitMs / 100));
+    }
+    const cue: CommsCue = {
+      kind: 'comms', id: 0, ticks: Math.max(CUE_LIMITS.commsMinTicks, length), mode, speaker: from.speaker.slice(0, CUE_LIMITS.speakerLength), text,
+      ...(portrait && { portrait }), ...(from.voice && { voice: from.voice.tag }), ...(from.help && { help: from.help.slice(0, CUE_LIMITS.textLength) }),
+    };
+    this.note(`comms (${mode}): ${cue.speaker ? cue.speaker + ': ' : ''}${text}`);
+    const line: CommsLine = { cue, run, wait: undefined };
+    if (this.skipping) {
+      this.silence(line);
       return wait ? this.block(0) : 0;
     }
-    const { chars, waitMs } = briefingLength(text);
-    // Left out, the length follows the text: a short pause, then about a tenth of a second a character and a bit, plus the waits.
-    const length = Math.max(CUE_LIMITS.commsMinTicks, ticks > 0 ? this.cueTicks(ticks) : Math.min(CUE_LIMITS.ticks, 30 + Math.ceil(chars * 0.7) + Math.ceil(waitMs / 100)));
-    const at = Math.max(this.clock, this.commsFree);
-    this.commsFree = at + length;
-    const cue: Extract<Cue, { kind: 'comms' }> = { kind: 'comms', id: 0, ticks: length, mode, speaker: speaker.slice(0, CUE_LIMITS.speakerLength), text, ...(portrait && { portrait }) };
-    this.note(`comms (${mode}): ${cue.speaker ? cue.speaker + ': ' : ''}${text}`);
-    if (at <= this.clock && this.cuesMade < CUE_LIMITS.perTick) {
-      this.cuesMade++;
-      const shown = { ...cue, id: ++this.cueSeq };
-      this.cues.push(shown);
-      this.commsShown = { cue: shown, end: this.clock + length };
-    } else this.commsPending.push({ at: Math.max(at, this.clock + (at <= this.clock ? 1 : 0)), cue });
-    return wait ? this.block(Math.max(at, this.clock) - this.clock + length) : 1;
+    const spoken = this.admit(line);
+    if (!wait) return spoken ? 1 : 0;
+    this.block(spoken ? HOLD_UNTIL : 0);
+    if (spoken) {
+      line.wait = this.waits[this.waits.length - 1];
+      if (this.commsShown?.line === line && this.commsShown.sent) line.wait.due = this.commsShown.end;
+    }
+    return 0;
   }
 
   camera(marker: number, zoom: number, ticks: number): number {
@@ -1460,7 +1666,10 @@ export class MissionDirector implements MissionCalls {
   private showHint(raw: string, ticks: number): number {
     const text = raw.slice(0, CUE_LIMITS.textLength);
     this.note(`hint: ${text}`);
-    this.cue({ kind: 'hint', id: ++this.cueSeq, ticks: ticks > 0 ? this.cueTicks(ticks) : Math.min(CUE_LIMITS.ticks, 50 + Math.ceil(text.length * 0.7)), text });
+    const id = ++this.cueSeq;
+    if (this.cue({ kind: 'hint', id, ticks: ticks > 0 ? this.cueTicks(ticks) : Math.min(CUE_LIMITS.ticks, 50 + Math.ceil(text.length * 0.7)), text })) {
+      this.remember({ id, tick: this.sim.tick, kind: 'hint', speaker: '', text });
+    }
     return 1;
   }
 
@@ -1765,7 +1974,7 @@ export class MissionDirector implements MissionCalls {
 
   private overlaySeq = 0;
 
-  private addOverlay(o: { kind: 'region' | 'arrow'; x: number; y: number; w: number; h: number; unit: number; handle: number }): number {
+  private addOverlay(o: { kind: 'region' | 'arrow' | 'ui'; x: number; y: number; w: number; h: number; unit: number; handle: number; ui?: UiPart }): number {
     if (this.overlays.length >= MISSION_LIMITS.overlays) {
       this.note(`overlay: too many overlays (${MISSION_LIMITS.overlays})`);
       return 0;
@@ -1793,6 +2002,17 @@ export class MissionDirector implements MissionCalls {
       return 0;
     }
     return this.addOverlay({ kind: 'arrow', x: 0, y: 0, w: 0, h: 0, unit: e, handle: this.sim.world.handle(e) });
+  }
+
+  point(part: number): number {
+    const ui = UI_PARTS[part];
+    if (ui === undefined) {
+      this.note(`point: no screen part number ${part}`);
+      return 0;
+    }
+    const had = this.overlays.find((o) => o.ui === ui);
+    if (had) return had.id;
+    return this.addOverlay({ kind: 'ui', x: 0, y: 0, w: 0, h: 0, unit: -1, handle: -1, ui });
   }
 
   /** A region highlight (dev tool) or fixed arrow at a spot, in tile coordinates. */
@@ -1900,7 +2120,8 @@ export class MissionDirector implements MissionCalls {
   activeCues(): Cue[] {
     const out: Cue[] = [];
     if (this.pendingChoice) out.push(this.pendingChoice);
-    if (this.commsShown && this.commsShown.end > this.clock) out.push({ ...this.commsShown.cue, ticks: this.commsShown.end - this.clock });
+    const shown = this.commsShown;
+    if (shown?.sent && shown.end > this.clock) out.push({ ...shown.cue, ticks: shown.end - this.clock });
     if (!this.scene || this.skipping) return out;
     if (this.lastCamera) out.push({ ...this.lastCamera, ticks: 0 });
     if (this.fadeBlack) out.push({ kind: 'fade', id: this.cueSeq, ticks: 0, to: 1 });

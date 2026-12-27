@@ -441,9 +441,14 @@ def static_burst(rng: np.random.Generator, peak: float, ms, level_db: float, p: 
     """A burst of static from a settings table (a cut's `static_*` keys or an event preset). `ms` may be a [min, max] pair."""
     if isinstance(ms, (list, tuple)):
         ms = rng.uniform(ms[0], ms[1])
-    return make_static(int(SAMPLE_RATE * float(ms) / 1000), rng, peak, level_db, bool(p.get("crackle", True)),
-                       float(p.get("tail_db", STATIC_TAIL_DB)), bool(p.get("steps", True)), p.get("step_ms", (150, 450)),
-                       float(p.get("step_db", 9.0)), float(p.get("steps_from_ms", 600.0)))
+    out = make_static(int(SAMPLE_RATE * float(ms) / 1000), rng, peak, level_db, bool(p.get("crackle", True)),
+                      float(p.get("tail_db", STATIC_TAIL_DB)), bool(p.get("steps", True)), p.get("step_ms", (150, 450)),
+                      float(p.get("step_db", 9.0)), float(p.get("steps_from_ms", 600.0)))
+    drive = float(p.get("drive", 0))
+    if drive > 0 and out.size:  # clipped: a harsh rasp at the same peak, instead of a soft hiss
+        top = peak * db(level_db)
+        out = np.tanh(out / top * drive) / np.tanh(drive) * top
+    return out
 
 
 def make_event(p: dict, rng: np.random.Generator, peak: float) -> np.ndarray:

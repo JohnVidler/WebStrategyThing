@@ -19,9 +19,11 @@ campaigns/
 | `summary` | One line under the name in the list |
 | `story` | Paragraphs shown on the campaign's own page |
 | `maps` | Map ids **in play order**. Winning a level unlocks the next one in this order, unless the level's script chooses another with `next(L_<LEVEL>)` (see Branching below); a missing map file is skipped with a warning |
+| `archived` | Optional. `true` keeps the campaign out of every list players see (the campaign menu and the multiplayer maps). Its levels still load, so tests and the level editor can use them. For old maps worth keeping |
+| `skippable` | Optional. `true` lets the player skip a level: a Skip button on its briefing, beside it in the level list and on the screens after a loss. The next level in `maps` opens and this one is marked Skipped, not Completed. The last level has no Skip. Every level should then make sense on its own |
 | `epilogue` | Optional. Up to 20 paragraphs (2000 characters each) shown on the end-of-campaign screen after the last level is won |
 | `music` | Optional. A music track id (the file name the server lists at `/api/v1/music`); plays on the campaign's screens and levels. An id the server does not list is ignored |
-| `levels` | Optional. `{ "<level id>": { "image": "cover.png", "music": "track.mp3" } }`: a briefing picture and music for one level (the level's music wins over the campaign's) |
+| `levels` | Optional. `{ "<level id>": { "image": "cover.png", "music": "track.mp3", "skip": "This one teaches power." } }`: a briefing picture and music for one level (the level's music wins over the campaign's), and what the player is told they miss by skipping it (up to 200 characters, only used with `skippable`) |
 
 **Briefing images** are plain files in `campaigns/<campaign-id>/images/` (png, jpg or webp, at most 3 MB, no sub-folders; names use letters, digits, space, `_`, `-` and `.`). The server serves them at `/api/v1/campaigns/<id>/images/<name>` and nothing outside that folder; a name that is not a plain file name is dropped when the campaign is read. They show above the briefing text and in the editor's briefing preview. A missing file just shows no picture. All of these fields can be set in the level editor's campaign pane.
 
@@ -65,4 +67,4 @@ A level with no `next` call follows the order, and the last level in `maps` ends
 
 ## Progress
 
-Progress is saved in the player's browser, not on the server, by level id: the levels won, the levels that are open (the first, and every level a win led to) and whether the campaign was finished. A level no win has led to shows as "Not reached" in the campaign overview. Progress saved before branching existed (a count of levels won in order) is still read, as "the first N levels are won and the next is open", and written in the new form after the next win.
+Progress is saved in the player's browser, not on the server, by level id: the levels won, the levels that are open (the first, and every level a win led to) the levels skipped (until they are won) and whether the campaign was finished. A level no win has led to shows as "Not reached" in the campaign overview. Progress saved before branching existed (a count of levels won in order) is still read, as "the first N levels are won and the next is open", and written in the new form after the next win.

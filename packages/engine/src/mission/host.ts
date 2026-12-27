@@ -3,6 +3,7 @@ import { makeEventTable, type ConfigField, type EventDef } from '../flow/events'
 import type { FlowHost, HostApi } from '../flow/host';
 import { Sky } from '../game/power';
 import { TaskType } from '../game/tasks';
+import { UI_ACTIONS, UI_PARTS } from './cues';
 
 /*
  * The mission script host: the events, calls and constants of a level's triggers. It shares nothing with the unit
@@ -15,7 +16,7 @@ import { TaskType } from '../game/tasks';
  * ids are only ever read through this host's table, so they cannot be confused with the unit events.
  */
 
-export const MissionEvent = { Every: 3, Timer: 4, Start: 20, Entered: 21, Left: 22, Destroyed: 23, Built: 24, Held: 25, Produced: 26, Damaged: 27, ObjectiveDone: 28, PlayerChoice: 29, Landed: 30, Seen: 31 } as const;
+export const MissionEvent = { Every: 3, Timer: 4, Start: 20, Entered: 21, Left: 22, Destroyed: 23, Built: 24, Held: 25, Produced: 26, Damaged: 27, ObjectiveDone: 28, PlayerChoice: 29, Landed: 30, Seen: 31, Interface: 32 } as const;
 
 const int = (name: string, def: number, min: number, max: number, doc: string): ConfigField => ({ name, type: 'int', default: def, min, max, doc });
 const ints = (name: string, def: readonly number[], doc: string): ConfigField => ({ name, type: 'ints', default: def, doc });
@@ -89,6 +90,11 @@ export const MISSION_EVENTS: readonly EventDef[] = [
     config: [int('poi', -1, -1, 100_000, 'Only this point of interest (the id `poi` returned); -1: any')],
     doc: 'The player\'s side saw a point of interest (a spot marked with `poi` or `poiRegion`), which then goes from the map. Raised once for each point, with its id as the parameter. Checked every half second; a level with no fog never raises it.',
   },
+  {
+    id: MissionEvent.Interface, name: 'Interface', params: ['action', 'part', 'unit'], multi: true,
+    config: [int('action', ANY, -1, UI_ACTIONS.length - 1, 'Only this action (ACT_...); -1: any'), int('part', ANY, -1, UI_PARTS.length - 1, 'Only this part of the screen (UI_...); -1: any'), which('unit', 'Only this named object (U_...)')],
+    doc: 'The player used the interface. `action` is an ACT_ constant, `part` the UI_ part opened (with ACT_OPEN) or -1, `unit` the name constant of the unit selected (with ACT_SELECT), or -1 if it has none. The player\'s browser reports it, so treat it as a hint and always give another way on. At most 4 are taken a step and 8 wait.',
+  },
 ];
 
 export const MISSION_EVENT_TABLE = makeEventTable(MISSION_EVENTS, false);
@@ -125,8 +131,11 @@ export const MISSION_CONSTANT_DOCS: readonly (readonly [string, number, string])
   ['RUNNING', 1, 'Cutscene: the world keeps running'],
   ['DEFAULT', -1, 'next: the campaign\'s own order (clears an earlier choice)'],
   ['END', -2, 'next: finish the campaign after this level'],
-  ['BOTTOM', 0, 'comms: a box over the bottom of the screen; the game keeps running'],
+  ['BOTTOM', 0, 'comms: a box over the bottom of the screen; the game keeps running, and the next line cuts it off'],
   ['MODAL', 1, 'comms: a centred box that dims the screen until the player closes it'],
+  ['CRITICAL', 2, 'comms: like BOTTOM, but no later line cuts it off'],
+  ...UI_PARTS.map((part, i): [string, number, string] => [`UI_${part.toUpperCase()}`, i, `Screen part (point, Interface): ${part}`]),
+  ...UI_ACTIONS.map((action, i): [string, number, string] => [`ACT_${action.replace(/[A-Z]/g, '_$&').toUpperCase()}`, i, `Interface action: ${action}`]),
   ['FX_EXPLOSION', 0, 'Effect: a fireball'],
   ['FX_SPARKS', 1, 'Effect: a burst of sparks'],
   ['FX_SMOKE', 2, 'Effect: a cloud of dust and smoke'],
@@ -174,6 +183,8 @@ export interface MissionCalls {
   after(ticks: number, id: number): number;
   wait(ticks: number): number;
   lookup(name: number): number;
+  speaking(): number;
+  point(part: number): number;
   strEq(a: number, b: number): number;
   strLen(s: number): number;
   substr(s: number, start: number, length: number): number;
@@ -253,8 +264,10 @@ export const MISSION_API: HostApi<MissionCalls> = [
   { name: 'follow', argc: 3, minArgc: 1, kind: 'action', cost: 5, blocking: true, group: 'Scenes', args: ['object', 'zoom', 'ticks'], doc: 'Inside a cutscene: like `camera`, onto a named unit. The camera eases onto it over `ticks` (0: a cut), waits that long, and keeps the unit in the middle of the screen until the scene ends or another `camera` or `follow` comes. If the unit dies the camera stays where it fell and the wait ends early.', fn: (c, a) => c.follow(a[0], a[1], a[2]) },
   { name: 'fade', argc: 2, minArgc: 1, kind: 'action', cost: 3, blocking: true, group: 'Scenes', args: ['to', 'ticks'], doc: 'Inside a cutscene: fades the screen to black (ON) or back from black (OFF) over `ticks`, and waits that long.', fn: (c, a) => c.fade(a[0], a[1]) },
   { name: 'hint', argc: 2, minArgc: 1, kind: 'action', cost: 5, group: 'Scenes', args: ['string', 'ticks'], doc: 'Shows a short banner in the objectives area (a string, S_...: its text; the speaker is not shown) and writes it to the mission log. It is not part of a scene and does not wait. `ticks` is how long it stays, in server ticks (10 a second); left out or 0, the length follows the text. At most 8 cues are made in a tick.', fn: (c, a) => c.hint(a[0], a[1]) },
-  { name: 'comms', argc: 3, minArgc: 2, kind: 'action', cost: 5, group: 'Scenes', args: ['string', 'mode', 'ticks'], doc: 'Shows a message from an NPC (a string, S_...: its speaker and text; the portrait comes from the string or the level\'s speaker table, else a static-filled screen is shown). `mode` is BOTTOM (a box over the bottom of the screen; the game keeps running) or MODAL (a centred box that dims the screen until the player clicks, presses Esc or Enter, or `ticks` run out). It does not wait. Messages are shown one at a time in the order they were sent, at most 8 waiting; `ticks` is how long each stays at most, in server ticks (10 a second), left out or 0 the length follows the text. The text may use the briefing tags `[wait 2s]` and `[play sound]`. A modal message does not stop the world: wrap it in `cutscene(PAUSED)` for that. Returns 1 if it was queued.', fn: (c, a) => c.comms(a[0], a[1], a[2], false) },
-  { name: 'commsWait', argc: 3, minArgc: 2, kind: 'action', cost: 5, blocking: true, group: 'Scenes', args: ['string', 'mode', 'ticks'], doc: 'Like `comms`, but this trigger waits until the message has been on screen for its whole length (and any earlier queued messages have had their turn). A player may close it early; the script still waits the server\'s time.', fn: (c, a) => c.comms(a[0], a[1], a[2], true) },
+  { name: 'comms', argc: 3, minArgc: 2, kind: 'action', cost: 5, group: 'Scenes', args: ['string', 'mode', 'ticks'], doc: 'Shows a message from an NPC (a string, S_...: its speaker and text; the portrait comes from the string or the level\'s speaker table, else a static-filled screen is shown). `mode` is BOTTOM (a box over the bottom of the screen; the game keeps running), CRITICAL (the same box, but it always plays to its end) or MODAL (a centred box that dims the screen until the player clicks, presses Esc or Enter, or `ticks` run out; it counts as CRITICAL). It does not wait. The newest line wins: it cuts off a BOTTOM line from another trigger run, and the rest of that run\'s lines are not spoken (they are still listed in Comms). Lines from one run play in order, and new lines wait for a CRITICAL or MODAL one. `ticks` is how long it stays at most, in server ticks (10 a second); left out or 0, the length follows the recording if the string has one, else the text. The text may use the briefing tags `[wait 2s]` and `[play sound]`. A modal message does not stop the world: wrap it in `cutscene(PAUSED)` for that. Returns 1 if it will be spoken.', fn: (c, a) => c.comms(a[0], a[1], a[2], false) },
+  { name: 'commsWait', argc: 3, minArgc: 2, kind: 'action', cost: 5, blocking: true, group: 'Scenes', args: ['string', 'mode', 'ticks'], doc: 'Like `comms`, but this trigger waits until the message has been spoken for its whole length (waiting its turn first), and carries on at once if it is cut off or not spoken. A player may close it early; the script still waits the server\'s time.', fn: (c, a) => c.comms(a[0], a[1], a[2], true) },
+  { name: 'speaking', argc: 0, kind: 'query', cost: 1, group: 'Queries', args: [], doc: '1 while a `comms` message is on show or waiting to be spoken, else 0. Ask it before a line that should not cut anybody off.', fn: (c) => c.speaking() },
+  { name: 'point', argc: 1, kind: 'action', cost: 4, group: 'Mission', args: ['part'], doc: 'Points at a part of the player\'s screen (UI_...), until `clearOverlay`. Shares the 8 overlays with `highlight` and `arrow`; pointing at a part already pointed at returns the same id. Returns its id, or 0.', fn: (c, a) => c.point(a[0]) },
   { name: 'ask', argc: 3, kind: 'action', cost: 8, group: 'Scenes', args: ['prompt', 'optionA', 'optionB'], doc: 'Asks the player to choose between two buttons: a prompt and two options, all strings (S_...) shown as their text. It does not wait: the pick comes back as the PlayerChoice event, 1 for the first button and 2 for the second. Works inside a cutscene. A new prompt replaces one still on screen. Returns 1 if it was shown. `ask3` and `ask4` take three and four options.', fn: (c, a) => c.choice(a[0], [a[1], a[2]]) },
   { name: 'ask3', argc: 4, kind: 'action', cost: 8, group: 'Scenes', args: ['prompt', 'optionA', 'optionB', 'optionC'], doc: 'Like `ask` with three buttons.', fn: (c, a) => c.choice(a[0], [a[1], a[2], a[3]]) },
   { name: 'ask4', argc: 5, kind: 'action', cost: 8, group: 'Scenes', args: ['prompt', 'optionA', 'optionB', 'optionC', 'optionD'], doc: 'Like `ask` with four buttons.', fn: (c, a) => c.choice(a[0], [a[1], a[2], a[3], a[4]]) },

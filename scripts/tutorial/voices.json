@@ -1,0 +1,717 @@
+{
+  "story.tutorial.m1.welcome": {
+    "who": "marlow",
+    "ms": 4100,
+    "text": "Marlow here. You have four Scouts, and nothing out here can hurt them."
+  },
+  "story.tutorial.m1.camera": {
+    "who": "marlow",
+    "ms": 3934,
+    "text": "Have a look around first. You can't command what you can't see."
+  },
+  "story.tutorial.m1.camera_more": {
+    "who": "marlow",
+    "ms": 4477,
+    "text": "Slide the view to the edges and back. The range isn't going anywhere."
+  },
+  "story.tutorial.m1.move": {
+    "who": "marlow",
+    "ms": 3315,
+    "text": "That's Pip. Pick her out and send her to the marked pad."
+  },
+  "story.tutorial.m1.pip_ready": {
+    "who": "pip",
+    "ms": 1528,
+    "text": "Me? Me! Where are we going?"
+  },
+  "story.tutorial.m1.pip_there": {
+    "who": "pip",
+    "ms": 2467,
+    "text": "There! Did you time that? Tell me you timed that."
+  },
+  "story.tutorial.m1.squad": {
+    "who": "marlow",
+    "ms": 4621,
+    "text": "One Scout's a rumour. Four's a patrol. Bring them all to the next pad."
+  },
+  "story.tutorial.m1.squad_done": {
+    "who": "marlow",
+    "ms": 2163,
+    "text": "Good. Nobody got lost."
+  },
+  "story.tutorial.m1.targets": {
+    "who": "marlow",
+    "ms": 4028,
+    "text": "Targets to the north. Pick one, and your Scouts will do the rest."
+  },
+  "story.tutorial.m1.seven_targets": {
+    "who": "seven",
+    "ms": 3388,
+    "text": "Targets destroyed. The targets have been informed."
+  },
+  "story.tutorial.m1.sweep": {
+    "who": "marlow",
+    "ms": 3850,
+    "text": "Now the canyon. Pick up the whole squad from the Units list."
+  },
+  "story.tutorial.m1.sweep_go": {
+    "who": "marlow",
+    "ms": 3750,
+    "text": "Attack-move to the far end. They'll deal with anything on the way."
+  },
+  "story.tutorial.m1.pip_done": {
+    "who": "pip",
+    "ms": 1884,
+    "text": "All clear! Again? Can we go again?"
+  },
+  "story.tutorial.m1.done": {
+    "who": "marlow",
+    "ms": 2126,
+    "text": "Good spacing. That'll do."
+  },
+  "story.tutorial.m2.welcome": {
+    "who": "marlow",
+    "ms": 4345,
+    "text": "Everything out here is built from matter. That Harvester fetches it."
+  },
+  "story.tutorial.m2.matter_tile": {
+    "who": "marlow",
+    "ms": 3892,
+    "text": "Your matter is at the top. Hover over it to see where it's kept."
+  },
+  "story.tutorial.m2.first_load": {
+    "who": "marlow",
+    "ms": 4128,
+    "text": "Fill, unload, repeat. It knows its job, so let it work."
+  },
+  "story.tutorial.m2.grow": {
+    "who": "marlow",
+    "ms": 4851,
+    "text": "One isn't enough. It's never enough. Select the HQ and queue two more."
+  },
+  "story.tutorial.m2.grow_done": {
+    "who": "marlow",
+    "ms": 2365,
+    "text": "Three. Now we're getting somewhere."
+  },
+  "story.tutorial.m2.look": {
+    "who": "marlow",
+    "ms": 4741,
+    "text": "Richer field to the east. We only build where we can see, so send Tully."
+  },
+  "story.tutorial.m2.tully_go": {
+    "who": "tully",
+    "ms": 2129,
+    "text": "On my way. I'll bring a level."
+  },
+  "story.tutorial.m2.tully_there": {
+    "who": "tully",
+    "ms": 2808,
+    "text": "Good ground, this. Barely needs flattening."
+  },
+  "story.tutorial.m2.silo": {
+    "who": "marlow",
+    "ms": 3828,
+    "text": "Put a silo beside that field. Green fits, red doesn't."
+  },
+  "story.tutorial.m2.top_up": {
+    "who": "marlow",
+    "ms": 3713,
+    "text": "You're short. Take this, and don't tell the quartermaster."
+  },
+  "story.tutorial.m2.tully_silo": {
+    "who": "tully",
+    "ms": 2672,
+    "text": "Straight, level and full of room. Lovely."
+  },
+  "story.tutorial.m2.reassign": {
+    "who": "marlow",
+    "ms": 3881,
+    "text": "Shorter trip, more matter. Send a Harvester to the rich field."
+  },
+  "story.tutorial.m2.reassign_done": {
+    "who": "marlow",
+    "ms": 3556,
+    "text": "That's the whole trick. Close fields, close silos."
+  },
+  "story.tutorial.m2.bank": {
+    "who": "marlow",
+    "ms": 5081,
+    "text": "Now watch the total climb. If it turns red, you're spending faster than you earn."
+  },
+  "story.tutorial.m2.tully_done": {
+    "who": "tully",
+    "ms": 2190,
+    "text": "Listen to that. Silo's filling."
+  },
+  "story.tutorial.m2.done": {
+    "who": "marlow",
+    "ms": 3582,
+    "text": "That's an economy. Everything else you build stands on it."
+  },
+  "story.tutorial.m3.welcome": {
+    "who": "marlow",
+    "ms": 4675,
+    "text": "That outpost is ours, and it's gone dark. Ask its factory for a Scout."
+  },
+  "story.tutorial.m3.tully_dark": {
+    "who": "tully",
+    "ms": 2543,
+    "text": "Nothing. No link, no power. Poor thing."
+  },
+  "story.tutorial.m3.read": {
+    "who": "marlow",
+    "ms": 4943,
+    "text": "Hover over Energy. That list is your whole base: what's stored, made and missing."
+  },
+  "story.tutorial.m3.gap": {
+    "who": "marlow",
+    "ms": 3834,
+    "text": "See the gap in the bar? That's the outpost, all on its own."
+  },
+  "story.tutorial.m3.link": {
+    "who": "marlow",
+    "ms": 3367,
+    "text": "A pylon will carry power across that gap."
+  },
+  "story.tutorial.m3.tully_link": {
+    "who": "tully",
+    "ms": 3544,
+    "text": "Halfway between them, if you please. I'll run the cable."
+  },
+  "story.tutorial.m3.tully_lights": {
+    "who": "tully",
+    "ms": 3190,
+    "text": "Lights are on. Best sound in the world, that hum."
+  },
+  "story.tutorial.m3.pip_out": {
+    "who": "pip",
+    "ms": 1808,
+    "text": "Finally! It was so dark in there."
+  },
+  "story.tutorial.m3.steam": {
+    "who": "marlow",
+    "ms": 4599,
+    "text": "See that vent? Free power, day and night, if you build right on top of it."
+  },
+  "story.tutorial.m3.tully_steam": {
+    "who": "tully",
+    "ms": 2252,
+    "text": "Nice and snug. Mind the steam."
+  },
+  "story.tutorial.m3.sunset": {
+    "who": "control",
+    "ms": 2760,
+    "text": "Sunset. Solar output falling."
+  },
+  "story.tutorial.m3.night": {
+    "who": "control",
+    "ms": 2200,
+    "text": "Night. Solar output zero."
+  },
+  "story.tutorial.m3.wind": {
+    "who": "marlow",
+    "ms": 4308,
+    "text": "The sun clocks off. Wind doesn't, and storage covers the gaps."
+  },
+  "story.tutorial.m3.tully_night": {
+    "who": "tully",
+    "ms": 3676,
+    "text": "Turbine's turning, storage is filling. Let it get dark."
+  },
+  "story.tutorial.m3.charge": {
+    "who": "marlow",
+    "ms": 4611,
+    "text": "Units run on batteries. Give them a pad, and they'll find it themselves."
+  },
+  "story.tutorial.m3.stranded": {
+    "who": "marlow",
+    "ms": 5596,
+    "text": "One of ours has gone flat, outside the outpost. Another unit can share its charge."
+  },
+  "story.tutorial.m3.rescued": {
+    "who": "marlow",
+    "ms": 2322,
+    "text": "Up and moving. Kindly done."
+  },
+  "story.tutorial.m3.stranded_lost": {
+    "who": "control",
+    "ms": 2370,
+    "text": "Scout lost. No power."
+  },
+  "story.tutorial.m3.pip_charge": {
+    "who": "pip",
+    "ms": 1171,
+    "text": "Ooh. It tingles."
+  },
+  "story.tutorial.m3.done": {
+    "who": "marlow",
+    "ms": 4338,
+    "text": "More bases die of a missing link than of gunfire. Yours won't."
+  },
+  "story.tutorial.m4.welcome": {
+    "who": "marlow",
+    "ms": 3845,
+    "text": "The drones have dug in to the south east. We're going to dig them out."
+  },
+  "story.tutorial.m4.factory": {
+    "who": "marlow",
+    "ms": 4941,
+    "text": "The HQ builds slowly. A Light Factory does nothing else, and it shows."
+  },
+  "story.tutorial.m4.tully_flat": {
+    "who": "tully",
+    "ms": 1581,
+    "text": "Somewhere flat, please."
+  },
+  "story.tutorial.m4.tully_factory": {
+    "who": "tully",
+    "ms": 1787,
+    "text": "There. Still smells of paint."
+  },
+  "story.tutorial.m4.rally": {
+    "who": "marlow",
+    "ms": 4083,
+    "text": "Tell the factory where to send them, or they'll stand in the doorway."
+  },
+  "story.tutorial.m4.muster": {
+    "who": "marlow",
+    "ms": 2796,
+    "text": "Six Scouts. Fill the queue and let it run."
+  },
+  "story.tutorial.m4.group": {
+    "who": "marlow",
+    "ms": 3519,
+    "text": "Good. Give them a number, and you can call them from anywhere."
+  },
+  "story.tutorial.m4.contacts": {
+    "who": "control",
+    "ms": 3202,
+    "text": "Contacts on the road. Small group."
+  },
+  "story.tutorial.m4.seven_scheduled": {
+    "who": "seven",
+    "ms": 3511,
+    "text": "This is a scheduled attack. Please do not be alarmed."
+  },
+  "story.tutorial.m4.seven_early": {
+    "who": "seven",
+    "ms": 2612,
+    "text": "The scheduled attack has concluded early."
+  },
+  "story.tutorial.m4.tanks": {
+    "who": "marlow",
+    "ms": 4997,
+    "text": "Turrets hurt up close, and Tanks don't need to get close. Build a Vehicle Factory."
+  },
+  "story.tutorial.m4.grist_turrets": {
+    "who": "grist",
+    "ms": 2477,
+    "text": "They've got turrets. Course they do."
+  },
+  "story.tutorial.m4.grist_two": {
+    "who": "grist",
+    "ms": 1905,
+    "text": "Two of us. Luxury."
+  },
+  "story.tutorial.m4.assault": {
+    "who": "marlow",
+    "ms": 3191,
+    "text": "Charge up, then take your Tanks and Scouts in together."
+  },
+  "story.tutorial.m4.assault_eyes": {
+    "who": "marlow",
+    "ms": 3722,
+    "text": "Tanks shoot further than they see. Keep the Scouts in front."
+  },
+  "story.tutorial.m4.early": {
+    "who": "marlow",
+    "ms": 2188,
+    "text": "Early. Bold. Carry on."
+  },
+  "story.tutorial.m4.seven_outpost": {
+    "who": "seven",
+    "ms": 3290,
+    "text": "Outpost lost. It has been removed from the inventory."
+  },
+  "story.tutorial.m4.grist_done": {
+    "who": "grist",
+    "ms": 1595,
+    "text": "Told you. Turrets."
+  },
+  "story.tutorial.m4.done_well": {
+    "who": "marlow",
+    "ms": 3516,
+    "text": "You brought most of them home. That's the part I look at."
+  },
+  "story.tutorial.m4.done_hard": {
+    "who": "marlow",
+    "ms": 3371,
+    "text": "You won. Now count who came back, and we'll work on that."
+  },
+  "story.tutorial.m4.hq_lost": {
+    "who": "control",
+    "ms": 3058,
+    "text": "Headquarters lost. Mission over."
+  },
+  "story.tutorial.m4.lost": {
+    "who": "marlow",
+    "ms": 2874,
+    "text": "It happens. It happened to me. Go again."
+  },
+  "story.tutorial.m5.beacons_out": {
+    "who": "control",
+    "ms": 3604,
+    "text": "Three beacons silent. Cause unknown."
+  },
+  "story.tutorial.m5.welcome": {
+    "who": "marlow",
+    "ms": 2988,
+    "text": "No sunrise today. Pip, you're with us."
+  },
+  "story.tutorial.m5.pip_dark": {
+    "who": "pip",
+    "ms": 1200,
+    "text": "In the dark? Yes!"
+  },
+  "story.tutorial.m5.minimap": {
+    "who": "marlow",
+    "ms": 4242,
+    "text": "On the small map, black is where we've never been. Dim is where we have."
+  },
+  "story.tutorial.m5.pathfinder": {
+    "who": "marlow",
+    "ms": 5835,
+    "text": "A Pathfinder is fast, unarmed and sees a long way. Think about why that's enough."
+  },
+  "story.tutorial.m5.pip_quick": {
+    "who": "pip",
+    "ms": 2168,
+    "text": "Ooh, it's quick. Not as quick as me. Is it?"
+  },
+  "story.tutorial.m5.beacons": {
+    "who": "marlow",
+    "ms": 4006,
+    "text": "Three beacons out there. Find them, and stay off the patrol routes."
+  },
+  "story.tutorial.m5.pip_one": {
+    "who": "pip",
+    "ms": 818,
+    "text": "Got one!"
+  },
+  "story.tutorial.m5.one": {
+    "who": "marlow",
+    "ms": 1228,
+    "text": "That's one."
+  },
+  "story.tutorial.m5.pip_two": {
+    "who": "pip",
+    "ms": 1136,
+    "text": "That's two!"
+  },
+  "story.tutorial.m5.two": {
+    "who": "marlow",
+    "ms": 1652,
+    "text": "Two. Keep going."
+  },
+  "story.tutorial.m5.pip_three": {
+    "who": "pip",
+    "ms": 1986,
+    "text": "Three! ... There's something behind that ridge."
+  },
+  "story.tutorial.m5.three": {
+    "who": "marlow",
+    "ms": 2689,
+    "text": "Three. And something behind that ridge."
+  },
+  "story.tutorial.m5.radar": {
+    "who": "marlow",
+    "ms": 3596,
+    "text": "Radar shows what's there, but not for long. Keep looking."
+  },
+  "story.tutorial.m5.seven_radar": {
+    "who": "seven",
+    "ms": 2968,
+    "text": "A radar has been detected. Hello."
+  },
+  "story.tutorial.m5.spotlight": {
+    "who": "marlow",
+    "ms": 3899,
+    "text": "That pass is very dark. A Spotlight Tower would see to it."
+  },
+  "story.tutorial.m5.mortars": {
+    "who": "marlow",
+    "ms": 5248,
+    "text": "Mortar Trucks fire over ridges, but only at what somebody can see. Build two."
+  },
+  "story.tutorial.m5.spotter": {
+    "who": "marlow",
+    "ms": 3911,
+    "text": "Put eyes on the overlook, then give the trucks their target."
+  },
+  "story.tutorial.m5.eyes_on": {
+    "who": "marlow",
+    "ms": 2062,
+    "text": "Eyes on. Now the trucks."
+  },
+  "story.tutorial.m5.seven_searching": {
+    "who": "seven",
+    "ms": 3448,
+    "text": "Damage detected. Source not found. Searching."
+  },
+  "story.tutorial.m5.pip_down": {
+    "who": "control",
+    "ms": 2831,
+    "text": "Scout down. Pilot recovered."
+  },
+  "story.tutorial.m5.seven_found": {
+    "who": "seven",
+    "ms": 2676,
+    "text": "Search complete. The source was you."
+  },
+  "story.tutorial.m5.pip_done": {
+    "who": "pip",
+    "ms": 2390,
+    "text": "Did you see that? I saw that! I saw all of it!"
+  },
+  "story.tutorial.m5.done": {
+    "who": "marlow",
+    "ms": 3225,
+    "text": "They never saw you. That's how it's supposed to go."
+  },
+  "story.tutorial.m5.hq_lost": {
+    "who": "control",
+    "ms": 3058,
+    "text": "Headquarters lost. Mission over."
+  },
+  "story.tutorial.m5.lost": {
+    "who": "marlow",
+    "ms": 2919,
+    "text": "They found you first. Look sooner next time."
+  },
+  "story.tutorial.m6.welcome": {
+    "who": "marlow",
+    "ms": 4560,
+    "text": "That beacon guides every pod on this range. The drones want it gone."
+  },
+  "story.tutorial.m6.tully_beacon": {
+    "who": "tully",
+    "ms": 1418,
+    "text": "I built that beacon."
+  },
+  "story.tutorial.m6.turrets": {
+    "who": "marlow",
+    "ms": 5225,
+    "text": "Everything has to come through that gap. Two Laser Turrets, and keep them linked."
+  },
+  "story.tutorial.m6.tully_turrets": {
+    "who": "tully",
+    "ms": 3885,
+    "text": "Linked, level and humming. An unlinked turret is a statue."
+  },
+  "story.tutorial.m6.wave_one": {
+    "who": "control",
+    "ms": 2227,
+    "text": "Contacts. Heading for the gap."
+  },
+  "story.tutorial.m6.grist_polite": {
+    "who": "grist",
+    "ms": 2221,
+    "text": "That was them being polite."
+  },
+  "story.tutorial.m6.tully_dent": {
+    "who": "tully",
+    "ms": 3173,
+    "text": "They've dented it. I only finished that this morning."
+  },
+  "story.tutorial.m6.repair": {
+    "who": "marlow",
+    "ms": 3868,
+    "text": "A Repair Drone mends things without being asked. Build one."
+  },
+  "story.tutorial.m6.tully_drone": {
+    "who": "tully",
+    "ms": 1538,
+    "text": "Oh, I like this one."
+  },
+  "story.tutorial.m6.wave_two": {
+    "who": "control",
+    "ms": 2837,
+    "text": "More contacts. Larger group."
+  },
+  "story.tutorial.m6.seven_attendance": {
+    "who": "seven",
+    "ms": 2045,
+    "text": "Attendance has improved."
+  },
+  "story.tutorial.m6.seven_declined": {
+    "who": "seven",
+    "ms": 2242,
+    "text": "Attendance has declined."
+  },
+  "story.tutorial.m6.grist_rockets": {
+    "who": "grist",
+    "ms": 3401,
+    "text": "Rocket Trucks next. They'll sit back and shell us."
+  },
+  "story.tutorial.m6.rockets": {
+    "who": "control",
+    "ms": 3301,
+    "text": "Rocket Trucks sighted. Long range."
+  },
+  "story.tutorial.m6.flak": {
+    "who": "marlow",
+    "ms": 3456,
+    "text": "Then we shoot down the rockets. Flak Turret, near the gap."
+  },
+  "story.tutorial.m6.grist_flak": {
+    "who": "grist",
+    "ms": 1266,
+    "text": "That'll do it."
+  },
+  "story.tutorial.m6.wave_three": {
+    "who": "control",
+    "ms": 3653,
+    "text": "Explosion, east wall. Second way in."
+  },
+  "story.tutorial.m6.interesting": {
+    "who": "marlow",
+    "ms": 2333,
+    "text": "Now it's interesting. Hold them."
+  },
+  "story.tutorial.m6.beacon_hit": {
+    "who": "control",
+    "ms": 1560,
+    "text": "Beacon under fire."
+  },
+  "story.tutorial.m6.seven_noted": {
+    "who": "seven",
+    "ms": 3582,
+    "text": "The beacon remains. This is noted with disappointment."
+  },
+  "story.tutorial.m6.tully_done": {
+    "who": "tully",
+    "ms": 2866,
+    "text": "Not a scratch on it. Well. A few scratches."
+  },
+  "story.tutorial.m6.done": {
+    "who": "marlow",
+    "ms": 3067,
+    "text": "Nobody remembers the ones who hold. I do."
+  },
+  "story.tutorial.m6.beacon_lost": {
+    "who": "control",
+    "ms": 2588,
+    "text": "Beacon lost. Mission over."
+  },
+  "story.tutorial.m6.tully_lost": {
+    "who": "tully",
+    "ms": 1489,
+    "text": "I'll build another one."
+  },
+  "story.tutorial.m6.hq_lost": {
+    "who": "control",
+    "ms": 3058,
+    "text": "Headquarters lost. Mission over."
+  },
+  "story.tutorial.m6.lost": {
+    "who": "marlow",
+    "ms": 3741,
+    "text": "You watched the gap and lost the house. Watch both."
+  },
+  "story.tutorial.m7.pip_down": {
+    "who": "pip",
+    "ms": 1374,
+    "text": "Pod down! We're down!"
+  },
+  "story.tutorial.m7.welcome": {
+    "who": "marlow",
+    "ms": 4042,
+    "text": "Your Builder knows the plan, and your Harvesters are already working."
+  },
+  "story.tutorial.m7.yours": {
+    "who": "marlow",
+    "ms": 1641,
+    "text": "The rest is yours."
+  },
+  "story.tutorial.m7.more_harvesters": {
+    "who": "marlow",
+    "ms": 4644,
+    "text": "Matter first. A couple more Harvesters will pay for themselves."
+  },
+  "story.tutorial.m7.no_factory": {
+    "who": "marlow",
+    "ms": 3021,
+    "text": "You'll want a factory before they come looking for you."
+  },
+  "story.tutorial.m7.no_army": {
+    "who": "marlow",
+    "ms": 3390,
+    "text": "Quiet won't last. Build something with a gun on it."
+  },
+  "story.tutorial.m7.pip_corner": {
+    "who": "pip",
+    "ms": 3540,
+    "text": "Has anybody looked in the far corner? I could look in the far corner."
+  },
+  "story.tutorial.m7.sunset": {
+    "who": "control",
+    "ms": 2760,
+    "text": "Sunset. Solar output falling."
+  },
+  "story.tutorial.m7.grist_ready": {
+    "who": "grist",
+    "ms": 2011,
+    "text": "Tank ready. Back isn't."
+  },
+  "story.tutorial.m7.centre": {
+    "who": "marlow",
+    "ms": 2638,
+    "text": "The middle is yours. Keep it that way."
+  },
+  "story.tutorial.m7.hq_hit": {
+    "who": "control",
+    "ms": 1872,
+    "text": "Headquarters under attack."
+  },
+  "story.tutorial.m7.pip_found": {
+    "who": "pip",
+    "ms": 2155,
+    "text": "Found them. That's... a lot of lights."
+  },
+  "story.tutorial.m7.seven_building": {
+    "who": "seven",
+    "ms": 2867,
+    "text": "A building is missing. Please return it."
+  },
+  "story.tutorial.m7.seven_closed": {
+    "who": "seven",
+    "ms": 3724,
+    "text": "Range closed. You were an above-average inconvenience."
+  },
+  "story.tutorial.m7.grist_done": {
+    "who": "grist",
+    "ms": 1170,
+    "text": "Seen worse."
+  },
+  "story.tutorial.m7.medal": {
+    "who": "marlow",
+    "ms": 1950,
+    "text": "From him, that's a medal."
+  },
+  "story.tutorial.m7.done": {
+    "who": "marlow",
+    "ms": 2652,
+    "text": "Go and find a real fight, Commander."
+  },
+  "story.tutorial.m7.hq_lost": {
+    "who": "control",
+    "ms": 3058,
+    "text": "Headquarters lost. Mission over."
+  },
+  "story.tutorial.m7.lost": {
+    "who": "marlow",
+    "ms": 4086,
+    "text": "That one got away from you. Same pod, same ground. Go again."
+  }
+}

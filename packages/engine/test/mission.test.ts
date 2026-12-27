@@ -1052,7 +1052,9 @@ describe('comms (NPC messages)', () => {
     const calls = Array.from({ length: 14 }, () => '  comms(S_THIRD, BOTTOM, 10);').join('\n');
     const t = start(`on(Start, () => {\n${calls}\n  comms(S_THIRD, 7);\n});`, T1, [], extra);
     t.run(2);
-    expect(comms(t)).toHaveLength(1);
+    expect(comms(t).filter((c) => !(c as { silent?: boolean }).silent)).toHaveLength(1);
+    // What does not fit the queue of 8 goes out unspoken, not lost.
+    expect(comms(t).filter((c) => (c as { silent?: boolean }).silent)).toHaveLength(5);
     expect(t.d.log.filter((e) => e.text.includes('too many messages waiting'))).toHaveLength(5);
     expect(t.d.log.some((e) => e.text.includes('mode is BOTTOM or MODAL'))).toBe(true);
     t.run(3);

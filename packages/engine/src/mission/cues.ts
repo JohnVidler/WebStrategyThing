@@ -10,8 +10,33 @@ export type CueEffect = (typeof CUE_EFFECTS)[number];
 /** Sounds a cue can play, by the constants SND_PING, SND_ALARM, SND_BEACON, SND_RUMBLE; each is a tag in `SOUND_EVENTS.md` (section 6), and a tag with no sound in the manifest plays nothing. */
 export const CUE_SOUNDS = ['mission.ping', 'mission.alarm', 'mission.beacon', 'mission.rumble'] as const;
 
-export const COMMS_MODES = ['bottom', 'modal'] as const;
+/** `bottom` is a line the next one cuts off; `critical` shows in the same place but always plays to its end; `modal` holds the screen. The numbers are the constants BOTTOM, MODAL and CRITICAL. */
+export const COMMS_MODES = ['bottom', 'modal', 'critical'] as const;
 export type CommsMode = (typeof COMMS_MODES)[number];
+
+/** Parts of the game's screen a script can point at (`point(UI_UNITS)`) and hear about (`Interface`). The constants are `UI_` and the name in capitals, numbered from 0 in this order: only ever add to the end. */
+export const UI_PARTS = ['units', 'matter', 'energy', 'objectives', 'comms', 'selection', 'orders', 'build', 'groups', 'minimap', 'sight', 'radar', 'alerts', 'modules', 'players', 'docs'] as const;
+export type UiPart = (typeof UI_PARTS)[number];
+
+/** Things the player does with the interface that a script can hear about. The constants are `ACT_` and the name in capitals (`ACT_PICK_CLASS`), numbered from 0 in this order: only ever add to the end. */
+export const UI_ACTIONS = ['open', 'pickClass', 'camera', 'select', 'saveGroup', 'rally'] as const;
+export type UiAction = (typeof UI_ACTIONS)[number];
+
+/** One message of the mission, as kept for the Comms panel and sent again to a client that joins (`commsLog`). */
+export interface CommsEntry {
+  /** The id of the cue that carried it. */
+  id: number;
+  /** The simulation tick it was sent at. */
+  tick: number;
+  kind: 'line' | 'hint';
+  speaker: string;
+  text: string;
+  help?: string;
+  portrait?: string;
+  voice?: string;
+  /** It was cut off, or never spoken at all. */
+  cut?: boolean;
+}
 
 export type Cue =
   /** A line of dialogue from a speaker. */
@@ -19,9 +44,11 @@ export type Cue =
   /**
    * A communications message from an NPC: a box with a portrait, a speaker name and text (the text may carry briefing tags: `[wait]`, `[play]`).
    * `bottom` is a non-modal box over the bottom of the playfield; `modal` dims the screen and waits for a click, Esc or Enter. `ticks` is how long it stays
-   * at most. The server queues them one at a time, so a cue arrives when its turn starts. `portrait` is a safe reference (`cleanPortrait`), or absent.
+   * at most. A cue arrives when its turn starts, and replaces the `bottom` line on show (`critical` ones are never replaced: the server holds the next back).
+   * `portrait` is a safe reference (`cleanPortrait`), or absent. `voice` is the sound tag of its recording. `help` is on-screen help that is never spoken
+   * (it may hold `[key <control>]`). `silent` marks a line that lost its turn: it goes to the Comms panel's history only, with no sound, and `ticks` is 0.
    */
-  | { kind: 'comms'; id: number; ticks: number; mode: CommsMode; speaker: string; text: string; portrait?: string }
+  | { kind: 'comms'; id: number; ticks: number; mode: CommsMode; speaker: string; text: string; portrait?: string; voice?: string; help?: string; silent?: boolean }
   /** The camera moves to a spot (tile coordinates of its centre) at a zoom in percent (100 = normal) over `ticks`; 0 ticks is a cut. It stays there until the scene ends. */
   | { kind: 'camera'; id: number; ticks: number; x: number; y: number; zoom: number }
   /**
@@ -63,6 +90,8 @@ export const CUE_LIMITS = {
   commsQueue: 8,
   /** The shortest a comms message stays, in ticks (1 second). */
   commsMinTicks: 10,
+  /** Messages kept for the Comms panel of a client that joins. */
+  commsLog: 50,
   /** A scene that has not ended after this many server ticks is ended by the director (10 minutes). */
   sceneTicks: 6000,
   /** Effect size in tiles. */

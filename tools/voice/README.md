@@ -10,7 +10,7 @@ and the like).
 
 ## One-time setup
 
-Needs Python 3.11 or later (tested with 3.14). From the repository root:
+Needs Python 3.11 to 3.14 (tested with 3.14; on 2026-12-27 the pinned `onnxruntime` had no build for 3.15). From the repository root:
 
 ```
 py -3.14 -m venv tools/voice/.venv
@@ -30,6 +30,17 @@ Checked SHA-256 (2026-12-24): `kokoro-v1.0.onnx` `7d5df8ec...36a6c5`, `voices-v1
 ## Interface beeps
 
 `tools/voice/.venv/Scripts/python tools/voice/ui_beeps.py` (`.venv/bin/python` on macOS and Linux) writes the UI beeps to `assets/core/sound/ui/`, using the radio-event synthesiser; no model is needed. Their manifest entries are written by hand.
+
+## Tutorial lines
+
+```
+npm run voice:tutorial              # record changed lines, install them, rebuild the levels
+npm run assets:lock
+```
+
+The words live in `scripts/tutorial/m<n>.mjs`, beside the script that plays them; the cast (one fixed Kokoro voice each) and the delivery settings are in `tutorial.yaml`. Each clip's length goes into `scripts/tutorial/voices.json`, and from there into the level, because the server times a line by its recording. A line whose words have changed since it was recorded plays silently, and a test fails, until this is run again. Clips are installed as `assets/core/sound/campaign/<campaign>/<level>/<line>.<delivery>.kokoro.<character>.flat.1.mp3`; no other clip is touched. Lines with the same character, delivery and words are one recording with all their tags, kept in `campaign/<campaign>/` when two or more levels share it (and `campaign/` when two or more campaigns do); if two shared recordings would get the same name, the later one keeps its mission number (`m4-lost`).
+
+The recorder owns the manifest entries under `campaign/` whose tags are all `story.tutorial.*`, and unlisted files there named like its recordings (`*.kokoro.*.flat.*`). Other sounds can be added to the `campaign/` folders by hand (give them a manifest entry): they are left alone.
 
 ## Use
 
@@ -252,7 +263,7 @@ and the two Kokoro voices (`am_onyx`, `af_sky`) are untuned: nothing was listene
 
 ## Background chatter
 
-The radio traffic behind the menus is a separate set (`chatter.yaml`, Kokoro only, files `chatter-*`), so it can be remade without the unit voices:
+The radio traffic behind the menus is a separate set (`chatter.yaml`, Kokoro only, kept under `chatter/`), so it can be remade without the unit voices:
 
 ```
 npm run voice -- --config tools/voice/chatter.yaml --out tools/voice/out/chatter
@@ -268,8 +279,10 @@ npm run voice:install    # copy them into the game and write their manifest entr
 npm run assets:lock      # record the new files in assets.lock.json
 ```
 
-`voice:install` (`install.py`) copies each clip to `assets/core/sound/voice-<clip name>` (flat: the server keeps only a
-file's base name) and rewrites `assets/core/sound/sound_manifest.json`:
+`voice:install` (`install.py`) copies each clip into `assets/core/sound/voice/` (chatter into `chatter/`): the first
+three dot-separated parts of the clip name become folders (`armour-holding.panicked.kokoro.marine.flat.1.mp3` is
+installed as `voice/armour-holding/panicked/kokoro/marine.flat.1.mp3`; a clip with a spoken prefix has it as the third
+folder). It then rewrites `assets/core/sound/sound_manifest.json`:
 
 - one file entry per clip, with the `tags`, `volume` and `pitchVariance` from the config and the credit of the engine
   that made it (`author`, `license`, `url` under the engine in `voices.yaml` replace those of `meta`: Kokoro-82M is
@@ -279,8 +292,8 @@ file's base name) and rewrites `assets/core/sound/sound_manifest.json`:
 - the operator's announcements (`alert.*`, `building.*`, `match.*`) are just files carrying those tags, so they join
   whatever sounds the tag already has (at the time of writing none).
 
-It is idempotent: it owns the files called `voice-*` and the tag entries `voice.<profile>.<line>`, replaces them on every run
-and removes stale ones; every other entry is left as it was, character for character (line endings included). The old
+It is idempotent: it owns the files under `voice/` and the tag entries `voice.<profile>.<line>`, replaces them on every run
+and removes stale ones (and folders that leaves empty); every other entry is left as it was, character for character (line endings included). The old
 generic `voice.<line>` entries are not touched and nothing plays them any more.
 Check each engine's and each voice's licence before shipping its output (Kokoro's is Apache 2.0, Chatterbox's MIT; others
 differ), and record recordings' sources in the entry's `author`/`url`. Tests: `InstallTests` in `test_generate.py`.

@@ -7,7 +7,7 @@ const { planExchange } = await import('../src/radioChatter');
 const manifest = Object.values(import.meta.glob('../../../assets/core/sound/sound_manifest.json', { query: '?raw', import: 'default', eager: true }) as Record<string, string>).flatMap(
   (text) => JSON.parse(text) as { filename?: string; tags?: string[] }[],
 );
-const onDisk = new Set(Object.keys(import.meta.glob('../../../assets/core/sound/chatter-*.mp3', { query: '?url', eager: false })).map((p) => p.split('/').pop()));
+const onDisk = new Set(Object.keys(import.meta.glob('../../../assets/core/sound/chatter/**/*.mp3', { query: '?url', eager: false })).map((p) => p.split('/core/')[1]));
 
 /** A repeatable random: the given values in turn, then `rest`. */
 const draws = (values: number[], rest = 0.5): (() => number) => () => values.shift() ?? rest;
@@ -17,7 +17,7 @@ describe('radio chatter', () => {
     for (const tag of ['chatter.call', 'chatter.reply', 'chatter.aside']) {
       const clips = manifest.filter((e) => e.tags?.includes(tag));
       expect(clips.length, tag).toBeGreaterThan(5);
-      for (const c of clips) expect(onDisk.has(c.filename!.split('/').pop()), c.filename).toBe(true);
+      for (const c of clips) expect(onDisk.has(c.filename!), c.filename).toBe(true);
     }
   });
 

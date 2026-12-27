@@ -4,15 +4,15 @@ import { codeToKey, getPlayerKey, newPlayerKey, savePlayerKey } from './playerKe
 import { getSavedPlayerName, NAME_MAX, setPlayerName } from './playerName';
 import { fetchPlayerKeysOffered } from './playerKeyPanel';
 
-let open: Promise<void> | undefined;
+let open: Promise<boolean> | undefined;
 
-/** Resolves at once for anyone who has been through it; otherwise when they press the button. There is no way to dismiss it unread. */
-export function onboard(apiBase: string, joining = false): Promise<void> {
-  if (noticeSeen()) return Promise.resolve();
+/** Resolves at once (false) for anyone who has been through it; otherwise (true) when they press the button. There is no way to dismiss it unread. */
+export function onboard(apiBase: string, joining = false): Promise<boolean> {
+  if (noticeSeen()) return Promise.resolve(false);
   return (open ??= ask(apiBase, joining).finally(() => (open = undefined)));
 }
 
-function ask(apiBase: string, joining: boolean): Promise<void> {
+function ask(apiBase: string, joining: boolean): Promise<boolean> {
   return new Promise((resolve) => {
     const back = document.createElement('div');
     back.className = 'modal-back onboarding';
@@ -65,7 +65,7 @@ function ask(apiBase: string, joining: boolean): Promise<void> {
       markNoticeSeen();
       for (const el of behind) el.inert = false;
       back.remove();
-      resolve();
+      resolve(true);
     };
     document.body.append(back);
     field('name').focus();

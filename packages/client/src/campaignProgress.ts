@@ -3,7 +3,8 @@ const STORAGE_KEY = 'wst-campaigns';
 /**
  * Progress through a campaign, by level id (a level's script can send the player down a branch, so "how many levels"
  * no longer says where they are): the levels won, the levels they may start, whether the campaign was finished (a
- * level with no successor or `next(END)` was won), and the level won last.
+ * level with no successor or `next(END)` was won), and the level won last. `skipped` are the levels the player passed over
+ * (absent when none): open, and not won.
  *
  * Saved progress from before branching was one number per campaign, the count of levels won in order. It is read as
  * "the first N levels of the campaign's order are won, and the next one is open" (see `readProgress`) and written back
@@ -14,9 +15,10 @@ export interface Progress {
   readonly open: readonly string[];
   readonly ended: boolean;
   readonly last?: string;
+  readonly skipped?: readonly string[];
 }
 
-type SavedEntry = number | { done: string[]; open: string[]; ended: boolean; last?: string };
+type SavedEntry = number | { done: string[]; open: string[]; ended: boolean; last?: string; skipped?: string[] };
 type Saved = Record<string, SavedEntry>;
 
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((s): s is string => typeof s === 'string' && s.length > 0 && s.length <= 40) : []);
@@ -30,7 +32,8 @@ function load(): Saved {
         if (typeof v === 'number' && v > 0) saved[id] = Math.floor(v);
         else if (v && typeof v === 'object' && !Array.isArray(v)) {
           const e = v as Record<string, unknown>;
-          saved[id] = { done: strings(e.done), open: strings(e.open), ended: e.ended === true, ...(typeof e.last === 'string' && { last: e.last }) };
+          const skipped = strings(e.skipped);
+          saved[id] = { done: strings(e.done), open: strings(e.open), ended: e.ended === true, ...(typeof e.last === 'string' && { last: e.last }), ...(skipped.length && { skipped }) };
         }
       }
     }
@@ -59,7 +62,8 @@ function progressOf(entry: SavedEntry | undefined, order: readonly string[]): Pr
   const known = (ids: readonly string[]) => order.filter((id) => ids.includes(id));
   const done = known(entry.done);
   const open = known([...entry.open, ...first]);
-  return { done, open, ended: entry.ended, ...(entry.last && order.includes(entry.last) && { last: entry.last }) };
+  const skipped = known(entry.skipped ?? []).filter((id) => !done.includes(id));
+  return { done, open, ended: entry.ended, ...(entry.last && order.includes(entry.last) && { last: entry.last }), ...(skipped.length && { skipped }) };
 }
 
 /** Where the player is in a campaign whose levels have these ids, in order. */
@@ -91,13 +95,24 @@ export function completeLevel(campaign: string, order: readonly string[], level:
   const open = new Set(before.open);
   open.add(level);
   if (next) open.add(next);
+  const skipped = (before.skipped ?? []).filter((id) => id !== level); // won after all
   saved[campaign] = {
     done: order.filter((id) => done.has(id)),
     open: order.filter((id) => open.has(id)),
     ended: before.ended || next === '',
     last: level,
+    ...(skipped.length && { skipped }),
   };
   store(saved);
+  return next;
+}
+
+/** Passes over `level`: the next one in order opens, and this one stays open, marked as skipped unless it was won. Returns the next level's id, or '' (and changes nothing) when there is none. */
+export function skipLevel(campaign: string, order: readonly string[], level: string): string {
+  const next = successorLevel(order, level, undefined);
+  if (!next || !order.includes(level)) return '';
+  const p = readProgress(campaign, order);
+  setProgress(campaign, order, { ...p, open: [...p.open, level, next], skipped: p.done.includes(level) ? p.skipped : [...(p.skipped ?? []), level] });
   return next;
 }
 
@@ -108,11 +123,12 @@ export function resetCampaign(campaign: string): void {
   store(saved);
 }
 
-/** Overwrites a campaign's progress as given (ids the campaign does not have are dropped). Used by the dev panels; a normal win goes through `completeLevel`. */
+/** Overwrites a campaign's progress as given (ids the campaign does not have are dropped). Used by `skipLevel` and the dev panels; a normal win goes through `completeLevel`. */
 export function setProgress(campaign: string, order: readonly string[], p: Progress): void {
   const saved = load();
   const known = (ids: readonly string[]) => order.filter((id) => ids.includes(id));
-  saved[campaign] = { done: known(p.done), open: known(p.open), ended: p.ended, ...(p.last && order.includes(p.last) && { last: p.last }) };
+  const skipped = known(p.skipped ?? []);
+  saved[campaign] = { done: known(p.done), open: known(p.open), ended: p.ended, ...(p.last && order.includes(p.last) && { last: p.last }), ...(skipped.length && { skipped }) };
   store(saved);
 }
 
@@ -128,7 +144,7 @@ export function storedProgress(): string | null {
 /** Levels won. */
 export const completedCount = (p: Progress): number => p.done.length;
 
-/** The level "Continue" starts: the first open level not yet won, else (a finished campaign) the one won last, else the last in order. */
+/** The level "Continue" starts: the first open level not yet won or skipped, else (a finished campaign) the one won last, else the last in order. */
 export function continueLevel(p: Progress, order: readonly string[]): string {
-  return order.find((id) => p.open.includes(id) && !p.done.includes(id)) ?? p.last ?? order[order.length - 1];
+  return order.find((id) => p.open.includes(id) && !p.done.includes(id) && !p.skipped?.includes(id)) ?? p.last ?? order[order.length - 1];
 }

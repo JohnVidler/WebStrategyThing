@@ -1,0 +1,552 @@
+{
+  "format": "wst-level",
+  "version": 2,
+  "seed": 701,
+  "meta": {
+    "name": "First Orders",
+    "description": "Look around, pick units, and give orders.",
+    "briefing": {
+      "title": "First Orders",
+      "story": [
+        "Four Scouts, one training range, nothing that can hurt you. Learn to give an order and see it carried out."
+      ],
+      "objectives": [
+        "Move your Scouts",
+        "Destroy the targets"
+      ],
+      "tips": [
+        "Comms, at the bottom of the screen, keeps every message."
+      ]
+    }
+  },
+  "terrain": {
+    "width": 40,
+    "height": 40,
+    "rows": [
+      "3333333333333333333333333333333333333333",
+      "3020000222022200002202020022444244442423",
+      "3200000000000000000000000032444444444423",
+      "3200000000000000000000000032444444444423",
+      "3000000000000000000000000032444444444443",
+      "3200000000000000000000000032444444444423",
+      "3000000000000000000000000032444444444443",
+      "3000000000000000000000000032444444444423",
+      "3000000000000000000000000032444444444423",
+      "3200000000000000000000000032444444444423",
+      "3200000000000000000000000032444444444423",
+      "3000000000000000000000000032444444444423",
+      "3200000000000000000000000032222222222223",
+      "3000000000000000000000000032222222222223",
+      "3200000000000000000000000032002002202023",
+      "3000000000000000000000000032220222220223",
+      "3000000000000000000000000032000000000003",
+      "3000000000000000000000000000000000000003",
+      "3000000000000000000000000000000000000003",
+      "3000000000000000000000000000000000000023",
+      "3200000000000000000000000000000000000023",
+      "3000000000000000000000000000000000000023",
+      "3000000000000000000000000000000000000023",
+      "3200000000000000000000000032000000000023",
+      "3200000000000000000000000032000000000003",
+      "3200000000000000000000000032220222222223",
+      "3000000000000000000000000032202200222223",
+      "3000000000000000000000000032222222222223",
+      "3000000000000000000000000032222222222223",
+      "3000000000000000000000000032444444444443",
+      "3200000000000000000000000032444444444443",
+      "3000000000000000000000000032444444444423",
+      "3200000000000000000000000032444444444443",
+      "3200000000000000000000000032444444444423",
+      "3200000000000000000000000032444444444423",
+      "3200000000000000000000000032444444444443",
+      "3200000000000000000000000032444444444443",
+      "3000000000000000000000000032444444444423",
+      "3220220020222020020200202232422444422423",
+      "3333333333333333333333333333333333333333"
+    ]
+  },
+  "features": [
+    {
+      "kind": "shack",
+      "x": 10,
+      "y": 16
+    },
+    {
+      "kind": "tank",
+      "x": 16,
+      "y": 26
+    },
+    {
+      "kind": "hall",
+      "x": 23,
+      "y": 27
+    },
+    {
+      "kind": "tank",
+      "x": 13,
+      "y": 34
+    },
+    {
+      "kind": "shack",
+      "x": 22,
+      "y": 34
+    },
+    {
+      "kind": "ruin",
+      "x": 18,
+      "y": 3
+    },
+    {
+      "kind": "shack",
+      "x": 18,
+      "y": 12
+    },
+    {
+      "kind": "ruin",
+      "x": 33,
+      "y": 16
+    }
+  ],
+  "factions": [
+    {
+      "slot": 1,
+      "name": "You",
+      "colour": 5153279,
+      "kind": "player",
+      "team": 0,
+      "matter": 0,
+      "start": {
+        "type": "none"
+      }
+    },
+    {
+      "slot": 2,
+      "name": "Training Drones",
+      "colour": 16739163,
+      "kind": "scripted",
+      "team": 0,
+      "matter": 0,
+      "start": {
+        "type": "none"
+      }
+    }
+  ],
+  "objects": [
+    {
+      "type": "unit",
+      "owner": 1,
+      "class": "Scout",
+      "x": 6,
+      "y": 20,
+      "hp": 100,
+      "energy": 100,
+      "name": "Pip"
+    },
+    {
+      "type": "unit",
+      "owner": 1,
+      "class": "Scout",
+      "x": 5,
+      "y": 18,
+      "hp": 100,
+      "energy": 100,
+      "name": "Scout_Two"
+    },
+    {
+      "type": "unit",
+      "owner": 1,
+      "class": "Scout",
+      "x": 5,
+      "y": 20,
+      "hp": 100,
+      "energy": 100,
+      "name": "Scout_Three"
+    },
+    {
+      "type": "unit",
+      "owner": 1,
+      "class": "Scout",
+      "x": 5,
+      "y": 22,
+      "hp": 100,
+      "energy": 100,
+      "name": "Scout_Four"
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Range Target",
+      "x": 22,
+      "y": 8,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Range Target",
+      "x": 24,
+      "y": 8,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Range Target",
+      "x": 23,
+      "y": 10,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Range Target",
+      "x": 29,
+      "y": 19,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Range Target",
+      "x": 32,
+      "y": 21,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Range Target",
+      "x": 36,
+      "y": 19,
+      "hp": 100,
+      "energy": 100
+    }
+  ],
+  "regions": [
+    {
+      "name": "Pad_One",
+      "x": 11,
+      "y": 18,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "name": "Pad_Two",
+      "x": 17,
+      "y": 20,
+      "w": 6,
+      "h": 6
+    },
+    {
+      "name": "Range",
+      "x": 20,
+      "y": 5,
+      "w": 6,
+      "h": 8
+    }
+  ],
+  "markers": [
+    {
+      "name": "Range",
+      "x": 23,
+      "y": 8
+    },
+    {
+      "name": "Canyon_End",
+      "x": 36,
+      "y": 20
+    }
+  ],
+  "paths": [],
+  "classes": [
+    {
+      "name": "Range Target",
+      "parts": [
+        "chassis.light",
+        "cpu.basic",
+        "motor.small"
+      ],
+      "program": "",
+      "owners": [
+        2
+      ],
+      "playerMay": false,
+      "required": false,
+      "lock": "both"
+    }
+  ],
+  "limits": {
+    "chassis": [],
+    "modules": [],
+    "starters": [
+      "Scout"
+    ],
+    "designs": 0
+  },
+  "climate": {
+    "skies": [
+      "dry"
+    ],
+    "windMin": 40,
+    "windMax": 60,
+    "startTime": 40,
+    "dayCycle": false
+  },
+  "fog": true,
+  "victory": {
+    "type": "script"
+  },
+  "defeat": {
+    "type": "script"
+  },
+  "triggers": {
+    "script": "// First Orders. step: 0 looking, 1 move, 2 squad, 3 targets, 4 canyon, 5 over.\nlet step = 0;\nlet greeted = 0;\nlet ring = 0;\n\non(Start, () => {\n  immune(F_YOU, ON);\n  commsWait(S_WELCOME, BOTTOM);\n  commsWait(S_CAMERA, BOTTOM);\n  ask(S_SEEN_ENOUGH, S_READY, S_AGAIN);\n});\n\non(PlayerChoice, { choice: 2 }, () => {\n  commsWait(S_CAMERA_MORE, BOTTOM);\n  ask(S_SEEN_ENOUGH, S_READY, S_AGAIN);\n});\n\non(PlayerChoice, { choice: 1 }, () => {\n  if (step === 0) {\n    step = 1;\n    objective(O_MOVE, SHOWN);\n    arrow(U_PIP);\n    highlight(R_PAD_ONE);\n    point(UI_OBJECTIVES);\n    comms(S_MOVE, BOTTOM);\n    after(300, 1);\n  }\n});\n\non(Interface, { action: ACT_SELECT, unit: U_PIP }, () => {\n  if (step === 1 && greeted === 0 && speaking() === 0) {\n    greeted = 1;\n    point(UI_SELECTION);\n    comms(S_PIP_READY, BOTTOM);\n  }\n});\n\non(Entered, { region: R_PAD_ONE, faction: F_YOU }, () => {\n  if (step === 1) {\n    step = 2;\n    clearOverlay(ANY);\n    objective(O_MOVE, DONE);\n    objective(O_SQUAD, SHOWN);\n    highlight(R_PAD_TWO);\n    point(UI_COMMS);\n    hint(S_COMMS_HINT);\n    comms(S_PIP_THERE, BOTTOM);\n    comms(S_SQUAD, BOTTOM);\n    after(300, 2);\n  }\n});\n\non(Entered, { region: R_PAD_TWO, faction: F_YOU }, () => {\n  if (step === 2 && count(F_YOU, C_SCOUT, R_PAD_TWO) >= 4) {\n    step = 3;\n    clearOverlay(ANY);\n    objective(O_SQUAD, DONE);\n    objective(O_TARGETS, SHOWN);\n    poi(MK_RANGE);\n    comms(S_SQUAD_DONE, BOTTOM);\n    comms(S_TARGETS, BOTTOM);\n    after(300, 3);\n  }\n});\n\non(Destroyed, { faction: F_TRAINING_DRONES }, () => {\n  if (step < 5 && count(F_TRAINING_DRONES, ANY, ANY) === 0) {\n    step = 5;\n    clearOverlay(ANY);\n    clearPoi(ANY);\n    objective(O_TARGETS, DONE);\n    objective(O_SWEEP, DONE);\n    comms(S_PIP_DONE, CRITICAL);\n    commsWait(S_DONE, CRITICAL);\n    win();\n  }\n  if (step < 4 && count(F_TRAINING_DRONES, ANY, R_RANGE) === 0) {\n    step = 4;\n    clearOverlay(ANY);\n    objective(O_TARGETS, DONE);\n    objective(O_SWEEP, SHOWN);\n    poi(MK_CANYON_END);\n    const id = point(UI_UNITS);\n    ring = id;\n    comms(S_SEVEN_TARGETS, BOTTOM);\n    comms(S_SWEEP, BOTTOM);\n    comms(S_SWEEP_GO, BOTTOM);\n    after(450, 4);\n  }\n});\n\non(Interface, { action: ACT_PICK_CLASS }, () => {\n  if (step === 4 && ring > 0) {\n    clearOverlay(ring);\n    ring = 0;\n    point(UI_ORDERS);\n  }\n});\n\non(Timer, { ids: [1] }, () => {\n  if (step === 1) {\n    hint(S_MOVE_HINT);\n    after(300, 1);\n  }\n});\n\non(Timer, { ids: [2] }, () => {\n  if (step === 2) {\n    hint(S_SQUAD_HINT);\n    after(300, 2);\n  }\n});\n\non(Timer, { ids: [3] }, () => {\n  if (step === 3) {\n    hint(S_TARGETS_HINT);\n    after(300, 3);\n  }\n});\n\non(Timer, { ids: [4] }, () => {\n  if (step === 4) {\n    hint(S_SWEEP_HINT);\n    after(450, 4);\n  }\n});\n\non(Every, { ticks: 100 }, () => {\n  setEnergy(U_PIP, 100);\n  setEnergy(U_SCOUT_TWO, 100);\n  setEnergy(U_SCOUT_THREE, 100);\n  setEnergy(U_SCOUT_FOUR, 100);\n});\n",
+    "triggers": [
+      {
+        "name": "start_1",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "playerchoice_2",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "playerchoice_3",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "interface_4",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "entered_5",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "entered_6",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "destroyed_7",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "interface_8",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "timer_9",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "timer_10",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "timer_11",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "timer_12",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "every_13",
+        "enabled": true,
+        "once": false
+      }
+    ],
+    "objectives": [
+      {
+        "key": "move",
+        "text": "Send Pip to the marked pad",
+        "state": "hidden"
+      },
+      {
+        "key": "squad",
+        "text": "Bring all four Scouts to the next pad",
+        "state": "hidden"
+      },
+      {
+        "key": "targets",
+        "text": "Destroy the targets on the range",
+        "state": "hidden"
+      },
+      {
+        "key": "sweep",
+        "text": "Clear the canyon",
+        "state": "hidden"
+      }
+    ]
+  },
+  "strings": {
+    "welcome": {
+      "speaker": "Sergeant Marlow",
+      "text": "Marlow here. You have four Scouts, and nothing out here can hurt them.",
+      "voice": {
+        "tag": "story.tutorial.m1.welcome",
+        "ms": 4100
+      }
+    },
+    "camera": {
+      "speaker": "Sergeant Marlow",
+      "text": "Have a look around first. You can't command what you can't see.",
+      "help": "Arrow keys or WASD to move, wheel to zoom",
+      "voice": {
+        "tag": "story.tutorial.m1.camera",
+        "ms": 3934
+      }
+    },
+    "seen_enough": {
+      "speaker": "",
+      "text": "Seen enough?"
+    },
+    "ready": {
+      "speaker": "",
+      "text": "Ready"
+    },
+    "again": {
+      "speaker": "",
+      "text": "Tell me again"
+    },
+    "camera_more": {
+      "speaker": "Sergeant Marlow",
+      "text": "Slide the view to the edges and back. The range isn't going anywhere.",
+      "help": "Arrow keys or WASD to move, wheel to zoom",
+      "voice": {
+        "tag": "story.tutorial.m1.camera_more",
+        "ms": 4477
+      }
+    },
+    "move": {
+      "speaker": "Sergeant Marlow",
+      "text": "That's Pip. Pick her out and send her to the marked pad.",
+      "help": "Click Pip, then right-click the pad",
+      "voice": {
+        "tag": "story.tutorial.m1.move",
+        "ms": 3315
+      }
+    },
+    "pip_ready": {
+      "speaker": "Pip",
+      "text": "Me? Me! Where are we going?",
+      "voice": {
+        "tag": "story.tutorial.m1.pip_ready",
+        "ms": 1528
+      }
+    },
+    "move_hint": {
+      "speaker": "",
+      "text": "Click Pip, then right-click inside the outlined pad."
+    },
+    "pip_there": {
+      "speaker": "Pip",
+      "text": "There! Did you time that? Tell me you timed that.",
+      "voice": {
+        "tag": "story.tutorial.m1.pip_there",
+        "ms": 2467
+      }
+    },
+    "squad": {
+      "speaker": "Sergeant Marlow",
+      "text": "One Scout's a rumour. Four's a patrol. Bring them all to the next pad.",
+      "help": "Drag a box round them, then right-click the pad",
+      "voice": {
+        "tag": "story.tutorial.m1.squad",
+        "ms": 4621
+      }
+    },
+    "comms_hint": {
+      "speaker": "",
+      "text": "Missed something? Comms, at the bottom of the screen, keeps every message."
+    },
+    "squad_hint": {
+      "speaker": "",
+      "text": "Hold the left button and drag a box round all four Scouts."
+    },
+    "squad_done": {
+      "speaker": "Sergeant Marlow",
+      "text": "Good. Nobody got lost.",
+      "voice": {
+        "tag": "story.tutorial.m1.squad_done",
+        "ms": 2163
+      }
+    },
+    "targets": {
+      "speaker": "Sergeant Marlow",
+      "text": "Targets to the north. Pick one, and your Scouts will do the rest.",
+      "help": "Right-click a target",
+      "voice": {
+        "tag": "story.tutorial.m1.targets",
+        "ms": 4028
+      }
+    },
+    "targets_hint": {
+      "speaker": "",
+      "text": "Select your Scouts, then right-click one of the targets."
+    },
+    "seven_targets": {
+      "speaker": "Seven",
+      "text": "Targets destroyed. The targets have been informed.",
+      "voice": {
+        "tag": "story.tutorial.m1.seven_targets",
+        "ms": 3388
+      }
+    },
+    "sweep": {
+      "speaker": "Sergeant Marlow",
+      "text": "Now the canyon. Pick up the whole squad from the Units list.",
+      "help": "Hover over Units, then click Scout",
+      "voice": {
+        "tag": "story.tutorial.m1.sweep",
+        "ms": 3850
+      }
+    },
+    "sweep_go": {
+      "speaker": "Sergeant Marlow",
+      "text": "Attack-move to the far end. They'll deal with anything on the way.",
+      "help": "Attack: [key orderAttack], then click the ground",
+      "voice": {
+        "tag": "story.tutorial.m1.sweep_go",
+        "ms": 3750
+      }
+    },
+    "sweep_hint": {
+      "speaker": "",
+      "text": "Choose Attack in the left pane, then click the far end of the canyon."
+    },
+    "pip_done": {
+      "speaker": "Pip",
+      "text": "All clear! Again? Can we go again?",
+      "voice": {
+        "tag": "story.tutorial.m1.pip_done",
+        "ms": 1884
+      }
+    },
+    "done": {
+      "speaker": "Sergeant Marlow",
+      "text": "Good spacing. That'll do.",
+      "voice": {
+        "tag": "story.tutorial.m1.done",
+        "ms": 2126
+      }
+    }
+  }
+}

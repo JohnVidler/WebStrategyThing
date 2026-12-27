@@ -25,7 +25,10 @@ export interface CampaignLevel {
 }
 
 export interface LoadedCampaigns {
+  /** What players are offered, in order. */
   readonly info: CampaignInfo[];
+  /** Campaigns with `"archived": true`: their levels load (for tests and the level editor) but no list shows them. */
+  readonly archived: CampaignInfo[];
   /** Keyed `campaignId/levelId`. */
   readonly levels: ReadonlyMap<string, CampaignLevel>;
 }
@@ -101,12 +104,12 @@ export function readLevel(campaign: string, id: string, json: Record<string, unk
 /** Every usable campaign, ordered. A missing folder just means no campaigns. */
 export async function loadCampaigns(dir = CAMPAIGNS_DIR): Promise<LoadedCampaigns> {
   const levels = new Map<string, CampaignLevel>();
-  const found: { order: number; info: CampaignInfo }[] = [];
+  const found: { order: number; archived: boolean; info: CampaignInfo }[] = [];
   let folders: string[] = [];
   try {
     folders = (await readdir(dir, { withFileTypes: true })).filter((e) => e.isDirectory()).map((e) => e.name);
   } catch {
-    return { info: [], levels };
+    return { info: [], archived: [], levels };
   }
   for (const id of folders.sort()) {
     if (!CAMPAIGN_ID.test(id)) {
@@ -140,14 +143,18 @@ export async function loadCampaigns(dir = CAMPAIGNS_DIR): Promise<LoadedCampaign
     }
     found.push({
       order: clamp(json.order, -1e6, 1e6, 100),
-      info: { id, name: text(json.name) || id, summary: text(json.summary), story: lines(json.story), ...(defaults && { limits: defaults }), ...(media.epilogue.length && { epilogue: media.epilogue }), ...(media.music && { music: media.music }), levels: list },
+      archived: json.archived === true,
+      info: { id, name: text(json.name) || id, summary: text(json.summary), story: lines(json.story), ...(defaults && { limits: defaults }), ...(media.epilogue.length && { epilogue: media.epilogue }), ...(json.skippable === true && { skippable: true }), ...(media.music && { music: media.music }), levels: list },
     });
   }
   found.sort((a, b) => a.order - b.order || a.info.name.localeCompare(b.info.name));
-  return { info: found.map((f) => f.info), levels };
+  const pick = (archived: boolean) => found.filter((f) => f.archived === archived).map((f) => f.info);
+  return { info: pick(false), archived: pick(true), levels };
 }
 
-let cache: LoadedCampaigns = { info: [], levels: new Map() };
+let cache: LoadedCampaigns = { info: [], archived: [], levels: new Map() };
+
+const cachedInfo = (campaign: string): CampaignInfo | undefined => [...cache.info, ...cache.archived].find((c) => c.id === campaign);
 
 /** Re-reads the folder (so edits show without a restart) and remembers the result for starting levels. */
 export async function refreshCampaigns(dir = CAMPAIGNS_DIR): Promise<LoadedCampaigns> {
@@ -156,7 +163,7 @@ export async function refreshCampaigns(dir = CAMPAIGNS_DIR): Promise<LoadedCampa
 
 /** The usable levels' ids of a loaded campaign, in play order (a copy), or undefined for an unknown campaign. */
 export const campaignLevelIds = (campaign: string): string[] | undefined => {
-  const first = cache.levels.get(`${campaign}/${cache.info.find((c) => c.id === campaign)?.levels[0]?.id}`);
+  const first = cache.levels.get(`${campaign}/${cachedInfo(campaign)?.levels[0]?.id}`);
   return first?.campaign ? [...first.campaign.levels] : undefined;
 };
 
@@ -171,7 +178,7 @@ export function campaignMap(mapId: string): { map: MapDefinition; seed: number }
   const [campaign, id, ...rest] = mapId.split('/');
   const found = rest.length === 0 && id !== undefined ? campaignLevel(campaign, id) : undefined;
   if (!found) return undefined;
-  const name = cache.info.find((c) => c.id === campaign)?.name ?? campaign;
+  const name = cachedInfo(campaign)?.name ?? campaign;
   return { map: { ...found.map, name: `${name}/${found.map.name}` }, seed: found.seed };
 }
 

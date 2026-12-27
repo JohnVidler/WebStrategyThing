@@ -11,8 +11,10 @@ const listed = new Set([
   ...manifest.filter((e) => typeof e.tag === 'string').map((e) => e.tag as string),
   ...manifest.flatMap((e) => (Array.isArray(e.tags) ? (e.tags as string[]) : [])),
 ]);
-// The voice clips on disk (names only: the files are not loaded).
-const voiceFilesOnDisk = new Set(Object.keys(import.meta.glob('../../../assets/core/sound/voice-*.mp3', { query: '?url', eager: false })).map((p) => p.split('/').pop()));
+// The core clips on disk, by their path in the sound folder (names only: the files are not loaded).
+const filesOnDisk = new Set(Object.keys(import.meta.glob('../../../assets/core/sound/**/*.mp3', { query: '?url', eager: false })).map((p) => p.split('/core/sound/')[1]));
+/** A manifest's `filename` as the server's id for it: the path inside the sound folder. */
+const idOf = (filename: unknown) => String(filename).replace(/^sound\//, '');
 const sources = import.meta.glob('../src/*.ts', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 
 /** Every tag the client code asks for: literal playSound() calls, data-sound attributes and the ones built in code. */
@@ -53,7 +55,7 @@ describe.skipIf(!manifest.length)('shipped sound manifest', () => {
   // The voice clips (tools/voice, installed with `npm run voice:install`) are generated sounds in assets/core/sound.
   const voiceSpeakers = [...new Set(VOICE_SPEAKER_NAMES)];
   const voiceLines = VOICE_LINE_TAGS.filter(Boolean).map((t) => t.slice('voice.'.length));
-  const voiceFiles = manifest.filter((e) => typeof e.filename === 'string' && /(^|\/)voice-/.test(e.filename as string));
+  const voiceFiles = manifest.filter((e) => typeof e.filename === 'string' && /^sound\/voice\//.test(e.filename as string));
 
   it('has an entry for every speaker and unit voice line (voice.<speaker>.<line>), never positional', () => {
     expect(voiceLines.length).toBeGreaterThan(10);
@@ -89,14 +91,20 @@ describe.skipIf(!manifest.length)('shipped sound manifest', () => {
       expect(Array.isArray(e.tags) && (e.tags as unknown[]).length > 0, `${e.filename} tags`).toBe(true);
       expect(e.volume, `${e.filename} volume`).toBeDefined();
       expect(typeof e.pitchVariance, `${e.filename} pitchVariance`).toBe('number');
-      expect(voiceFilesOnDisk.has(String(e.filename).split('/').pop()), String(e.filename)).toBe(true);
+      expect(filesOnDisk.has(idOf(e.filename)), String(e.filename)).toBe(true);
     }
+  });
+
+  it('lists every clip in the core sound folder', () => {
+    const named = new Set(manifest.filter((e) => typeof e.filename === 'string').map((e) => idOf(e.filename)));
+    expect(filesOnDisk.size).toBeGreaterThan(100);
+    expect([...filesOnDisk].filter((f) => !named.has(f))).toEqual([]);
   });
 
   it('plays a sound for most voice tags (the bank resolves them, with no warnings)', () => {
     const sounds = manifest
       .filter((e) => typeof e.filename === 'string')
-      .map((e) => ({ file: String(e.filename).split('/').pop(), tags: e.tags, volume: 1, pitchVariance: 0, loop: false }) as unknown as SoundFileInfo);
+      .map((e) => ({ file: idOf(e.filename), tags: e.tags, volume: 1, pitchVariance: 0, loop: false }) as unknown as SoundFileInfo);
     const bank = new SoundBank({
       sounds,
       tags: manifest.filter((e) => typeof e.tag === 'string').map((e) => ({ cooldownMs: 0, maxVoices: 0, only: false, ...e }) as never),

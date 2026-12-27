@@ -1,0 +1,898 @@
+{
+  "format": "wst-level",
+  "version": 2,
+  "seed": 707,
+  "meta": {
+    "name": "The Full Drop",
+    "description": "A real match, start to finish.",
+    "briefing": {
+      "title": "The Full Drop",
+      "story": [
+        "No more range walls. You drop, you build, you win. I'll only speak up if you need me."
+      ],
+      "objectives": [
+        "Destroy the drone base",
+        "Keep your headquarters standing"
+      ],
+      "tips": [
+        "Harvesters first: everything else is paid for in matter."
+      ]
+    }
+  },
+  "terrain": {
+    "width": 56,
+    "height": 56,
+    "rows": [
+      "32100000000000000000000001000010000000100000000000000123",
+      "22110000000000000300000001000010000001310000000000001122",
+      "11000000000000003300000012100121000000330000000000000011",
+      "00000000000000033330000001000010000013333000000000000000",
+      "00000000000000003300000001000010000001331000000000000000",
+      "00000000000000000300000000000000000000300000000000000000",
+      "00000000000000000100000000000000000000100000000000000000",
+      "00000000000000001210000000000000000001210000000000000000",
+      "00000000000000000100000000000000000000100000000000000000",
+      "00000000000000000000000000000000000000000000000000000000",
+      "00000000000000000000000000000000000000000000000000000000",
+      "00000000000000000000000000000000000000000000000000000000",
+      "00000000000000000000000000000000000000000000000000000000",
+      "00000000000000000000000000000000000000000000000000000000",
+      "00000000000000000000000000000000000000000000000000000000",
+      "00000000000000000000100000000000000100000000000000000000",
+      "00000000000000000000110000000000001100000000000000000000",
+      "00000000000000000000100000000000000110000000000000000000",
+      "00000010000000000003000000000000000131000000000001000000",
+      "00000121000000000300000000000000000000300000000012100000",
+      "00000013000000000000000000000000000000000000000031000000",
+      "00000003100000000000000000000000000000000000000130000000",
+      "00000133310000000000000000000000000000000000000333000000",
+      "00100003100000000000000000000000000000000000000031000100",
+      "11211003000000000000000000000000000000000000000131011211",
+      "22210012100000000000000000000000000000000000000121001222",
+      "33210123210000000000000000000000000000000000001232101233",
+      "44321232100000000000000000000000000000000000000123212344",
+      "44321232100000000000000000000000000000000000000123212344",
+      "33210123210000000000000000000000000000000000001232101233",
+      "22210012100000000000000000000000000000000000000121001222",
+      "11211013100000000000000000000000000000000000000131011211",
+      "00100013000000000000000000000000000000000000000131000100",
+      "00000033310000000000000000000000000000000000000333000000",
+      "00000003100000000000000000000000000000000000000030000000",
+      "00000013100000000100000000000000000000000000000031000000",
+      "00000121000000001311000000000000000000300000000012100000",
+      "00000010000000000103100000000000000030000000000001000000",
+      "00000000000000000000100000000000000100000000000000000000",
+      "00000000000000000000110000000000001100000000000000000000",
+      "00000000000000000000100000000000000100000000000000000000",
+      "00000000000000000000000000000000000000000000000000000000",
+      "00000000000000000000000000000000000000000000000000000000",
+      "00000000000000000000000000000000000000000000000000000000",
+      "00000000000000000000000000000000000000000000000000000000",
+      "00000000000000000000000000000000000000000000000000000000",
+      "00000000000000000000000000000000000000000000000000000000",
+      "00000000000000000100000000000000000000100000000000000000",
+      "00000000000000001210000000000000000001210000000000000000",
+      "00000000000000000100000000000000000000100000000000000000",
+      "00000000000000001310000000000000000000300000000000000000",
+      "00000000000000013310000001000010000000330000000000000000",
+      "00000000000000033331000001000010000003333000000000000000",
+      "11000000000000013300000012100121000000330000000000000011",
+      "22110000000000001310000001000010000000300000000000001122",
+      "32100000000000000000000001000010000000000000000000000123"
+    ]
+  },
+  "features": [
+    {
+      "kind": "vent",
+      "x": 18,
+      "y": 23
+    },
+    {
+      "kind": "vent",
+      "x": 37,
+      "y": 23
+    },
+    {
+      "kind": "vent",
+      "x": 18,
+      "y": 32
+    },
+    {
+      "kind": "vent",
+      "x": 37,
+      "y": 32
+    },
+    {
+      "kind": "hall",
+      "x": 27,
+      "y": 45
+    },
+    {
+      "kind": "tank",
+      "x": 30,
+      "y": 45
+    },
+    {
+      "kind": "shack",
+      "x": 31,
+      "y": 45
+    },
+    {
+      "kind": "hall",
+      "x": 29,
+      "y": 47
+    },
+    {
+      "kind": "shack",
+      "x": 31,
+      "y": 22
+    },
+    {
+      "kind": "ruin",
+      "x": 29,
+      "y": 21
+    },
+    {
+      "kind": "shack",
+      "x": 28,
+      "y": 22
+    },
+    {
+      "kind": "shack",
+      "x": 29,
+      "y": 20
+    },
+    {
+      "kind": "shack",
+      "x": 24,
+      "y": 11
+    },
+    {
+      "kind": "hall",
+      "x": 24,
+      "y": 9
+    },
+    {
+      "kind": "tank",
+      "x": 23,
+      "y": 10
+    }
+  ],
+  "factions": [
+    {
+      "slot": 1,
+      "name": "You",
+      "colour": 5153279,
+      "kind": "player",
+      "team": 0,
+      "matter": 0,
+      "start": {
+        "type": "drop",
+        "x": 6,
+        "y": 6
+      }
+    },
+    {
+      "slot": 2,
+      "name": "Training Drones",
+      "colour": 16739163,
+      "kind": "bot",
+      "team": 0,
+      "matter": 300,
+      "start": {
+        "type": "none"
+      },
+      "bot": {
+        "skill": 0,
+        "pace": 1,
+        "home": {
+          "x": 47,
+          "y": 47
+        }
+      }
+    }
+  ],
+  "objects": [
+    {
+      "type": "field",
+      "x": 14,
+      "y": 15,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 16,
+      "y": 15,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 13,
+      "y": 12,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 15,
+      "y": 13,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 14,
+      "y": 13,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 13,
+      "y": 11,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 41,
+      "y": 41,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 38,
+      "y": 44,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 38,
+      "y": 41,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 40,
+      "y": 44,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 42,
+      "y": 40,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 40,
+      "y": 42,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 38,
+      "y": 15,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 40,
+      "y": 14,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 39,
+      "y": 11,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 41,
+      "y": 15,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 42,
+      "y": 14,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 15,
+      "y": 44,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 16,
+      "y": 40,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 15,
+      "y": 41,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 16,
+      "y": 42,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 13,
+      "y": 42,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 14,
+      "y": 43,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 30,
+      "y": 28,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 28,
+      "y": 30,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 26,
+      "y": 30,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 27,
+      "y": 26,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 26,
+      "y": 29,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 30,
+      "y": 27,
+      "amount": 3000
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "HQ",
+      "x": 47,
+      "y": 47,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Charging Pad",
+      "x": 46,
+      "y": 47,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Solar Array",
+      "x": 48,
+      "y": 44,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Wind Turbine",
+      "x": 51,
+      "y": 49,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Small Energy Storage",
+      "x": 52,
+      "y": 47,
+      "hp": 100,
+      "energy": 50
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Power Pylon",
+      "x": 43,
+      "y": 43,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Harvester",
+      "x": 44,
+      "y": 48,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Harvester",
+      "x": 43,
+      "y": 48,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Scout",
+      "x": 44,
+      "y": 45,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Scout",
+      "x": 43,
+      "y": 45,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Builder",
+      "x": 41,
+      "y": 47,
+      "hp": 100,
+      "energy": 100
+    }
+  ],
+  "regions": [
+    {
+      "name": "Centre",
+      "x": 23,
+      "y": 23,
+      "w": 11,
+      "h": 11
+    }
+  ],
+  "markers": [
+    {
+      "name": "Pod",
+      "x": 8,
+      "y": 9
+    },
+    {
+      "name": "Middle",
+      "x": 28,
+      "y": 28
+    },
+    {
+      "name": "Enemy_Base",
+      "x": 48,
+      "y": 48
+    }
+  ],
+  "paths": [],
+  "classes": [],
+  "limits": {
+    "chassis": [],
+    "modules": [],
+    "starters": [
+      "HQ",
+      "Small Energy Storage",
+      "Solar Array",
+      "Wind Turbine",
+      "Charging Pad",
+      "Power Pylon",
+      "Harvester",
+      "Scout",
+      "Builder",
+      "Resource Silo",
+      "Steam Plant",
+      "Light Factory",
+      "Vehicle Factory",
+      "Tank",
+      "Pathfinder",
+      "Radar Tower",
+      "Spotlight Tower",
+      "Mortar Truck",
+      "Laser Turret",
+      "Flak Turret",
+      "Repair Drone",
+      "Construction Tower",
+      "Heavy Factory",
+      "Energy Storage",
+      "Lancer",
+      "Rocket Truck",
+      "Flak Truck",
+      "Hawk",
+      "Shield Tower"
+    ],
+    "designs": 0
+  },
+  "climate": {
+    "skies": [
+      "dry",
+      "dry",
+      "clear",
+      "rain"
+    ],
+    "windMin": 30,
+    "windMax": 70,
+    "startTime": 0
+  },
+  "fog": true,
+  "victory": {
+    "type": "script"
+  },
+  "defeat": {
+    "type": "script"
+  },
+  "triggers": {
+    "script": "// The Full Drop. An adviser, not a lesson: every line plays once and only if it applies.\nlet started = 0;\nlet landed = 0;\nlet over = 0;\nlet corner = 0;\nlet saidSunset = 0;\nlet saidTank = 0;\nlet saidCentre = 0;\nlet saidHit = 0;\nlet saidBuilding = 0;\nlet saidPlayers = 0;\nlet playersRing = 0;\nlet docsRing = 0;\n\non(Start, () => {\n  const held = aiNoAttack(F_TRAINING_DRONES, 3000);\n  after(1200, 1);\n  after(2100, 2);\n  after(2700, 3);\n  after(3000, 5);\n  after(6000, 4);\n});\n\non(Landed, { faction: F_YOU }, () => {\n  if (started === 0) {\n    started = 1;\n    // The world runs on, so the pod lands and the Builder starts while the lines are said.\n    cutscene(RUNNING);\n    camera(MK_POD, 150, 8);\n    comms(S_PIP_DOWN, BOTTOM);\n    comms(S_WELCOME, BOTTOM);\n    // The middle is still under fog: a marker gives the eye something to arrive at.\n    const middle = poi(MK_MIDDLE);\n    camera(MK_MIDDLE, 100, 30);\n    commsWait(S_YOURS, BOTTOM);\n    camera(MK_POD, 100, 20);\n    clearPoi(middle);\n    endCutscene();\n    objective(O_DESTROY, SHOWN);\n    objective(O_HQ, SHOWN);\n    objective(O_HARVESTERS, SHOWN);\n    objective(O_SILO, SHOWN);\n    const spot = poi(MK_ENEMY_BASE);\n    corner = spot;\n  }\n});\n\non(Every, { ticks: 10 }, () => {\n  if (over === 0) {\n    if (landed === 0 && alive(U_HQ)) {\n      landed = 1;\n    }\n    if (landed === 1 && !alive(U_HQ)) {\n      over = 1;\n      clearOverlay(ANY);\n      clearPoi(ANY);\n      objective(O_HQ, FAILED);\n      comms(S_HQ_LOST, CRITICAL);\n      commsWait(S_LOST, CRITICAL);\n      lose();\n    } else if (landed === 1 && count(F_TRAINING_DRONES, ANY, ANY) === 0) {\n      over = 1;\n      clearOverlay(ANY);\n      clearPoi(ANY);\n      objective(O_DESTROY, DONE);\n      objective(O_HQ, DONE);\n      if (objectiveState(O_HARVESTERS) === SHOWN) {\n        objective(O_HARVESTERS, HIDDEN);\n      }\n      if (objectiveState(O_SILO) === SHOWN) {\n        objective(O_SILO, HIDDEN);\n      }\n      comms(S_SEVEN_CLOSED, CRITICAL);\n      comms(S_GRIST_DONE, CRITICAL);\n      comms(S_MEDAL, CRITICAL);\n      commsWait(S_DONE, CRITICAL);\n      win();\n    } else {\n      if (objectiveState(O_HARVESTERS) === SHOWN && count(F_YOU, C_HARVESTER, ANY) >= 6) {\n        objective(O_HARVESTERS, DONE);\n      }\n      if (saidCentre === 0 && count(F_YOU, C_RESOURCE_SILO, R_CENTRE) > 0) {\n        saidCentre = 1;\n        objective(O_SILO, DONE);\n        comms(S_CENTRE, BOTTOM);\n      }\n      if (saidSunset === 0 && time() >= 840) {\n        saidSunset = 1;\n        comms(S_SUNSET, BOTTOM);\n      }\n      if (saidTank === 0 && count(F_YOU, C_TANK, ANY) > 0 && speaking() === 0) {\n        saidTank = 1;\n        comms(S_GRIST_READY, BOTTOM);\n      }\n    }\n  }\n});\n\non(Damaged, { unit: U_HQ }, () => {\n  if (over === 0 && saidHit === 0 && alive(U_HQ)) {\n    saidHit = 1;\n    comms(S_HQ_HIT, CRITICAL);\n  }\n});\n\non(Seen, {}, () => {\n  if (over === 0) {\n    comms(S_PIP_FOUND, BOTTOM);\n  }\n});\n\non(Destroyed, {}, () => {\n  if (over === 0 && saidPlayers === 0) {\n    saidPlayers = 1;\n    const ring = point(UI_PLAYERS);\n    playersRing = ring;\n    hint(S_PLAYERS_HINT);\n    after(150, 6);\n  }\n});\n\non(Timer, { ids: [1] }, () => {\n  if (over === 0 && count(F_YOU, C_HARVESTER, ANY) < 4) {\n    comms(S_MORE_HARVESTERS, BOTTOM);\n  }\n});\n\non(Timer, { ids: [2] }, () => {\n  if (over === 0 && count(F_YOU, C_LIGHT_FACTORY, ANY) + count(F_YOU, C_VEHICLE_FACTORY, ANY) + count(F_YOU, C_HEAVY_FACTORY, ANY) === 0) {\n    comms(S_NO_FACTORY, BOTTOM);\n  }\n});\n\non(Timer, { ids: [3] }, () => {\n  // One condition: a mission script cannot keep a sum in a const.\n  if (over === 0 && count(F_YOU, C_SCOUT, ANY) + count(F_YOU, C_HAWK, ANY) + count(F_YOU, C_TANK, ANY) + count(F_YOU, C_LANCER, ANY) + count(F_YOU, C_MORTAR_TRUCK, ANY) + count(F_YOU, C_ROCKET_TRUCK, ANY) < 4) {\n    comms(S_NO_ARMY, BOTTOM);\n  }\n});\n\non(Timer, { ids: [4] }, () => {\n  if (over === 0 && corner > 0 && poiShown(corner)) {\n    comms(S_PIP_CORNER, BOTTOM);\n  }\n});\n\non(Timer, { ids: [5] }, () => {\n  if (over === 0) {\n    const ring = point(UI_DOCS);\n    docsRing = ring;\n    hint(S_DOCS_HINT);\n    after(150, 7);\n  }\n});\n\non(Timer, { ids: [6] }, () => {\n  if (playersRing > 0) {\n    clearOverlay(playersRing);\n  }\n});\n\non(Timer, { ids: [7] }, () => {\n  if (docsRing > 0) {\n    clearOverlay(docsRing);\n  }\n});\n\non(Destroyed, { faction: F_TRAINING_DRONES, class: C_HQ }, () => {\n  if (over === 0 && saidBuilding === 0) {\n    saidBuilding = 1;\n    comms(S_SEVEN_BUILDING, BOTTOM);\n  }\n});\n\non(Destroyed, { faction: F_TRAINING_DRONES, class: C_CHARGING_PAD }, () => {\n  if (over === 0 && saidBuilding === 0) {\n    saidBuilding = 1;\n    comms(S_SEVEN_BUILDING, BOTTOM);\n  }\n});\n\non(Destroyed, { faction: F_TRAINING_DRONES, class: C_SOLAR_ARRAY }, () => {\n  if (over === 0 && saidBuilding === 0) {\n    saidBuilding = 1;\n    comms(S_SEVEN_BUILDING, BOTTOM);\n  }\n});\n\non(Destroyed, { faction: F_TRAINING_DRONES, class: C_WIND_TURBINE }, () => {\n  if (over === 0 && saidBuilding === 0) {\n    saidBuilding = 1;\n    comms(S_SEVEN_BUILDING, BOTTOM);\n  }\n});\n\non(Destroyed, { faction: F_TRAINING_DRONES, class: C_SMALL_ENERGY_STORAGE }, () => {\n  if (over === 0 && saidBuilding === 0) {\n    saidBuilding = 1;\n    comms(S_SEVEN_BUILDING, BOTTOM);\n  }\n});\n\non(Destroyed, { faction: F_TRAINING_DRONES, class: C_POWER_PYLON }, () => {\n  if (over === 0 && saidBuilding === 0) {\n    saidBuilding = 1;\n    comms(S_SEVEN_BUILDING, BOTTOM);\n  }\n});\n\non(Destroyed, { faction: F_TRAINING_DRONES, class: C_LIGHT_FACTORY }, () => {\n  if (over === 0 && saidBuilding === 0) {\n    saidBuilding = 1;\n    comms(S_SEVEN_BUILDING, BOTTOM);\n  }\n});\n\non(Destroyed, { faction: F_TRAINING_DRONES, class: C_VEHICLE_FACTORY }, () => {\n  if (over === 0 && saidBuilding === 0) {\n    saidBuilding = 1;\n    comms(S_SEVEN_BUILDING, BOTTOM);\n  }\n});\n\non(Destroyed, { faction: F_TRAINING_DRONES, class: C_HEAVY_FACTORY }, () => {\n  if (over === 0 && saidBuilding === 0) {\n    saidBuilding = 1;\n    comms(S_SEVEN_BUILDING, BOTTOM);\n  }\n});\n\non(Destroyed, { faction: F_TRAINING_DRONES, class: C_RESOURCE_SILO }, () => {\n  if (over === 0 && saidBuilding === 0) {\n    saidBuilding = 1;\n    comms(S_SEVEN_BUILDING, BOTTOM);\n  }\n});\n\non(Destroyed, { faction: F_TRAINING_DRONES, class: C_LASER_TURRET }, () => {\n  if (over === 0 && saidBuilding === 0) {\n    saidBuilding = 1;\n    comms(S_SEVEN_BUILDING, BOTTOM);\n  }\n});\n\non(Destroyed, { faction: F_TRAINING_DRONES, class: C_FLAK_TURRET }, () => {\n  if (over === 0 && saidBuilding === 0) {\n    saidBuilding = 1;\n    comms(S_SEVEN_BUILDING, BOTTOM);\n  }\n});\n\non(Destroyed, { faction: F_TRAINING_DRONES, class: C_RADAR_TOWER }, () => {\n  if (over === 0 && saidBuilding === 0) {\n    saidBuilding = 1;\n    comms(S_SEVEN_BUILDING, BOTTOM);\n  }\n});\n\non(Destroyed, { faction: F_TRAINING_DRONES, class: C_SPOTLIGHT_TOWER }, () => {\n  if (over === 0 && saidBuilding === 0) {\n    saidBuilding = 1;\n    comms(S_SEVEN_BUILDING, BOTTOM);\n  }\n});\n\non(Destroyed, { faction: F_TRAINING_DRONES, class: C_ENERGY_STORAGE }, () => {\n  if (over === 0 && saidBuilding === 0) {\n    saidBuilding = 1;\n    comms(S_SEVEN_BUILDING, BOTTOM);\n  }\n});\n\non(Destroyed, { faction: F_TRAINING_DRONES, class: C_STEAM_PLANT }, () => {\n  if (over === 0 && saidBuilding === 0) {\n    saidBuilding = 1;\n    comms(S_SEVEN_BUILDING, BOTTOM);\n  }\n});\n\non(Destroyed, { faction: F_TRAINING_DRONES, class: C_CONSTRUCTION_TOWER }, () => {\n  if (over === 0 && saidBuilding === 0) {\n    saidBuilding = 1;\n    comms(S_SEVEN_BUILDING, BOTTOM);\n  }\n});\n\non(Destroyed, { faction: F_TRAINING_DRONES, class: C_SHIELD_TOWER }, () => {\n  if (over === 0 && saidBuilding === 0) {\n    saidBuilding = 1;\n    comms(S_SEVEN_BUILDING, BOTTOM);\n  }\n});\n",
+    "triggers": [
+      {
+        "name": "start_1",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "landed_2",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "every_3",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "damaged_4",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "seen_5",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "destroyed_6",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "timer_7",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "timer_8",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "timer_9",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "timer_10",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "timer_11",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "timer_12",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "timer_13",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "destroyed_14",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "destroyed_15",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "destroyed_16",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "destroyed_17",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "destroyed_18",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "destroyed_19",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "destroyed_20",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "destroyed_21",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "destroyed_22",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "destroyed_23",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "destroyed_24",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "destroyed_25",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "destroyed_26",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "destroyed_27",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "destroyed_28",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "destroyed_29",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "destroyed_30",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "destroyed_31",
+        "enabled": true,
+        "once": false
+      }
+    ],
+    "objectives": [
+      {
+        "key": "destroy",
+        "text": "Destroy the drone base",
+        "state": "hidden"
+      },
+      {
+        "key": "hq",
+        "text": "Keep your headquarters standing",
+        "state": "hidden"
+      },
+      {
+        "key": "harvesters",
+        "text": "Optional: have six Harvesters",
+        "state": "hidden"
+      },
+      {
+        "key": "silo",
+        "text": "Optional: claim the centre with a silo",
+        "state": "hidden"
+      }
+    ]
+  },
+  "strings": {
+    "pip_down": {
+      "speaker": "Pip",
+      "text": "Pod down! We're down!",
+      "voice": {
+        "tag": "story.tutorial.m7.pip_down",
+        "ms": 1374
+      }
+    },
+    "welcome": {
+      "speaker": "Sergeant Marlow",
+      "text": "Your Builder knows the plan, and your Harvesters are already working.",
+      "voice": {
+        "tag": "story.tutorial.m7.welcome",
+        "ms": 4042
+      }
+    },
+    "yours": {
+      "speaker": "Sergeant Marlow",
+      "text": "The rest is yours.",
+      "voice": {
+        "tag": "story.tutorial.m7.yours",
+        "ms": 1641
+      }
+    },
+    "more_harvesters": {
+      "speaker": "Sergeant Marlow",
+      "text": "Matter first. A couple more Harvesters will pay for themselves.",
+      "help": "Click your headquarters, open Build Units, then click Harvester",
+      "voice": {
+        "tag": "story.tutorial.m7.more_harvesters",
+        "ms": 4644
+      }
+    },
+    "no_factory": {
+      "speaker": "Sergeant Marlow",
+      "text": "You'll want a factory before they come looking for you.",
+      "help": "Click your Builder, open Production, then place a factory",
+      "voice": {
+        "tag": "story.tutorial.m7.no_factory",
+        "ms": 3021
+      }
+    },
+    "no_army": {
+      "speaker": "Sergeant Marlow",
+      "text": "Quiet won't last. Build something with a gun on it.",
+      "voice": {
+        "tag": "story.tutorial.m7.no_army",
+        "ms": 3390
+      }
+    },
+    "pip_corner": {
+      "speaker": "Pip",
+      "text": "Has anybody looked in the far corner? I could look in the far corner.",
+      "voice": {
+        "tag": "story.tutorial.m7.pip_corner",
+        "ms": 3540
+      }
+    },
+    "sunset": {
+      "speaker": "Control",
+      "text": "Sunset. Solar output falling.",
+      "voice": {
+        "tag": "story.tutorial.m7.sunset",
+        "ms": 2760
+      }
+    },
+    "grist_ready": {
+      "speaker": "Grist",
+      "text": "Tank ready. Back isn't.",
+      "voice": {
+        "tag": "story.tutorial.m7.grist_ready",
+        "ms": 2011
+      }
+    },
+    "centre": {
+      "speaker": "Sergeant Marlow",
+      "text": "The middle is yours. Keep it that way.",
+      "voice": {
+        "tag": "story.tutorial.m7.centre",
+        "ms": 2638
+      }
+    },
+    "hq_hit": {
+      "speaker": "Control",
+      "text": "Headquarters under attack.",
+      "voice": {
+        "tag": "story.tutorial.m7.hq_hit",
+        "ms": 1872
+      }
+    },
+    "pip_found": {
+      "speaker": "Pip",
+      "text": "Found them. That's... a lot of lights.",
+      "voice": {
+        "tag": "story.tutorial.m7.pip_found",
+        "ms": 2155
+      }
+    },
+    "seven_building": {
+      "speaker": "Seven",
+      "text": "A building is missing. Please return it.",
+      "voice": {
+        "tag": "story.tutorial.m7.seven_building",
+        "ms": 2867
+      }
+    },
+    "players_hint": {
+      "speaker": "",
+      "text": "The Players table, top right, shows how both sides are doing."
+    },
+    "docs_hint": {
+      "speaker": "",
+      "text": "Docs opens the Manual at any time."
+    },
+    "seven_closed": {
+      "speaker": "Seven",
+      "text": "Range closed. You were an above-average inconvenience.",
+      "voice": {
+        "tag": "story.tutorial.m7.seven_closed",
+        "ms": 3724
+      }
+    },
+    "grist_done": {
+      "speaker": "Grist",
+      "text": "Seen worse.",
+      "voice": {
+        "tag": "story.tutorial.m7.grist_done",
+        "ms": 1170
+      }
+    },
+    "medal": {
+      "speaker": "Sergeant Marlow",
+      "text": "From him, that's a medal.",
+      "voice": {
+        "tag": "story.tutorial.m7.medal",
+        "ms": 1950
+      }
+    },
+    "done": {
+      "speaker": "Sergeant Marlow",
+      "text": "Go and find a real fight, Commander.",
+      "voice": {
+        "tag": "story.tutorial.m7.done",
+        "ms": 2652
+      }
+    },
+    "hq_lost": {
+      "speaker": "Control",
+      "text": "Headquarters lost. Mission over.",
+      "voice": {
+        "tag": "story.tutorial.m7.hq_lost",
+        "ms": 3058
+      }
+    },
+    "lost": {
+      "speaker": "Sergeant Marlow",
+      "text": "That one got away from you. Same pod, same ground. Go again.",
+      "voice": {
+        "tag": "story.tutorial.m7.lost",
+        "ms": 4086
+      }
+    }
+  }
+}

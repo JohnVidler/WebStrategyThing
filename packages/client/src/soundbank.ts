@@ -196,6 +196,12 @@ export function spatialise(dx: number, dy: number, radius: number): Spatial | un
   };
 }
 
+/** Whether a sound is somebody talking (a unit, the chatter, the operator), which waits while a mission's line is spoken. Effects are not. */
+export const heldBack = (tag: string, file: string): boolean => tag.startsWith('voice.') || clipKind(file) !== undefined;
+
+/** Whether a file is a spoken unit or operator clip, or background chatter, from the start of its path: `voice/...`, or a flat `voice-...`. */
+export const clipKind = (file: string): 'voice' | 'chatter' | undefined => /^(voice|chatter)[-/]/.exec(file)?.[1] as 'voice' | 'chatter' | undefined;
+
 /** A sound's level for one play: the fixed value, or a random one between the range's min and max. */
 export function rollVolume(volume: SoundFileInfo['volume'], random: () => number = Math.random): number {
   return typeof volume === 'number' ? volume : volume.min + (volume.max - volume.min) * random();

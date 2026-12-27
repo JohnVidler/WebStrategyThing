@@ -861,15 +861,8 @@ header { display: flex; flex-direction: column; gap: 8px; }
   background: var(--panel);
   --c: var(--accent);
 }
-.env-power { grid-column: 1 / -1; grid-template-columns: auto auto 1fr; }
-.env-power .env-icon { grid-row: 1; }
-.env-power .env-label { grid-column: 2; grid-row: 1; text-align: left; }
-.env-power .env-value { grid-column: 3; grid-row: 1; }
-.env-power .env-bar { grid-column: 1 / -1; grid-row: 2; }
 .env-sun { --c: #ffd54a; }
 .env-wind { --c: #6fd3ff; }
-.env-power { --c: var(--good); }
-.env-power.env-deficit { --c: var(--bad); }
 .env-icon { grid-row: 1 / 3; font-size: 24px; line-height: 1; color: var(--c); }
 .env-value { font-size: 16px; font-weight: bold; color: var(--c); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .env-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); text-align: right; }
@@ -1323,15 +1316,19 @@ html[data-reduce-motion] .menu-online-dot { animation: none; }
 /* The briefing panel is a fixed size however long the text is: the story scrolls inside it and Begin mission stays in view. */
 .briefing { display: flex; flex-direction: column; height: min(560px, 68vh); }
 .briefing-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-right: 6px; }
-.briefing #camp-begin { flex: 0 0 auto; align-self: flex-start; }
+.briefing-go { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; }
 .briefing h3, #lobby-view > h3 { margin: 16px 0 4px; }
 .briefing ul { margin: 0 0 8px; padding-left: 20px; }
 .briefing li { margin-bottom: 4px; }
 #camp-continue, #camp-begin { margin: 8px 0; }
 .campaign-levels { width: 100%; margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
 .campaign-levels button { width: 100%; display: grid; grid-template-columns: 2em 1fr auto; align-items: center; gap: 10px; text-align: left; }
+.campaign-levels li { display: flex; gap: 6px; align-items: stretch; }
+.campaign-levels :is(.camp-skip, .camp-edit) { width: auto; flex: none; display: block; }
 .campaign-levels .camp-num { color: var(--muted); }
 .campaign-levels small { color: var(--muted); }
+.campaign-levels .camp-about { grid-column: 2 / -1; grid-row: 2; }
+.campaign-levels .camp-state { grid-column: 3; grid-row: 1; }
 
 /* Dev Options (development builds only; see devTools.ts): a tab on the right edge of the map and a panel that leaves the map usable. */
 #dev-button { position: absolute; right: 0; top: 50%; z-index: 40; transform: translateY(-50%); writing-mode: vertical-rl; padding: 10px 6px; border-radius: 6px 0 0 6px; border: 1px dashed var(--bad); background: var(--panel); color: var(--bad); font-size: 12px; letter-spacing: 0.05em; }
@@ -1428,10 +1425,6 @@ html[data-reduce-motion] .toast, html[data-reduce-motion] .toast.leaving { anima
 #topbar .env-tile { flex: 1 1 0; min-width: 0; padding: 3px 8px; }
 #topbar .env-icon { font-size: 18px; }
 #topbar .env-value { font-size: 14px; }
-#topbar .env-power { grid-column: auto; grid-template-columns: auto 1fr; }
-#topbar .env-power .env-icon { grid-row: 1 / 3; }
-#topbar .env-power .env-label { grid-column: 2; grid-row: 2; text-align: right; }
-#topbar .env-power .env-value { grid-column: 2; grid-row: 1; }
 #designs-bar > #resign { align-self: flex-start; }
 
 /* The whole tile is its own bar: a tinted fill grows behind the content from the left, with a bright edge.
@@ -1694,7 +1687,7 @@ html[data-reduce-motion] #scene .scene-bar { transition: none; }
 #hint-banner[hidden] { display: none; }
 #hint-banner.shown { animation: hint-in 250ms ease-out both; }
 #choice-prompt { position: fixed; left: 50%; top: 38%; transform: translate(-50%, -50%); z-index: 70; width: min(460px, calc(100vw - 32px)); padding: 14px 16px; background: rgb(22 27 34 / 0.95); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 10px 30px rgb(0 0 0 / 0.5); }
-#choice-prompt[hidden] { display: none; }
+#choice-prompt[hidden], body.defeat-dim #choice-prompt { display: none; } /* a question left open never covers the end screen */
 #choice-prompt .choice-question { margin: 0 0 10px; font-size: 15px; line-height: 1.45; }
 #choice-prompt .choice-buttons { display: flex; flex-direction: column; gap: 6px; }
 #choice-prompt .choice-buttons button { padding: 7px 12px; text-align: left; border: 1px solid var(--line); border-radius: 6px; background: rgb(255 255 255 / 0.04); color: var(--text); font: inherit; cursor: pointer; }
@@ -1702,7 +1695,7 @@ html[data-reduce-motion] #scene .scene-bar { transition: none; }
 @keyframes hint-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 html[data-reduce-motion] #hint-banner.shown { animation: none; }
 
-/* NPC comms and portraits (commsView.ts, portraitBox.ts, crtStatic.ts; STYLE.md "NPC comms and portraits") */
+/* NPC comms and portraits (commsView.ts, commsPanel.ts, portraitBox.ts, crtStatic.ts; STYLE.md "NPC comms and portraits") */
 .portrait-box { position: relative; flex: none; width: 72px; height: 90px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: #05080a; box-shadow: inset 0 0 14px #000; }
 .portrait-box .crt-static, .portrait-box .portrait-img { display: block; width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
 .portrait-box .portrait-img { image-rendering: auto; }
@@ -1713,15 +1706,61 @@ html[data-reduce-motion] #hint-banner.shown { animation: none; }
 .comms-speaker { margin-bottom: 4px; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); }
 .comms-text { min-height: 4em; font-size: 14px; line-height: 1.5; }
 .comms-text p { margin: 0 0 6px; }
-#comms-bottom { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 66; width: min(720px, calc(100vw - 32px)); }
-#comms-bottom.shown { animation: comms-in 220ms ease-out both; }
 #comms-modal { position: fixed; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: center; background: rgb(0 0 0 / 0.6); backdrop-filter: blur(2px); }
 #comms-modal[hidden] { display: none; }
 .comms-dialog { width: min(560px, calc(100vw - 32px)); padding: 16px 18px 18px; cursor: pointer; }
 .comms-dialog:focus { outline: none; }
-@keyframes comms-in { from { opacity: 0; transform: translate(-50%, 10px); } to { opacity: 1; transform: translate(-50%, 0); } }
-html[data-reduce-motion] #comms-bottom.shown { animation: none; }
 html[data-reduce-motion] #comms-modal { backdrop-filter: none; }
+/* The Comms panel (commsPanel.ts): a dock over the playfield that passes clicks through; only the toasts, the tab and the panel take them. */
+#comms { position: absolute; left: 0; right: 0; top: var(--topbar-h, 52px); bottom: 0; z-index: 8; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; pointer-events: none; }
+body.in-scene #comms { z-index: 66; }
+body.in-scene #comms :is(.comms-tab, .comms-panel) { display: none; }
+body.in-scene #comms .comms-toasts { pointer-events: none; }
+body:has(#docs-overlay:not([hidden]), #designer-overlay:not([hidden])) #comms .comms-tab { display: none; }
+.comms-live, .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.comms-tab { flex: none; pointer-events: auto; display: flex; align-items: center; gap: 6px; width: auto; padding: 3px 16px; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; background: rgb(22 27 34 / 0.85); backdrop-filter: blur(6px); border: 1px solid var(--line); border-bottom: none; border-radius: 6px 6px 0 0; }
+.comms-count { min-width: 1.6em; padding: 0 4px; border-radius: 8px; background: var(--accent); color: var(--bg); font-weight: 600; letter-spacing: 0; }
+.comms-panel { position: relative; pointer-events: auto; box-sizing: border-box; display: flex; flex-direction: column; width: min(640px, calc(100% - 16px)); height: 50%; min-height: 0; margin-bottom: 8px; background: rgb(22 27 34 / 0.88); backdrop-filter: blur(6px); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 10px 30px rgb(0 0 0 / 0.5); animation: comms-up 220ms ease-out both; }
+.comms-head { flex: none; display: flex; align-items: center; gap: 6px; padding: 4px 6px 4px 12px; border-bottom: 1px solid var(--line); }
+.comms-title { margin-right: auto; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.comms-head button { width: auto; padding: 1px 8px; font-size: 12px; }
+.comms-who { flex: none; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; }
+.comms-cut { flex: none; color: var(--muted); font-size: 12px; }
+/* The small messages: portrait and words, newest at the bottom; hovering or clicking them opens the panel. */
+.comms-toasts { flex: 0 1 auto; min-height: 0; max-height: 45%; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; width: min(460px, calc(100% - 16px)); margin-bottom: 6px; pointer-events: auto; cursor: pointer; }
+.comms-toasts[hidden], .comms-panel[hidden] { display: none; }
+.comms-toast { flex: none; box-sizing: border-box; display: flex; gap: 10px; align-items: flex-start; padding: 6px 12px 6px 6px; background: rgb(22 27 34 / 0.85); backdrop-filter: blur(6px); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 14px rgb(0 0 0 / 0.4); transition: opacity 220ms; animation: comms-up 220ms ease-out both; }
+.comms-toast .portrait-box { width: 44px; height: 55px; }
+.comms-toast .comms-speaker { margin-bottom: 1px; font-size: 11px; }
+.comms-toast .comms-text { min-height: 2.8em; font-size: 13px; line-height: 1.4; }
+.comms-toast .comms-text p { margin: 0; }
+.comms-toast .comms-help { margin-top: 3px; font-size: 12px; }
+.comms-toast.past { opacity: 0.7; }
+.comms-toast.past .portrait-box { width: 28px; height: 35px; }
+.comms-toast.past .comms-text { min-height: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.comms-toast.past .comms-help { display: none; }
+.comms-toast.leaving { animation: comms-away 260ms ease-in both; }
+.comms-help { margin-top: 6px; padding-left: 14px; position: relative; font-size: 13px; color: var(--accent); white-space: pre-wrap; }
+.comms-help::before { content: '›'; position: absolute; left: 2px; }
+.comms-log { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 2px 12px 8px; }
+.comms-row { padding: 6px 0; border-bottom: 1px solid var(--line); }
+.comms-row:last-child { border-bottom: none; }
+.comms-row-head { display: flex; align-items: center; gap: 8px; }
+.comms-time { flex: none; min-width: 3em; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.comms-row.hint .comms-who { color: var(--muted); }
+.comms-row-text { font-size: 13px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.comms-replay { width: auto; margin-left: auto; padding: 0 8px; font-size: 10px; line-height: 18px; }
+.comms-jump { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); width: auto; padding: 3px 12px; font-size: 12px; background: var(--panel); border-color: var(--accent); }
+@keyframes comms-up { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+@keyframes comms-away { to { opacity: 0; transform: translateY(8px); } }
+html[data-reduce-motion] :is(.comms-panel, .comms-toast) { animation: none; transition: none; }
+/* A mission pointing at a part of the screen (uiPoint.ts). */
+[data-ui-point] { outline: 2px solid var(--accent); outline-offset: 2px; animation: ui-point 1.6s ease-in-out infinite; }
+#selection-title[data-ui-point] { outline-offset: -3px; }
+@keyframes ui-point { 0%, 100% { outline-color: var(--accent); outline-offset: 1px; } 50% { outline-color: color-mix(in srgb, var(--accent) 30%, transparent); outline-offset: 4px; } }
+#selection-title[data-ui-point] { animation-name: ui-point-inside; }
+@keyframes ui-point-inside { 0%, 100% { outline-color: var(--accent); } 50% { outline-color: color-mix(in srgb, var(--accent) 30%, transparent); } }
+html[data-reduce-motion] [data-ui-point] { animation: none; }
 .brief-speaker { display: flex; gap: 12px; align-items: flex-start; margin: 0 0 12px; }
 .brief-speech { flex: 1; min-width: 0; }
 .brief-name { margin-bottom: 4px; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); }

@@ -25,6 +25,8 @@ import {
   NEUTRAL,
   mapById,
   messageAllowed,
+  COMMS_MODES,
+  UI_PARTS,
   DEFAULT_BOT_LEVEL,
   parseBotLevel,
   parseGameMode,
@@ -507,8 +509,13 @@ export class Match {
     if (this.levelRoom && (this.levelRoom.director.objectives.length || this.levelRoom.director.scene || this.levelRoom.director.pois.length || this.levelRoom.director.overlays.length || (this.devTools && this.levelRoom.director.triggers.length))) {
       // Whole, so a refresh in the middle of a scene recovers it: the scene, then what is on show in it.
       this.send(player, this.missionMessage(this.levelRoom.director));
-      for (const cue of this.levelRoom.director.activeCues()) this.send(player, { t: 'cue', cue });
       if (this.devTools) this.send(player, this.missionLogMessage(this.levelRoom.director, 0));
+    }
+    if (this.levelRoom) {
+      // The messages so far, for the Comms panel, then what is on show now (a mission with no objectives has these too).
+      const director = this.levelRoom.director;
+      if (director.commsLog.length) this.send(player, { t: 'commsLog', entries: director.commsLog });
+      for (const cue of director.activeCues()) this.send(player, { t: 'cue', cue });
     }
     if (this.sim.devSun >= 0 || this.sim.devWind >= 0 || this.sim.devSky >= 0 || this.sim.weather.intensity < 100 || this.sim.weather.changeTicks >= 0) this.send(player, { t: 'weather', sun: this.sim.devSun, wind: this.sim.devWind, sky: this.sim.devSky, intensity: this.sim.weather.intensity, change: this.sim.weather.changeTicks < 0 ? -1 : this.sim.weather.changeTicks / TICK_RATE });
     this.send(player, { t: 'blueprints', list: this.sim.blueprints.all().map(toInfo) });
@@ -853,7 +860,7 @@ export class Match {
       ...(left ? { clock: { seconds: Math.ceil(left.ticks / TICK_RATE), limit: left.limit } } : {}),
       ...(director.scene ? { scene: director.scene, ...(director.skipping ? { skipping: true } : {}) } : {}),
       ...(director.pois.length ? { pois: director.pois.map((p) => ({ id: p.id, x: p.x, y: p.y })) } : {}),
-      ...(director.overlays.length ? { overlays: director.overlays.map((o) => ({ id: o.id, x: o.x, y: o.y, w: o.w, h: o.h, unit: o.unit })) } : {}),
+      ...(director.overlays.length ? { overlays: director.overlays.map((o) => ({ id: o.id, x: o.x, y: o.y, w: o.w, h: o.h, unit: o.unit, ...(o.ui && { ui: o.ui }) })) } : {}),
     };
     // Trigger names are for the Dev Options Mission tab: only a server started with dev tools sends them.
     return this.devTools ? { t: 'missionState', objectives, triggers: director.triggers.map((t) => t.name), ...scene } : { t: 'missionState', objectives, ...scene };
@@ -1365,6 +1372,9 @@ export class Match {
       case 'choice':
         this.levelRoom?.director.choose(msg.choice);
         return;
+      case 'uiUsed':
+        this.levelRoom?.director.uiUsed(player.id, msg.action, msg.part, msg.unit);
+        return;
       case 'setName':
         player.name = cleanName(msg.name) || `Player ${player.id}`;
         this.lastScoreboard = '';
@@ -1747,8 +1757,18 @@ export class Match {
           note('This match has no mission script (only campaign levels do).', false);
           return;
         }
-        const done = director.devComms(cmd.speaker, cmd.text, cmd.portrait || undefined, cmd.mode === 'modal' ? 1 : 0, cmd.ticks) === 1;
+        const done = director.devComms(cmd.speaker, cmd.text, cmd.portrait || undefined, COMMS_MODES.indexOf(cmd.mode), cmd.ticks) === 1;
         note(done ? `Comms message raised (${cmd.mode}).` : 'Too many messages waiting; try again.', done);
+        return;
+      }
+      case 'missionPoint': {
+        const director = this.levelRoom?.director;
+        if (!director) {
+          note('This match has no mission script (only campaign levels do).', false);
+          return;
+        }
+        const id = director.point(UI_PARTS.indexOf(cmd.part));
+        note(id ? `Pointing at ${cmd.part}.` : 'Too many overlays (8).', id > 0);
         return;
       }
       case 'missionPoi': {

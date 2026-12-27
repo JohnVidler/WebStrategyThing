@@ -40,7 +40,7 @@ export function parseCampaignText(text: string): CampaignJson | undefined {
   };
 }
 
-/** The optional media part of campaign.json as typed values (`epilogue`, `music`, `levels.<id>.image/music`); fields of the wrong type read as empty. */
+/** The optional media part of campaign.json as typed values (`epilogue`, `music`, `levels.<id>.image/music/skip`); fields of the wrong type read as empty. */
 /**
  * The campaign-wide part limits (`limits` in campaign.json) as short read-only lines for the pane: one per kind that is set. Empty when none is
  * set. Anything malformed is skipped (the server drops it with a warning), and nothing is edited here.
@@ -65,14 +65,14 @@ export function limitLines(c: CampaignJson): string[] {
 export const epilogueOf =(c: CampaignJson): string[] => (Array.isArray(c.epilogue) ? c.epilogue.filter((s): s is string => typeof s === 'string') : []);
 export const levelMediaOf = (c: CampaignJson, id: string): LevelMedia => {
   const m = c.levels && typeof c.levels === 'object' ? (c.levels as Record<string, Record<string, unknown> | undefined>)[id] : undefined;
-  return { ...(typeof m?.image === 'string' && { image: m.image }), ...(typeof m?.music === 'string' && { music: m.music }) };
+  return { ...(typeof m?.image === 'string' && { image: m.image }), ...(typeof m?.music === 'string' && { music: m.music }), ...(typeof m?.skip === 'string' && { skip: m.skip }) };
 };
 
 /** `c` with the epilogue, campaign music and per-level media set; empty values are removed, other fields (and other levels' entries) kept. */
 export function withMedia(c: CampaignJson, media: { epilogue: string[]; music: string; levels: Record<string, LevelMedia> }): CampaignJson {
   const { epilogue: _e, music: _m, levels: _l, ...rest } = c;
   const levels: Record<string, LevelMedia> = {};
-  for (const [id, m] of Object.entries(media.levels)) if (m.image || m.music) levels[id] = { ...(m.image && { image: m.image }), ...(m.music && { music: m.music }) };
+  for (const [id, m] of Object.entries(media.levels)) if (m.image || m.music || m.skip) levels[id] = { ...(m.image && { image: m.image }), ...(m.music && { music: m.music }), ...(m.skip && { skip: m.skip }) };
   return { ...rest, ...(media.epilogue.length && { epilogue: media.epilogue }), ...(media.music && { music: media.music }), ...(Object.keys(levels).length && { levels }) } as CampaignJson;
 }
 

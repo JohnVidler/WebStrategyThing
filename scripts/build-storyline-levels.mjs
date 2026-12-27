@@ -152,7 +152,7 @@ on(Entered, { region: R_DEAD_RELAY, faction: F_YOU }, () => {
   signalled = 1;
   objective(O_RELAY, DONE);
   next(L_01A_DEAD_RELAY);
-  comms(S_SIGNAL, BOTTOM);
+  comms(S_SIGNAL, CRITICAL);
   effect(FX_SPARKS, MK_RELAY, 3);
   sound(SND_PING);
 });
@@ -168,7 +168,7 @@ on(Timer, { ids: [2] }, () => {
   aiOn(F_LOCAL_FRAGMENT);
   spawn(C_FRAGMENT_RAIDER, F_LOCAL_FRAGMENT, MK_RAID_GATE, 3);
   aiAttack(F_LOCAL_FRAGMENT, MK_DROP);
-  comms(S_RAID, BOTTOM);
+  comms(S_RAID, CRITICAL);
 });
 
 on(Destroyed, { faction: F_YOU, class: C_HQ }, () => {
@@ -286,20 +286,20 @@ on(Timer, { ids: [1] }, () => {
   aiOn(F_STATIC_SWARM);
   spawn(C_STATIC_DRONE, F_STATIC_SWARM, MK_SWARM_GATE, 3);
   aiAttack(F_STATIC_SWARM, MK_RELAY);
-  comms(S_WAVE1, BOTTOM);
+  comms(S_WAVE1, CRITICAL);
   sound(SND_ALARM);
 });
 
 on(Timer, { ids: [2] }, () => {
   spawn(C_STATIC_DRONE, F_STATIC_SWARM, MK_SWARM_GATE, 4);
   aiAttack(F_STATIC_SWARM, MK_RELAY);
-  comms(S_WAVE2, BOTTOM);
+  comms(S_WAVE2, CRITICAL);
 });
 
 on(Timer, { ids: [3] }, () => {
   spawn(C_STATIC_DRONE, F_STATIC_SWARM, MK_SWARM_GATE, 5);
   aiAttack(F_STATIC_SWARM, MK_RELAY);
-  comms(S_WAVE3, BOTTOM);
+  comms(S_WAVE3, CRITICAL);
 });
 
 on(Timer, { ids: [4] }, () => {
@@ -412,7 +412,7 @@ on(Timer, { ids: [2] }, () => {
   aiOn(F_RIVAL_FRAGMENT);
   spawn(C_RIDGE_RAIDER, F_RIVAL_FRAGMENT, MK_RIVAL_GATE, 3);
   aiAttack(F_RIVAL_FRAGMENT, MK_DROP);
-  comms(S_RAID, BOTTOM);
+  comms(S_RAID, CRITICAL);
 });
 
 on(Entered, { region: R_EAST_SIDE, faction: F_YOU }, () => {
@@ -564,7 +564,7 @@ on(Timer, { ids: [2] }, () => {
   aiOn(F_THE_FRAGMENT);
   spawn(C_FRAGMENT_RAIDER, F_THE_FRAGMENT, MK_RAID_GATE, 4);
   aiAttack(F_THE_FRAGMENT, MK_DROP);
-  comms(S_RAID, BOTTOM);
+  comms(S_RAID, CRITICAL);
 });
 
 on(Entered, { region: R_COURT, faction: F_YOU }, () => {

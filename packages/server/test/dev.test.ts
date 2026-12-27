@@ -422,11 +422,11 @@ describe('mission developer commands (campaign levels)', () => {
       objectives: [{ key: 'first', text: 'Do the first thing', state: 'hidden' }],
     },
   });
-  function mission(victory: string, dev = true) {
+  function mission(victory: string, dev = true, token?: string) {
     const parsed = readLevel('c', 'one', levelDoc(victory))!;
     const match = new Match({ mode: 'campaign', level: parsed.level, devTools: dev });
     const socket = new FakeSocket();
-    match.join(asSocket(socket));
+    match.join(asSocket(socket), token);
     ticks(match, 65);
     const run = (cmd: DevCommand) => {
       match.receive(asSocket(socket), { t: 'dev', cmd });
@@ -575,6 +575,73 @@ describe('mission developer commands (campaign levels)', () => {
     const bare = startMatch(true);
     bare.run({ kind: 'missionComms', mode: 'bottom', speaker: 'A', text: 'Hi', portrait: '', ticks: 10 });
     expect(bare.last('devNote')).toMatchObject({ ok: false });
+  });
+
+  it('raise comms one run each, so presses show cutting off and waiting, and point at parts of the screen', () => {
+    const { run, last, socket, match } = mission('script', true, 'token-comms-0-1234');
+    const cues = () => socket.messages.filter((m) => m.t === 'cue' && (m as { cue: { kind: string } }).cue.kind === 'comms').map((m) => (m as unknown as { cue: { text: string; mode: string; silent?: boolean } }).cue);
+    const press = (mode: 'bottom' | 'critical', text: string) => run({ kind: 'missionComms', mode, speaker: 'Dev', text, portrait: '', ticks: 30 });
+    press('bottom', 'one');
+    press('bottom', 'two');
+    press('critical', 'three');
+    press('bottom', 'four');
+    expect(cues().map((c) => c.text)).toEqual(['one', 'two', 'three']);
+    expect(cues().at(-1)!.mode).toBe('critical');
+    ticks(match, 40);
+    expect(cues().map((c) => c.text)).toEqual(['one', 'two', 'three', 'four']);
+
+    run({ kind: 'missionPoint', part: 'units' });
+    expect(last('devNote')).toMatchObject({ ok: true });
+    expect((last('missionState') as unknown as { overlays: unknown[] }).overlays).toEqual([{ id: 1, x: 0, y: 0, w: 0, h: 0, unit: -1, ui: 'units' }]);
+    expect(parseClientMessage({ t: 'dev', cmd: { kind: 'missionPoint', part: 'docs' } })).toEqual({ t: 'dev', cmd: { kind: 'missionPoint', part: 'docs' } });
+    for (const part of ['nowhere', '', 0, undefined, 'constructor']) expect(parseClientMessage({ t: 'dev', cmd: { kind: 'missionPoint', part } })).toBeNull();
+
+    // A client joining again gets the messages so far, then what is on show.
+    const late = new FakeSocket();
+    match.leave(asSocket(socket));
+    match.join(asSocket(late), 'token-comms-0-1234');
+    const kinds = late.messages.filter((m) => m.t === 'commsLog' || m.t === 'cue').map((m) => m.t);
+    expect(kinds).toEqual(['commsLog', 'cue']);
+    const entries = (late.messages.find((m) => m.t === 'commsLog') as unknown as { entries: { text: string; cut?: boolean }[] }).entries;
+    expect(entries.map((e) => [e.text, e.cut ?? false])).toEqual([['one', true], ['two', true], ['three', false], ['four', false]]);
+
+    const off = mission('script', false);
+    off.run({ kind: 'missionPoint', part: 'units' });
+    expect(off.socket.messages.some((m) => JSON.stringify(m).includes('"ui"') || m.t === 'commsLog')).toBe(false);
+    const bare = startMatch(true);
+    bare.run({ kind: 'missionPoint', part: 'units' });
+    expect(bare.last('devNote')).toMatchObject({ ok: false });
+  });
+
+  it('take a uiUsed report only for the player\'s own units, and do nothing with one outside a mission', () => {
+    const doc = levelDoc('script');
+    doc.triggers.script = 'on(Interface, (action) => {\n  objective(O_FIRST, SHOWN);\n  if (action == ACT_SELECT) {\n    objective(O_FIRST, DONE);\n  }\n});';
+    doc.triggers.triggers = [{ name: 'ui' }];
+    const match = new Match({ mode: 'campaign', level: readLevel('c', 'one', doc)!.level });
+    const socket = new FakeSocket();
+    match.join(asSocket(socket));
+    ticks(match, 120);
+    const id = socket.messages.find((m) => m.t === 'welcome')!.playerId as number;
+    const state = () => match.sim.tick && (socket.messages.filter((m) => m.t === 'missionState').at(-1) as unknown as { objectives: { state: string }[] }).objectives[0].state;
+    const send = (msg: object) => {
+      const parsed = parseClientMessage(msg);
+      if (parsed) match.receive(asSocket(socket), parsed);
+      ticks(match, 2);
+    };
+    const mine = match.sim.unit.dense.find((e) => match.sim.unit.f.owner[e] === id)!;
+    const theirs = match.sim.unit.dense.find((e) => match.sim.unit.f.owner[e] !== id)!;
+    for (const unit of [theirs, 100_000, -1, 1.5, '1']) send({ t: 'uiUsed', action: 'select', unit });
+    send({ t: 'uiUsed', action: 'open', part: 'nowhere' });
+    expect(state()).toBe('hidden');
+    send({ t: 'uiUsed', action: 'camera' });
+    expect(state()).toBe('shown');
+    send({ t: 'uiUsed', action: 'select', unit: mine });
+    expect(state()).toBe('done');
+
+    const bare = startMatch(false);
+    bare.match.receive(asSocket(bare.socket), { t: 'uiUsed', action: 'camera' });
+    ticks(bare.match, 2);
+    expect(bare.socket.messages.some((m) => m.t === 'error')).toBe(false);
   });
 
   it('refuse the hint and prompt commands without dev tools and without a mission', () => {

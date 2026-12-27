@@ -3,7 +3,7 @@ import { MAX_DESIGNS, type DesignEntry } from '../game/designs';
 import type { GameMode } from '../game/map';
 import type { Climate } from '../game/power';
 import type { CpuProfile } from '../flow/run';
-import type { Cue, SceneMode } from '../mission/cues';
+import { UI_ACTIONS, UI_PARTS, type CommsEntry, type Cue, type SceneMode, type UiAction, type UiPart } from '../mission/cues';
 import { parseDevCommand, type DevCommand } from './dev';
 
 export const TICK_RATE = 10;
@@ -84,6 +84,8 @@ export type ClientMessage =
   | { t: 'skipScene' }
   /** The player picked option `choice` (1 to 99) of a mission's prompt: raises the script's PlayerChoice event at the next tick. Ignored by a match with no such trigger. */
   | { t: 'choice'; choice: number }
+  /** The player used the interface in a mission: raises the script's Interface event. A hint only, as a client can claim anything. `part` goes with `open`, `unit` (an entity index) with `select`. */
+  | { t: 'uiUsed'; action: UiAction; part?: UiPart; unit?: number }
   /** Developer tools (Dev Options menu): refused unless the server runs with WST_DEV_TOOLS=1. */
   | { t: 'dev'; cmd: DevCommand };
 
@@ -101,6 +103,8 @@ export interface OverlayInfo {
   w: number;
   h: number;
   unit: number;
+  /** Set when it points at a part of the screen (`point`) and not the map; the numbers are then 0, and `unit` is -1. */
+  ui?: UiPart;
 }
 
 export type CloseReason = 'paused' | 'ended';
@@ -210,6 +214,8 @@ export type ServerMessage =
   | { t: 'weather'; sun: number; wind: number; sky: number; intensity: number; change: number }
   /** A campaign level's mission objectives and their states (`hidden`, `shown`, `done`, `failed`). Sent to the player when any changes, and on joining a level that has objectives. `triggers` (the trigger names) goes only to a server started with dev tools, for the Dev Options Mission tab. */
   | { t: 'missionState'; objectives: { key: string; text: string; state: string }[]; clock?: MissionClock; triggers?: string[]; scene?: SceneMode; skipping?: boolean; pois?: { id: number; x: number; y: number }[]; overlays?: OverlayInfo[] }
+  /** The mission's messages so far, oldest first, sent once to a client that joins a mission under way (before the cues now on show). */
+  | { t: 'commsLog'; entries: CommsEntry[] }
   /** Dev tools only: the mission log. `from` is the number of the first entry (entries are numbered from 0 as they are made); a server sends the entries made since the last message, and the whole log (at most 200) to a client that joins. */
   | { t: 'missionLog'; from: number; entries: { tick: number; text: string }[] }
   /** One presentation cue of a mission (a line of dialogue, a camera move, a fade): it only changes what the player sees. A client that joins mid-scene gets the current ones again, with what is left of their length. */
@@ -401,6 +407,15 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
       return { t: m.t };
     case 'choice':
       return isInt(m.choice) && m.choice >= 1 && m.choice <= 99 ? { t: m.t, choice: m.choice } : null;
+    case 'uiUsed': {
+      const action = UI_ACTIONS.find((a) => a === m.action);
+      if (!action) return null;
+      // `part` goes with `open` and `unit` with `select`; either is left off any other action.
+      const part = UI_PARTS.find((p) => p === m.part);
+      if (m.part !== undefined && !part) return null;
+      if (m.unit !== undefined && !(isInt(m.unit) && m.unit >= 0)) return null;
+      return { t: m.t, action, ...(action === 'open' && part && { part }), ...(action === 'select' && m.unit !== undefined && { unit: m.unit as number }) };
+    }
     case 'designing':
     case 'pause':
       if (typeof m.on !== 'boolean') return null;

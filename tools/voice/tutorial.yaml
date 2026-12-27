@@ -1,0 +1,85 @@
+# The cast of the tutorial (TUTORIAL_CAMPAIGN.md section 3): one fixed voice each, and how each kind of delivery is made.
+# The lines are not here: they live in scripts/tutorial/m<n>.mjs, next to the script that plays them.
+#
+#   npm run voice:tutorial        make changed clips, install them, and note their lengths for the levels
+#   npm run assets:lock
+#
+# Changing a voice or its radio remakes every line of that character, which is what keeps a character consistent.
+
+meta:
+  author: "Generated with Kokoro-82M"
+  license: "Apache 2.0 (Kokoro-82M model and voices); generated audio"
+  url: "https://huggingface.co/hexgrad/Kokoro-82M"
+  language: "en-gb"
+  sample_rate: 24000
+  format: "mp3"
+  volume: { min: 1.0, max: 1.0 }
+  pitchVariance: 0             # a story line sounds the same every time
+  peak_db: -3.0
+  engines: ["kokoro"]
+  inflections: ["flat"]
+  inflect_mode: "pitch"
+  tempo_jitter: 0
+
+engine:
+  kokoro: { type: "kokoro", on_unsupported: "skip" }
+
+# Marlow's radio: a harsh burst of squelch before and after every line, clipped (`drive`) and cut off short, with a key
+# click as the channel closes. Put round the lines by tutorial.py (`wrap` below). The beeps are those of chatter.yaml.
+event:
+  static_in: { kind: "static", ms: 170, level_db: -16, tail_db: -4, drive: 5, pad_ms: 15 }
+  static_out: { kind: "static", ms: 230, level_db: -15, tail_db: -8, drive: 5, pad_ms: 0 }
+  click: { kind: "squelch", ms: 60, click_ms: 14, hi_hz: 6000, level_db: -9, pad_ms: 10 }
+  keyup: { kind: "beep", freqs_hz: [2525], ms: 220, level_db: -10, pad_ms: 50 }
+  keydown: { kind: "beep", freqs_hz: [2475], ms: 220, level_db: -10, pad_ms: 50 }
+  pips: { kind: "beep", freqs_hz: [1800, 1800], ms: 60, gap_ms: 50, level_db: -9, pad_ms: 40 }
+  roger: { kind: "beep", freqs_hz: [1500, 1100], ms: 80, gap_ms: 20, level_db: -9, pad_ms: 40 }
+
+# The unit radios are copied from voices.yaml, so a character sounds like the unit they drive.
+radio:
+  briefing: { highpass_hz: 200, lowpass_hz: 7500, drive: 1.1, noise_db: -56, squelch_ms: 0, keyclick_ms: 8 }
+  comms: { highpass_hz: 400, lowpass_hz: 5200, drive: 1.3, noise_db: -48, squelch_ms: 35, keyclick_ms: 10 }
+  field: { highpass_hz: 350, lowpass_hz: 3200, drive: 2.2, noise_db: -38, squelch_ms: 70, keyclick_ms: 18 }
+  battered: { highpass_hz: 450, lowpass_hz: 2800, drive: 3.5, noise_db: -30, squelch_ms: 110, keyclick_ms: 25, bits: 9 }
+  machine:
+    highpass_hz: 250
+    lowpass_hz: 4500
+    vocoder: { bands: 20, carrier: "saw", carrier_hz: 95, mix: 0.9 }
+    ring: { hz: 70, mix: 0.25 }
+    comb: { ms: 4, feedback: 0.45 }
+    drive: 1.6
+    bits: 10
+    noise_db: -50
+    squelch_ms: 40
+    keyclick_ms: 0
+
+profile:
+  marlow:
+    voice: "af_heart"
+    radio: "briefing"
+    speeds: [1.0]
+    wrap: ["{static_in}", "{click} {static_out}"]
+    sometimes:                 # about one line in four has one of these instead; the line's id decides, so it never changes
+      - ["{static_in} {keyup}", "{keydown} {static_out}"]
+      - ["{static_in} {pips}", "{click} {static_out}"]
+      - ["{static_in}", "{roger} {static_out}"]
+  control: { voice: "af_nicole", radio: "comms", speeds: [1.0] }
+  pip: { voice: "bf_emma", radio: "field", speeds: [1.0] }
+  tully: { voice: "am_michael", radio: "field", speeds: [1.0] }
+  grist: { voice: "bm_lewis", radio: "battered", speeds: [1.0] }
+  seven: { voice: "am_onyx", radio: "machine", speeds: [1.0] }
+
+# Delivery hints. Kokoro cannot act: these set the tempo, and the words do the rest. Starting values, to tune by ear.
+emotion:
+  plain: {}
+  dry: { speed: 0.96 }
+  warm: { speed: 0.97 }
+  brisk: { speed: 1.06 }
+  concerned: { speed: 0.95 }
+  hushed: { speed: 0.9 }
+  bright: { speed: 1.1 }
+  gentle: { speed: 0.94 }
+  weary: { speed: 0.86 }
+  level: { speed: 1.0 }
+  urgent: { speed: 1.08 }      # Control, "level, faster"
+  machine: { speed: 0.95 }

@@ -2,6 +2,23 @@
 
 Changes to the codebase, grouped by day (newest first). Recent days are in detail; older days are summarised in "Earlier work". The full pre-2026-10-27 log is in git (commit `b449816`, `git show b449816:PROGRESS.md`).
 
+## 2026-12-27 (New tutorial goes live: mission skip, first-visit offer, power overlay)
+Asked for by John.
+- `campaigns/training` is no longer archived and `campaigns/tutorial` is. **Campaigns shows in every build, so players see this from the next deploy.** The old campaign stays where it is instead of moving to `campaigns/archive/` (the flag is enough, and tests read its files). Saved progress and campaign designs for it stay in the browser, unused.
+- Skip: `"skippable": true` and `levels.<id>.skip` (what is missed) in `campaign.json`; the sentences moved there from `scripts/tutorial/m<n>.mjs`, and the level editor's campaign pane keeps them. `skipLevel` and an optional `skipped` list in `campaignProgress.ts` (older saves still read); `canSkip` and `askSkip` in `campaignMenu.ts`. Buttons on the briefing, in the level list and on both loss screens (`.end-skip` in `ui.ts`, shown once the server has said the campaign allows it).
+- First visit: `onboard()` now says whether the form was shown, and `offerTutorial` in `lobby.ts` then asks. Not on touch devices, when joining a room by link, or for anyone with campaign progress.
+- Power overlay: it was tied to a Power tile that no longer exists. It now shows while the Energy list is open, by pointer or focus, and marks buildings on a dead network "No power". Mission 3 mentions it under Marlow's line. Dead `.env-power` styles removed.
+- Fixed on the way: a mission question left open covered the defeat screen's buttons; in the level list the size and state wrapped under the number.
+- Checked by script in headless Chrome and Firefox: skipping from all three places, Cancel, the offer both ways, Continue. The "No power" label and the last two fixes were looked at in Chrome only, and the overlay by real mouse and focus in Chrome only.
+- Dev controls: "Dev: first visit again" on the main menu replays the offer; the campaign page's Dev progress strip has a Skipped button; Dev Options' defeat button shows the loss screen. The overlay needs none.
+
+## 2026-12-27 (Tutorial mission 5: mortars and a spotter)
+Asked for by John.
+- Eyes Open has its artillery steps again: build two Mortar Trucks, then put a Pathfinder on the overlook, then destroy the camp (`scripts/tutorial/m5.mjs`; Mortar Truck added to the starters). `assault` is replaced by `mortars`, `spotter`, `eyes_on` and three hints; the three new lines are recorded, and the skip sentence in `campaign.json` updated.
+- Differences from the script in `TUTORIAL_CAMPAIGN.md`: only a Pathfinder counts as spotter (Pip's Scout sees too little in the dark to watch from safety, so `pip_sees` is not used), and the eastern patrol's lane moved south east, as it attack-moved onto the overlook.
+- `training05.test.ts` plays the new steps: two trucks destroy the pass gun from the spotter's sighting and survive. Not played in a browser.
+- Dev control: none needed; it is an ordinary mission.
+
 ## 2026-12-27 (Interface beeps)
 Asked for by John.
 - `tools/voice/ui_beeps.py` makes 12 short WAV beeps in `assets/core/sound/ui/` with the radio-event synthesiser (WAV so there is no MP3 start delay).
@@ -16,8 +33,37 @@ Asked for by John, who chose to fix the rule rather than the descriptions.
 - Bug, confirmed by a test: the Attack order's `Engage` step only knew targets inside the unit's own sensor. A Mortar Truck drove from 15 tiles to under 6 before firing, a Howitzer and Rocket Artillery drove inside their 14-tile sensor, and a Mortar Tower dropped the order.
 - Mortar, howitzer and huge missile launcher are now marked `indirect` (`rules.ts`). A unit carrying a working one holds an Attack order on a target its side sees, or a radar pulse just showed (`spottedForArtillery` in `activity.ts`), and fires from range. Other guns are unchanged, including ones that out-range their sensor (the Tank's cannon). With no sighting it drives on as before, so it moves in if the spotter dies or the radar mark lapses (4 s).
 - Cost: asked only when the unit cannot find the target itself; it reuses the per-team, per-tick viewer list in `lob.ts`. Not measured on its own; the perf tests pass.
-- Test `artillery-spotting.test.ts`. All tests, the campaign levels among them, and the type check passed. The flow host golden file was not touched. Not looked at in a browser.
+- Test `artillery-spotting.test.ts`. All tests, the campaign and tutorial levels among them, and the type check pass. The flow host golden file was not touched. Not looked at in a browser.
 - Dev control: none new. Dev Options > spawn the artillery and enemies, then Combat > Mark enemies as spotted (or spawn a Scout), and press Attack.
+- Tutorial mission 5 dropped its mortar and spotter steps over this and could have them back; not done.
+
+## 2026-12-27 (Sound folders, and tutorial missions 2 to 7)
+Asked for by John; built by four Sonnet workers.
+- `assets/core/sound/` is sorted into folders: `voice/<line>/<delivery>/<engine>/...`, `chatter/...` the same way, and `campaign/<campaign>/<level>/` for mission lines. A line shared by several levels goes in `campaign/<campaign>/`, by several campaigns in `campaign/` (`campaign_folder` in `tools/voice/install.py`). All 887 recordings are the same bytes as before. `assets/licensed/sound` stays flat.
+- A sound's id is now its path in the folder (`server/src/sound.ts`, `soundPath` refuses unsafe paths); the client, the lock script and the voice installer follow (`clipKind` in `soundbank.ts`). Deploy the server and client together, and restart a running dev server: the old server code only finds flat names. Not run: Docker and nginx.
+- Missions 2 (Groundwork) and 3 (Power Up): `scripts/tutorial/m2.mjs`, `m3.mjs`, `training02.test.ts`, `training03.test.ts`. Each was won headless in and out of order, and in headless Chrome with real clicks. No new dev control: they are ordinary levels in the archived campaign.
+- Missions 6 (Hold the Line) and 7 (The Full Drop): `m6.mjs`, `m7.mjs`, `training06.test.ts`, `training07.test.ts`. Mission 6 was played headless with many turret placements (it can be lost if the player skips the Repair Drone); mission 7 was won headless with 8 Tanks and with 12. Neither has been played to the end in a browser.
+- Missions 4 (Call to Arms) and 5 (Eyes Open): `m4.mjs`, `m5.mjs`, `training04.test.ts`, `training05.test.ts`. Won headless from several approaches; neither assault was seen in a browser. Mission 5 lost its mortar step: a Mortar Truck only locates a target with its own sensor (`Simulation.locate`), so ordered onto a turret an ally can see it drives into the turret's range instead of firing. That contradicts its description; not changed.
+- Voices: all 141 lines of the seven missions are recorded and installed, as 137 clips; two of Control's lines are shared between missions and sit in `campaign/training/`. John decided that nothing attacks the base in mission 5.
+- Found and not changed: demolishing a building raises no `Destroyed` event, so missions check `alive` for losses; `say()` cues carry no voice; `const x = a + b` in a mission script drops the whole script ("Unknown function 'calc'"); Steam Plants can be placed off a vent and other buildings on one.
+
+## 2026-12-27 (New tutorial: mission 1, interruptible messages and the Comms panel)
+Asked for by John. Design in `TUTORIAL_CAMPAIGN.md`; two Sonnet workers built the engine and client halves from one contract.
+- Mission runtime (`mission/director.ts`, `flow/run.ts`): a new `comms` line cuts off a `BOTTOM` one; `CRITICAL` lines always finish; lines of one handler run are one conversation; `speaking()`; message history (`commsLog`). Also `point(UI_...)`, the `Interface` event (from the `uiUsed` message, checked and capped), and `help` and `voice` on level strings. `docs/level-format.md` updated.
+- Client: the Comms panel (`commsPanel.ts`, `commsState.ts`) replaces the bottom message box: messages are small stacked toasts that fade, and hovering, clicking or L opens the full panel (John's refinement; checked in headless Chrome by script: crossing, dragging, resting pointer, hover, click, Skip, close, L, fading, a narrow window, Reduce motion); voices (`commsVoice.ts`) play with Reduce motion on and hold back unit replies and alerts; `[key orderAttack]` in help, hints and objectives; outlines on parts of the screen (`uiPoint.ts`); a new rebindable control, L, opens the messages.
+- Mission 1, First Orders: `scripts/tutorial/m1.mjs`, built by `scripts/build-tutorial.mjs` into `campaigns/training` (archived, so players do not see it; a dev server lists archived campaigns).
+- Voices: `npm run voice:tutorial` records the lines with a fixed voice for each character (`tools/voice/tutorial.yaml`), Marlow with a little static either side. After John's review the static is harsher (louder, clipped with a new `drive` setting on static, cut off short, a key click at the end), and about one line in four has one of the background chatter's beeps. `npm run voice:tutorial -- --review` makes clips to listen to without installing them; John approved the static and the whole cast.
+- Digital Chaos: raid and wave alarms and the relay message are now `CRITICAL`, as lines there can cut each other off too. Rebuilding those levels with their script would also bring in the newer starter fighter program, so only these marks were changed in the files.
+- Tests: `comms-floor`, `training`, `training01`, `commsPanel`, `uiUsed`. All tests and the type check passed. Mission 1 was won in headless Chrome with real clicks. Not checked: the sound by ear, Firefox with the real mission, a person playing.
+- Dev controls: Dev Options > Mission (Critical, Send four, Point at); Dev Gallery (NPC messages, Point at the interface).
+
+## 2026-12-27 (Archived campaigns, and voice samples for the new tutorial)
+Asked for by John, for `TUTORIAL_CAMPAIGN.md`.
+- `"archived": true` in a `campaign.json` hides that campaign from the campaign menu and the multiplayer map list; its levels still load for tests and the level editor (`server/src/campaign.ts`, `campaigns/README.md`, a test in `campaign.test.ts`). No shipped campaign is archived yet: the current tutorial moves when its replacement is ready. No dev control needed, as the level editor's campaign list reads the folders directly. No changelog entry, as players see no difference.
+- Nine samples for Marlow (three voices, three lines) in `tools/voice/out/marlow/` (git-ignored). John chose `af_heart`, with a little radio static around each line (planned, not made).
+- `TUTORIAL_CAMPAIGN.md` now has the full script of all seven missions for review: 144 spoken lines with delivery hints, plus hints, skip texts and endings. Mission 1's script was replayed headless and still wins; it also showed that queued messages hold up the win. John's answer is now in the plan: a new line cuts off the one playing unless the script marks it critical, and a chat-style Comms panel keeps every message (items 13 and 14, not built). People use contractions, machines do not. The other missions are not built or played.
+- The voice tools need Python 3.14 or older for now: `onnxruntime` 1.32.0 has no build for 3.15. This Mac's `tools/voice/.venv` carries its own 3.14.
+- `npm test` and `npm run typecheck` pass. Nothing looked at in a browser.
 
 ## 2026-12-27 (Pause single-player games, and close idle and finished matches)
 Built from `PAUSE_PLAN.md`. John: Spectate needs two or more other people still playing.
@@ -31,6 +77,14 @@ Built from `PAUSE_PLAN.md`. John: Spectate needs two or more other people still 
 Asked for by John. New `PAUSE_PLAN.md`, for one Sonnet worker. No code changed, so no dev control or changelog entry.
 - Measured (great-plains, desktop, one run): a paused match costs 0.015 to 0.022 ms a tick against 0.39 ms running with 248 units, so what a pause holds is a room and memory, not CPU.
 - Found: the pause while the Designer is open has no time limit, so a Designer left open holds its room for ever. A finished match also goes on simulating for as long as a tab stays on its end screen. Not fixed; the plan covers both.
+
+## 2026-12-27 (Plan for a new tutorial campaign)
+Asked for by John. New `TUTORIAL_CAMPAIGN.md`: seven missions for first-time players (no Designer), with maps, steps, script notes, a cast of six characters with one fixed voice each, where each part of the interface is taught, a skip option, and the features needed first. No code or levels changed, so no dev control or changelog entry.
+- Found while checking today's levels headless: First Steps completes "Harvest matter" with no input (tick 1120), and cannot be lost, because a `script` victory switches off the elimination defeat and its script never calls `lose()`. Not fixed; the plan replaces the level.
+- A `starters` limit that leaves out a class the drop pod's Builder raises skips that building without a message.
+- The per-building power overlay on the map (`showPowerLabels`) cannot be reached: `ui.ts` looks for an `.env-power` tile that is no longer drawn. Not fixed; listed in the plan.
+- `[play]` sounds in mission messages are silent with Reduce motion on, which matters once lines are voiced. Not fixed; listed in the plan.
+- The mission 1 script in the plan was compiled and played headless. The other missions are designs only.
 
 ## 2026-12-27 (Units glide through late ticks: movement prediction, and graded network graphs)
 Asked for by John: movement stuttered from the network, in single player too. `REVIEW.md` P1. No buffer, so nothing is shown later than before.

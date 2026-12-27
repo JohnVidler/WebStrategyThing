@@ -27,7 +27,7 @@ export type ActionId =
   | 'select' | 'groupAssign' | 'groupAdd' | 'groupSelect' | 'order' | 'panDrag' | 'zoom' | 'panScroll' | 'addSelect' | 'queue' | 'fillQueue'
   | 'orderMove' | 'orderAttack' | 'orderStop' | 'orderHarvest' | 'orderDock' | 'orderRepair' | 'orderCharge' | 'orderDemolish'
   | 'buildMenu' | 'buildCategoryPrev' | 'buildCategoryNext' | 'buildItemPrev' | 'buildItemNext' | 'buildConfirm'
-  | 'console' | 'pause';
+  | 'console' | 'pause' | 'commsLog';
 
 type InputKind = 'key' | 'mouse' | 'wheel' | 'scroll' | 'pinch' | 'mod';
 
@@ -93,6 +93,7 @@ export const ACTIONS: readonly ActionDef[] = [
   ...BUILD_DEFS,
   { id: 'console', label: 'Toggle console', hint: 'The log of game events and debug lines, with a prompt for commands (the key left of 1 on a UK keyboard)', section: 'general', inputs: ['key'], defaults: ['key:Backquote'] },
   { id: 'pause', label: 'Pause / resume', hint: 'Single Player only', section: 'general', inputs: ['key'], defaults: ['key:KeyP'] },
+  { id: 'commsLog', label: 'Open or close messages', hint: 'The Comms panel: every message of the mission so far', section: 'general', inputs: ['key'], defaults: ['key:KeyL'] },
   { id: 'fillQueue', label: 'Fill production queue', hint: 'Hold while clicking a unit in the Build units panel: fills the rest of the queue with it', section: 'building', inputs: ['mod'], defaults: ['mod:ctrl'] },
 ];
 

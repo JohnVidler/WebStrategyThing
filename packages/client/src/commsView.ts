@@ -1,30 +1,39 @@
 /*
- * NPC comms messages (the `comms` cue, see STYLE.md, "NPC comms and portraits"): a portrait (or the CRT static), the speaker's name and
- * text typed out with the briefing annotation (`[wait]`, `[play]`). Two modes: a BOTTOM box over the playfield that never takes the
- * game's input, and a MODAL box centred over a dimmed screen that swallows keys until it is closed (click, Esc or Enter). The server
- * serialises messages and sets how long each stays at most; the player can only close one sooner. Nothing here changes the game.
- * Timers exist only while a message is up (the close timer and the briefing player's typing; the static's own).
- * Reduce motion: no typing, no slide, no static animation.
+ * NPC comms messages (the `comms` cue, see STYLE.md, "NPC comms and portraits"). `bottom` and `critical` lines go to the
+ * Comms panel along the bottom of the playfield (`commsPanel.ts`); `modal` is a box of its own, centred over a dimmed
+ * screen, that swallows keys until it is closed (click, Esc or Enter). A line's recording plays here (`commsVoice.ts`):
+ * the newest line wins, so starting one stops the last. The server says when each line's turn starts and how long it
+ * stays at most; the player can only close one sooner. Nothing here changes the game.
+ * Reduce motion: no typing, no slide, no static animation; voices still play.
  */
-import type { Cue } from '@wst/engine';
+import type { CommsEntry, Cue } from '@wst/engine';
 import { playBriefing, type BriefingPlayback } from './briefingPlayer';
+import { CommsPanel } from './commsPanel';
+import { readCommsLog } from './commsState';
+import { CommsVoice } from './commsVoice';
+import { PortraitBox, type PortraitUrl } from './portraitBox';
+import { keyTags } from './keyTags';
 import { commsKey, commsMs } from './scene';
-import type { PortraitUrl } from './portraitBox';
-import { PortraitBox } from './portraitBox';
+import { sound } from './sound';
 
 type CommsCue = Extract<Cue, { kind: 'comms' }>;
 
 export interface CommsHost {
   tickRate(): number;
   portraitUrl: PortraitUrl;
+  /** The simulation tick now. */
+  tick(): number;
+  /** The player opened the history. */
+  historyOpened(): void;
 }
 
-/** One comms box: portrait, name and text. Used for both modes (and by the editor preview). */
+/** The modal box: portrait, name, text and any help. */
 class CommsBox {
   readonly el: HTMLDivElement;
   private readonly portrait: PortraitBox;
   private readonly name: HTMLDivElement;
   private readonly text: HTMLDivElement;
+  private readonly help: HTMLDivElement;
   private playing: BriefingPlayback | undefined;
   private done = false;
   private timer = 0;
@@ -46,7 +55,9 @@ class CommsBox {
     this.text.className = 'comms-text';
     this.text.setAttribute('role', 'status');
     this.text.setAttribute('aria-live', 'polite');
-    body.append(this.name, this.text);
+    this.help = document.createElement('div');
+    this.help.className = 'comms-help';
+    body.append(this.name, this.text, this.help);
     this.el.append(this.portrait.el, body);
     this.el.title = 'Click to show the whole message, then to close it';
     this.el.onclick = () => this.advance();
@@ -61,6 +72,8 @@ class CommsBox {
     this.name.textContent = cue.speaker;
     this.name.hidden = !cue.speaker;
     this.portrait.show(cue.portrait);
+    this.help.textContent = cue.help ? keyTags(cue.help) : '';
+    this.help.hidden = !cue.help;
     this.el.hidden = false;
     this.done = false;
     this.el.classList.remove('shown');
@@ -94,7 +107,8 @@ class CommsBox {
 }
 
 export class CommsView {
-  private readonly bottom: CommsBox;
+  private readonly panel: CommsPanel;
+  private readonly voice = new CommsVoice((tag) => sound.speak(tag));
   private readonly modal: CommsBox;
   private readonly backdrop: HTMLDivElement;
   private readonly onKey = (ev: KeyboardEvent): void => {
@@ -107,13 +121,20 @@ export class CommsView {
 
   constructor(
     host: HTMLElement,
+    dock: HTMLElement,
     private readonly api: CommsHost,
   ) {
-    this.bottom = new CommsBox('comms-box comms-bottom', api.portraitUrl, () => undefined);
-    this.bottom.el.id = 'comms-bottom';
-    this.bottom.el.setAttribute('role', 'region');
-    this.bottom.el.setAttribute('aria-label', 'Message');
-    this.modal = new CommsBox('comms-box comms-dialog', api.portraitUrl, () => this.closed());
+    this.panel = new CommsPanel(dock, {
+      tickRate: () => api.tickRate(),
+      portraitUrl: api.portraitUrl,
+      historyOpened: () => api.historyOpened(),
+      replay: (tag) => this.voice.speak(tag),
+      dismissed: () => this.voice.stop(),
+    });
+    this.modal = new CommsBox('comms-box comms-dialog', api.portraitUrl, () => {
+      this.voice.stop();
+      this.closed();
+    });
     this.modal.el.setAttribute('role', 'dialog');
     this.modal.el.setAttribute('aria-modal', 'true');
     this.modal.el.setAttribute('aria-label', 'Message');
@@ -124,7 +145,7 @@ export class CommsView {
       if (ev.target === this.backdrop) this.modal.advance();
     };
     this.backdrop.append(this.modal.el);
-    host.append(this.bottom.el, this.backdrop);
+    host.append(this.backdrop);
   }
 
   /** True while a modal message is up (a cutscene's Esc must not skip the scene then). */
@@ -133,9 +154,24 @@ export class CommsView {
   }
 
   cue(cue: CommsCue): void {
+    const entry: CommsEntry = {
+      id: cue.id,
+      tick: this.api.tick(),
+      kind: 'line',
+      speaker: cue.speaker,
+      text: cue.text,
+      ...(cue.help && { help: cue.help }),
+      ...(cue.portrait && { portrait: cue.portrait }),
+      ...(cue.voice && { voice: cue.voice }),
+    };
+    // A line that lost its turn: the history only, with no sound, and whatever is being said carries on.
+    if (cue.silent) return this.panel.note({ ...entry, cut: true });
     const ms = commsMs(cue.ticks, this.api.tickRate());
+    this.voice.stop();
+    this.modal.hide();
     if (cue.mode === 'modal') {
-      this.bottom.hide();
+      this.panel.interrupt();
+      this.panel.note(entry, true);
       this.backdrop.hidden = false;
       window.removeEventListener('keydown', this.onKey, true);
       window.addEventListener('keydown', this.onKey, true);
@@ -143,13 +179,43 @@ export class CommsView {
       this.modal.el.setAttribute('tabindex', '-1');
       this.modal.el.focus({ preventScroll: true });
     } else {
-      this.bottom.show(cue, ms);
+      this.closed();
+      this.panel.say(entry, ms);
     }
+    this.voice.speak(cue.voice);
+  }
+
+  /** The `commsLog` of a client that joins: history only, no sound. */
+  log(entries: unknown): void {
+    this.panel.restore(readCommsLog(entries));
+  }
+
+  /** A cutscene's line, kept in the history. */
+  said(id: number, speaker: string, text: string): void {
+    this.panel.note({ id, tick: this.api.tick(), kind: 'line', speaker, text }, true);
+  }
+
+  /** A hint, kept because its banner goes. */
+  hinted(id: number, text: string): void {
+    this.panel.note({ id, tick: this.api.tick(), kind: 'hint', speaker: '', text }, true);
+  }
+
+  toggleHistory(): void {
+    if (!this.modal.open) this.panel.toggleHistory();
+  }
+
+  closeHistory(): void {
+    this.panel.closeHistory();
+  }
+
+  addButton(actions: HTMLElement): void {
+    this.panel.addButton(actions);
   }
 
   /** A new connection: whatever was on show is gone (the server sends the message on show again). */
   reset(): void {
-    this.bottom.hide();
+    this.voice.stop();
+    this.panel.reset();
     this.modal.hide();
     this.closed();
   }

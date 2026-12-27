@@ -38,7 +38,7 @@ The `Publish Docker images` GitHub Action runs tests and typechecking on pull re
 
 ### Sound effects
 
-Audio lives under `assets/`, in two tiers, each with `sound/` and `music/` subfolders holding a manifest and audio files (`sound_manifest.json`, `music_manifest.json`). The server reads both tiers and serves everything they list (set `ASSETS_DIR` to move the root, or `SOUND_DIR` / `MUSIC_DIR` to use a single folder):
+Audio lives under `assets/`, in two tiers, each with `sound/` and `music/` subfolders holding a manifest and audio files (`sound_manifest.json`, `music_manifest.json`). The server reads both tiers and serves everything they list (set `ASSETS_DIR` to move the root, or `SOUND_DIR` / `MUSIC_DIR` to use a single folder). Sound files may be in subfolders: the manifest's `filename` is the path inside the sound folder (with or without a leading `sound/`), so copy or mount the folder with its whole tree. Music is flat.
 
 - `assets/core/`: redistributable files (CC0, or CC BY 4.0 with the credit the manifests carry). Committed whole, copied into the server image, and the home of the sound tag entries (the first folder to define a tag wins).
 - `assets/licensed/`: files whose licence forbids redistribution (the Pixabay licence). Only the manifests are committed; the audio is ignored by git and not in the image. Compose mounts the folder read-only at `/app/assets/licensed` (set `LICENSED_ASSETS_PATH` to use another).

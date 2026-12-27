@@ -6,16 +6,17 @@ import type { CampaignInfo, CampaignLevelInfo } from '@wst/engine';
 import { NPC_SAMPLE } from './npcSample';
 import type { Progress } from './campaignProgress';
 
-export type LevelMark = 'done' | 'open' | 'locked';
+export type LevelMark = 'done' | 'open' | 'locked' | 'skipped';
 
-/** Progress with level `id` set done (won and open), open (startable, not won) or locked (neither); `ended` and `last` are kept, except that `last` goes when its level is no longer won. */
+/** Progress with level `id` set done (won and open), open (startable, not won), skipped (open, and passed over) or locked (none of these); `ended` and `last` are kept, except that `last` goes when its level is no longer won. */
 export function markLevel(p: Progress, order: readonly string[], id: string, mark: LevelMark): Progress {
   if (!order.includes(id)) return p;
   const without = (ids: readonly string[]) => ids.filter((x) => x !== id);
   const done = mark === 'done' ? order.filter((x) => x === id || p.done.includes(x)) : without(p.done);
   const open = mark === 'locked' ? without(p.open) : order.filter((x) => x === id || p.open.includes(x));
   const last = mark === 'done' ? id : p.last === id ? done[done.length - 1] : p.last;
-  return { done, open, ended: p.ended, ...(last && { last }) };
+  const skipped = mark === 'skipped' ? order.filter((x) => x === id || p.skipped?.includes(x)) : without(p.skipped ?? []);
+  return { done, open, ended: p.ended, ...(last && { last }), ...(skipped.length && { skipped }) };
 }
 
 export const withEnded = (p: Progress, ended: boolean): Progress => ({ ...p, ended });

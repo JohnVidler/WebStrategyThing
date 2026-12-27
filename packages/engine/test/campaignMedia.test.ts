@@ -11,8 +11,8 @@ describe('campaign media fields', () => {
   });
 
   it('parses and drops invalid parts', () => {
-    const m = parseCampaignMedia({ epilogue: [' The end. ', 4, ''], music: 'a.mp3', levels: { one: { image: 'p.png', music: '../x' }, 'bad id': { image: 'q.png' }, two: 'x' } });
-    expect(m).toEqual({ epilogue: ['The end.'], music: 'a.mp3', levels: { one: { image: 'p.png' } } });
+    const m = parseCampaignMedia({ epilogue: [' The end. ', 4, ''], music: 'a.mp3', levels: { one: { image: 'p.png', music: '../x', skip: ' Teaches power. ' }, three: { skip: 5 }, 'bad id': { image: 'q.png' }, two: 'x' } });
+    expect(m).toEqual({ epilogue: ['The end.'], music: 'a.mp3', levels: { one: { image: 'p.png', skip: 'Teaches power.' } } });
     expect(parseCampaignMedia({})).toEqual({ epilogue: [], levels: {} });
   });
 
@@ -20,6 +20,7 @@ describe('campaign media fields', () => {
     expect(mediaProblems({})).toEqual([]);
     expect(mediaProblems({ epilogue: ['x'], music: '', levels: { a: { image: 'p.png', music: '' } } })).toEqual([]);
     expect(mediaProblems({ epilogue: 'x', music: '../m', levels: { a: { image: '../p.png' } } })).toHaveLength(3);
+    expect(mediaProblems({ levels: { a: { skip: 5 }, b: { skip: 'x'.repeat(201) }, c: { skip: 'Fine.' } } })).toHaveLength(2);
     expect(mediaProblems({ levels: [] })).toHaveLength(1);
   });
 

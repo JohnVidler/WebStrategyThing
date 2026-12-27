@@ -27,6 +27,8 @@ export interface CampaignLevelInfo {
   readonly speakers?: Readonly<Record<string, string>>;
   /** Music track id for this level (campaign.json `levels.<id>.music`). */
   readonly music?: string;
+  /** In a skippable campaign: one sentence on what the player misses by skipping this level (campaign.json `levels.<id>.skip`). */
+  readonly skip?: string;
 }
 
 /** `GET /api/v1/campaigns`: every campaign in order, with its levels in play order. */
@@ -37,6 +39,8 @@ export interface CampaignInfo {
   readonly story: readonly string[];
   /** Shown after the last level is won (campaign.json `epilogue`). */
   readonly epilogue?: readonly string[];
+  /** The player may skip a level to open the next one (campaign.json `skippable`). */
+  readonly skippable?: boolean;
   /** Music track id for the campaign's menus and levels (campaign.json `music`). */
   readonly music?: string;
   /** The campaign-wide part limits (campaign.json `limits`); each level's own `limits` override them key by key and its info already carries the merged result. */

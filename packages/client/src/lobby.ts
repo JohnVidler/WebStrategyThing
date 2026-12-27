@@ -1,6 +1,7 @@
 /** Room list shown when the page is opened without ?room=: pick a match or create one. */
 import { GAME_BRANCH, GAME_VERSION } from './version';
-import { checkSavedDesignsOnMenu } from './designs';
+import { checkSavedDesignsOnMenu, dialog } from './designs';
+import { storedProgress } from './campaignProgress';
 import { getPlayerName } from './playerName';
 import { onboard } from './onboarding';
 import { renderPlayer } from './playerView';
@@ -216,6 +217,9 @@ const join = (room: string) => {
 const joinCampaign = (apiBase: string, campaign: string, level: string, index: number) => {
   void startCampaignLevel(apiBase, campaign, level, index).catch((err: Error) => alert(err.message));
 };
+
+/** The campaign new players are offered on their first visit (its folder under `campaigns/`); no offer where the server has none. */
+const TUTORIAL_CAMPAIGN = 'training';
 
 /** "?campaign=id&level=n" opens that level's briefing (where "Continue" after a won mission lands). */
 const campaignTarget = (): { campaign: string; level: number; end?: boolean } | undefined => {
@@ -511,13 +515,36 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
     };
   };
   /** First visit only: the welcome form, then on to the room a link pointed at, or whatever the screen itself has to say. */
-  const welcome = () => {
+  const welcome = (again = false) => {
     void ready
-      .then(() => (current === 'options' ? undefined : onboard(apiBase, !!joinRoom).then(() => {
+      .then(() => (current === 'options' ? undefined : onboard(apiBase, !!joinRoom).then(async (first) => {
         if (joinRoom) return join(joinRoom);
         view.querySelectorAll('.player-button-name').forEach((el) => (el.textContent = getPlayerName()));
+        if (first && current === 'main' && (await offerTutorial(again))) return;
         if (current === 'main') showMenuWarnings();
       })));
+  };
+  /** The briefing the Campaigns screen opens on next, when the tutorial offer was taken up. */
+  let tutorialAt: { campaign: string; level: number } | undefined;
+  let offering = false;
+  /** New players are asked once whether to start with the tutorial; true when they do. Not on touch devices, nor (unless `again`) for anyone who has played a campaign. */
+  const offerTutorial = async (again: boolean): Promise<boolean> => {
+    if (offering || touchDevice() || (!again && storedProgress() !== null)) return false;
+    offering = true;
+    try {
+      const tutorial = (await fetchCampaigns(apiBase))?.find((c) => c.id === TUTORIAL_CAMPAIGN);
+      if (!tutorial || current !== 'main' || lobbyState()?.overlay) return false;
+      const { value } = await dialog('New to Digital Chaos?', `<p>The ${esc(tutorial.name)} teaches you to command, one short mission at a time. You can stop, skip a mission or come back whenever you like: it is always under Campaigns.</p>`, [
+        { label: 'Not now', value: 'cancel' },
+        { label: 'Start the tutorial', value: 'start', kind: 'primary' },
+      ]);
+      if (value !== 'start') return false;
+      tutorialAt = { campaign: tutorial.id, level: 0 };
+      go('campaigns');
+      return true;
+    } finally {
+      offering = false;
+    }
   };
   const showMenuWarnings = () => {
     if (touchDevice()) {
@@ -559,7 +586,11 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
       else if (to === 'options') renderOptions();
       else if (to === 'player') renderPlayer({ view, apiBase, back: () => up(() => go('main', false)) });
       else if (to === 'news') showNews({ view, back: () => up(() => go('main', false)) });
-      else if (to === 'campaigns') void showCampaigns({ view, apiBase, back: () => up(() => go('main', false)), play: (campaign, level, index) => joinCampaign(apiBase, campaign, level, index) }, campaignTarget());
+      else if (to === 'campaigns') {
+        const target = tutorialAt ?? campaignTarget();
+        tutorialAt = undefined;
+        void showCampaigns({ view, apiBase, back: () => up(() => go('main', false)), play: (campaign, level, index) => joinCampaign(apiBase, campaign, level, index) }, target);
+      }
       else renderSection(to);
     };
     if (to === 'credits' && from !== 'credits') {
@@ -665,7 +696,7 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
       firstVisit.style.cssText = 'position:fixed;left:8px;bottom:204px;z-index:5;font-size:11px;opacity:.7';
       firstVisit.onclick = () => {
         resetNotice();
-        welcome();
+        welcome(true);
       };
       const shipBtn = document.createElement('button');
       shipBtn.textContent = 'Dev: next view of the mothership';

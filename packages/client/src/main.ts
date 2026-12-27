@@ -30,10 +30,12 @@ import { readColours } from './factionColours';
 import { playCue } from './cueEffects';
 import { portraitUrl } from './portraitBox';
 import { readOverlays } from './overlays';
+import { uiPartsOf, UiPointer } from './uiPoint';
+import { UiUsage, watchTopBar } from './uiUsed';
 import { ClientState } from './state';
 import { showToast } from './toast';
 import { Ui } from './ui';
-import { briefingUrl, fetchCampaigns, startCampaignLevel } from './campaignMenu';
+import { askSkip, briefingUrl, canSkip, fetchCampaigns, startCampaignLevel } from './campaignMenu';
 import { createRoom, fetchRoom, roomUrl } from './roomApi';
 import { completeLevel } from './campaignProgress';
 import { levelMusic } from './campaignEnd';
@@ -153,6 +155,11 @@ async function main(): Promise<void> {
     if (messageAllowed(state.inLobby ? 'lobby' : state.spectating ? 'spectating' : 'playing', msg.t)) conn.send(msg);
   };
 
+  // What the player does with the interface, told to a mission that asks (`uiUsed`).
+  const usage = new UiUsage(send);
+  const uiPointer = new UiPointer();
+  watchTopBar(document.getElementById('resource-bars')!, usage);
+
   const ui = new Ui(state, {
     produce: (building, blueprint, count) => {
       for (let i = 0; i < count; i++) send({ t: 'produce', building, blueprint });
@@ -178,7 +185,10 @@ async function main(): Promise<void> {
     iconFor: (blueprint) => renderer.iconFor(state.blueprints.get(blueprint)!),
     press: (id, queue) => input.press(id, queue),
     recallGroup: (n) => input.recallGroup(n),
-    selectClass: (blueprint, add) => input.selectClass(blueprint, add),
+    selectClass: (blueprint, add) => {
+      input.selectClass(blueprint, add);
+      usage.used('pickClass'); // only the Units list calls this
+    },
     startGame: () => send({ t: 'startGame' }),
     addBot: (name, level) => send({ t: 'addBot', name, level }),
     editBot: (id, name, level) => send({ t: 'editBot', id, name, level }),
@@ -205,6 +215,8 @@ async function main(): Promise<void> {
     ui.renderSelection(input.selection);
     ui.renderActions(input.actions(), input.aiming, performance.now() < input.demolishArmedUntil);
     ui.renderSelectionTitle(input.hovered, input.selection);
+    const only = input.selection.size === 1 ? (input.selection.values().next().value as number) : -1;
+    usage.selected(only >= 0 && state.isMine(only) ? only : -1);
   };
   const input = new Input(
     state,
@@ -216,6 +228,8 @@ async function main(): Promise<void> {
     () => ui.renderGroups(input.groupList()),
     (act) => ui.buildKey(act),
     () => togglePause(),
+    () => scene.toggleComms(),
+    (action) => usage.used(action),
   );
   // Pausing is for single-player games; the server's `pause` message says whether it is on.
   const canPause = mode === 'solo' || mode === 'campaign';
@@ -229,7 +243,12 @@ async function main(): Promise<void> {
   const renderer = await Renderer.create(document.getElementById('map')!, state, input);
   input.attach(renderer);
   // The minimap at the top of the left pane: the map as the player knows it, with the main view as a rectangle.
-  new Minimap(document.getElementById('panel')!, state, { viewTiles: (out) => renderer.viewTiles(out), centreOn: (x, y) => renderer.centreOn(x, y) }, ownerColour);
+  const minimap = new Minimap(document.getElementById('panel')!, state, { viewTiles: (out) => renderer.viewTiles(out), centreOn: (x, y) => renderer.centreOn(x, y) }, ownerColour);
+  minimap.element.addEventListener('click', (ev) => {
+    const part = (ev.target as HTMLElement).dataset.part;
+    if (part === 'sight' || part === 'radar') usage.used('open', part);
+  });
+  renderer.onViewMoved = () => usage.viewMoved(() => renderer.listener());
   // What the console can reach in a match: `game`, `units`, `weather` and friends, built from the client's mirror (the server still checks everything sent).
   exposeGameToConsole({
     state,
@@ -305,9 +324,20 @@ async function main(): Promise<void> {
   // Campaign levels: retrying starts the same level again, and a win saves progress and offers the next level.
   const retryLevel = () => void startCampaignLevel(apiBase, campaignId, levelId, levelIndex).catch((err: Error) => alert(err.message));
   if (mode === 'campaign') ui.setCampaign({ retry: retryLevel });
+  const loadCampaign = async () => (await fetchCampaigns(apiBase))?.find((c) => c.id === campaignId);
+  let skipOffered = false;
+  /** After a loss: adds "Skip this mission" to the end screens where the campaign allows it (they are already up; the button appears when the answer comes). */
+  const offerSkip = async (): Promise<void> => {
+    if (skipOffered || mode !== 'campaign') return;
+    skipOffered = true;
+    const campaign = await loadCampaign();
+    const index = campaign?.levels.findIndex((l) => l.id === levelId) ?? -1;
+    if (!campaign || !canSkip(campaign, index)) return;
+    ui.setCampaign({ retry: retryLevel, skip: () => void askSkip(campaign, index).then((opened) => opened !== undefined && (location.href = briefingUrl(campaignId, opened))) });
+  };
   const prepareCampaignEnd = async (winners: readonly number[], chosen?: string): Promise<void> => {
-    if (!winners.includes(state.myId)) return;
-    const campaign = (await fetchCampaigns(apiBase))?.find((c) => c.id === campaignId);
+    if (!winners.includes(state.myId)) return void offerSkip();
+    const campaign = await loadCampaign();
     const order = campaign?.levels.map((l) => l.id) ?? [];
     // The level's script may have chosen the next level (`next(...)`); the server's answer is checked against the campaign's own list.
     const nextId = completeLevel(campaignId, order, levelId, chosen);
@@ -369,7 +399,10 @@ async function main(): Promise<void> {
     tickRate: () => state.tickRate,
     choose: (n) => send({ t: 'choice', choice: n }),
     portraitUrl: (ref) => portraitUrl(ref, apiBase, campaignId || undefined),
+    tick: () => state.tick,
+    historyOpened: () => usage.used('open', 'comms'),
   });
+  ui.onEndScreen = (actions) => scene.addMessagesButton(actions);
 
   // Dev Options: only in a client built with WST_DEV_TOOLS=1. The condition is a build-time constant, so any other build drops the branch and the module.
   let devTools: DevTools | undefined;
@@ -388,6 +421,8 @@ async function main(): Promise<void> {
         state.resetSession();
         objectives.reset();
         scene.reset();
+        usage.reset();
+        uiPointer.set([]);
         devTools?.setMission(undefined);
         hideDropIntro();
         ui.resetClosing();
@@ -491,6 +526,7 @@ async function main(): Promise<void> {
         state.drop = { x: msg.x, y: msg.y, size: msg.size, start: msg.start, land: msg.land, deploy: msg.deploy, unlock: msg.unlock, startMs: performance.now() - (msg.tick - msg.start) * tickMs };
         state.tick = Math.max(state.tick, msg.tick);
         renderer.frameSite(msg.x + msg.size / 2, msg.y + msg.size / 2, msg.size);
+        usage.viewPlaced(() => renderer.listener());
         if (state.inputLocked) showDropIntro();
         break;
       }
@@ -504,6 +540,7 @@ async function main(): Promise<void> {
         state.defeated = true;
         pauseToggle.hidden = true;
         ui.showDefeat();
+        void offerSkip();
         break;
       case 'resigned':
         if (resignFallback !== undefined) window.clearTimeout(resignFallback);
@@ -551,9 +588,14 @@ async function main(): Promise<void> {
       case 'missionState':
         objectives.update(msg.objectives, msg.clock);
         state.pois = readPois(msg.pois);
-        state.overlays = readOverlays(msg.overlays);
+        state.overlays = readOverlays(msg.overlays).filter((o) => !o.ui);
+        uiPointer.set(uiPartsOf(msg.overlays));
+        usage.mission(() => renderer.listener());
         scene.update(msg);
         devTools?.setMission(msg);
+        break;
+      case 'commsLog':
+        scene.commsLog(msg.entries);
         break;
       case 'missionLog':
         devTools?.addMissionLog(msg.from, msg.entries);

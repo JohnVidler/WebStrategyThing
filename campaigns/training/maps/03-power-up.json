@@ -1,0 +1,591 @@
+{
+  "format": "wst-level",
+  "version": 2,
+  "seed": 703,
+  "meta": {
+    "name": "Power Up",
+    "description": "Link your buildings, get through a night, and keep units charged.",
+    "briefing": {
+      "title": "Power Up",
+      "story": [
+        "An outpost has gone dark. Nothing's broken. It isn't connected, that's all."
+      ],
+      "objectives": [
+        "Get power to the outpost",
+        "Keep it running at night"
+      ],
+      "tips": [
+        "Comms, at the bottom of the screen, keeps every message."
+      ]
+    }
+  },
+  "terrain": {
+    "width": 48,
+    "height": 48,
+    "rows": [
+      "333333333333333333333333333333333333333333333333",
+      "302000022202222220220202002200323330202202222203",
+      "320000000002222222000000000000333333000000000003",
+      "320000000000022220000000000000333333300000000023",
+      "300000000000202000000000000000333333330000000023",
+      "320000000000000000000000000000333333000000000003",
+      "300000000000000000000000000000033333330000000023",
+      "300000000000000000000000000000303333000000000023",
+      "300000000000000000000000000000000033000000000003",
+      "320000000000000000000000000000000000000000000003",
+      "320000000000000000000000000000000000000000000003",
+      "300000000000000000000000000000000000222000000023",
+      "320000000000000000000000000000000000222000000023",
+      "300000000000000000000000000000000002222200000003",
+      "320000000000000000000000000000000022222220000023",
+      "300000000030333000000000000000000002222220000003",
+      "300000000003333320000000000000000000222200000003",
+      "300000000003333332200000000000000000002200000003",
+      "300000000003333322200000000000000000000000000003",
+      "300000000003332222220000000000000000000000000023",
+      "320000000000033222200000000000000000000000000003",
+      "300000000000002222200000000000000000000000000003",
+      "300000000000000020000000000000000000000000000003",
+      "320030000000000000000000000000000000000000000023",
+      "320033300000000000000000200000000000000000000003",
+      "320333333000000000000222220000000000000000000003",
+      "300333330000000000000022222200000000000000000003",
+      "303333330000000000002022222200000000000000000023",
+      "300333330000000000002222222200000000000004000003",
+      "300033300000000000000222222200000000004444444423",
+      "320000000000000000002222222000000000004444440423",
+      "300000000000000000000002220200000000044444444023",
+      "320000000000000000000002000000000000044444444423",
+      "320000000000000000000000000000000000444444444443",
+      "320000000000000000000000000000000000044444444423",
+      "320000000002020000000000000000000000444444444443",
+      "320000000020222000000000000000000000004444444003",
+      "300000000222222200000000000000000000004444444423",
+      "320000002222222000000000000020000000000044040003",
+      "320000000222222200000000002222200000000000000023",
+      "320000002022222200000000022222200000000000000023",
+      "320000000222222220000000002222200000000000000003",
+      "300000000222220000000000000222200000000000000023",
+      "300000000020000000000000022222200000000000000023",
+      "300000000000000000000000002000200000000000000023",
+      "300000000000000000000000000000000000000000000003",
+      "300200220202200002220000222020200222222022202203",
+      "333333333333333333333333333333333333333333333333"
+    ]
+  },
+  "features": [
+    {
+      "kind": "vent",
+      "x": 23,
+      "y": 10
+    },
+    {
+      "kind": "vent",
+      "x": 33,
+      "y": 22
+    },
+    {
+      "kind": "shack",
+      "x": 17,
+      "y": 4
+    },
+    {
+      "kind": "ruin",
+      "x": 23,
+      "y": 4
+    },
+    {
+      "kind": "tank",
+      "x": 25,
+      "y": 12
+    },
+    {
+      "kind": "hall",
+      "x": 3,
+      "y": 16
+    },
+    {
+      "kind": "tank",
+      "x": 4,
+      "y": 3
+    },
+    {
+      "kind": "ruin",
+      "x": 31,
+      "y": 25
+    },
+    {
+      "kind": "shack",
+      "x": 9,
+      "y": 23
+    }
+  ],
+  "factions": [
+    {
+      "slot": 1,
+      "name": "You",
+      "colour": 5153279,
+      "kind": "player",
+      "team": 0,
+      "matter": 1300,
+      "start": {
+        "type": "none"
+      }
+    },
+    {
+      "slot": 2,
+      "name": "Training Drones",
+      "colour": 16739163,
+      "kind": "scripted",
+      "team": 0,
+      "matter": 0,
+      "start": {
+        "type": "none"
+      }
+    }
+  ],
+  "objects": [
+    {
+      "type": "unit",
+      "owner": 1,
+      "class": "HQ",
+      "x": 6,
+      "y": 6,
+      "hp": 100,
+      "energy": 100,
+      "name": "HQ"
+    },
+    {
+      "type": "unit",
+      "owner": 1,
+      "class": "Solar Array",
+      "x": 9,
+      "y": 6,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 1,
+      "class": "Light Factory",
+      "x": 19,
+      "y": 7,
+      "hp": 100,
+      "energy": 0,
+      "name": "Outpost_Factory"
+    },
+    {
+      "type": "unit",
+      "owner": 1,
+      "class": "Harvester",
+      "x": 9,
+      "y": 11,
+      "hp": 100,
+      "energy": 100,
+      "name": "Harvester_One"
+    },
+    {
+      "type": "unit",
+      "owner": 1,
+      "class": "Harvester",
+      "x": 10,
+      "y": 11,
+      "hp": 100,
+      "energy": 100,
+      "name": "Harvester_Two"
+    },
+    {
+      "type": "unit",
+      "owner": 1,
+      "class": "Harvester",
+      "x": 11,
+      "y": 11,
+      "hp": 100,
+      "energy": 100,
+      "name": "Harvester_Three"
+    },
+    {
+      "type": "unit",
+      "owner": 1,
+      "class": "Builder",
+      "x": 7,
+      "y": 11,
+      "hp": 100,
+      "energy": 100,
+      "name": "Tully"
+    },
+    {
+      "type": "unit",
+      "owner": 1,
+      "class": "Scout",
+      "x": 20,
+      "y": 10,
+      "hp": 100,
+      "energy": 20,
+      "name": "Pip"
+    },
+    {
+      "type": "unit",
+      "owner": 1,
+      "class": "Scout",
+      "x": 18,
+      "y": 10,
+      "hp": 100,
+      "energy": 20,
+      "name": "Scout_Two"
+    },
+    {
+      "type": "unit",
+      "owner": 1,
+      "class": "Scout",
+      "x": 29,
+      "y": 11,
+      "hp": 100,
+      "energy": 100,
+      "name": "Stranded"
+    },
+    {
+      "type": "field",
+      "x": 13,
+      "y": 12,
+      "amount": 1500
+    },
+    {
+      "type": "field",
+      "x": 8,
+      "y": 14,
+      "amount": 1500
+    }
+  ],
+  "regions": [
+    {
+      "name": "Outpost",
+      "x": 15,
+      "y": 3,
+      "w": 12,
+      "h": 12
+    },
+    {
+      "name": "Gap",
+      "x": 12,
+      "y": 8,
+      "w": 5,
+      "h": 4
+    },
+    {
+      "name": "Vent",
+      "x": 23,
+      "y": 10,
+      "w": 1,
+      "h": 1
+    },
+    {
+      "name": "Far_Vent",
+      "x": 33,
+      "y": 22,
+      "w": 1,
+      "h": 1
+    }
+  ],
+  "markers": [
+    {
+      "name": "Outpost",
+      "x": 21,
+      "y": 9
+    },
+    {
+      "name": "Vent",
+      "x": 23,
+      "y": 10
+    }
+  ],
+  "paths": [],
+  "classes": [],
+  "limits": {
+    "chassis": [],
+    "modules": [],
+    "starters": [
+      "HQ",
+      "Harvester",
+      "Builder",
+      "Resource Silo",
+      "Power Pylon",
+      "Wind Turbine",
+      "Solar Array",
+      "Steam Plant",
+      "Small Energy Storage",
+      "Charging Pad",
+      "Light Factory",
+      "Scout"
+    ],
+    "designs": 0
+  },
+  "climate": {
+    "skies": [
+      "dry"
+    ],
+    "windMin": 40,
+    "windMax": 60,
+    "startTime": 0
+  },
+  "fog": true,
+  "victory": {
+    "type": "script"
+  },
+  "defeat": {
+    "type": "script"
+  },
+  "triggers": {
+    "script": "// Power Up. step: 1 try it, 2 read, 3 link, 4 proof, 5 steam, 6 night, 7 charge, 8 waiting on the stranded Scout, 9 over.\n// Each thing done is noted whenever it happens; the steps then skip what is already done.\nlet step = 1;\nlet move = 0;\nlet opened = 0;\nlet linked = 0;\nlet lit = 0;\nlet steamed = 0;\nlet turbine = 0;\nlet storage = 0;\nlet pad = 0;\nlet idle = 0;\nlet scouts = 2;\nlet dusk = 0;\nlet dusked = 0;\nlet rescue = 0;\nlet ring = 0;\nlet mark = 0;\n\non(Start, () => {\n  immune(F_YOU, ON);\n  arrow(U_OUTPOST_FACTORY);\n  comms(S_WELCOME, BOTTOM);\n});\n\non(Interface, { action: ACT_OPEN, part: UI_ENERGY }, () => {\n  if (step >= 2) {\n    if (opened === 0) {\n      opened = 1;\n      objective(O_READ, DONE);\n    }\n    if (ring > 0) {\n      clearOverlay(ring);\n      ring = 0;\n    }\n  }\n});\n\non(Every, { ticks: 5 }, () => {\n  // Energy that is not this mission's lesson yet: nobody runs flat. The two parked Scouts stay low until there is a pad.\n  setEnergy(U_TULLY, 100);\n  setEnergy(U_HARVESTER_ONE, 100);\n  setEnergy(U_HARVESTER_TWO, 100);\n  setEnergy(U_HARVESTER_THREE, 100);\n  if (count(F_YOU, C_CHARGING_PAD, ANY) === 0) {\n    setEnergy(U_PIP, 20);\n    setEnergy(U_SCOUT_TWO, 20);\n  }\n  if (rescue === 0) {\n    setEnergy(U_STRANDED, 100);\n  }\n\n  if (step < 9) {\n    move = 0;\n    if (lit === 0 && count(F_YOU, C_SCOUT, R_OUTPOST) < scouts) {\n      scouts = count(F_YOU, C_SCOUT, R_OUTPOST);\n    }\n    if (lit === 0 && count(F_YOU, C_SCOUT, R_OUTPOST) > scouts) {\n      lit = 1;\n      linked = 1;\n      objective(O_LINK, DONE);\n      objective(O_PROOF, DONE);\n      if (alive(U_TULLY)) {\n        comms(S_TULLY_LIGHTS, BOTTOM);\n      }\n      comms(S_PIP_OUT, BOTTOM);\n    }\n    if (linked === 0 && count(F_YOU, C_POWER_PYLON, R_GAP) > 0) {\n      linked = 1;\n      objective(O_LINK, DONE);\n    }\n    if (steamed === 0 && count(F_YOU, C_STEAM_PLANT, R_VENT) + count(F_YOU, C_STEAM_PLANT, R_FAR_VENT) > 0) {\n      steamed = 1;\n      objective(O_STEAM, DONE);\n      if (alive(U_TULLY)) {\n        comms(S_TULLY_STEAM, BOTTOM);\n      }\n    }\n    if (turbine === 0 && count(F_YOU, C_WIND_TURBINE, ANY) > 0) {\n      turbine = 1;\n      objective(O_TURBINE, DONE);\n    }\n    if (storage === 0 && count(F_YOU, C_SMALL_ENERGY_STORAGE, ANY) > 0) {\n      storage = 1;\n      objective(O_STORAGE, DONE);\n    }\n    if (pad === 0 && count(F_YOU, C_CHARGING_PAD, R_OUTPOST) > 0) {\n      pad = 1;\n      objective(O_PAD, DONE);\n    }\n\n    if (step >= 2) {\n      idle = idle + 5;\n    } else {\n      idle = idle + 5;\n      if (idle >= 150 || linked === 1) {\n        if (alive(U_TULLY)) {\n          comms(S_TULLY_DARK, BOTTOM);\n        }\n        move = 1;\n      }\n    }\n    // The player's browser reports the list opening, so there is another way on: the next step, after a long wait.\n    if (step === 2 && (opened === 1 || linked === 1 || idle >= 400)) {\n      move = 1;\n    }\n    if ((step === 3 && linked === 1) || (step === 4 && lit === 1) || (step === 5 && steamed === 1) || (step === 7 && pad === 1)) {\n      move = 1;\n    }\n    if (step === 6 && turbine === 1 && storage === 1) {\n      if (alive(U_TULLY)) {\n        comms(S_TULLY_NIGHT, BOTTOM);\n      }\n      move = 1;\n    }\n\n    if (move === 1) {\n      clearOverlay(ANY);\n      clearPoi(ANY);\n      ring = 0;\n      idle = 0;\n      // The rescue may still be on: its arrow stays through the next step's clearing.\n      if (rescue === 2) {\n        const again = arrow(U_STRANDED);\n        mark = again;\n      }\n      if (step === 1 && linked === 0) {\n        step = 2;\n        objective(O_READ, SHOWN);\n        const id = point(UI_ENERGY);\n        ring = id;\n        comms(S_READ, BOTTOM);\n        comms(S_GAP, BOTTOM);\n      } else if (linked === 0) {\n        step = 3;\n        objective(O_LINK, SHOWN);\n        highlight(R_GAP);\n        point(UI_BUILD);\n        comms(S_LINK, BOTTOM);\n        if (alive(U_TULLY)) {\n          comms(S_TULLY_LINK, BOTTOM);\n        }\n      } else if (lit === 0) {\n        step = 4;\n        objective(O_PROOF, SHOWN);\n        arrow(U_OUTPOST_FACTORY);\n      } else if (steamed === 0) {\n        step = 5;\n        objective(O_STEAM, SHOWN);\n        poi(MK_VENT);\n        highlight(R_VENT);\n        point(UI_BUILD);\n        comms(S_STEAM, BOTTOM);\n      } else if (turbine === 0 || storage === 0) {\n        step = 6;\n        dusk = 1;\n      } else if (pad === 0) {\n        step = 7;\n        objective(O_PAD, SHOWN);\n        highlight(R_OUTPOST);\n        point(UI_SELECTION);\n        comms(S_CHARGE, BOTTOM);\n      } else {\n        step = 8;\n      }\n    }\n\n    // Night: the step begins at dusk (at once if it is dark already), or after half a minute if dusk is far off.\n    if (step === 6 && dusk === 1 && (time() % 1200 >= 840 || idle >= 300)) {\n      dusk = 0;\n      idle = 0;\n      objective(O_TURBINE, SHOWN);\n      objective(O_STORAGE, SHOWN);\n      if (turbine === 1) {\n        objective(O_TURBINE, DONE);\n      }\n      if (storage === 1) {\n        objective(O_STORAGE, DONE);\n      }\n      point(UI_ENERGY);\n      if (time() % 1200 >= 840) {\n        dusked = 1;\n        if (time() % 1200 < 940) {\n          comms(S_SUNSET, BOTTOM);\n        } else {\n          comms(S_NIGHT, BOTTOM);\n        }\n      }\n      comms(S_WIND, BOTTOM);\n    }\n    if (step >= 6 && dusk === 0 && dusked === 0 && time() % 1200 >= 840 && speaking() === 0) {\n      dusked = 1;\n      comms(S_SUNSET, BOTTOM);\n    }\n\n    // The stranded Scout: fifteen seconds into the charging step, or at once if the pad is already up.\n    if (rescue === 0 && ((step === 7 && idle >= 150) || step === 8)) {\n      rescue = 1;\n      // It sets off for the outpost and is emptied a moment later, so it carries on there once someone shares their charge.\n      order(U_STRANDED, MOVE, MK_OUTPOST);\n      after(3, 1);\n    }\n    if (rescue === 2 && inRegion(U_STRANDED, R_OUTPOST)) {\n      rescue = 3;\n      clearOverlay(mark);\n      objective(O_RESCUE, DONE);\n      comms(S_RESCUED, BOTTOM);\n    }\n    if (rescue === 2 && alive(U_STRANDED) === 0) {\n      rescue = 3;\n      objective(O_RESCUE, FAILED);\n      comms(S_STRANDED_LOST, BOTTOM);\n    }\n\n    if ((step === 4 || step === 3 || step === 5 || step === 7 || (step === 6 && dusk === 0)) && move === 0) {\n      if (step === 3 && idle >= 450) {\n        hint(S_LINK_HINT);\n        idle = 0;\n      }\n      if (step === 4 && idle >= 300) {\n        hint(S_PROOF_HINT);\n        idle = 0;\n      }\n      if (step === 5 && (idle >= 450)) {\n        hint(S_STEAM_HINT);\n        idle = 0;\n      }\n      if (step === 6 && idle >= 600) {\n        hint(S_NIGHT_HINT);\n        idle = 0;\n      }\n      if (step === 7 && idle >= 450) {\n        hint(S_CHARGE_HINT);\n        idle = 0;\n      }\n    }\n\n    if (step === 8 && rescue === 3) {\n      step = 9;\n      clearOverlay(ANY);\n      clearPoi(ANY);\n      if (alive(U_PIP)) {\n        comms(S_PIP_CHARGE, CRITICAL);\n      }\n      commsWait(S_DONE, CRITICAL);\n      win();\n    }\n  }\n});\n\non(Timer, { ids: [1] }, () => {\n  if (rescue === 1) {\n    rescue = 2;\n    setEnergy(U_STRANDED, 0);\n    objective(O_RESCUE, SHOWN);\n    const id = arrow(U_STRANDED);\n    mark = id;\n    comms(S_STRANDED, CRITICAL);\n  }\n});\n",
+    "triggers": [
+      {
+        "name": "start_1",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "interface_2",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "every_3",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "timer_4",
+        "enabled": true,
+        "once": false
+      }
+    ],
+    "objectives": [
+      {
+        "key": "read",
+        "text": "Open the Energy list",
+        "state": "hidden"
+      },
+      {
+        "key": "link",
+        "text": "Build a Power Pylon between the base and the outpost",
+        "state": "hidden"
+      },
+      {
+        "key": "proof",
+        "text": "Build a Scout at the outpost",
+        "state": "hidden"
+      },
+      {
+        "key": "steam",
+        "text": "Build a Steam Plant on the vent",
+        "state": "hidden"
+      },
+      {
+        "key": "turbine",
+        "text": "Build a Wind Turbine",
+        "state": "hidden"
+      },
+      {
+        "key": "storage",
+        "text": "Build a Small Energy Storage",
+        "state": "hidden"
+      },
+      {
+        "key": "pad",
+        "text": "Build a Charging Pad at the outpost",
+        "state": "hidden"
+      },
+      {
+        "key": "rescue",
+        "text": "Rescue the stranded Scout (optional)",
+        "state": "hidden"
+      }
+    ]
+  },
+  "strings": {
+    "welcome": {
+      "speaker": "Sergeant Marlow",
+      "text": "That outpost is ours, and it's gone dark. Ask its factory for a Scout.",
+      "help": "Click the Light Factory, open Build Units, then click Scout",
+      "voice": {
+        "tag": "story.tutorial.m3.welcome",
+        "ms": 4675
+      }
+    },
+    "tully_dark": {
+      "speaker": "Tully",
+      "text": "Nothing. No link, no power. Poor thing.",
+      "voice": {
+        "tag": "story.tutorial.m3.tully_dark",
+        "ms": 2543
+      }
+    },
+    "read": {
+      "speaker": "Sergeant Marlow",
+      "text": "Hover over Energy. That list is your whole base: what's stored, made and missing.",
+      "help": "While you do, each building shows the power it makes (+) or uses (-)",
+      "voice": {
+        "tag": "story.tutorial.m3.read",
+        "ms": 4943
+      }
+    },
+    "gap": {
+      "speaker": "Sergeant Marlow",
+      "text": "See the gap in the bar? That's the outpost, all on its own.",
+      "voice": {
+        "tag": "story.tutorial.m3.gap",
+        "ms": 3834
+      }
+    },
+    "link": {
+      "speaker": "Sergeant Marlow",
+      "text": "A pylon will carry power across that gap.",
+      "help": "Select Tully, open Power, pick Power Pylon, click half way",
+      "voice": {
+        "tag": "story.tutorial.m3.link",
+        "ms": 3367
+      }
+    },
+    "tully_link": {
+      "speaker": "Tully",
+      "text": "Halfway between them, if you please. I'll run the cable.",
+      "voice": {
+        "tag": "story.tutorial.m3.tully_link",
+        "ms": 3544
+      }
+    },
+    "link_hint": {
+      "speaker": "",
+      "text": "Select Tully, choose Power Pylon, and place it inside the outline."
+    },
+    "proof_hint": {
+      "speaker": "",
+      "text": "No Scout yet? Check that one is queued, and that the pylon reaches both sides."
+    },
+    "tully_lights": {
+      "speaker": "Tully",
+      "text": "Lights are on. Best sound in the world, that hum.",
+      "voice": {
+        "tag": "story.tutorial.m3.tully_lights",
+        "ms": 3190
+      }
+    },
+    "pip_out": {
+      "speaker": "Pip",
+      "text": "Finally! It was so dark in there.",
+      "voice": {
+        "tag": "story.tutorial.m3.pip_out",
+        "ms": 1808
+      }
+    },
+    "steam": {
+      "speaker": "Sergeant Marlow",
+      "text": "See that vent? Free power, day and night, if you build right on top of it.",
+      "voice": {
+        "tag": "story.tutorial.m3.steam",
+        "ms": 4599
+      }
+    },
+    "steam_hint": {
+      "speaker": "",
+      "text": "A Steam Plant only makes power on the vent itself. Place it right on top."
+    },
+    "tully_steam": {
+      "speaker": "Tully",
+      "text": "Nice and snug. Mind the steam.",
+      "voice": {
+        "tag": "story.tutorial.m3.tully_steam",
+        "ms": 2252
+      }
+    },
+    "sunset": {
+      "speaker": "Control",
+      "text": "Sunset. Solar output falling.",
+      "voice": {
+        "tag": "story.tutorial.m3.sunset",
+        "ms": 2760
+      }
+    },
+    "night": {
+      "speaker": "Control",
+      "text": "Night. Solar output zero.",
+      "voice": {
+        "tag": "story.tutorial.m3.night",
+        "ms": 2200
+      }
+    },
+    "wind": {
+      "speaker": "Sergeant Marlow",
+      "text": "The sun clocks off. Wind doesn't, and storage covers the gaps.",
+      "voice": {
+        "tag": "story.tutorial.m3.wind",
+        "ms": 4308
+      }
+    },
+    "night_hint": {
+      "speaker": "",
+      "text": "Keep both close to your other buildings, so they link up."
+    },
+    "tully_night": {
+      "speaker": "Tully",
+      "text": "Turbine's turning, storage is filling. Let it get dark.",
+      "voice": {
+        "tag": "story.tutorial.m3.tully_night",
+        "ms": 3676
+      }
+    },
+    "charge": {
+      "speaker": "Sergeant Marlow",
+      "text": "Units run on batteries. Give them a pad, and they'll find it themselves.",
+      "voice": {
+        "tag": "story.tutorial.m3.charge",
+        "ms": 4611
+      }
+    },
+    "charge_hint": {
+      "speaker": "",
+      "text": "Place the Charging Pad inside the outline, close to the factory."
+    },
+    "stranded": {
+      "speaker": "Sergeant Marlow",
+      "text": "One of ours has gone flat, outside the outpost. Another unit can share its charge.",
+      "help": "Select a unit, then right-click the flat one",
+      "voice": {
+        "tag": "story.tutorial.m3.stranded",
+        "ms": 5596
+      }
+    },
+    "rescued": {
+      "speaker": "Sergeant Marlow",
+      "text": "Up and moving. Kindly done.",
+      "voice": {
+        "tag": "story.tutorial.m3.rescued",
+        "ms": 2322
+      }
+    },
+    "stranded_lost": {
+      "speaker": "Control",
+      "text": "Scout lost. No power.",
+      "voice": {
+        "tag": "story.tutorial.m3.stranded_lost",
+        "ms": 2370
+      }
+    },
+    "pip_charge": {
+      "speaker": "Pip",
+      "text": "Ooh. It tingles.",
+      "voice": {
+        "tag": "story.tutorial.m3.pip_charge",
+        "ms": 1171
+      }
+    },
+    "done": {
+      "speaker": "Sergeant Marlow",
+      "text": "More bases die of a missing link than of gunfire. Yours won't.",
+      "voice": {
+        "tag": "story.tutorial.m3.done",
+        "ms": 4338
+      }
+    }
+  }
+}

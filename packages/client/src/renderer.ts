@@ -965,6 +965,8 @@ export class Renderer {
   private combatHave = false;
   /** Called when the player takes the camera back from the follow-combat mode by panning or zooming. */
   onManualCamera: (() => void) | undefined;
+  /** Called after the player pans, zooms or jumps the view (for a mission's Interface event). */
+  onViewMoved: (() => void) | undefined;
   /** A mission cutscene holds the camera: where it was before (to go back to), and the move under way (positions in tiles, zoom as a multiple of "whole map fits"). Null when the player has it. */
   private sceneCam: { saved: { x: number; y: number; zoom: number }; fx: number; fy: number; fz: number; tx: number; ty: number; tz: number; start: number; ms: number; follow: number } | null = null;
 
@@ -1154,6 +1156,7 @@ export class Renderer {
     this.camX = before.x - (sx - width / 2) / scale;
     this.camY = before.y - (sy - height / 2) / scale;
     this.laidOutFor = '';
+    this.onViewMoved?.();
   }
 
   /** A spectator who moves the view themselves leaves the follow-combat camera. */
@@ -1251,6 +1254,7 @@ export class Renderer {
     this.camX -= dx / this.scale;
     this.camY -= dy / this.scale;
     this.laidOutFor = '';
+    this.onViewMoved?.();
   }
 
   private readonly dropLayer = new Container();
@@ -1327,6 +1331,7 @@ export class Renderer {
     this.camX = x;
     this.camY = y;
     this.laidOutFor = '';
+    this.onViewMoved?.();
   }
 
   /** The ground changed shape (painted by a developer command): redraw it, and plan routes again. */
@@ -2459,17 +2464,19 @@ export class Renderer {
   }
 
   /**
-   * While the Power meter is hovered, labels every on-screen own building with the
-   * energy per tick it supplied (+, green) or drew (-, red) last tick, in the meter's colours.
+   * While the Energy list in the top bar is open, labels every on-screen own building with the
+   * energy per tick it supplied (+, green) or drew (-, red) last tick, and "No power" on a network that wants energy and has none.
    */
   private drawPowerLabels(): void {
+    if (!this.state.showPowerLabels && this.powerLabels.size === 0) return;
     const wanted = new Map<number, number>();
     if (this.state.showPowerLabels) {
       const { width, height } = this.app.screen;
       for (const net of this.state.networks) {
+        const dead = net.demand > 0 && net.delivered === 0 && net.stored === 0;
         net.members.forEach((e, i) => {
           const flow = net.flow[i] ?? 0;
-          if (flow === 0 || !this.sprites.has(e)) return;
+          if ((flow === 0 && !dead) || !this.sprites.has(e)) return;
           wanted.set(e, flow);
         });
       }
@@ -2486,7 +2493,7 @@ export class Renderer {
           this.powerLabelLayer.addChild(label);
           this.powerLabels.set(e, label);
         }
-        const text = flow < 0 ? `+${-flow}` : `-${flow}`;
+        const text = flow < 0 ? `+${-flow}` : flow > 0 ? `-${flow}` : 'No power';
         if (label.text !== text) label.text = text;
         const colour = flow < 0 ? POWER_GOOD : POWER_BAD;
         if (this.powerLabelColour.get(label) !== colour) {

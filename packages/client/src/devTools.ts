@@ -5,7 +5,7 @@
  * main.ts imports this behind `__WST_DEV_TOOLS__`, so any other build neither contains nor loads it. The server
  * obeys it only when started with WST_DEV_TOOLS=1 (npm run dev does that); otherwise it answers that the tools are off.
  */
-import { DEV_TEMPLATES, MAX_UNITS_PER_PLAYER, NEUTRAL, Sky, VOICE_LINE_TAGS, VOICE_SPEAKER_NAMES, VoiceLine, type ClientMessage, type DevCommand, type DevOutcome, type ScoreEntry, type ServerMessage } from '@wst/engine';
+import { UI_PARTS, type UiPart, DEV_TEMPLATES, MAX_UNITS_PER_PLAYER, NEUTRAL, Sky, VOICE_LINE_TAGS, VOICE_SPEAKER_NAMES, VoiceLine, type ClientMessage, type DevCommand, type DevOutcome, type ScoreEntry, type ServerMessage } from '@wst/engine';
 import { BadNetwork, LINKS } from './badNetwork';
 import type { Hold } from './connection';
 import { net } from './netStats';
@@ -750,7 +750,9 @@ export class DevTools {
     const commsPortrait = make('input', { type: 'text', value: '', maxLength: 100, placeholder: 'none: static' });
     const commsText = make('input', { type: 'text', value: 'Commander, this is Command. [wait 1s]Do you read me?', maxLength: 400 });
     const commsTicks = this.number(0, 0, 6000);
-    const raiseComms = (mode: 'bottom' | 'modal'): void => this.run({ kind: 'missionComms', mode, speaker: commsSpeaker.value, text: commsText.value, portrait: commsPortrait.value.trim(), ticks: Math.trunc(commsTicks.valueAsNumber) || 0 });
+    const raiseComms = (mode: 'bottom' | 'modal' | 'critical'): void => this.run({ kind: 'missionComms', mode, speaker: commsSpeaker.value, text: commsText.value, portrait: commsPortrait.value.trim(), ticks: Math.trunc(commsTicks.valueAsNumber) || 0 });
+    const pointPart = make('select');
+    for (const part of UI_PARTS) pointPart.append(make('option', { value: part, textContent: part }));
     const askPrompt = make('input', { type: 'text', value: 'Which way?', maxLength: 400 });
     const askOptions = [make('input', { type: 'text', value: 'Left', maxLength: 60 }), make('input', { type: 'text', value: 'Right', maxLength: 60 }), make('input', { type: 'text', placeholder: '(optional)', maxLength: 60 }), make('input', { type: 'text', placeholder: '(optional)', maxLength: 60 })];
     aiSlot.title = 'The slot of a computer faction of the level';
@@ -822,8 +824,24 @@ export class DevTools {
         this.labelled('portrait file', commsPortrait),
         this.labelled('text', commsText),
         this.labelled('ticks', commsTicks),
-        this.button('Bottom', () => raiseComms('bottom'), 'Show an NPC message in a box over the bottom of the screen, as comms(S_..., BOTTOM) does. Leave the portrait empty (or name a file that is not in the campaign) to see the CRT static'),
+        this.button('Bottom', () => raiseComms('bottom'), 'Show an NPC message as a toast at the bottom of the screen (hover or click it for the full panel), as comms(S_..., BOTTOM) does. Leave the portrait empty (or name a file that is not in the campaign) to see the CRT static'),
         this.button('Modal', () => raiseComms('modal'), 'Show it centred over a dimmed screen until closed (click, Esc or Enter), as comms(S_..., MODAL) does. Messages queue one at a time'),
+        this.button('Critical', () => raiseComms('critical'), 'Like Bottom, but the next line waits for it to end, as comms(S_..., CRITICAL) does'),
+        this.button(
+          'Send four',
+          () =>
+            (['bottom', 'bottom', 'critical', 'bottom'] as const).forEach((mode, i) =>
+              window.setTimeout(
+                () => this.run({ kind: 'missionComms', mode, speaker: commsSpeaker.value, text: `Line ${i + 1}${mode === 'critical' ? ', critical' : ''}. ${commsText.value}`, portrait: commsPortrait.value.trim(), ticks: Math.trunc(commsTicks.valueAsNumber) || 0 }),
+                i * 1000,
+              ),
+            ),
+          'Normal, normal, critical, normal, a second apart: an interruption, a wait, and the history',
+        ),
+      ),
+      this.row(
+        this.labelled('Point at', pointPart),
+        this.button('Point', () => this.run({ kind: 'missionPoint', part: pointPart.value as UiPart }), 'Outline that part of the screen, as point(UI_...) does; Overlay: Clear all removes it'),
       ),
       this.row(
         this.labelled('Prompt', askPrompt),

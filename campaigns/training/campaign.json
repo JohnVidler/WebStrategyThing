@@ -1,0 +1,27 @@
+{
+  "name": "Training Range",
+  "order": 0,
+  "skippable": true,
+  "summary": "New to Digital Chaos? Learn to command, one idea at a time.",
+  "story": [
+    "Sergeant Marlow runs this range. She has trained hundreds of commanders, and she isn't worried about you.",
+    "Play the missions in order, or stop and come back whenever you like."
+  ],
+  "maps": [
+    "01-first-orders",
+    "02-groundwork",
+    "03-power-up",
+    "04-call-to-arms",
+    "05-eyes-open",
+    "06-hold-the-line",
+    "07-full-drop"
+  ],
+  "levels": {
+    "01-first-orders": { "skip": "This one teaches the basics: moving the view, picking units, and giving orders." },
+    "02-groundwork": { "skip": "This one teaches matter: harvesting it, storing it, and getting more of it." },
+    "03-power-up": { "skip": "This one teaches power: linking buildings, getting through the night, and charging." },
+    "04-call-to-arms": { "skip": "This one teaches fighting: factories, groups, and attacking a defended place." },
+    "05-eyes-open": { "skip": "This one teaches scouting: the minimap, radar, and artillery that needs a spotter." },
+    "06-hold-the-line": { "skip": "This one teaches defence: turrets, repairs, and stopping rockets." }
+  }
+}

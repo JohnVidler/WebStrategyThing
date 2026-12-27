@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import type { WebSocket } from 'ws';
 import { createLevelMatch, DROP_LAND_TICKS, parseLevel as parseLevelDoc, serialiseLevel } from '@wst/engine';
-import { CAMPAIGNS_DIR, campaignLevel, campaignMap, loadCampaigns, readLevel, refreshCampaigns } from '../src/campaign';
+import { CAMPAIGNS_DIR, campaignLevel, campaignLevelIds, campaignMap, loadCampaigns, readLevel, refreshCampaigns } from '../src/campaign';
 import { Match } from '../src/match';
 
 const rows = (w: number, h: number, cell = '0') => Array.from({ length: h }, () => cell.repeat(w));
@@ -105,6 +105,25 @@ describe('campaign loading', () => {
     expect(levels.get('c/two')!.doc.limits?.designs).toBe(2);
   });
 
+  it('an archived campaign is left out of the list but its levels can still be played', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'wst-campaigns-'));
+    for (const [id, extra] of [['live', {}], ['old', { archived: true }], ['odd', { archived: 'yes' }]] as const) {
+      await mkdir(join(dir, id, 'maps'), { recursive: true });
+      await writeFile(join(dir, id, 'campaign.json'), JSON.stringify({ name: `The ${id} one`, maps: ['one', 'two'], ...extra }));
+      for (const map of ['one', 'two']) await writeFile(join(dir, id, 'maps', `${map}.json`), JSON.stringify(level()));
+    }
+    try {
+      const { info, archived } = await refreshCampaigns(dir);
+      expect(info.map((c) => c.id)).toEqual(['live', 'odd']);
+      expect(archived.map((c) => c.id)).toEqual(['old']);
+      expect(campaignLevel('old', 'one')).toBeDefined();
+      expect(campaignLevelIds('old')).toEqual(['one', 'two']);
+      expect(campaignMap('old/two')!.map.name).toBe('The old one/One');
+    } finally {
+      await refreshCampaigns();
+    }
+  });
+
   it('a missing folder means no campaigns', async () => {
     expect((await loadCampaigns(join(tmpdir(), 'wst-does-not-exist'))).info).toEqual([]);
   });
@@ -113,7 +132,7 @@ describe('campaign loading', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     warn.mockClear();
     const { info } = await loadCampaigns();
-    expect(info.map((c) => c.id)).toEqual(expect.arrayContaining(['tutorial', 'storyline']));
+    expect(info.map((c) => c.id)).toEqual(expect.arrayContaining(['training', 'storyline']));
     for (const c of info) expect(c.levels.length).toBeGreaterThan(0);
     expect(warn).not.toHaveBeenCalled();
   });

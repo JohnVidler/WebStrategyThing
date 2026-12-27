@@ -1,0 +1,1061 @@
+{
+  "format": "wst-level",
+  "version": 2,
+  "seed": 705,
+  "meta": {
+    "name": "Eyes Open",
+    "description": "Scout the dark, find three beacons, and find what is behind the ridge.",
+    "briefing": {
+      "title": "Eyes Open",
+      "story": [
+        "No sunrise today, three lost beacons, and something dug in behind the ridge. Find it before it finds you."
+      ],
+      "objectives": [
+        "Find the three beacons",
+        "Destroy the drone camp"
+      ],
+      "tips": [
+        "If your headquarters is lost, so is the mission."
+      ]
+    }
+  },
+  "terrain": {
+    "width": 64,
+    "height": 64,
+    "rows": [
+      "3333333333333333333333333333333333333333333333333333333333333333",
+      "3020000222022200002202020022000200002022022222022202220000022223",
+      "3200000000000000000000000000000000000000000000000000000000000003",
+      "3200000000000000000000000000000000000000000000000000000000000023",
+      "3000000000000000000000000000000000000000000202020000000000000023",
+      "3200000000000000000000000000000000000000224442402020000000000003",
+      "3000000000000000000001000000000000000042424244422422200000000003",
+      "3000000000000000000001111000000000202444424220222442222000000023",
+      "3000000000000000000011111000000002224224000000000044422000000023",
+      "3200000000000000000001111000000004244202000000000002244200000023",
+      "3200000000000000000001110000000024420200000000000000244440000003",
+      "3000000000000000000000000000000044220000000000000000002442000023",
+      "3200000000000000000000000000000244200000000000000000002442000003",
+      "3000000000000000000000011110000440000000000000000000000244220003",
+      "3200000000000000000000111100024420000000000000000000000244420003",
+      "3000000000000000110000111100024420000000000000000000000002200023",
+      "3000000000000001110000000000024420000000000000000000000024220003",
+      "3000000000000000100000000000044220000000000000000000000002420003",
+      "3000000000000000000000000000024200000000000000000000000002420023",
+      "3000000000000000000000000000244000000000000000000000000002242003",
+      "3200000000000000000000000000000000000000000000000000000002442023",
+      "3000000110000000000000000000000000000000000000000000000024440023",
+      "3000000131000000000000000000000000000000000000000000000024422023",
+      "3200000011000000000000000000044400000000000000000000000024420003",
+      "3200000010000000000000000000024200000000000000000000000022400003",
+      "3200000000000000000000000000022220000000000000000000000044220003",
+      "3000000000000000000000000000002420000000000000000000000224420023",
+      "3000000000000000000101000000022422200000000000000000000042400023",
+      "3000000000000030333111000000000444200000000000000000002242200003",
+      "3000000000000033333111000000000224200000000000000000024422000023",
+      "3200333330000033333111000000000222422000000000000002424222000023",
+      "3333333330000033333110000000000000244000000000000002244220000023",
+      "3233333330000033000000000000000000242400000000000244444000000023",
+      "3233333330000000000000000000000000000200000004224444220000000023",
+      "3233330000000000000000000000000000000200000002442222000000000023",
+      "3200000000000000000000000000000000000000000002220200000000000003",
+      "3200000000000000000000000000000000000000000000200000000000000023",
+      "3000000000000000000000000000000000001111100000000000000000000023",
+      "3200000000000000000111000000000000001111000010100000000001000003",
+      "3200000000000000000111000000000000001110001131100000000001101023",
+      "3200000000000000000121000000000000011110001131100000000001110003",
+      "3200000000000000000110000000000000333300001111100000000001110023",
+      "3000000000000000000010000000000000333300000000000000000000010023",
+      "3000000000000000000000000000000003333000000000000000000000000023",
+      "3000000000000000000000000000000003333000000000000000000000000003",
+      "3000000000000000000000000000000003333000000000000000000000000003",
+      "3000000000000000000000000000000033330000000000000000000000000023",
+      "3000000000000000000000000000000000000000000000000000000000000003",
+      "3000000000000000000000000000000000000000000000000000000000000003",
+      "3000000000000000000000000000000000000000000000000000000000000023",
+      "3000000000000000000000000000000000000000000000000000000000000023",
+      "3200000000000000000000000000000000000000000000000000000000000003",
+      "3200000000000000000000000000000000000000000000000000000000000003",
+      "3000000000000000000000000000033330000000000000010000000000000003",
+      "3000000000000000000000000000333330000000000000111100000000000003",
+      "3000000000000000000000000000333300000000000000113110000000000003",
+      "3200000000000000000000000000333300000000000000133110000000000003",
+      "3200000000000000000000000003333000000000000000113110000000000023",
+      "3000000000000000000000000003333000000000000000111110000120000003",
+      "3000000000000000000000000033330000000000000000001100000001000023",
+      "3000000000000000000000000033300000000000000000000000000000000003",
+      "3200000000000000000000000033330000000000000000000000000000000003",
+      "3200020000222222202220222322300002022022202220222020202200022003",
+      "3333333333333333333333333333333333333333333333333333333333333333"
+    ]
+  },
+  "features": [
+    {
+      "kind": "ruin",
+      "x": 7,
+      "y": 7
+    },
+    {
+      "kind": "ruin",
+      "x": 14,
+      "y": 21
+    },
+    {
+      "kind": "ruin",
+      "x": 56,
+      "y": 49
+    },
+    {
+      "kind": "vent",
+      "x": 7,
+      "y": 43
+    },
+    {
+      "kind": "shack",
+      "x": 24,
+      "y": 48
+    },
+    {
+      "kind": "tank",
+      "x": 16,
+      "y": 37
+    },
+    {
+      "kind": "hall",
+      "x": 39,
+      "y": 34
+    },
+    {
+      "kind": "shack",
+      "x": 40,
+      "y": 55
+    },
+    {
+      "kind": "tank",
+      "x": 28,
+      "y": 14
+    },
+    {
+      "kind": "shack",
+      "x": 58,
+      "y": 30
+    }
+  ],
+  "factions": [
+    {
+      "slot": 1,
+      "name": "You",
+      "colour": 5153279,
+      "kind": "player",
+      "team": 0,
+      "matter": 1000,
+      "start": {
+        "type": "none"
+      }
+    },
+    {
+      "slot": 2,
+      "name": "Training Drones",
+      "colour": 16739163,
+      "kind": "scripted",
+      "team": 0,
+      "matter": 0,
+      "start": {
+        "type": "none"
+      }
+    }
+  ],
+  "objects": [
+    {
+      "type": "unit",
+      "owner": 1,
+      "class": "HQ",
+      "x": 10,
+      "y": 48,
+      "hp": 100,
+      "energy": 100,
+      "name": "HQ"
+    },
+    {
+      "type": "unit",
+      "owner": 1,
+      "class": "Charging Pad",
+      "x": 13,
+      "y": 50,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 1,
+      "class": "Charging Pad",
+      "x": 17,
+      "y": 46,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 1,
+      "class": "Wind Turbine",
+      "x": 8,
+      "y": 48,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 1,
+      "class": "Wind Turbine",
+      "x": 8,
+      "y": 50,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 1,
+      "class": "Wind Turbine",
+      "x": 10,
+      "y": 52,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 1,
+      "class": "Wind Turbine",
+      "x": 12,
+      "y": 52,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 1,
+      "class": "Steam Plant",
+      "x": 7,
+      "y": 43,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 1,
+      "class": "Small Energy Storage",
+      "x": 8,
+      "y": 52,
+      "hp": 100,
+      "energy": 80
+    },
+    {
+      "type": "unit",
+      "owner": 1,
+      "class": "Small Energy Storage",
+      "x": 6,
+      "y": 51,
+      "hp": 100,
+      "energy": 80
+    },
+    {
+      "type": "unit",
+      "owner": 1,
+      "class": "Power Pylon",
+      "x": 12,
+      "y": 45,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 1,
+      "class": "Resource Silo",
+      "x": 6,
+      "y": 46,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 1,
+      "class": "Light Factory",
+      "x": 15,
+      "y": 49,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 1,
+      "class": "Vehicle Factory",
+      "x": 18,
+      "y": 51,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 1,
+      "class": "Harvester",
+      "x": 13,
+      "y": 55,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 1,
+      "class": "Harvester",
+      "x": 14,
+      "y": 55,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 1,
+      "class": "Harvester",
+      "x": 15,
+      "y": 55,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 1,
+      "class": "Harvester",
+      "x": 16,
+      "y": 55,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 1,
+      "class": "Builder",
+      "x": 14,
+      "y": 46,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 1,
+      "class": "Scout",
+      "x": 16,
+      "y": 44,
+      "hp": 100,
+      "energy": 100,
+      "name": "Pip"
+    },
+    {
+      "type": "field",
+      "x": 21,
+      "y": 56,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 22,
+      "y": 56,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 22,
+      "y": 55,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 23,
+      "y": 56,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 6,
+      "y": 37,
+      "amount": 3000
+    },
+    {
+      "type": "field",
+      "x": 7,
+      "y": 37,
+      "amount": 3000
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Laser Turret",
+      "x": 42,
+      "y": 29,
+      "hp": 60,
+      "energy": 10,
+      "name": "Turret_Pass"
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Laser Turret",
+      "x": 35,
+      "y": 21,
+      "hp": 60,
+      "energy": 10,
+      "name": "Turret_Cut"
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Laser Turret",
+      "x": 48,
+      "y": 12,
+      "hp": 60,
+      "energy": 10,
+      "name": "Turret_Far"
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Power Pylon",
+      "x": 44,
+      "y": 19,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Wind Turbine",
+      "x": 42,
+      "y": 22,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Wind Turbine",
+      "x": 43,
+      "y": 21,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Charging Pad",
+      "x": 46,
+      "y": 18,
+      "hp": 100,
+      "energy": 100
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Training Drone",
+      "x": 47,
+      "y": 24,
+      "hp": 100,
+      "energy": 100,
+      "name": "Guard_One"
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Training Drone",
+      "x": 50,
+      "y": 22,
+      "hp": 100,
+      "energy": 100,
+      "name": "Guard_Two"
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Training Drone",
+      "x": 38,
+      "y": 14,
+      "hp": 100,
+      "energy": 100,
+      "name": "Guard_Three"
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Training Drone",
+      "x": 41,
+      "y": 13,
+      "hp": 100,
+      "energy": 100,
+      "name": "Guard_Four"
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Training Drone",
+      "x": 51,
+      "y": 17,
+      "hp": 100,
+      "energy": 100,
+      "name": "Guard_Five"
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Training Drone",
+      "x": 53,
+      "y": 14,
+      "hp": 100,
+      "energy": 100,
+      "name": "Guard_Six"
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Training Drone",
+      "x": 25,
+      "y": 12,
+      "hp": 100,
+      "energy": 100,
+      "name": "Patrol_North"
+    },
+    {
+      "type": "unit",
+      "owner": 2,
+      "class": "Training Drone",
+      "x": 46,
+      "y": 45,
+      "hp": 100,
+      "energy": 100,
+      "name": "Patrol_East"
+    }
+  ],
+  "regions": [
+    {
+      "name": "Camp",
+      "x": 32,
+      "y": 9,
+      "w": 24,
+      "h": 23
+    },
+    {
+      "name": "Near_One",
+      "x": 5,
+      "y": 5,
+      "w": 12,
+      "h": 12
+    },
+    {
+      "name": "Near_Two",
+      "x": 12,
+      "y": 18,
+      "w": 12,
+      "h": 12
+    },
+    {
+      "name": "Near_Three",
+      "x": 49,
+      "y": 43,
+      "w": 12,
+      "h": 12
+    },
+    {
+      "name": "Ridge",
+      "x": 35,
+      "y": 35,
+      "w": 3,
+      "h": 3
+    }
+  ],
+  "markers": [
+    {
+      "name": "Beacon_One",
+      "x": 10,
+      "y": 10
+    },
+    {
+      "name": "Beacon_Two",
+      "x": 17,
+      "y": 23
+    },
+    {
+      "name": "Beacon_Three",
+      "x": 54,
+      "y": 48
+    },
+    {
+      "name": "Camp",
+      "x": 42,
+      "y": 21
+    },
+    {
+      "name": "Ridge",
+      "x": 36,
+      "y": 36
+    },
+    {
+      "name": "North_A",
+      "x": 25,
+      "y": 12
+    },
+    {
+      "name": "North_B",
+      "x": 27,
+      "y": 44
+    },
+    {
+      "name": "East_A",
+      "x": 46,
+      "y": 45
+    },
+    {
+      "name": "East_B",
+      "x": 55,
+      "y": 34
+    }
+  ],
+  "paths": [],
+  "classes": [
+    {
+      "name": "Training Drone",
+      "parts": [
+        "chassis.light",
+        "cpu.basic",
+        "motor.small",
+        "sensor.short",
+        "gun.light"
+      ],
+      "program": "{\"format\":\"wst-flow\",\"version\":1,\"blocks\":[{\"id\":\"n1\",\"block\":\"TakeOrders\",\"note\":\"Follows MOVE / ATTACK / STOP / CHARGE orders. Its sensor sweeps every 5 ticks and it shoots the nearest\\nenemy in range without chasing it. ATTACK without a target (the Attack button on open ground) is an\\nattack-move. The \\\"Hold fire\\\" button toggles shooting at things that wander into range.\",\"settings\":{\"types\":[1,5,6],\"urgent\":1}},{\"id\":\"n2\",\"block\":\"RechargeWhenLow\",\"settings\":{\"below\":25}},{\"id\":\"n3\",\"block\":\"VoiceCharacter\",\"settings\":{\"speaker\":1}},{\"id\":\"n4\",\"block\":\"VoiceLines\",\"settings\":{}},{\"id\":\"n5\",\"block\":\"ReviveFlatUnits\",\"settings\":{}},{\"id\":\"n6\",\"block\":\"EngageEnemies\",\"settings\":{\"holdFireKey\":\"F\",\"interval\":5,\"watch\":[1]}}],\"handlers\":[],\"vars\":[]}",
+      "owners": [
+        2
+      ],
+      "playerMay": false,
+      "required": false,
+      "lock": "both"
+    }
+  ],
+  "limits": {
+    "chassis": [],
+    "modules": [],
+    "starters": [
+      "HQ",
+      "Harvester",
+      "Builder",
+      "Resource Silo",
+      "Power Pylon",
+      "Wind Turbine",
+      "Solar Array",
+      "Steam Plant",
+      "Small Energy Storage",
+      "Charging Pad",
+      "Light Factory",
+      "Scout",
+      "Vehicle Factory",
+      "Tank",
+      "Pathfinder",
+      "Radar Tower",
+      "Spotlight Tower",
+      "Mortar Truck"
+    ],
+    "designs": 0
+  },
+  "climate": {
+    "skies": [
+      "dry"
+    ],
+    "windMin": 50,
+    "windMax": 70,
+    "startTime": 100,
+    "dayCycle": false
+  },
+  "fog": true,
+  "victory": {
+    "type": "script"
+  },
+  "defeat": {
+    "type": "script"
+  },
+  "triggers": {
+    "script": "// Eyes Open. step: 1 scouting, 2 beacons, 3 radar, 4 mortars, 5 spotter, 6 the camp, 9 over. Destroying a turret early skips to 6.\nlet step = 1;\nlet want = 0;\nlet found = 0;\nlet told = 0;\nlet scout = 0;\nlet one = 0;\nlet two = 0;\nlet three = 0;\nlet hit = 0;\nlet lit = 0;\nlet map = 0;\nlet sight = 0;\nlet ring = 0;\nlet standing = 0;\nlet overlook = 0;\n\non(Start, () => {\n  objective(O_PATHFINDER, SHOWN);\n  const m = point(UI_MINIMAP);\n  map = m;\n  const s = point(UI_SIGHT);\n  sight = s;\n  comms(S_BEACONS_OUT, BOTTOM);\n  comms(S_WELCOME, BOTTOM);\n  comms(S_PIP_DARK, BOTTOM);\n  comms(S_MINIMAP, BOTTOM);\n  comms(S_PATHFINDER, BOTTOM);\n  after(450, 1);\n  after(900, 2);\n});\n\non(Interface, { action: ACT_CAMERA }, () => {\n  if (map > 0) {\n    clearOverlay(map);\n    clearOverlay(sight);\n    map = 0;\n  }\n});\n\n// Scouting with anything else than a Pathfinder must work too: going near a beacon starts the hunt.\non(Entered, { region: R_NEAR_ONE, faction: F_YOU }, () => { want = 1; });\non(Entered, { region: R_NEAR_TWO, faction: F_YOU }, () => { want = 1; });\non(Entered, { region: R_NEAR_THREE, faction: F_YOU }, () => { want = 1; });\non(Timer, { ids: [2] }, () => { want = 1; });\n\non(Every, { ticks: 5 }, () => {\n  if (step < 9 && scout === 0 && count(F_YOU, C_PATHFINDER, ANY) > 0) {\n    scout = 1;\n    objective(O_PATHFINDER, DONE);\n    want = 1;\n    if (step < 3 && alive(U_PIP)) {\n      comms(S_PIP_QUICK, BOTTOM);\n    }\n  }\n  if (step === 1 && want === 1) {\n    step = 2;\n    if (map > 0) {\n      clearOverlay(map);\n      clearOverlay(sight);\n      map = 0;\n    }\n    objective(O_BEACONS, SHOWN);\n    const a = poi(MK_BEACON_ONE);\n    one = a;\n    const b = poi(MK_BEACON_TWO);\n    two = b;\n    const c = poi(MK_BEACON_THREE);\n    three = c;\n    comms(S_BEACONS, BOTTOM);\n    after(600, 3);\n  }\n  // The third beacon: on to radar.\n  if (step === 2 && found >= 3) {\n    step = 3;\n    objective(O_BEACONS, DONE);\n    objective(O_RADAR, SHOWN);\n    objective(O_SPOTLIGHT, SHOWN);\n    if (count(F_YOU, C_RADAR_TOWER, ANY) === 0) {\n      const r = point(UI_RADAR);\n      ring = r;\n      comms(S_RADAR, BOTTOM);\n      comms(S_SPOTLIGHT, BOTTOM);\n      after(600, 4);\n      after(1200, 5);\n    }\n  }\n  if (step === 3 && count(F_YOU, C_RADAR_TOWER, ANY) > 0) {\n    step = 4;\n    clearOverlay(ANY);\n    objective(O_RADAR, DONE);\n    objective(O_MORTARS, SHOWN);\n    comms(S_SEVEN_RADAR, BOTTOM);\n    comms(S_MORTARS, BOTTOM);\n    after(600, 6);\n  }\n  if (step === 4 && count(F_YOU, C_MORTAR_TRUCK, ANY) >= 2) {\n    step = 5;\n    clearOverlay(ANY);\n    objective(O_MORTARS, DONE);\n    objective(O_SPOTTER, SHOWN);\n    highlight(R_RIDGE);\n    const spot = poi(MK_RIDGE);\n    overlook = spot;\n    comms(S_SPOTTER, BOTTOM);\n    after(600, 7);\n  }\n  if (step === 5 && count(F_YOU, C_PATHFINDER, R_RIDGE) > 0) {\n    step = 6;\n    clearOverlay(ANY);\n    clearPoi(overlook);\n    objective(O_SPOTTER, DONE);\n    objective(O_CAMP, SHOWN);\n    highlight(R_CAMP);\n    poi(MK_CAMP);\n    comms(S_EYES_ON, BOTTOM);\n    after(600, 8);\n  }\n  if (step >= 3 && step < 9 && lit === 0 && count(F_YOU, C_SPOTLIGHT_TOWER, ANY) > 0) {\n    lit = 1;\n    objective(O_SPOTLIGHT, DONE);\n  }\n  // A gun destroyed before the lessons are done: the rest of them are dropped. (A scratch from a passing scout does not.)\n  if (step < 6 && count(F_TRAINING_DRONES, C_LASER_TURRET, ANY) < 3) {\n    step = 6;\n    clearOverlay(ANY);\n    clearPoi(ANY);\n    if (scout === 0) { objective(O_PATHFINDER, HIDDEN); }\n    if (found < 3) { objective(O_BEACONS, HIDDEN); }\n    if (count(F_YOU, C_RADAR_TOWER, ANY) === 0) { objective(O_RADAR, HIDDEN); }\n    if (lit === 0) { objective(O_SPOTLIGHT, HIDDEN); }\n    if (objectiveState(O_MORTARS) !== DONE) { objective(O_MORTARS, HIDDEN); }\n    if (objectiveState(O_SPOTTER) !== DONE) { objective(O_SPOTTER, HIDDEN); }\n    objective(O_CAMP, SHOWN);\n    highlight(R_CAMP);\n    after(600, 8);\n  }\n  // Its guns and its own drones; the two out on patrol do not count.\n  standing = count(F_TRAINING_DRONES, C_LASER_TURRET, ANY);\n  if (alive(U_GUARD_ONE)) { standing = standing + 1; }\n  if (alive(U_GUARD_TWO)) { standing = standing + 1; }\n  if (alive(U_GUARD_THREE)) { standing = standing + 1; }\n  if (alive(U_GUARD_FOUR)) { standing = standing + 1; }\n  if (alive(U_GUARD_FIVE)) { standing = standing + 1; }\n  if (alive(U_GUARD_SIX)) { standing = standing + 1; }\n  if (step < 9 && standing === 0) {\n    step = 9;\n    clearOverlay(ANY);\n    clearPoi(ANY);\n    objective(O_CAMP, DONE);\n    comms(S_SEVEN_FOUND, CRITICAL);\n    if (alive(U_PIP)) {\n      comms(S_PIP_DONE, CRITICAL);\n    }\n    commsWait(S_DONE, CRITICAL);\n    win();\n  }\n});\n\non(Seen, {}, (id) => {\n  if (step === 2 && (id === one || id === two || id === three)) {\n    found = found + 1;\n    if (found === 1) {\n      if (alive(U_PIP)) { comms(S_PIP_ONE, BOTTOM); } else { comms(S_ONE, BOTTOM); }\n    }\n    if (found === 2) {\n      if (alive(U_PIP)) { comms(S_PIP_TWO, BOTTOM); } else { comms(S_TWO, BOTTOM); }\n    }\n    if (found === 3) {\n      if (alive(U_PIP)) { comms(S_PIP_THREE, BOTTOM); } else { comms(S_THREE, BOTTOM); }\n    }\n  }\n});\n\non(Damaged, { class: C_LASER_TURRET, faction: F_TRAINING_DRONES }, () => {\n  if (hit === 0 && step < 9) {\n    hit = 1;\n    comms(S_SEVEN_SEARCHING, BOTTOM);\n  }\n});\n\n// Radar never built: on to the mortars anyway, so the mission cannot stall.\non(Timer, { ids: [5] }, () => {\n  if (step === 3) {\n    step = 4;\n    clearOverlay(ANY);\n    objective(O_MORTARS, SHOWN);\n    comms(S_MORTARS, BOTTOM);\n    after(600, 6);\n  }\n});\n\non(Built, { class: C_RADAR_TOWER, faction: F_YOU }, () => {\n  if (step >= 4 && step < 9 && objectiveState(O_RADAR) === SHOWN) {\n    objective(O_RADAR, DONE);\n    comms(S_SEVEN_RADAR, BOTTOM);\n  }\n});\n\non(Timer, { ids: [1] }, () => {\n  if (step < 3 && scout === 0) {\n    hint(S_PATHFINDER_HINT);\n    after(450, 1);\n  }\n});\n\non(Timer, { ids: [3] }, () => {\n  if (step === 2) {\n    hint(S_BEACONS_HINT);\n    after(600, 3);\n  }\n});\n\non(Timer, { ids: [4] }, () => {\n  if (step === 3) {\n    hint(S_RADAR_HINT);\n    after(600, 4);\n  }\n});\n\non(Timer, { ids: [6] }, () => {\n  if (step === 4) {\n    hint(S_MORTARS_HINT);\n    after(600, 6);\n  }\n});\n\non(Timer, { ids: [7] }, () => {\n  if (step === 5) {\n    hint(S_SPOTTER_HINT);\n    after(600, 7);\n  }\n});\n\non(Timer, { ids: [8] }, () => {\n  if (step === 6) {\n    hint(S_CAMP_HINT);\n    after(600, 8);\n  }\n});\n\n// The drones are kept charged, and the two patrols walk their lanes.\non(Every, { ticks: 100 }, () => {\n  setEnergy(U_GUARD_ONE, 100);\n  setEnergy(U_GUARD_TWO, 100);\n  setEnergy(U_GUARD_THREE, 100);\n  setEnergy(U_GUARD_FOUR, 100);\n  setEnergy(U_GUARD_FIVE, 100);\n  setEnergy(U_GUARD_SIX, 100);\n  setEnergy(U_PATROL_NORTH, 100);\n  setEnergy(U_TURRET_PASS, 10);\n  setEnergy(U_TURRET_CUT, 10);\n  setEnergy(U_TURRET_FAR, 10);\n  setEnergy(U_PATROL_EAST, 100);\n});\n\non(Start, () => {\n  patrol(U_PATROL_NORTH, MK_NORTH_A, MK_NORTH_B);\n  patrol(U_PATROL_EAST, MK_EAST_A, MK_EAST_B);\n});\n\non(Destroyed, { unit: U_PIP }, () => {\n  if (step < 9) {\n    comms(S_PIP_DOWN, BOTTOM);\n  }\n});\n\n// By a look rather than the Destroyed event: a headquarters its owner demolishes raises no death.\non(Every, { ticks: 5 }, () => {\n  if (step < 9 && alive(U_HQ) === 0) {\n    step = 9;\n    clearOverlay(ANY);\n    clearPoi(ANY);\n    comms(S_HQ_LOST, CRITICAL);\n    commsWait(S_LOST, CRITICAL);\n    lose();\n  }\n});\n",
+    "triggers": [
+      {
+        "name": "start_1",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "interface_2",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "entered_3",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "entered_4",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "entered_5",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "timer_6",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "every_7",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "seen_8",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "damaged_9",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "timer_10",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "built_11",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "timer_12",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "timer_13",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "timer_14",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "timer_15",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "timer_16",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "timer_17",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "every_18",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "start_19",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "destroyed_20",
+        "enabled": true,
+        "once": false
+      },
+      {
+        "name": "every_21",
+        "enabled": true,
+        "once": false
+      }
+    ],
+    "objectives": [
+      {
+        "key": "pathfinder",
+        "text": "Build a Pathfinder",
+        "state": "hidden"
+      },
+      {
+        "key": "beacons",
+        "text": "Find the three beacons",
+        "state": "hidden"
+      },
+      {
+        "key": "radar",
+        "text": "Build a Radar Tower",
+        "state": "hidden"
+      },
+      {
+        "key": "spotlight",
+        "text": "Optional: light up the pass with a Spotlight Tower",
+        "state": "hidden"
+      },
+      {
+        "key": "mortars",
+        "text": "Build two Mortar Trucks",
+        "state": "hidden"
+      },
+      {
+        "key": "spotter",
+        "text": "Put a Pathfinder on the overlook",
+        "state": "hidden"
+      },
+      {
+        "key": "camp",
+        "text": "Destroy the drone camp",
+        "state": "hidden"
+      }
+    ]
+  },
+  "strings": {
+    "beacons_out": {
+      "speaker": "Control",
+      "text": "Three beacons silent. Cause unknown.",
+      "voice": {
+        "tag": "story.tutorial.m5.beacons_out",
+        "ms": 3604
+      }
+    },
+    "welcome": {
+      "speaker": "Sergeant Marlow",
+      "text": "No sunrise today. Pip, you're with us.",
+      "voice": {
+        "tag": "story.tutorial.m5.welcome",
+        "ms": 2988
+      }
+    },
+    "pip_dark": {
+      "speaker": "Pip",
+      "text": "In the dark? Yes!",
+      "voice": {
+        "tag": "story.tutorial.m5.pip_dark",
+        "ms": 1200
+      }
+    },
+    "minimap": {
+      "speaker": "Sergeant Marlow",
+      "text": "On the small map, black is where we've never been. Dim is where we have.",
+      "help": "Click or drag on the minimap to look around",
+      "voice": {
+        "tag": "story.tutorial.m5.minimap",
+        "ms": 4242
+      }
+    },
+    "pathfinder": {
+      "speaker": "Sergeant Marlow",
+      "text": "A Pathfinder is fast, unarmed and sees a long way. Think about why that's enough.",
+      "voice": {
+        "tag": "story.tutorial.m5.pathfinder",
+        "ms": 5835
+      }
+    },
+    "pathfinder_hint": {
+      "speaker": "",
+      "text": "The Pathfinder is built at the Light Factory."
+    },
+    "pip_quick": {
+      "speaker": "Pip",
+      "text": "Ooh, it's quick. Not as quick as me. Is it?",
+      "voice": {
+        "tag": "story.tutorial.m5.pip_quick",
+        "ms": 2168
+      }
+    },
+    "beacons": {
+      "speaker": "Sergeant Marlow",
+      "text": "Three beacons out there. Find them, and stay off the patrol routes.",
+      "voice": {
+        "tag": "story.tutorial.m5.beacons",
+        "ms": 4006
+      }
+    },
+    "beacons_hint": {
+      "speaker": "",
+      "text": "Send a Pathfinder towards each bouncing marker. The minimap shows where you have not been."
+    },
+    "pip_one": {
+      "speaker": "Pip",
+      "text": "Got one!",
+      "voice": {
+        "tag": "story.tutorial.m5.pip_one",
+        "ms": 818
+      }
+    },
+    "one": {
+      "speaker": "Sergeant Marlow",
+      "text": "That's one.",
+      "voice": {
+        "tag": "story.tutorial.m5.one",
+        "ms": 1228
+      }
+    },
+    "pip_two": {
+      "speaker": "Pip",
+      "text": "That's two!",
+      "voice": {
+        "tag": "story.tutorial.m5.pip_two",
+        "ms": 1136
+      }
+    },
+    "two": {
+      "speaker": "Sergeant Marlow",
+      "text": "Two. Keep going.",
+      "voice": {
+        "tag": "story.tutorial.m5.two",
+        "ms": 1652
+      }
+    },
+    "pip_three": {
+      "speaker": "Pip",
+      "text": "Three! ... There's something behind that ridge.",
+      "voice": {
+        "tag": "story.tutorial.m5.pip_three",
+        "ms": 1986
+      }
+    },
+    "three": {
+      "speaker": "Sergeant Marlow",
+      "text": "Three. And something behind that ridge.",
+      "voice": {
+        "tag": "story.tutorial.m5.three",
+        "ms": 2689
+      }
+    },
+    "radar": {
+      "speaker": "Sergeant Marlow",
+      "text": "Radar shows what's there, but not for long. Keep looking.",
+      "voice": {
+        "tag": "story.tutorial.m5.radar",
+        "ms": 3596
+      }
+    },
+    "radar_hint": {
+      "speaker": "",
+      "text": "Select your Builder, choose Radar Tower, and place it near your other buildings."
+    },
+    "seven_radar": {
+      "speaker": "Seven",
+      "text": "A radar has been detected. Hello.",
+      "voice": {
+        "tag": "story.tutorial.m5.seven_radar",
+        "ms": 2968
+      }
+    },
+    "spotlight": {
+      "speaker": "Sergeant Marlow",
+      "text": "That pass is very dark. A Spotlight Tower would see to it.",
+      "voice": {
+        "tag": "story.tutorial.m5.spotlight",
+        "ms": 3899
+      }
+    },
+    "mortars": {
+      "speaker": "Sergeant Marlow",
+      "text": "Mortar Trucks fire over ridges, but only at what somebody can see. Build two.",
+      "voice": {
+        "tag": "story.tutorial.m5.mortars",
+        "ms": 5248
+      }
+    },
+    "mortars_hint": {
+      "speaker": "",
+      "text": "Mortar Trucks are built at the Vehicle Factory."
+    },
+    "spotter": {
+      "speaker": "Sergeant Marlow",
+      "text": "Put eyes on the overlook, then give the trucks their target.",
+      "voice": {
+        "tag": "story.tutorial.m5.spotter",
+        "ms": 3911
+      }
+    },
+    "spotter_hint": {
+      "speaker": "",
+      "text": "Send a Pathfinder to the bouncing marker on the overlook."
+    },
+    "eyes_on": {
+      "speaker": "Sergeant Marlow",
+      "text": "Eyes on. Now the trucks.",
+      "voice": {
+        "tag": "story.tutorial.m5.eyes_on",
+        "ms": 2062
+      }
+    },
+    "camp_hint": {
+      "speaker": "",
+      "text": "Select the Mortar Trucks and right-click a turret. Mortars silent? Keep a scout watching, and bring the trucks closer."
+    },
+    "seven_searching": {
+      "speaker": "Seven",
+      "text": "Damage detected. Source not found. Searching.",
+      "voice": {
+        "tag": "story.tutorial.m5.seven_searching",
+        "ms": 3448
+      }
+    },
+    "pip_down": {
+      "speaker": "Control",
+      "text": "Scout down. Pilot recovered.",
+      "voice": {
+        "tag": "story.tutorial.m5.pip_down",
+        "ms": 2831
+      }
+    },
+    "seven_found": {
+      "speaker": "Seven",
+      "text": "Search complete. The source was you.",
+      "voice": {
+        "tag": "story.tutorial.m5.seven_found",
+        "ms": 2676
+      }
+    },
+    "pip_done": {
+      "speaker": "Pip",
+      "text": "Did you see that? I saw that! I saw all of it!",
+      "voice": {
+        "tag": "story.tutorial.m5.pip_done",
+        "ms": 2390
+      }
+    },
+    "done": {
+      "speaker": "Sergeant Marlow",
+      "text": "They never saw you. That's how it's supposed to go.",
+      "voice": {
+        "tag": "story.tutorial.m5.done",
+        "ms": 3225
+      }
+    },
+    "hq_lost": {
+      "speaker": "Control",
+      "text": "Headquarters lost. Mission over.",
+      "voice": {
+        "tag": "story.tutorial.m5.hq_lost",
+        "ms": 3058
+      }
+    },
+    "lost": {
+      "speaker": "Sergeant Marlow",
+      "text": "They found you first. Look sooner next time.",
+      "voice": {
+        "tag": "story.tutorial.m5.lost",
+        "ms": 2919
+      }
+    }
+  }
+}

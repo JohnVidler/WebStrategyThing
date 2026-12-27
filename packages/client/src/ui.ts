@@ -51,6 +51,8 @@ const MATTER_RATE_WINDOW = 50;
 export interface CampaignEnd {
   /** Start the same level again. */
   retry(): void;
+  /** Only after a loss, where the campaign allows it: pass over this level and open the next. */
+  skip?(): void;
   /** Only after a win: where to go next (the next level's briefing, or back to the campaign). */
   next?: { label: string; go(): void };
 }
@@ -226,15 +228,21 @@ export class Ui {
         this.toggleDocs(false);
       }
     });
-    // The Power tile sits in the Energy drop-down; its hover is tracked on the stable container.
-    const track = (e: PointerEvent) => {
-      const over = !!(e.target as Element | null)?.closest?.('.env-power');
+    // While the Energy list is open (hovered, or focused by keyboard or touch, as its CSS has it) every building shows its power.
+    let hovered = false;
+    let focused = false;
+    const onEnergy = (t: EventTarget | null) => t instanceof Element && !!t.closest('[data-tile="energy"]');
+    const track = () => {
+      const over = hovered || focused;
       if (over && !this.state.showPowerLabels) playSound('ui.power_overlay');
       this.state.showPowerLabels = over;
     };
-    this.resourceBars.addEventListener('pointerover', track);
-    this.resourceBars.addEventListener('pointermove', track);
-    this.resourceBars.addEventListener('pointerleave', () => (this.state.showPowerLabels = false));
+    const point = (e: PointerEvent) => ((hovered = onEnergy(e.target)), track());
+    this.resourceBars.addEventListener('pointerover', point);
+    this.resourceBars.addEventListener('pointermove', point);
+    this.resourceBars.addEventListener('pointerleave', () => ((hovered = false), track()));
+    this.resourceBars.addEventListener('focusin', (e) => ((focused = onEnergy(e.target)), track()));
+    this.resourceBars.addEventListener('focusout', (e) => ((focused = onEnergy(e.relatedTarget)), track()));
     // The selection title strip in the left pane is as tall as the top bar, so its text lines up with the bar's middle.
     const topbar = document.getElementById('topbar');
     if (topbar && typeof ResizeObserver !== 'undefined')
@@ -460,9 +468,24 @@ export class Ui {
 
   private campaign: CampaignEnd | undefined;
 
-  /** Campaign levels add "Retry" (and, after a win, "Next mission") to the end-of-mission screens. */
+  /** Told the buttons row of an end screen once it is on show (the Comms panel adds its own there). */
+  onEndScreen: ((actions: HTMLElement) => void) | undefined;
+
+  /** Campaign levels add "Retry" (after a win "Next mission", after a loss perhaps "Skip this mission") to the end-of-mission screens. */
   setCampaign(campaign: CampaignEnd): void {
     this.campaign = campaign;
+    // Whether the level can be skipped is only known once the server has answered, after the screen is up.
+    for (const b of document.querySelectorAll<HTMLButtonElement>('.end-skip')) b.hidden = !campaign.skip;
+  }
+
+  /** The Skip button of a lost campaign level, hidden until (and unless) the level can be skipped. */
+  private skipButton(): string {
+    return this.campaign ? `<button class="end-skip" type="button" data-sound="menu.click"${this.campaign.skip ? '' : ' hidden'}>Skip this mission</button>` : '';
+  }
+
+  private wireSkip(host: HTMLElement): void {
+    const b = host.querySelector<HTMLButtonElement>('.end-skip');
+    if (b) b.onclick = () => this.campaign?.skip?.();
   }
 
   /** A player with nothing left (defeated or resigned) chooses between watching the whole map and leaving. */
@@ -471,11 +494,13 @@ export class Ui {
     this.defeatView.innerHTML = `<h2>You have been defeated</h2>
       <p class="muted defeat-watch">The match goes on without you. Spectate to watch it with the fog of war lifted.</p>
       <p class="closing-note" hidden></p>
-      <div class="end-actions">${retry}<button id="defeat-spectate"${this.campaign ? '' : ' class="primary"'} type="button" data-sound="match.spectate">Spectate</button><button id="defeat-leave" type="button" data-sound="match.leave">Leave to menu</button></div>`;
+      <div class="end-actions">${retry}${this.skipButton()}<button id="defeat-spectate"${this.campaign ? '' : ' class="primary"'} type="button" data-sound="match.spectate">Spectate</button><button id="defeat-leave" type="button" data-sound="match.leave">Leave to menu</button></div>`;
     this.defeatView.hidden = false;
     revealScreen(this.defeatView);
+    this.onEndScreen?.(this.defeatView.querySelector<HTMLElement>('.end-actions')!);
     this.glitchOut();
     if (this.campaign) el<HTMLButtonElement>('defeat-retry').onclick = () => this.campaign!.retry();
+    this.wireSkip(this.defeatView);
     el<HTMLButtonElement>('defeat-spectate').onclick = () => this.actions.spectate();
     el<HTMLButtonElement>('defeat-leave').onclick = () => this.actions.leave();
     this.fillEndScreens();
@@ -560,11 +585,12 @@ export class Ui {
     this.standings.innerHTML = `<h2>${headline}</h2><p class="muted">${why}</p><p class="closing-note" hidden></p><table>${this.scoreTable(standings, 'Final standings')}</table>
       <div class="end-actions">${won && this.campaign?.next ? `<button id="standings-next" class="primary" data-sound="ui.confirm">${esc(this.campaign.next.label)}</button>` : ''}${
         !won && this.campaign ? '<button id="standings-retry" class="primary" data-sound="ui.confirm">Retry mission</button>' : ''
-      }${won ? '<button id="standings-quit" data-sound="match.leave">Quit as victor</button>' : ''}<button id="standings-close" data-sound="ui.cancel">Keep playing</button>${
+      }${won ? '' : this.skipButton()}${won ? '<button id="standings-quit" data-sound="match.leave">Quit as victor</button>' : ''}<button id="standings-close" data-sound="ui.cancel">Keep playing</button>${
         won ? '' : '<button id="standings-leave" data-sound="match.leave">Leave to menu</button>'
       }</div>`;
     this.standings.hidden = false;
     revealScreen(this.standings);
+    this.onEndScreen?.(this.standings.querySelector<HTMLElement>('.end-actions')!);
     this.hideDefeat();
     if (!won) this.glitchOut();
     el<HTMLButtonElement>('standings-close').onclick = () => {
@@ -574,6 +600,7 @@ export class Ui {
     };
     if (won && this.campaign?.next) el<HTMLButtonElement>('standings-next').onclick = () => this.campaign!.next!.go();
     if (!won && this.campaign) el<HTMLButtonElement>('standings-retry').onclick = () => this.campaign!.retry();
+    this.wireSkip(this.standings);
     if (won) el<HTMLButtonElement>('standings-quit').onclick = () => this.actions.leave();
     else el<HTMLButtonElement>('standings-leave').onclick = () => this.actions.leave();
     this.fillEndScreens();

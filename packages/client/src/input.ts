@@ -36,7 +36,7 @@ const KEY_PAN_EASE = 0.08;
 /** Which pan action each key action moves the view in (x, y). */
 const PAN_DIRS: Partial<Record<ActionId, [number, number]>> = { panLeft: [-1, 0], panRight: [1, 0], panUp: [0, -1], panDown: [0, 1] };
 const BUILD_ACTIONS: readonly ActionId[] = ['buildMenu', 'buildCategoryPrev', 'buildCategoryNext', 'buildItemPrev', 'buildItemNext', 'buildConfirm'];
-const KEY_ACTIONS: readonly ActionId[] = ['panLeft', 'panRight', 'panUp', 'panDown', 'zoomIn', 'zoomOut', 'resetView', 'cancel', 'pause'];
+const KEY_ACTIONS: readonly ActionId[] = ['panLeft', 'panRight', 'panUp', 'panDown', 'zoomIn', 'zoomOut', 'resetView', 'cancel', 'pause', 'commsLog'];
 const MOUSE_ACTIONS: readonly ActionId[] = ['select', 'order', 'panDrag'];
 /** Pixels per line / page for scroll events that are not in pixels. */
 const LINE_PX = 16;
@@ -123,6 +123,9 @@ export class Input implements ViewState {
     /** A build-menu key was pressed; true if the build menu used it (false: no builder selected, so the key falls through). */
     private readonly onBuildKey: (act: ActionId) => boolean = () => false,
     private readonly onPause: () => void = () => {},
+    private readonly onComms: () => void = () => {},
+    /** The player saved a control group or set a rally point. */
+    private readonly onUsed: (action: 'saveGroup' | 'rally') => void = () => {},
   ) {}
 
   attach(renderer: Renderer): void {
@@ -306,6 +309,7 @@ export class Input implements ViewState {
       const task = Number(a.id.slice(4));
       if (task === TaskType.Stop) this.send({ t: 'stop', units, queue });
       else this.send({ t: 'command', units, task, x, y, target, queue });
+      if (task === TaskType.Move) this.noteRally(units);
       playSound(queue ? 'order.queue' : TASK_SOUNDS[task] ?? 'order.acknowledge');
     } else {
       this.send({ t: 'button', units, name: a.id.slice(4), x, y, target, queue });
@@ -520,6 +524,7 @@ export class Input implements ViewState {
     else this.groups.delete(n);
     this.onGroupsChanged();
     playSound('select.group_assign');
+    if (group.length) this.onUsed('saveGroup');
   }
 
   /** Selects group n; recalling the same group again quickly centres the view on it. */
@@ -682,6 +687,11 @@ export class Input implements ViewState {
     if (!queue) this.cancelAiming();
   }
 
+  /** A move order that reaches a factory sets its rally point. */
+  private noteRally(units: readonly number[]): void {
+    if (units.some((e) => this.state.stats(e)?.factory && this.state.isStructure(e))) this.onUsed('rally');
+  }
+
   private order(sx: number, sy: number, queue: boolean): void {
     const units = this.ownedSelection();
     if (!units.length) {
@@ -691,6 +701,7 @@ export class Input implements ViewState {
     const target = this.renderer.pick(sx, sy, true);
     const tile = this.renderer.screenToTile(sx, sy);
     this.send({ t: 'order', units, x: Math.floor(tile.x), y: Math.floor(tile.y), target, queue });
+    if (target < 0) this.noteRally(units);
     const hostile = target >= 0 && (this.state.world.store(Missile).has(target) || this.state.world.store(Unit).has(target)) && !this.isMine(target);
     playSound(queue ? 'order.queue' : target < 0 ? 'order.move' : hostile ? 'order.attack' : this.state.world.store(Resource).has(target) ? 'order.harvest' : 'order.acknowledge');
     this.pings.push({ x: sx, y: sy, born: performance.now(), colour: hostile ? 0xff6b5b : 0x5bd68a });
@@ -743,6 +754,9 @@ export class Input implements ViewState {
     } else if (act === 'pause') {
       ev.preventDefault();
       if (!ev.repeat) this.onPause(); // a held key would flicker it
+    } else if (act === 'commsLog') {
+      ev.preventDefault();
+      if (!ev.repeat) this.onComms();
     } else if (act === 'cancel') {
       if (this.aiming) this.cancelAiming();
       else if (this.placement) {

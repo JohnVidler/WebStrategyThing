@@ -162,6 +162,7 @@ export class Minimap {
     b.className = 'minimap-toggle';
     b.dataset.sound = 'none';
     b.textContent = label;
+    b.dataset.part = label.toLowerCase(); // `sight` and `radar`, for missions that point at or hear about them
     b.title = title;
     const show = () => b.setAttribute('aria-pressed', String(get()));
     show();

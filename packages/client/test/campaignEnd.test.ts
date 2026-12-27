@@ -33,5 +33,7 @@ describe('end screen and media helpers', () => {
     expect(out).toMatchObject({ extra: 1, music: 'm.mp3', levels: { b: { music: 't.mp3' } } });
     expect(out.levels).not.toHaveProperty('a');
     expect(campaignProblems({ ...c, music: '../x' }, ['a'])).toHaveLength(1);
+    // The skip sentence has no field in the pane, and survives an edit.
+    expect(withMedia(c, { epilogue: [], music: '', levels: { a: { ...levelMediaOf({ ...c, levels: { a: { skip: 'S.' } } }, 'a'), image: '' } } }).levels).toEqual({ a: { skip: 'S.' } });
   });
 });

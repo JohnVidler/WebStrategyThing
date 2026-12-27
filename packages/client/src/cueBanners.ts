@@ -4,6 +4,7 @@
  * Both only show what the server's cues say. The banner has one timer while it is up and none otherwise; the prompt
  * has none. The pick is sent back with `choose` (the `choice` message). Reduce motion: no fade or slide.
  */
+import { keyTags } from './keyTags';
 import { choiceKey, hintMs } from './scene';
 import { reduceMotion } from './settings';
 
@@ -48,7 +49,7 @@ export class CueBanners {
   /** Shows a banner for `ticks` server ticks, under the objectives panel if there is one. A new hint replaces the old one. */
   hint(text: string, ticks: number): void {
     window.clearTimeout(this.hideTimer);
-    this.hintBox.textContent = text;
+    this.hintBox.textContent = keyTags(text);
     this.hintBox.hidden = false;
     const panel = document.getElementById('objectives');
     const rect = panel && !panel.hidden ? panel.getBoundingClientRect() : undefined;

@@ -156,7 +156,8 @@ export function openCampaignPane(host: CampaignPaneHost, startAt?: string): () =
     const levels: Record<string, LevelMedia> = {};
     for (const id of loaded!.json.maps) {
       const field = (k: string): string => box.querySelector<HTMLInputElement>(`[data-lm="${id}"][data-k="${k}"]`)?.value.trim() ?? '';
-      levels[id] = { image: field('image'), music: field('music') };
+      // `skip` has no field here: it is kept as the file has it.
+      levels[id] = { ...levelMediaOf(loaded!.json, id), image: field('image'), music: field('music') };
     }
     const base = { ...loaded!.json, name: read('name').trim(), summary: read('summary').trim(), order: Number.isFinite(Number(read('order'))) && read('order') !== '' ? Number(read('order')) : 100, story: paragraphsOf(read('story')) };
     // Entries of levels no longer listed are kept as they were.

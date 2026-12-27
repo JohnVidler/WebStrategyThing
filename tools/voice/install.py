@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """Install the generated voice clips into the game: copies tools/voice/out/*.mp3 to assets/core/sound/ as
-`voice-<clip name>` and writes their entries (and one tag entry per speaker x line) into
+`voice/<line>/<delivery>/<engine or prefix>/<rest>` (the first three dot-separated parts of the clip name are folders) and writes their entries (and one tag entry per speaker x line) into
 assets/core/sound/sound_manifest.json. Run it with the venv's Python (or `npm run voice:install`):
 
     tools/voice/.venv/Scripts/python tools/voice/install.py [--out DIR] [--assets DIR] [--default-speaker marine]
 
-Idempotent. It owns exactly the files named `voice-*` and the tag entries `voice.<speaker>.<line>` (speakers are the
-profile names of voices.yaml); a rerun replaces those and removes stale ones, and every other manifest entry keeps its
-text byte for byte. The server keeps only a file's base name, so the clips live flat next to the other sounds.
+Idempotent. It owns exactly the files under `voice/` and the tag entries `voice.<speaker>.<line>` (speakers
+are the profile names of voices.yaml); a rerun replaces those, removes stale ones and the folders that empties, and
+every other manifest entry keeps its text byte for byte.
+
+There are three sets, and installing one never removes another's: `voice/`, `chatter/` (--chatter) and the mission
+lines under `campaign/` (tutorial.py, set `story-`).
 """
 from __future__ import annotations
 
@@ -21,6 +24,62 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 PREFIX = "voice-"
+STORY = "story-"  # the set of mission lines, kept under campaign/
+AUDIO = {".mp3", ".ogg", ".wav"}
+
+
+def nested_name(name: str) -> str:
+    """Where `voice-<clip>` or `chatter-<clip>` lives in the sound folder: `voice/` or `chatter/`, then the clip's first
+    three dot-separated parts as folders, then the rest as the file name."""
+    kind, _, clip = name.partition("-")
+    parts = clip.split(".")
+    return "/".join([kind, *parts[:3], ".".join(parts[3:])]) if len(parts) > 4 else name
+
+
+def campaign_folder(uses) -> str:
+    """The folder for a mission recording, from the (campaign id, level id) of every level that plays it: the level's
+    own, the campaign's when two or more of its levels share it, `campaign/` when two or more campaigns do."""
+    campaigns = {c for c, _ in uses}
+    if len(campaigns) != 1:
+        return "campaign"
+    levels = {level for _, level in uses}
+    return "/".join(["campaign", *campaigns, *(levels if len(levels) == 1 else [])])
+
+
+def relative_name(filename: str) -> str:
+    """A manifest `filename` as a path inside the sound folder."""
+    path = filename.replace("\\", "/")
+    return path[len("sound/"):] if path.startswith("sound/") else path
+
+
+def own_file(rel: str, tags: list, prefix: str) -> bool:
+    """Whether a file entry belongs to the set `prefix`. Under campaign/ only the recorder's own lines do: a sound
+    added there by hand is left alone."""
+    if prefix == STORY and rel.startswith("campaign/"):
+        return bool(tags) and all(t.startswith("story.tutorial.") for t in tags)
+    return rel.startswith((prefix, prefix[:-1] + "/"))  # `voice/...`, or an old flat `voice-...`
+
+
+def own_audio(assets: Path, prefix: str) -> set[str]:
+    """The audio on disk that the set made, listed or not."""
+    found = []
+    for top in assets.glob(prefix + "*"):
+        found += top.rglob("*") if top.is_dir() else [top]
+    if prefix == STORY:  # under campaign/, only names shaped like a recording
+        found += (assets / "campaign").rglob("*.kokoro.*.flat.*")
+    else:
+        found += (assets / prefix[:-1]).rglob("*")
+    return {f.relative_to(assets).as_posix() for f in found if f.is_file() and f.suffix in AUDIO}
+
+
+def remove(assets: Path, rel: str) -> None:
+    """Delete a file, and the folders that leaves empty."""
+    path = assets / rel
+    path.unlink(missing_ok=True)
+    for folder in path.parents:
+        if folder == assets or not folder.is_dir() or any(folder.iterdir()):
+            break
+        folder.rmdir()
 
 
 def scan_items(text: str) -> tuple[str, list[tuple[str, str]], str]:
@@ -74,17 +133,19 @@ def tag_entry_text(tag: str, use: list[str], positional: bool = True) -> str:
     return '  {"tag": %s, "use": [%s]%s}' % (json.dumps(tag), ", ".join(json.dumps(u) for u in use), pos)
 
 
-def install(out: Path, assets: Path, speakers: list[str], default: str = "marine", prefix: str = PREFIX) -> dict:
+def install(out: Path, assets: Path, speakers: list[str], default: str = "marine", prefix: str = PREFIX, place=None) -> dict:
     """Copy the clips and rewrite the manifest. Returns counts for the log.
 
-    `prefix` names the set of files owned; with no `speakers` there are no tag entries to write (background chatter)."""
+    `prefix` names the set of files owned; with no `speakers` there are no tag entries to write (background chatter).
+    `place` maps a clip's name in out/ to its path in the sound folder (default: `nested_name` of prefix + name)."""
+    place = place or (lambda clip: nested_name(prefix + clip))
     fragment = json.loads((out / "sound_manifest.fragment.json").read_text(encoding="utf8"))
     manifest_path = assets / "sound_manifest.json"
     text = manifest_path.read_bytes().decode("utf8")
     nl = "\r\n" if "\r\n" in text else "\n"
     spk = set(speakers)
 
-    # The clips to install: those with a file in out/. The installed name always carries the marker prefix.
+    # The clips to install: those with a file in out/.
     clips: list[dict] = []
     for e in fragment:
         base = Path(e["filename"].replace("\\", "/")).name
@@ -92,14 +153,16 @@ def install(out: Path, assets: Path, speakers: list[str], default: str = "marine
         src = out / clip
         if not src.is_file():
             continue
-        installed = prefix + clip
+        installed = place(clip)
         clips.append({**e, "filename": f"sound/{installed}", "_src": src, "_dst": assets / installed})
-    names = {c["_dst"].name for c in clips}
+    names = {c["filename"][len("sound/"):] for c in clips}
 
     lead, items, tail = scan_items(text)
     parsed = [json.loads(t) for _, t in items]
     keep: list[tuple[str, str]] = []
     generic_lines: set[str] = set()
+    owned: set[str] = set()  # files of the entries being replaced
+    others: set[str] = set()  # files of every other entry: never deleted
     for (sep, t), p in zip(items, parsed):
         tag, filename = p.get("tag"), p.get("filename")
         if isinstance(tag, str):
@@ -107,17 +170,22 @@ def install(out: Path, assets: Path, speakers: list[str], default: str = "marine
                 continue
             if tag.startswith("voice.") and tag.split(".")[1] not in spk:
                 generic_lines.add(tag[len("voice."):])  # the old generic entries list every line
-        elif isinstance(filename, str) and Path(filename.replace("\\", "/")).name.startswith(prefix):
-            continue
+        elif isinstance(filename, str):
+            rel = relative_name(filename)
+            if own_file(rel, p.get("tags", []), prefix):
+                if ".." not in rel.split("/") and not Path(rel).is_absolute():
+                    owned.add(rel)
+                continue
+            others.add(rel)
         keep.append((sep, t))
 
     # Files: replace what changed, drop stale ones.
-    for f in assets.glob(prefix + "*"):
-        if f.is_file() and f.name not in names:
-            f.unlink()
+    for rel in (owned | own_audio(assets, prefix)) - names - others:
+        remove(assets, rel)
     copied = 0
     for c in clips:
         dst = c["_dst"]
+        dst.parent.mkdir(parents=True, exist_ok=True)
         if not dst.exists() or dst.read_bytes() != c["_src"].read_bytes():
             shutil.copyfile(c["_src"], dst)
             copied += 1
@@ -146,7 +214,8 @@ def install(out: Path, assets: Path, speakers: list[str], default: str = "marine
     sep_block = ("," + nl + nl + "  ") if keep else (nl + "  ")
     body = sep_block + ("," + nl + "  ").join(b.lstrip() for b in block) if block else ""
     manifest_path.write_bytes((new + body + tail).encode("utf8"))
-    return {"files": len(clips), "copied": copied, "fallbacks": fallbacks, "empty": empty, "tags": len(tag_lines)}
+    size = sum(c["_dst"].stat().st_size for c in clips)
+    return {"files": len(clips), "bytes": size, "copied": copied, "fallbacks": fallbacks, "empty": empty, "tags": len(tag_lines)}
 
 
 def main() -> int:
@@ -170,8 +239,7 @@ def main() -> int:
     if not (args.out / "sound_manifest.fragment.json").is_file():
         sys.exit(f"{args.out / 'sound_manifest.fragment.json'} not found: run `npm run voice` first")
     r = install(args.out, args.assets, speakers, args.default_speaker)
-    size = sum(f.stat().st_size for f in args.assets.glob(PREFIX + "*"))
-    print(f"{r['files']} clips installed ({r['copied']} copied, {size / 1e6:.1f} MB), {r['tags']} tag entries "
+    print(f"{r['files']} clips installed ({r['copied']} copied, {r['bytes'] / 1e6:.1f} MB), {r['tags']} tag entries "
           f"({r['fallbacks']} fall back to {args.default_speaker}, {r['empty']} empty). Now run `npm run assets:lock`.")
     return 0
 

@@ -4,6 +4,7 @@
  * The decisions about what to list and what changed live in `objectives.ts`; this file is the DOM. See STYLE.md,
  * "Mission objectives".
  */
+import { keyTags } from './keyTags';
 import { clockText, objectivesSummary, updateObjectives, type MissionObjective, type ObjectiveRow } from './objectives';
 import { reduceMotion } from './settings';
 
@@ -79,7 +80,7 @@ export class ObjectivesPanel {
       item.className = `obj-${row.state}${fresh.has(row.key) ? ' fresh' : ''}`;
       const text = document.createElement('span');
       text.className = 'obj-text';
-      text.textContent = row.text;
+      text.textContent = keyTags(row.text);
       item.append(mark(row.state, result.done.includes(row.key) || result.failed.includes(row.key)), text);
       this.list.append(item);
     }
