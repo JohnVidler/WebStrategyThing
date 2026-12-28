@@ -1,5 +1,6 @@
 /* "Your stats" on the Player screen: start keeping them, take them to another machine, or have them deleted. */
 import type { HubGames } from '@wst/hub/protocol';
+import { confirmDialog } from './dialog';
 import { clearPlayerKey, codeToKey, getPlayerKey, keyToCode, newPlayerKey, savePlayerKey, withKey } from './playerKey';
 import { qrSvg } from './qr';
 
@@ -66,7 +67,7 @@ export function mountPlayerKeyPanel(box: HTMLElement, apiBase: string): PlayerKe
 
   async function forget(): Promise<void> {
     const key = getPlayerKey();
-    if (!key || !window.confirm('Delete your stats and take your name off past matches? This cannot be undone, and this player code will stop counting on every device.')) return;
+    if (!key || !(await confirmDialog('Delete your stats?', 'This deletes your stats and takes your name off past matches. It cannot be undone, and this player code will stop counting on every device.', 'Delete my stats'))) return;
     show('home', 'Deleting…');
     try {
       const res = await fetch(`${apiBase}/hub/forget`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'key', value: key }) });
@@ -92,13 +93,13 @@ export function mountPlayerKeyPanel(box: HTMLElement, apiBase: string): PlayerKe
       copied.then(() => show('code', 'Copied.')).catch(() => show('code', 'Could not copy: select the code above instead.'));
     } else if (act === 'forget') void forget();
   });
-  box.addEventListener('submit', (ev) => {
+  box.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const key = codeToKey(box.querySelector('input')?.value ?? '');
     const status = box.querySelector('.player-key-note')!;
     // Set directly: a render would clear what was typed.
     if (!key) status.textContent = 'That code is not right. Check for a missing or mistyped character.';
-    else if (getPlayerKey() && getPlayerKey() !== key && !window.confirm('Replace the player code saved here? Save the old one first if you want to keep it.')) return;
+    else if (getPlayerKey() && getPlayerKey() !== key && !(await confirmDialog('Replace your player code?', 'The code saved here will be replaced. Save the old one first if you want to keep it.', 'Replace it'))) return;
     else use(key, 'This device now uses that player code.');
   });
   render();

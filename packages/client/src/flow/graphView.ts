@@ -11,6 +11,7 @@ import { html } from 'lit';
 import { ClassicPreset, NodeEditor, type GetSchemes } from 'rete';
 import { AreaExtensions, AreaPlugin } from 'rete-area-plugin';
 import { ConnectionPlugin, Presets as ConnectionPresets } from 'rete-connection-plugin';
+import { confirmDialog } from '../dialog';
 import './components';
 import type { NodeCallbacks, PaletteItem, VariableRow, WstFlowPalette, WstFlowVariables } from './components';
 import type { FlowDocument } from './FlowDocument';
@@ -242,7 +243,7 @@ export class GraphView {
     click('redo').onclick = () => this.redo();
     const chooser = this.element.querySelector<HTMLSelectElement>('[data-act="template"]')!;
     chooser.onchange = () => {
-      this.applyTemplate(chooser.value);
+      void this.applyTemplate(chooser.value);
       chooser.value = '';
     };
     const sideBtn = click('side');
@@ -512,10 +513,10 @@ export class GraphView {
   }
 
   /** Replaces the program with a starting point for a new class (asks first when there is something to lose). */
-  private applyTemplate(name: string): void {
+  private async applyTemplate(name: string): Promise<void> {
     const t = this.g.templates?.find((x) => x.name === name);
     if (!t) return;
-    if (!this.g.doc.isEmpty && !window.confirm(`Replace the whole program with the "${t.name}" template?`)) return;
+    if (!this.g.doc.isEmpty && !(await confirmDialog('Replace your program?', `The whole program will be replaced with the "${t.name}" template.`, 'Replace it'))) return;
     this.pos = {};
     this.g.doc.loadText(t.text, {}, 'load');
     this.say(`Started from the ${t.name} template: ${t.about}`, true);

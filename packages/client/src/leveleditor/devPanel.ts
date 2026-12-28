@@ -49,7 +49,8 @@ export interface EditorDevHost {
   doc(): LevelDoc;
   /** The warnings the parser gave when the level was opened. */
   warnings(): readonly string[];
-  dirty(): boolean;
+  /** True when the open document may be thrown away (asks in the editor's own modal if it has unsaved changes). */
+  canDiscard(): Promise<boolean>;
   /** Replaces the document with a new one (as New does). */
   load(doc: LevelDoc): void;
   /** An undoable edit of the open document. */
@@ -72,14 +73,12 @@ export function mountEditorDev(root: HTMLElement, host: EditorDevHost): void {
       };
       body.append(
         devRow(
-          devButton('Load sample level', () => {
-            if (host.dirty() && !confirm('Replace the open level with the sample? Unsaved changes are lost.')) return;
-            host.load(sampleLevel());
+          devButton('Load sample level', async () => {
+            if (await host.canDiscard()) host.load(sampleLevel());
           }),
-          devButton('Load sample level with everything', () => {
-            if (host.dirty() && !confirm('Replace the open level with the sample? Unsaved changes are lost.')) return;
-            host.load(everythingLevel());
-          }, 'Three factions with colours, regions, markers, a speaker table, strings, objectives, part limits and triggers using comms, hints, a choice, points of interest, highlights, cues and music'),
+          devButton('Load sample level with everything', async () => {
+            if (await host.canDiscard()) host.load(everythingLevel());
+          },'Three factions with colours, regions, markers, a speaker table, strings, objectives, part limits and triggers using comms, hints, a choice, points of interest, highlights, cues and music'),
           devButton('Load sample trigger script', () => host.commit(withSampleScript(host.doc())), 'Replaces this level’s script with a small one and adds the marker and string it uses (undoable)'),
           devButton('Go to Test tab', () => host.setTab('test')),
         ),

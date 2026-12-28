@@ -1443,7 +1443,7 @@ export async function openLevelEditor(apiBase: string, named = ''): Promise<Leve
   };
 
   // Dev panel: sample level and script, the Test tab, the raw JSON (the whole editor is dev-only).
-  mountEditorDev(root, { doc: () => session.doc, warnings: () => fileWarnings, dirty: () => session.dirty, load: (doc) => load(doc, []), commit: (doc) => commit(doc), setTab });
+  mountEditorDev(root, { doc: () => session.doc, warnings: () => fileWarnings, canDiscard, load: (doc) => load(doc, []), commit: (doc) => commit(doc), setTab });
 
   // --- start -----------------------------------------------------------------------------
   rebuild(true);

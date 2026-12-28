@@ -1,6 +1,7 @@
 /** Room list shown when the page is opened without ?room=: pick a match or create one. */
 import { GAME_BRANCH, GAME_VERSION } from './version';
 import { checkSavedDesignsOnMenu, dialog } from './designs';
+import { noticeDialog } from './dialog';
 import { storedProgress } from './campaignProgress';
 import { getPlayerName } from './playerName';
 import { onboard } from './onboarding';
@@ -222,7 +223,7 @@ const join = (room: string) => {
 
 /** Starts a campaign level: a private room whose map comes from the campaign folder. */
 const joinCampaign = (apiBase: string, campaign: string, level: string, index: number) => {
-  void startCampaignLevel(apiBase, campaign, level, index).catch((err: Error) => alert(err.message));
+  void startCampaignLevel(apiBase, campaign, level, index).catch((err: Error) => noticeDialog('Couldn’t start the mission', err.message));
 };
 
 /** The campaign new players are offered on their first visit (its folder under `campaigns/`); no offer where the server has none. */

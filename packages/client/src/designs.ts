@@ -33,6 +33,7 @@ import {
   type DesignStoreSpec,
   type WriteResult,
 } from './designStores';
+import { dialog, esc, type DialogAction } from './dialog';
 import type { ClientState } from './state';
 import { GAME_VERSION } from './version';
 
@@ -47,43 +48,7 @@ const LEGACY_BACKUP_KEY = 'wst-designs-before-flowcode';
 const SAVE_DELAY_MS = 800;
 const RESTORE_DELAY_MS = 300;
 
-export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
-
-export interface DialogAction {
-  readonly label: string;
-  readonly value: string;
-  readonly kind?: 'primary' | 'danger';
-}
-
-/** A modal dialog; resolves with the chosen action and the dialog's form state. */
-export function dialog(title: string, body: string, actions: readonly DialogAction[]): Promise<{ value: string; form: HTMLElement }> {
-  return new Promise((resolve) => {
-    const back = document.createElement('div');
-    back.className = 'modal-back';
-    back.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-label="${esc(title)}">
-      <h2>${esc(title)}</h2><div class="modal-body">${body}</div><div class="modal-actions"></div></div>`;
-    const bar = back.querySelector<HTMLDivElement>('.modal-actions')!;
-    const close = (value: string) => {
-      back.remove();
-      window.removeEventListener('keydown', onKey, true);
-      resolve({ value, form: back });
-    };
-    const onKey = (ev: KeyboardEvent) => {
-      ev.stopPropagation(); // keep game hotkeys out while the dialog is up
-      if (ev.key === 'Escape') close('cancel');
-    };
-    for (const a of actions) {
-      const b = document.createElement('button');
-      b.textContent = a.label;
-      if (a.kind) b.className = a.kind;
-      b.onclick = () => close(a.value);
-      bar.appendChild(b);
-    }
-    window.addEventListener('keydown', onKey, true);
-    document.body.appendChild(back);
-    bar.querySelector<HTMLButtonElement>('.primary, .danger')?.focus();
-  });
-}
+export { dialog, esc, type DialogAction };
 
 const STATUS_TEXT: Record<string, string> = {
   conflict: 'You changed this default, and the default itself has changed since.',

@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { confirmDialog } from '../src/dialog';
 import { codeToKey, getPlayerKey, keyInHash, keyToCode, newPlayerKey, savePlayerKey, takeHandedOverKey, withKey } from '../src/playerKey';
 
 const KEY = '0123456789abcdef0123456789abcdef';
 const OTHER = 'ffffffffffffffffffffffffffffffff';
 afterEach(() => vi.unstubAllGlobals());
+vi.mock('../src/dialog', () => ({ confirmDialog: vi.fn() }));
 
 describe('player codes', () => {
   it('carry a key both ways', () => {
@@ -33,36 +35,39 @@ describe('handing a key to another server', () => {
     expect(keyInHash('#player-key=<script>')).toBeUndefined();
   });
 
-  function arrive(hash: string, saved: string | null, answer = false) {
+  async function arrive(hash: string, saved: string | null, answer = false) {
     const store = new Map<string, string>(saved ? [['wst-player-key', saved]] : []);
     vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v) });
     vi.stubGlobal('location', { hash, pathname: '/', search: '?room=a' });
     const replaceState = vi.fn();
     vi.stubGlobal('history', { state: null, replaceState });
-    const confirm = vi.fn(() => answer);
-    vi.stubGlobal('window', { confirm });
-    takeHandedOverKey();
+    const confirm = vi.mocked(confirmDialog);
+    confirm.mockReset().mockResolvedValue(answer);
+    const done = takeHandedOverKey();
+    // The key is out of the address straight away, before any question is answered.
+    if (hash.startsWith('#player-key=')) expect(replaceState).toHaveBeenCalledOnce();
+    await done;
     return { replaceState, confirm };
   }
 
-  it('takes the key out of the address and keeps it', () => {
-    const { replaceState, confirm } = arrive(`#player-key=${KEY}`, null);
+  it('takes the key out of the address and keeps it', async () => {
+    const { replaceState, confirm } = await arrive(`#player-key=${KEY}`, null);
     expect(replaceState).toHaveBeenCalledWith(null, '', '/?room=a');
     expect(confirm).not.toHaveBeenCalled();
     expect(getPlayerKey()).toBe(KEY);
   });
 
-  it('asks before replacing a different one', () => {
-    expect(arrive(`#player-key=${KEY}`, OTHER, false).confirm).toHaveBeenCalledOnce();
+  it('asks before replacing a different one', async () => {
+    expect((await arrive(`#player-key=${KEY}`, OTHER, false)).confirm).toHaveBeenCalledOnce();
     expect(getPlayerKey()).toBe(OTHER);
-    arrive(`#player-key=${KEY}`, OTHER, true);
+    await arrive(`#player-key=${KEY}`, OTHER, true);
     expect(getPlayerKey()).toBe(KEY);
   });
 
-  it('drops a broken key and leaves other addresses alone', () => {
-    expect(arrive('#player-key=nope', null).replaceState).toHaveBeenCalledOnce();
+  it('drops a broken key and leaves other addresses alone', async () => {
+    expect((await arrive('#player-key=nope', null)).replaceState).toHaveBeenCalledOnce();
     expect(getPlayerKey()).toBeNull();
-    expect(arrive('#elsewhere', null).replaceState).not.toHaveBeenCalled();
+    expect((await arrive('#elsewhere', null)).replaceState).not.toHaveBeenCalled();
   });
 
   it('says when the browser will not save it', () => {

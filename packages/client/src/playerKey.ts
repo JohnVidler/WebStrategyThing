@@ -4,6 +4,7 @@
  * never put in a request address, and handed only to servers the hub says are ours.
  */
 import { PLAYER_KEY } from '@wst/engine';
+import { confirmDialog } from './dialog';
 import { randomHex } from './random';
 
 const STORAGE_KEY = 'wst-player-key';
@@ -89,8 +90,11 @@ export function keyInHash(hash: string): string | undefined {
   return PLAYER_KEY.test(key) ? key : undefined;
 }
 
-/** Run before anything reads or shares the page address: takes a handed-over key out of it and keeps it. */
-export function takeHandedOverKey(): void {
+/**
+ * Run before anything reads or shares the page address: takes a handed-over key out of it (at once, before the first
+ * await) and keeps it. Await it before anything uses the player key, as it may have to ask which one to keep.
+ */
+export async function takeHandedOverKey(): Promise<void> {
   if (!location.hash.startsWith(HANDOFF)) return;
   const key = keyInHash(location.hash);
   history.replaceState(history.state, '', location.pathname + location.search);
@@ -98,6 +102,6 @@ export function takeHandedOverKey(): void {
   const mine = getPlayerKey();
   if (mine === key) return;
   // Any link can carry a key, so one never replaces another unasked.
-  if (mine && !window.confirm('The server you came from uses a different player code from the one saved here. Use that one here from now on? Cancel keeps the one saved here.')) return;
+  if (mine && !(await confirmDialog('A different player code', 'The server you came from uses a different player code from the one saved here. Use that one here from now on?', 'Use that one', 'Keep mine'))) return;
   savePlayerKey(key);
 }

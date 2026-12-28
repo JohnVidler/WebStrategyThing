@@ -8,6 +8,7 @@ import { exposeGameToConsole } from './consoleGame';
 import { ConnectingScreen, STAGE } from './connecting';
 import { checkBuildChanged } from './version';
 import { DesignStore } from './designs';
+import { noticeDialog } from './dialog';
 import { campaignStore, LIBRARY_STORE } from './designStores';
 import { GameSounds } from './gameSounds';
 import type { Designer } from './designer';
@@ -46,9 +47,10 @@ import { optionsMenuUrl, showFlashingWarning } from './flashingWarning';
 import { installUiSounds } from './uiSounds';
 
 async function main(): Promise<void> {
-  takeHandedOverKey(); // first, so the key is out of the address before anything reads it
+  const handedOver = takeHandedOverKey(); // first, so the key is out of the address before anything reads it
   initSettings();
   installConsole(); // every page that main.ts serves: menus, lobby, match, campaign and the level editor
+  await handedOver;
   if (__WST_DEV_TOOLS__) void import('./devUiToggle').then((m) => m.installDevUiToggle());
   log.debug(1, () => `page: loaded ${location.pathname}${location.search}`);
   // Level editor (dev builds only): `?editor` replaces the game page with the editor; `?editor=<campaign>/<level>` is accepted too. The branch is a build-time constant, so other builds drop the editor module.
@@ -353,7 +355,7 @@ async function main(): Promise<void> {
   const idleLabel = () => (state.spectating ? 'Leave' : 'Resign');
   let resignArmedUntil = 0;
   // Campaign levels: retrying starts the same level again, and a win saves progress and offers the next level.
-  const retryLevel = () => void startCampaignLevel(apiBase, campaignId, levelId, levelIndex).catch((err: Error) => alert(err.message));
+  const retryLevel = () => void startCampaignLevel(apiBase, campaignId, levelId, levelIndex).catch((err: Error) => noticeDialog('Couldn’t start the mission', err.message));
   if (mode === 'campaign') ui.setCampaign({ retry: retryLevel });
   const loadCampaign = async () => (await fetchCampaigns(apiBase))?.find((c) => c.id === campaignId);
   let skipOffered = false;

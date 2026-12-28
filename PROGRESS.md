@@ -2,6 +2,12 @@
 
 Changes to the codebase, grouped by day (newest first). Recent days are in detail; older days are summarised in "Earlier work". The full pre-2026-10-27 log is in git (commit `b449816`, `git show b449816:PROGRESS.md`).
 
+## 2026-12-28 (Own modals, and one player file)
+John: the delete-stats question froze the tab; no system dialogs. Then: save and restore everything about a player as one zip from the Player screen.
+- **Modals**: `dialog`/`confirmDialog`/`noticeDialog` moved to `client/src/dialog.ts` (`designs.ts` re-exports `dialog`, `esc`). Every `confirm`/`alert` replaced: delete stats, replace player code, the handed-over key (`takeHandedOverKey` is now async; `main.ts` awaits it), program templates, campaign launch errors, the editor's dev samples. `beforeunload` stays. Rule added to `STYLE.md`.
+- **Player file** (`backup.ts`, `backupPanel.ts`, `zip.ts`, no new dependency): name, player code, library and campaign designs (ordinary design files), campaign progress, program history, settings in `SETTING_KEYS`. Restore checks each part, asks first, never turns flashing or motion back on where this browser has it off, then reloads. Zip reading is capped (8 MB unpacked, 200 files).
+- On the Player screen by default, so no dev control. Tests: `backup.test.ts`, `playerKey.test.ts`. Headless Chrome: download, wipe, restore and the delete-stats question (cancelled). Designs were covered by tests only; Firefox not looked at.
+
 ## 2026-12-28 (Identifying marks on the mothership)
 Asked for by John.
 - **Pods** are numbered 01 to 32 from the bow (`podNumber` in `mothership/model.ts`), stencilled on the roof and both sides (`mothership/digits.ts`). A flying pod carries its cradle's number: the view now holds a sound and a damaged model for each empty cradle.
