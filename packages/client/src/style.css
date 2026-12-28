@@ -322,11 +322,15 @@ body.spectating #build-section, body.spectating #buildmenu, body.spectating #uni
 @keyframes menu-bg-roll { to { transform: translateY(600%); } }
 html[data-reduce-motion] .menu-bg-crt::after { animation: none; display: none; }
 html[data-reduce-motion] .menu-bg-scroll { animation: none; }
+/* The simple and still menu backgrounds (menuDetail.ts): no rolling band, and more solid panels in place of the blur behind them, which is worked out anew for every frame of the moving picture. */
+html[data-menu-background] .menu-bg-crt::after { animation: none; display: none; }
+html[data-menu-background] #lobby { --glass: 0.84; }
+html[data-menu-background] #lobby *, html[data-menu-background] .touch-warning, html[data-menu-background] .flashing-warning { -webkit-backdrop-filter: none; backdrop-filter: none; }
 #lobby { position: relative; z-index: 1; flex: 1; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 3vh 16px 16px; }
 #lobby { font-size: 1.5em; }
 /* Menu areas sit on translucent panels so the animated backdrop shows through but text stays legible. */
 #lobby section, #lobby aside, #lobby fieldset, #lobby .options {
-  background: rgba(22, 27, 34, 0.67);
+  background: rgba(22, 27, 34, var(--glass, 0.67));
   border: 1px solid var(--line);
   border-radius: 6px;
   padding: calc(12px + 0.25em) calc(14px + 0.25em);
@@ -336,7 +340,7 @@ html[data-reduce-motion] .menu-bg-scroll { animation: none; }
 }
 /* Fieldsets default to a 2px side margin and min-content width; reset so every panel frame lines up. */
 #lobby fieldset { margin: 0; min-width: 0; }
-#lobby .lobby-room { background: rgba(22, 27, 34, 0.68); }
+#lobby .lobby-room { background: rgba(22, 27, 34, var(--glass, 0.68)); }
 #lobby-docs { font-size: 13px; }
 #lobby h2 { font-size: 0.92em; }
 #lobby button.link { font-size: 0.92em; }
@@ -434,15 +438,15 @@ html[data-reduce-motion] .credits-gap { display: none; }
   backdrop-filter: blur(4.5px);
 }
 .glass-tab-list > button + button { margin-left: -1px; }
-.glass-tab-list > button:hover { color: var(--text); background: rgba(22, 27, 34, 0.67); border-color: var(--line); }
-.glass-tab-list > button[aria-selected='true'] { color: var(--text); background: rgba(22, 27, 34, 0.67); border-top-color: var(--accent); border-bottom-color: transparent; }
+.glass-tab-list > button:hover { color: var(--text); background: rgba(22, 27, 34, var(--glass, 0.67)); border-color: var(--line); }
+.glass-tab-list > button[aria-selected='true'] { color: var(--text); background: rgba(22, 27, 34, var(--glass, 0.67)); border-top-color: var(--accent); border-bottom-color: transparent; }
 .glass-tab-panel {
   display: flex;
   flex-direction: column;
   gap: 8px;
   box-sizing: border-box;
   padding: calc(12px + 0.25em) calc(14px + 0.25em);
-  background: rgba(22, 27, 34, 0.67);
+  background: rgba(22, 27, 34, var(--glass, 0.67));
   border: 1px solid var(--line);
   border-top: none;
   border-radius: 0 0 6px 6px;

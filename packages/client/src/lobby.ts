@@ -11,6 +11,7 @@ import { playSound, sound } from './sound';
 import { fadeOutMusic, musicPlayer, placeMusic } from './music';
 import { fadeIn, growRow, isShown, setShown, shrinkRow, swapContent } from './transition';
 import { blastPlanet, glitchMenuBackground, setMenuCentre, setMenuVeil, searchMothership, sendFighters, sendPatrol, sendPod, startMenuBackground, stepMothership, zoomMothership } from './menuBackground';
+import { menuChoice, menuDetail, onMenuDetailChange, setMenuChoice, stepMenuDown, type MenuChoice } from './menuDetail';
 import { watchMenuIdle, type MenuGhost } from './menuGhost';
 import { glitchBuildUp } from './glitch';
 import { crtOff } from './crtOff';
@@ -342,7 +343,10 @@ let rememberedMap = DEFAULT_MAP_ID;
 let rememberedType: GameType = 'versus';
 /** The open tab of Options (kept while the menu is open). */
 let optionsTab = 'general';
-const OPTION_TABS: readonly (readonly [string, string])[] = [['general', 'General'], ['sound', 'Sound'], ['controls', 'Controls']];
+const MENU_CHOICES: readonly (readonly [MenuChoice, string])[] = [['auto', 'Automatic'], ['full', 'Full'], ['simple', 'Simple'], ['still', 'Still']];
+/** Automatic, with what it shows now once that is chosen. */
+const autoLabel = (): string => (menuChoice() === 'auto' ? `Automatic (now ${MENU_CHOICES.find(([value]) => value === menuDetail())![1]})` : 'Automatic');
+const OPTION_TABS: readonly (readonly [string, string])[] = [['general', 'General'], ['graphics', 'Graphics'], ['sound', 'Sound'], ['controls', 'Controls']];
 let rememberedScenario: Scenario = 'standard';
 /** Single Player: the computer opponents (a name, blank for the default, and a level). */
 /** A computer opponent in the single-player setup: `hint` is the random name shown (and used) while the name box is left empty. */
@@ -728,6 +732,13 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
       patrolBtn.textContent = 'Dev: distant patrol, picked out';
       patrolBtn.style.cssText = 'position:fixed;left:8px;bottom:288px;z-index:5;font-size:11px;opacity:.7';
       patrolBtn.onclick = () => sendPatrol();
+      const slowBtn = document.createElement('button');
+      slowBtn.textContent = 'Dev: menu runs slowly (step the background down)';
+      slowBtn.style.cssText = 'position:fixed;left:8px;bottom:316px;z-index:5;font-size:11px;opacity:.7';
+      slowBtn.onclick = () => {
+        if (menuChoice() !== 'auto' || menuDetail() === 'still') setMenuChoice('auto'); // round again from Full
+        else stepMenuDown();
+      };
       const chatterBtn = document.createElement('button');
       chatterBtn.textContent = 'Dev: radio chatter now';
       chatterBtn.style.cssText = 'position:fixed;left:8px;bottom:148px;z-index:5;font-size:11px;opacity:.7';
@@ -744,7 +755,7 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
       podBtn.textContent = 'Dev: pod leaves or returns to the mothership';
       podBtn.style.cssText = 'position:fixed;left:8px;bottom:120px;z-index:5;font-size:11px;opacity:.7';
       podBtn.onclick = () => sendPod();
-      devHost.append(glitchBtn, shipBtn, zoomBtn, wingBtn, podBtn, chatterBtn, ghostBtn, firstVisit, searchBtn, blastBtn, patrolBtn);
+      devHost.append(glitchBtn, shipBtn, zoomBtn, wingBtn, podBtn, chatterBtn, ghostBtn, firstVisit, searchBtn, blastBtn, patrolBtn, slowBtn);
     }
     const designer = view.querySelector<HTMLButtonElement>('#menu-designer')!;
     designer.onclick = async () => {
@@ -762,6 +773,11 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
     };
   };
 
+  onMenuDetailChange(() => {
+    const option = view.querySelector<HTMLOptionElement>('#opt-menu option[value="auto"]');
+    if (option) option.textContent = autoLabel();
+  });
+
   const renderOptions = () => {
     const music = musicPlayer();
     const row = (id: string, label: string, value: number) =>
@@ -778,9 +794,15 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
           <label class="option-row">Reduce motion (stops the menu background moving)<input id="opt-motion" type="checkbox"${reduceMotion() ? ' checked' : ''} /></label>
           <label class="option-row">Full-screen flashes (lightning flashes across the whole view)<input id="opt-flashes" type="checkbox"${fullScreenFlashes() ? ' checked' : ''} /></label>
           <label class="option-row">Light flicker (lamps stutter as units and buildings switch them on and off)<input id="opt-flicker" type="checkbox"${lightFlicker() ? ' checked' : ''} /></label>
+          <label class="option-row">Show alpha maps (unfinished campaign maps in the Multiplayer map list)<input id="opt-alpha" type="checkbox"${showAlphaMaps() ? ' checked' : ''} /></label>
+        </div>
+      </div>
+      <div id="opt-panel-graphics" class="glass-tab-panel options-panel" role="tabpanel" aria-labelledby="opt-tab-graphics"${optionsTab === 'graphics' ? '' : ' hidden'}>
+        <div class="options">
+          <label class="option-row">Menu background (Simple: the same view with fewer effects, for slower computers. Still: a picture that does not move. Automatic: Full, stepping down if the menu runs slowly. Reduce motion always keeps it still)
+            <select id="opt-menu" aria-label="Menu background">${MENU_CHOICES.map(([value, title]) => `<option value="${value}"${menuChoice() === value ? ' selected' : ''}>${value === 'auto' ? autoLabel() : title}</option>`).join('')}</select></label>
           <label class="option-row">Weather effects (Simple: just the basic effect. Fancy: splashes, grit, mist banks, heat shimmer and lightning bolts)
             <select id="opt-weather" aria-label="Weather effects"><option value="simple"${weatherDetail() === 'simple' ? ' selected' : ''}>Simple</option><option value="fancy"${weatherDetail() === 'fancy' ? ' selected' : ''}>Fancy</option></select></label>
-          <label class="option-row">Show alpha maps (unfinished campaign maps in the Multiplayer map list)<input id="opt-alpha" type="checkbox"${showAlphaMaps() ? ' checked' : ''} /></label>
         </div>
       </div>
       <div id="opt-panel-sound" class="glass-tab-panel options-panel" role="tabpanel" aria-labelledby="opt-tab-sound"${optionsTab === 'sound' ? '' : ' hidden'}>
@@ -835,6 +857,7 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
     view.querySelector<HTMLInputElement>('#opt-motion')!.onchange = (ev) => setReduceMotion((ev.target as HTMLInputElement).checked);
     view.querySelector<HTMLInputElement>('#opt-flashes')!.onchange = (ev) => setFullScreenFlashes((ev.target as HTMLInputElement).checked);
     view.querySelector<HTMLInputElement>('#opt-flicker')!.onchange = (ev) => setLightFlicker((ev.target as HTMLInputElement).checked);
+    view.querySelector<HTMLSelectElement>('#opt-menu')!.onchange = (ev) => setMenuChoice(MENU_CHOICES.find(([value]) => value === (ev.target as HTMLSelectElement).value)?.[0] ?? 'auto');
     view.querySelector<HTMLSelectElement>('#opt-weather')!.onchange = (ev) => setWeatherDetail((ev.target as HTMLSelectElement).value === 'simple' ? 'simple' : 'fancy');
     view.querySelector<HTMLInputElement>('#opt-alpha')!.onchange = (ev) => setShowAlphaMaps((ev.target as HTMLInputElement).checked);
     view.querySelector<HTMLInputElement>('#opt-mute')?.addEventListener('change', (ev) => music?.setMuted((ev.target as HTMLInputElement).checked));

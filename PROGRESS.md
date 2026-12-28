@@ -2,6 +2,16 @@
 
 Changes to the codebase, grouped by day (newest first). Recent days are in detail; older days are summarised in "Earlier work". The full pre-2026-10-27 log is in git (commit `b449816`, `git show b449816:PROGRESS.md`).
 
+## 2026-12-28 (Menu background setting, and free-for-alls decided when a player leaves)
+Both asked for by John.
+- **Options > Graphics** (new tab): **Menu background** is Automatic, Full, Simple or Still (`menuDetail.ts`); Weather effects moved here from General. Simple drops the blur behind the menu panels (they are more solid instead), the rolling band and the focus blur during zooms, and draws the ship and patrols at 30 fps. Still is the picture Reduce motion shows, without the panel blur.
+- **Automatic** is the default: Full, one level down after two measurements in a row with a median frame over 40 ms (under 25 fps). It measures for 2.5 s, first 6 s after the menu shows and then every 15 s, never while the menu or tab is hidden, the window is out of focus or a level has been picked. What it settled on is kept for a week; picking Automatic again starts from Full.
+- **Measured** at 1920x1080 in headless Firefox (no graphics card, M6 Mac, load average 2), Full / Simple / Still, fps: planet 42 / 85 / 120; ship 30 to 34 / 69 to 89 / 120; zooming 25 to 29 / 67 to 79 / -. Headless Chrome held 60 at every level. Firefox in a window was not measured.
+- **Checked by script** in Firefox: picking a level in Options, and a menu slowed to about 15 fps going to Simple, then Still. Looked at in stills: Simple, Still, the Options tab and Multiplayer in Firefox, Simple in Chrome.
+- **Free-for-all**: the result was only worked out on every fifth tick, and a player leaving stops the clock on whatever tick it is, so usually the one who stayed waited for ever; during the opening drop it was never decided. Now it is worked out at once (`sideLeft` in `match.ts`), also during the drop, where the leaver counts as having played and lost. A decided match no longer says it is waiting for another player. A lost connection still gets its minute to come back first.
+- Tests: `menuDetail.test.ts`; nine more in `match.test.ts`, which fail without the fix.
+- Dev control: "Dev: menu runs slowly (step the background down)" on the main menu. The free-for-all needs two tabs: leave in one.
+
 ## 2026-12-28 (Matches in worker threads, branch `worker-threads`)
 `TODO_WORKERS.md`, decided by John (production: 32 cores, up to 16 for the game; about 20 matches now).
 - **Shape**: `server.ts` holds a `Room` (`room.ts`): a `Match` on the main thread, or a handle on one in a worker (`workerPool.ts`, `matchWorker.ts`, `worker.mjs`, `workerProtocol.ts`). `Match` takes a `MatchSocket` in place of `ws`'s socket. The client protocol is unchanged.
@@ -21,7 +31,7 @@ Changes to the codebase, grouped by day (newest first). Recent days are in detai
 - **Memory** (macOS physical footprint): 60 MB with no workers, 150 MB with the two idle ones (about 45 MB each); 20 matches just started 225 MB on one thread and 820 MB in 11 workers; 20 heavy matches in workers 1.1 GB, 49 on one thread 0.9 GB.
 - **Messages**: a tick's message from a worker costs 1 to 6 microseconds to post and to receive (1 to 8 fogged players, 2.5 kB frames).
 - **Checked**: headless Firefox and Chrome played single-player and free-for-all with a dropped link and a reload, with workers on and off; `tsx watch` restarts on worker-only files; the server image built with podman and ran on Node 24.24 (arm64), `--cpus` respected, clean stop, a match reported to a hub container. Not at 16 CPUs, on x86-64 or with Docker Compose; the client image was not built (`TODO.md`).
-- **Found, not fixed**: a two-player free-for-all is usually not decided when one leaves (`TODO.md`).
+- **Found**: a two-player free-for-all was usually not decided when one left (fixed the same day, above).
 - Dev control: none needed, nothing new is on screen; the server's `stats:` line says how many workers are running.
 
 ## 2026-12-28 (A lighter main menu, branch `menu-perf`)

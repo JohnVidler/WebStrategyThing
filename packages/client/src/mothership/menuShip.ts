@@ -1,11 +1,12 @@
 /**
  * The mothership on the menu: decides when it comes by, how the camera zooms on it (sometimes after a search: `search.ts`), and when to draw. The picture never cuts
  * to the ship: it always slides in from off the screen, and there are no cuts (`crossing`) until it has slid out again.
- * Between crossings, or during them, small patrols pass far below (`patrol.ts`); without the ship in view, the canvas is only a small square round them. Frames are only drawn while there is any of this to see: nothing runs otherwise, while the menu or the tab is hidden, or under Reduce
- * motion (a still picture). The ship itself is `ship.ts`.
+ * Between crossings, or during them, small patrols pass far below (`patrol.ts`); without the ship in view, the canvas is only a small square round them. Frames are only drawn while there is any of this to see: nothing runs otherwise, while the menu or the tab is hidden, or when the
+ * background is to hold still (a still picture). The ship itself is `ship.ts`.
  */
 import type { Point } from './builder';
-import { flickerAllowed, onReduceMotionChange, reduceMotion } from '../settings';
+import { menuDetail, menuStill, onMenuDetailChange } from '../menuDetail';
+import { flickerAllowed } from '../settings';
 import { BASE_ZOOM, ZOOM_STOPS, ZOOM_TOTAL_S, approach, centred, choosePass, nextZoom, passSpan, panAt, placeShip, shipScale, zoomAt, type Pass } from './flight';
 import { ContactHud } from './contactHud';
 import { POD_BAYS, SHIP_PARTS } from './model';
@@ -18,6 +19,8 @@ import { FULL, ZoomHud } from './zoomHud';
 
 /** The ship is dimmed, like the ground under it, so the menu stays the subject. */
 const BRIGHTNESS = 0.7;
+/** Least time between frames with the simple background, ms: 30 a second, less a little so a frame that comes early still counts. */
+const SIMPLE_FRAME_MS = 1000 / 30 - 4;
 /** The menu opens on the planet alone; the ship slides in after this many seconds, and later this soon after the cut before it. */
 const FIRST_ARRIVAL_S = 9;
 const ARRIVAL_S: readonly [number, number] = [3, 7];
@@ -196,7 +199,7 @@ export function startMenuShip({ host, view, planet, onClear }: MenuShipParts): M
     if (patrolTimer !== undefined) return;
     patrolTimer = window.setTimeout(() => {
       patrolTimer = undefined;
-      if (!awake() || reduceMotion()) return; // wake() starts it again
+      if (!awake() || menuStill()) return; // wake() starts it again
       if (!patrol) sendPatrol(Math.random() < CONTACT_CHANCE);
       schedulePatrol();
     }, between(patrolled ? PATROL_GAP_S : FIRST_PATROL_S) * 1000);
@@ -229,7 +232,7 @@ export function startMenuShip({ host, view, planet, onClear }: MenuShipParts): M
       const { x, y, near } = seenAt(pointOf(search.looks[search.looks.length - 1]), placeShip(pass, along + pass.speed * (wait + ZOOM_TOTAL_S), h, 1), pass.heading, shipScale(w, h));
       move.aimTo = [x / near, y / near];
     }
-    hud.play(move.from, move.to, wait);
+    hud.play(move.from, move.to, wait, menuDetail() === 'full');
   };
   const pointOf = ([x, y, z]: Point): { x: number; y: number; z: number } => ({ x, y, z });
   /** Looks for something to zoom in on; undefined if nothing in view is worth it. */
@@ -353,7 +356,11 @@ export function startMenuShip({ host, view, planet, onClear }: MenuShipParts): M
   };
   const tick = (now: number): void => {
     frame = undefined;
-    if (!(pass || patrol) || !awake() || reduceMotion()) return; // wake() carries on from here
+    if (!(pass || patrol) || !awake() || menuStill()) return; // wake() carries on from here
+    if (menuDetail() !== 'full' && now - last < SIMPLE_FRAME_MS) {
+      frame = requestAnimationFrame(tick);
+      return;
+    }
     const dt = Math.min(0.1, (now - last) / 1000); // a stalled tab does not make the ship leap
     last = now;
     clock += dt;
@@ -374,7 +381,7 @@ export function startMenuShip({ host, view, planet, onClear }: MenuShipParts): M
   };
   const wake = (): void => {
     if (!awake()) return;
-    if (reduceMotion()) {
+    if (menuStill()) {
       dropPatrol();
       // A still picture: the ship parked with its pods in view, beacons steady.
       clear();
@@ -409,15 +416,15 @@ export function startMenuShip({ host, view, planet, onClear }: MenuShipParts): M
   };
   document.addEventListener('visibilitychange', wake);
   window.addEventListener('resize', () => {
-    if (reduceMotion()) wake();
+    if (menuStill()) wake();
   });
-  onReduceMotionChange(wake);
+  onMenuDetailChange(wake);
   wake();
   return {
     wake,
     crossing: () => pass !== undefined,
     nextView() {
-      if (ship.lost || reduceMotion()) return undefined;
+      if (ship.lost || menuStill()) return undefined;
       dropPatrol(); // another view: it is not there
       clear();
       setCamera(BASE_ZOOM, [0, 0]);
@@ -432,7 +439,7 @@ export function startMenuShip({ host, view, planet, onClear }: MenuShipParts): M
       return bring(between(ARRIVAL_S));
     },
     step() {
-      if (reduceMotion() || ship.lost) return;
+      if (menuStill() || ship.lost) return;
       if (!pass) bring(0);
       straighten();
       along = -DEV_STOPS[stop++ % DEV_STOPS.length] * shipScale(window.innerWidth, window.innerHeight);
@@ -441,21 +448,21 @@ export function startMenuShip({ host, view, planet, onClear }: MenuShipParts): M
       if (pass && !move) startZoom(nextZoom(zoom, Math.random));
     },
     search() {
-      if (reduceMotion() || ship.lost || move) return;
+      if (menuStill() || ship.lost || move) return;
       if (!pass) this.step();
       if (zoom === CLOSE) setCamera(BASE_ZOOM, [0, 0]); // already as close as it gets
       if (pass) startZoom(CLOSE, search(pass, window.innerWidth, window.innerHeight));
     },
     fighters() {
-      if (reduceMotion() || ship.lost) return;
+      if (menuStill() || ship.lost) return;
       if (!pass) this.step();
       if (pass) sendWing(pass, window.innerWidth, window.innerHeight);
     },
     patrol() {
-      if (!reduceMotion() && !ship.lost) sendPatrol(true);
+      if (!menuStill() && !ship.lost) sendPatrol(true);
     },
     pod() {
-      if (reduceMotion() || ship.lost) return;
+      if (menuStill() || ship.lost) return;
       if (!pass) this.step();
       if (!pass) return;
       const w = window.innerWidth, h = window.innerHeight;

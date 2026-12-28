@@ -38,8 +38,8 @@ export class ZoomHud {
     host.append(this.root);
   }
 
-  /** Starts a move between two zooms, after a search of `search` seconds; call `update` every frame until it is over. */
-  play(from: number, to: number, search = 0): void {
+  /** Starts a move between two zooms, after a search of `search` seconds; call `update` every frame until it is over. `racks`: the picture goes out of focus and back, which is costly to draw. */
+  play(from: number, to: number, search = 0, racks = true): void {
     this.stop();
     this.searched = search > 0;
     this.from = from;
@@ -57,7 +57,7 @@ export class ZoomHud {
     const end = ZOOM_LOCK_S + ZOOM_STEPS * ZOOM_STEP_S;
     focus.push({ filter: 'blur(0px)', offset: at(end + 0.18) }, { filter: 'blur(1.4px)', offset: at(end + 0.32) }, { filter: 'blur(0px)', offset: at(end + 0.48) }, { filter: 'blur(0px)', offset: 1 });
     this.animations = [
-      this.picture.animate(focus, total),
+      ...(racks ? [this.picture.animate(focus, total)] : []),
       this.root.animate([{ opacity: 0, offset: 0 }, { opacity: 1, offset: 0.25 / all }, { opacity: 1, offset: at(end + 0.25) }, { opacity: 0, offset: 1 }], total),
     ];
     this.update(-search, from, 0, 0, '');

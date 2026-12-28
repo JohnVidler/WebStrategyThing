@@ -11,7 +11,7 @@ The crew you meet in the Training Range now speak for your units everywhere! Sco
 
 Busy evening? Matches now run side by side on our servers, so a huge battle in one game is far less likely to slow down yours. And if a server ever has all it can handle, it will say so when you try to start a new game, and leave the matches already under way alone.
 
-The view from the mothership is lighter work for your computer as well, with the same planet, patrols and passing ship to watch while you plan your next match.
+The view from the mothership is lighter work for your computer as well, with the same planet, patrols and passing ship to watch while you plan your next match. You can now choose how lively it is under the new Graphics tab in Options, and left on Automatic it eases off by itself if your computer is working hard. And when your last rival leaves a free-for-all, the victory is yours right away.
 - Every unit voice has been re-recorded with new, more expressive performances that match the characters in the Training Range.
 - Match alerts now come from Control, with her chime first, so you know at once that the message is for you.
 - The radio chatter behind the menus has been re-recorded with eleven different voices, so the mothership sounds busier than ever.
@@ -19,6 +19,9 @@ The view from the mothership is lighter work for your computer as well, with the
 - A very busy server asks you to try again shortly instead of starting a match that would slow the rest.
 - A player whose connection falls a very long way behind is now reconnected and brought up to date.
 - The scene behind the menus moves much more smoothly in browsers that draw pages without help from the graphics card: about twice the frame rate in our Firefox tests.
+- Options has a new Graphics tab. Choose a Full, Simple or Still menu background, or leave it on Automatic to let the game pick what runs smoothly for you.
+- The Weather effects setting has moved from General to the Graphics tab, and your choice is kept.
+- When everyone else leaves a free-for-all, the player who stays is declared the winner straight away, even during the opening drop.
 - The main menu gets ready with a shorter pause, and distant patrols ask less of your graphics card.
 
 ## 2026-12-27

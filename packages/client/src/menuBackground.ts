@@ -16,9 +16,10 @@
  * Layout lives in style.css under `#menu-bg`.
  */
 import { HQ_CLASS, LASER_TURRET_CLASS, RADAR_TOWER_CLASS, SOLAR_CLASS, VEHICLE_FACTORY_CLASS, WIND_CLASS } from '@wst/engine';
-import { onReduceMotionChange, reduceMotion } from './settings';
+import { reduceMotion } from './settings';
 import { layGround } from './groundPaint';
 import { glitch as glitchLayer, glitchBands } from './glitch';
+import { applyMenuDetail, menuStill, onMenuDetailChange, watchMenuSpeed } from './menuDetail';
 import { startMenuOverlay } from './menuOverlay';
 import { startSurfaceBlasts, type SurfaceBlasts } from './surfaceBlasts';
 import { startMenuShip, type MenuShip } from './mothership/menuShip';
@@ -530,7 +531,7 @@ interface Drift {
 type Visitor = Pick<MenuShip, 'nextView' | 'crossing'>;
 
 function startDrift(host: HTMLElement, view: HTMLElement, scroll: HTMLElement, clouds: readonly HTMLElement[], visitor: Visitor | undefined, onCut: () => void): Drift {
-  const running = (): boolean => !host.hidden && !document.hidden && !reduceMotion();
+  const running = (): boolean => !host.hidden && !document.hidden && !menuStill();
   const ground = makeLayer(scroll, SIZE, running);
   const decks = clouds.map((el, i) => makeLayer(el, CLOUD_DECKS[i].tile, running));
   let angle = Math.PI / 4;
@@ -566,7 +567,7 @@ function startDrift(host: HTMLElement, view: HTMLElement, scroll: HTMLElement, c
     }, between(...gap) * 1000);
   };
   const wake = (): void => {
-    if (reduceMotion()) {
+    if (menuStill()) {
       ground.stop(); // static backdrop
       for (const deck of decks) deck.stop();
       window.clearTimeout(timer);
@@ -580,7 +581,7 @@ function startDrift(host: HTMLElement, view: HTMLElement, scroll: HTMLElement, c
     started = true;
   };
   document.addEventListener('visibilitychange', wake);
-  onReduceMotionChange(wake);
+  onMenuDetailChange(wake);
   wake();
   const resume = (): void => {
     window.clearTimeout(timer);
@@ -638,16 +639,16 @@ function startSparks(host: HTMLElement, scroll: HTMLElement, offset: () => { x: 
   let live = 0;
   let timer: number | undefined;
   const wake = (): void => {
-    if (timer === undefined && !host.hidden && !document.hidden && !reduceMotion()) timer = window.setTimeout(spawn, between(...SPARK_GAP_MS));
+    if (timer === undefined && !host.hidden && !document.hidden && !menuStill()) timer = window.setTimeout(spawn, between(...SPARK_GAP_MS));
   };
   const spawn = (): void => {
     timer = undefined;
-    if (host.hidden || document.hidden || reduceMotion()) return; // wake() restarts it when the menu shows again
+    if (host.hidden || document.hidden || menuStill()) return; // wake() restarts it when the menu shows again
     if (live < MAX_SPARKS) launch();
     wake();
   };
   document.addEventListener('visibilitychange', wake);
-  onReduceMotionChange(wake);
+  onMenuDetailChange(wake);
   const launch = (): void => {
     const w = window.innerWidth;
     const h = window.innerHeight;
@@ -694,6 +695,7 @@ function startSparks(host: HTMLElement, scroll: HTMLElement, offset: () => { x: 
 
 let backdrop: HTMLElement | undefined;
 let wakeSparks: () => void = () => undefined;
+let wakeWatch: () => void = () => undefined;
 let drift: Drift | undefined;
 let ship: MenuShip | undefined;
 let blasts: SurfaceBlasts | undefined;
@@ -743,6 +745,7 @@ export function zoomMothership(): void {
  * picture away again. `level` is the veil's opacity (1 = black); a fade is skipped with Reduce motion.
  */
 const VEIL_IN_MS = 4000;
+const STILL_FADE_MS = 1200;
 let veil: HTMLElement | undefined;
 let veilLevel = 1;
 let veilTouched = false;
@@ -787,6 +790,7 @@ export function startMenuBackground(root: HTMLElement): void {
     drift?.wake();
     ship?.wake();
     blasts?.wake();
+    wakeWatch();
     return;
   }
   if (starting) return;
@@ -797,6 +801,7 @@ export function startMenuBackground(root: HTMLElement): void {
 let starting = false;
 
 async function begin(root: HTMLElement): Promise<void> {
+  applyMenuDetail();
   const el = document.createElement('div');
   el.id = 'menu-bg';
   el.setAttribute('aria-hidden', 'true');
@@ -831,7 +836,18 @@ async function begin(root: HTMLElement): Promise<void> {
     drift?.wake();
     ship?.wake();
     blasts?.wake();
+    wakeWatch();
   }).observe(root, { attributes: true, attributeFilter: ['hidden'] });
+  // The still picture is another view, so going to or from it is a short fade, not a jump.
+  let still = menuStill();
+  onMenuDetailChange(() => {
+    if (menuStill() === still) return;
+    still = !still;
+    if (veilLevel > 0) return; // black anyway
+    applyVeil(1, 0);
+    applyVeil(0, STILL_FADE_MS);
+  });
+  wakeWatch = watchMenuSpeed(el);
   // Everything is black until the ground is there, structures and all.
   await layGround(renderArt(), paintTexture, (url) => (scroll.style.backgroundImage = `url(${url})`));
   // Fade up, unless the credits got there first.

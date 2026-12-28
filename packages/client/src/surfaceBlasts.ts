@@ -5,7 +5,8 @@
  * every time. The fire is drawn on a small canvas inside the drifting ground, the light on another inside the lower clouds.
  */
 import { makeGlowTexture } from './lights';
-import { flickerAllowed, onReduceMotionChange, reduceMotion } from './settings';
+import { menuStill, onMenuDetailChange } from './menuDetail';
+import { flickerAllowed } from './settings';
 
 export const GROUND_BLASTS = ['fireball', 'chain', 'strike', 'plasma', 'inferno'] as const;
 export type GroundBlastKind = (typeof GROUND_BLASTS)[number];
@@ -395,7 +396,7 @@ export function startSurfaceBlasts({ host, ground, clouds, cloudUrl, cloudTile, 
     img.onload = () => (cloud = img);
     img.src = cloudUrl;
   }
-  const running = (): boolean => !host.hidden && !document.hidden && !reduceMotion();
+  const running = (): boolean => !host.hidden && !document.hidden && !menuStill();
   const between = ([lo, hi]: readonly [number, number]): number => lo + Math.random() * (hi - lo);
 
   const canvasOf = (parent: HTMLElement, size: number, density: number): HTMLCanvasElement => {
@@ -515,7 +516,7 @@ export function startSurfaceBlasts({ host, ground, clouds, cloudUrl, cloudTile, 
     }
   };
   document.addEventListener('visibilitychange', wake);
-  onReduceMotionChange(wake);
+  onMenuDetailChange(wake);
   wake();
   return {
     wake,
