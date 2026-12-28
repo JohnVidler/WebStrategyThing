@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BASE_ZOOM, shipScale } from '../src/mothership/flight';
-import { choosePatrol, leaderAt, placePatrol, rangeOf } from '../src/mothership/patrol';
+import { choosePatrol, leaderAt, partRound, placePatrol, rangeOf } from '../src/mothership/patrol';
 import { seenAt } from '../src/mothership/podFlight';
 import type { Craft } from '../src/mothership/ship';
 
@@ -38,6 +38,31 @@ describe('a patrol far below', () => {
         const { x, y } = seenAt(one, at, heading, scale);
         expect(Math.abs(x - seen.x)).toBeLessThan(seen.half);
         expect(Math.abs(y - seen.y)).toBeLessThan(seen.half);
+      }
+    }
+  });
+
+  it('is drawn in a small square that takes in every fighter with its lamps and exhaust, on any screen', () => {
+    for (const [w, h, density] of [[1920, 1080, 1], [1000, 900, 1.25], [2560, 1440, 1.5], [3840, 2160, 1.5]]) {
+      const scale = shipScale(w, h) * BASE_ZOOM, still = { x: 0, y: 0 };
+      for (let seed = 1; seed < 40; seed++) {
+        const p = choosePatrol(dice(seed * 7919), w, h);
+        let least = 0;
+        for (let t = 0; t < p.lasts; t += 1.7) {
+          const out: Craft[] = [];
+          const seen = placePatrol(p, leaderAt(p, t), still, 0, scale, t, out);
+          const part = partRound(seen, w, h, density, least);
+          expect(part.size).toBeGreaterThanOrEqual(least); // it never shrinks
+          least = part.size;
+          expect(part.size).toBeLessThan((h * density) / 2);
+          for (const one of out) {
+            const { x, y, near } = seenAt(one, still, 0, scale);
+            const glow = 82 * scale * near * density;
+            const left = (w / 2 + x) * density - part.left, top = (h / 2 + y) * density - part.top;
+            expect(Math.min(left, top)).toBeGreaterThanOrEqual(glow);
+            expect(Math.max(left, top)).toBeLessThanOrEqual(part.size - glow);
+          }
+        }
       }
     }
   });

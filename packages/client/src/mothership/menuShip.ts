@@ -1,7 +1,7 @@
 /**
  * The mothership on the menu: decides when it comes by, how the camera zooms on it (sometimes after a search: `search.ts`), and when to draw. The picture never cuts
  * to the ship: it always slides in from off the screen, and there are no cuts (`crossing`) until it has slid out again.
- * Between crossings, or during them, small patrols pass far below (`patrol.ts`). Frames are only drawn while there is any of this to see: nothing runs otherwise, while the menu or the tab is hidden, or under Reduce
+ * Between crossings, or during them, small patrols pass far below (`patrol.ts`); without the ship in view, the canvas is only a small square round them. Frames are only drawn while there is any of this to see: nothing runs otherwise, while the menu or the tab is hidden, or under Reduce
  * motion (a still picture). The ship itself is `ship.ts`.
  */
 import type { Point } from './builder';
@@ -10,9 +10,9 @@ import { BASE_ZOOM, ZOOM_STOPS, ZOOM_TOTAL_S, approach, centred, choosePass, nex
 import { ContactHud } from './contactHud';
 import { POD_BAYS, SHIP_PARTS } from './model';
 import { POD_FLIGHT_S, podAt, seenAt } from './podFlight';
-import { choosePatrol, leaderAt, placePatrol, rangeOf, type Extent, type Patrol } from './patrol';
+import { choosePatrol, leaderAt, partRound, placePatrol, rangeOf, type Extent, type Part, type Patrol } from './patrol';
 import { planSearch, searchAt, type Search } from './search';
-import { Mothership, type Craft } from './ship';
+import { Mothership, drawDensity, type Craft } from './ship';
 import { chooseWing, placeWing, viewCentre, wingReach, type Wing } from './wing';
 import { FULL, ZoomHud } from './zoomHud';
 
@@ -124,7 +124,7 @@ export function startMenuShip({ host, view, planet, onClear }: MenuShipParts): M
   let moving: { bay: number; t: number; back: boolean } | undefined;
   let podDue: number | undefined;
   /** The patrol far below: `t` seconds on its way; `noticed` is when the camera picked it out, `pick` whether it will. */
-  let patrol: { of: Patrol; t: number; pick: boolean; noticed?: number } | undefined;
+  let patrol: { of: Patrol; t: number; pick: boolean; noticed?: number; part?: Part } | undefined;
   let patrolTimer: number | undefined;
   let patrolled = false;
   let lastWing: string | undefined;
@@ -144,6 +144,13 @@ export function startMenuShip({ host, view, planet, onClear }: MenuShipParts): M
   };
   /** How far along its course the ship seems to be, given where the camera looks. */
   const seenAlong = (of: Pass): number => along - aim[0] * Math.cos(of.heading) - aim[1] * Math.sin(of.heading);
+  /** Puts the canvas over a part of the screen, or back over all of it. */
+  const setPart = (part: Part | undefined): void => {
+    const { style } = canvas, d = drawDensity();
+    style.width = style.height = part ? `${part.size / d}px` : '';
+    style.translate = part ? `${part.left / d}px ${part.top / d}px` : '';
+  };
+  /** Draws the ship on its pass `of` and what flies by it, or only the patrol when the ship is not in view. */
   const paint = (of: Pass | undefined, still: boolean): void => {
     const w = window.innerWidth, h = window.innerHeight;
     canvas.hidden = false;
@@ -153,11 +160,13 @@ export function startMenuShip({ host, view, planet, onClear }: MenuShipParts): M
     else if (wing) placeWing(wing.of, wing.from, wing.along, h, shipScale(w, h) * BASE_ZOOM, clock, flying);
     else flying.length = 0;
     if (!still && of) addPods();
-    if (!still && patrol) followPatrol(patrol, pose, w, h);
-    ship.draw(w, h, pose, { brightness: BRIGHTNESS, ship: of !== undefined, beacons: still || !flickerAllowed() ? 'steady' : clock }, flying);
+    const seen = !still && patrol ? followPatrol(patrol, pose, w, h) : undefined;
+    const part = !of && patrol && seen ? (patrol.part = partRound(seen, w, h, drawDensity(), patrol.part?.size)) : undefined;
+    setPart(part);
+    ship.draw(w, h, pose, { brightness: BRIGHTNESS, ship: of !== undefined, beacons: still || !flickerAllowed() ? 'steady' : clock }, flying, part);
   };
-  /** Draws the patrol, and the brackets round it while the camera has noticed it. */
-  const followPatrol = (one: NonNullable<typeof patrol>, pose: { x: number; y: number; heading: number; scale: number }, w: number, h: number): void => {
+  /** Adds the patrol's fighters and puts the brackets round them while the camera has noticed them; returns where they are. */
+  const followPatrol = (one: NonNullable<typeof patrol>, pose: { x: number; y: number; heading: number; scale: number }, w: number, h: number): Extent => {
     // A zoom moves it as it moves the planet.
     const [x, y] = leaderAt(one.of, one.t), k = (zoom / BASE_ZOOM) ** PLANET_SHARE;
     const lead = [x * k - aim[0] * zoom * PLANET_PAN, y * k - aim[1] * zoom * PLANET_PAN] as const;
@@ -165,12 +174,13 @@ export function startMenuShip({ host, view, planet, onClear }: MenuShipParts): M
     const inside = Math.abs(seen.x) < w * 0.44 && Math.abs(seen.y) < h * 0.42;
     // It is picked out on its way in, and never while a zoom has the brackets.
     if (one.pick && one.noticed === undefined && inside && !move && one.t < one.of.lasts * 0.6) one.noticed = clock;
-    if (one.noticed === undefined) return;
+    if (one.noticed === undefined) return seen;
     if (move || !contact.update(clock - one.noticed, seen.x, seen.y, seen.half, one.of.name, one.of.slots.length, rangeOf(one.of, [x, y]))) {
       contact.stop();
       one.noticed = undefined;
       one.pick = false;
     }
+    return seen;
   };
   const dropPatrol = (): void => {
     patrol = undefined;
@@ -352,7 +362,7 @@ export function startMenuShip({ host, view, planet, onClear }: MenuShipParts): M
       if (patrol.t > patrol.of.lasts) dropPatrol();
     }
     const ship = pass !== undefined && cross(pass, dt);
-    if (ship || patrol) paint(pass, false); // else it is still on its way in
+    if (ship || patrol) paint(ship ? pass : undefined, false); // else it is still on its way in
     else canvas.hidden = true;
     if (!pass && !patrol) return;
     frame = requestAnimationFrame(tick);

@@ -4,11 +4,14 @@ import { STRIDE } from './builder';
 import { BEACON_STEADY, CAMERA, WELD_STEADY, beaconLevel, weldLevel } from './flight';
 import { buildFighter } from './fighter';
 import { POD_BERTH, buildMothership, type ShipModel } from './model';
+import type { Part } from './patrol';
 import { buildDropPod } from './pod';
 import { HULL_FRAGMENT, HULL_VERTEX, LIGHT_FRAGMENT, LIGHT_VERTEX, MOST_CRAFT, SHADOW_FRAGMENT, SHADOW_VERTEX } from './shaders';
 
 /** Drawn at most this many canvas pixels per CSS pixel: more costs fill rate on a big screen and shows nothing extra. */
 const MAX_DENSITY = 1.5;
+/** Canvas pixels per CSS pixel. */
+export const drawDensity = (): number => Math.min(MAX_DENSITY, window.devicePixelRatio || 1);
 /** Towards the sun, on the screen: up and to the left, as the units' art is lit. */
 const SUN = [-0.46, -0.6, 0.655] as const;
 /** Floats per light instance: position, colour + power, radius + stretch + direction. */
@@ -300,11 +303,11 @@ export class ShipView {
     return m;
   }
 
-  /** Draws one frame for a canvas shown at `width` x `height` CSS px. `craft` are the small ones flying by, if this view has any. */
-  draw(width: number, height: number, pose: ShipPose, look: ShipLook = {}, craft: readonly Craft[] = []): void {
+  /** Draws one frame for a canvas shown at `width` x `height` CSS px. `craft` are the small ones flying by, if this view has any. With `part`, the view's own canvas is only that square of the picture, and its owner has to put it there. */
+  draw(width: number, height: number, pose: ShipPose, look: ShipLook = {}, craft: readonly Craft[] = [], part?: Part): void {
     if (this.lost) return;
     const { gl, canvas, at } = this;
-    const density = Math.min(MAX_DENSITY, window.devicePixelRatio || 1);
+    const density = drawDensity();
     const cw = Math.round(width * density), ch = Math.round(height * density);
     if (this.targets) {
       // Another renderer's context: its state is whatever it last left.
@@ -314,16 +317,18 @@ export class ShipView {
       gl.depthFunc(gl.LESS);
       gl.bindTexture(gl.TEXTURE_2D, this.shadowMap);
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.framebuffer);
-    } else if (canvas.width !== cw || canvas.height !== ch) {
-      canvas.width = cw;
-      canvas.height = ch;
+    } else if (canvas.width !== (part?.size ?? cw) || canvas.height !== (part?.size ?? ch)) {
+      canvas.width = part?.size ?? cw;
+      canvas.height = part?.size ?? ch;
     }
     const { x, y, heading, scale, roll = 0 } = pose;
     const { brightness = 1, engines = 1, beacons = 'steady', ship = true } = look;
     this.lightFor(heading, roll);
     const c = Math.cos(heading), s = Math.sin(heading);
     const camera = (pose.camera ?? CAMERA) * scale;
-    gl.viewport(0, 0, this.targets ? cw : gl.drawingBufferWidth, this.targets ? ch : gl.drawingBufferHeight);
+    // The whole picture is laid out round the part that is kept; GL counts rows from the bottom.
+    if (part) gl.viewport(-part.left, part.top + part.size - ch, cw, ch);
+    else gl.viewport(0, 0, this.targets ? cw : gl.drawingBufferWidth, this.targets ? ch : gl.drawingBufferHeight);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.useProgram(this.hull);
