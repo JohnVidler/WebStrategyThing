@@ -5,6 +5,7 @@ import { mapById, PLAYER_KEY, parseClientMessage, parseBotLevel, parseGameMode, 
 import { WebSocketServer, type WebSocket } from 'ws';
 import { Match } from './match';
 import { traffic } from './traffic';
+import { addReport, describeTicks, emptyReport, loopDelayMonitor } from './tickStats';
 import { campaignLevel, campaignMap, refreshCampaigns, sendCampaignImage } from './campaign';
 import { devToolsEnabled } from './devTools';
 import { handleDevLevels } from './devLevels';
@@ -14,7 +15,6 @@ import { loadSounds, sendSound } from './sound';
 import { connectHub, credentialOf, NO_HUB_GAMES, NO_HUB_RECORDS, type HubLink } from './hub';
 import type { Heartbeat } from '@wst/hub/protocol';
 
-const MAX_ROOMS = 20;
 const API_ROOT = '/api/v1';
 const ROOMS_PATH = `${API_ROOT}/rooms`;
 const SOCKET_PATH = `${API_ROOT}/ws`;
@@ -51,6 +51,8 @@ function limit(name: string, fallback: number): number {
   const n = Number(process.env[name]);
   return process.env[name] !== undefined && Number.isInteger(n) && n >= 0 ? n || Infinity : fallback;
 }
+/** Rooms at once; more only for load tests. */
+const MAX_ROOMS = limit('WST_MAX_ROOMS', 20);
 // Per client address, which is only as good as the proxy in front: see clientAddress.
 const MAX_SOCKETS_PER_ADDRESS = limit('WST_MAX_SOCKETS_PER_ADDRESS', 30);
 const MAX_ROOMS_PER_ADDRESS = limit('WST_MAX_ROOMS_PER_ADDRESS', 5);
@@ -440,6 +442,7 @@ setInterval(() => {
 const events = { opened: 0, closed: 0, joined: 0, left: 0, messages: 0 };
 const STATS_MS = Math.max(1000, Number(process.env.STATS_INTERVAL_MS) || 60000);
 let statsAt = Date.now();
+const loopDelay = loopDelayMonitor();
 
 /** Bytes per second as a short human figure. */
 function rate(bytes: number, seconds: number): string {
@@ -459,7 +462,16 @@ setInterval(() => {
   statsAt = now;
   const { in: bytesIn, out: bytesOut } = traffic;
   traffic.in = traffic.out = 0;
-  console.log(`stats: ${rooms.size} games, ${players} players online, ${menuSockets.size} on menu | bandwidth: ${rate(bytesOut, seconds)} out, ${rate(bytesIn, seconds)} in (payload, avg ${(bytesOut / Math.max(players, 1) / seconds / 1024).toFixed(1)} kB/s out per player) | since last: ${opened} opened, ${closed} closed, ${joined} joins, ${left} leaves, ${messages} messages`);
+  const ticks = emptyReport();
+  const perRoom: string[] = [];
+  for (const [name, { match }] of rooms) {
+    const report = match.tickStats.take();
+    if (report.ticks === 0) continue;
+    addReport(ticks, report);
+    perRoom.push(`stats:   room "${name}": ${describeTicks(report)}`);
+  }
+  console.log(`stats: ${rooms.size} games, ${players} players online, ${menuSockets.size} on menu | bandwidth: ${rate(bytesOut, seconds)} out, ${rate(bytesIn, seconds)} in (payload, avg ${(bytesOut / Math.max(players, 1) / seconds / 1024).toFixed(1)} kB/s out per player) | since last: ${opened} opened, ${closed} closed, ${joined} joins, ${left} leaves, ${messages} messages | ${describeTicks(ticks)} | event loop delay ${loopDelay()}`);
+  for (const line of perRoom) console.log(line);
 }, STATS_MS).unref();
 
 function byteLength(data: Buffer | ArrayBuffer | Buffer[]): number {
