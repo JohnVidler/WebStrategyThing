@@ -1,6 +1,6 @@
 # TODO: run matches in worker threads
 
-Status: **not started** (written 2026-12-27). Related: `REVIEW.md` P12, "Scaling the sim" in `README.md`.
+Status: **built** (written 2026-12-27, done 2026-12-28 on branch `worker-threads`). Related: `REVIEW.md` P12, "Scaling the sim" in `README.md`.
 
 ## Why
 
@@ -10,11 +10,11 @@ Workers spread matches over the cores. They do **not** make a single match any f
 
 ## Before starting
 
-- [ ] Fix the known spikes first (`REVIEW.md` P2 power rebuild, P3 team sight). They help with one match or many.
-- [ ] Measure: log per-match tick duration and lateness, and event loop delay (`perf_hooks.monitorEventLoopDelay`), in the stats line in `server.ts`.
-- [ ] Measure under load: a script that runs N heavy matches in one process. Record the N at which ticks start running late.
-- [ ] Find out how many cores the production host has. With one or two, workers gain little.
-- [ ] Decide whether to go ahead, from those numbers.
+- [x] Fix the known spikes first (`REVIEW.md` P2 power rebuild, P3 team sight). They help with one match or many.
+- [x] Measure: log per-match tick duration and lateness, and event loop delay (`perf_hooks.monitorEventLoopDelay`), in the stats line in `server.ts`.
+- [x] Measure under load (`npm run load`): a script that runs N heavy matches in one process. Record the N at which ticks start running late.
+- [x] Find out how many cores the production host has: 32, of which up to 16 may be used (John, 2026-12-27).
+- [x] Decide whether to go ahead: yes (John, 2026-12-27).
 
 ## Proposed shape
 
@@ -30,15 +30,15 @@ Messages, worker to main: `send` (connection ids, payload), `close` (connection 
 
 Each step should leave the server working.
 
-- [ ] Give `Match` a small socket interface in place of `ws`'s `WebSocket` (it uses `send`, `close`, `readyState` and the `OPEN` constant).
-- [ ] Put a room handle between `server.ts` and `Match`, with an in-process version first. `server.ts` stops reading `Match` getters and reads a summary from the handle.
-- [ ] Add the worker version of the handle, the worker entry file and the pool. Keep the in-process version behind a setting such as `WST_WORKERS=0`, for tests, debugging and rollback.
-- [ ] Handle worker failure: close that worker's players with 1011, remove its rooms, start a replacement.
-- [ ] A match also ends itself when its closing count runs out (`Match.close`): the worker handle must report it as it does a crash.
-- [ ] Shutdown: stop matches, collect any pending results, then close the hub link and end the workers.
-- [ ] Tests: join, play, leave and reconnect through a real worker; a crash in one worker leaves the others running; limits still hold.
-- [ ] Docker: build and run the image with Node 24; document the setting in `docs/deployment.md`.
-- [ ] Measure again with the same load script and record before and after in `PROGRESS.md`.
+- [x] Give `Match` a small socket interface in place of `ws`'s `WebSocket` (it uses `send`, `close`, `readyState` and the `OPEN` constant).
+- [x] Put a room handle between `server.ts` and `Match`, with an in-process version first. `server.ts` stops reading `Match` getters and reads a summary from the handle.
+- [x] Add the worker version of the handle, the worker entry file and the pool. Keep the in-process version behind a setting such as `WST_WORKERS=0`, for tests, debugging and rollback.
+- [x] Handle worker failure: close that worker's players with 1011, remove its rooms, start a replacement.
+- [x] A match also ends itself when its closing count runs out (`Match.close`): the worker handle must report it as it does a crash.
+- [x] Shutdown: stop matches, collect any pending results, then close the hub link and end the workers.
+- [x] Tests: join, play, leave and reconnect through a real worker; a crash in one worker leaves the others running; limits still hold.
+- [x] Docker (built and run with podman, arm64, 2 GiB; not at 16 CPUs): build and run the image with Node 24; document the setting in `docs/deployment.md`.
+- [x] Measure again with the same load script and record before and after in `PROGRESS.md`.
 
 ## Concerns
 
@@ -88,6 +88,15 @@ Each step should leave the server working.
 - The client protocol.
 - Determinism: a match still runs on one thread, from its seed. Do not split a single match across threads.
 
+## How the concerns were handled
+
+- **Immediate answers:** `Room.summary`; joins are counted on the `joined` answer; fixed fields come from `roomShape`; a new or joining room is never `empty`; both room limits are counted on the main thread.
+- **Passing data:** one message per turn of the worker's event loop, frames transferred, a shared frame listed once with its connections; `onOver` became the `result` message; every campaign level is tested to play the same from a structured clone.
+- **TypeScript in a worker:** `worker.mjs` registers tsx itself; works under `tsx`, `tsx watch` (restarts on worker-only files too), vitest and Node 24 in the image. `tsx` and `ws` are pinned.
+- **Split state:** a match gets everything in `open` (it reads no main-thread cache); traffic is counted on the main thread on delivery; dev tools are an option, not read from the worker's environment.
+- **Failure and overload:** failed, hung and out-of-memory workers are replaced; messages for a far-behind worker are dropped; `WST_MAX_UNSENT_BYTES` limits unsent data; `resourceLimits` set and tested.
+- **Cost:** memory measured (PROGRESS.md); `availableParallelism` honours `--cpus`; one match is still one core.
+
 ## Alternatives
 
 - **Do nothing** beyond the spike fixes, if only a few matches run at once.
@@ -96,6 +105,6 @@ Each step should leave the server working.
 
 ## Open questions
 
-- [ ] How many matches at once should one server support?
-- [ ] What hardware does production run on?
+- [x] How many matches at once should one server support? About 20 now, scaling gracefully beyond (John, 2026-12-27).
+- [x] What hardware does production run on? 32 cores, up to 16 for this (John, 2026-12-27).
 - [x] Is a crash that ends a group of matches acceptable? Yes (John, 2026-12-27): accept it and work on not crashing. No per-match isolation.

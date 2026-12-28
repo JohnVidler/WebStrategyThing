@@ -57,7 +57,7 @@ packages/
 - **Fog follow-ups:** remembered enemy buildings in explored areas, and a spatial-grid visibility pass if unit counts grow.
 - **Runtime button changes:** let programs enable, disable or relabel their buttons at runtime.
 - **Design sets:** several named loadouts per browser.
-- **Scaling the sim:** cached or archetype queries in `World.query`, and moving each match into a `worker_thread`.
+- **Scaling the sim:** cached or archetype queries in `World.query`. Matches already run in worker threads ([deployment](docs/deployment.md#match-workers-and-capacity)); one match still uses one core.
 - **Language:** `break`/`continue`, user functions, and per-unit messaging (`send(handle, value)`) as builtins with costs.
 - **Bandwidth:** per-field dirty masks if components grow wide.
 - **Reconnect:** a client that has been away longer than the grace period joins as a new player; a manual "rejoin" could be offered instead.

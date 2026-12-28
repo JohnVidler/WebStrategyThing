@@ -5,6 +5,13 @@
 # one "- " line per change. Write for players: no file names or internals.
 # Other lines starting with # and blank lines are ignored.
 
+## 2026-12-28
+### Room for more battles at once
+Busy evening? Matches now run side by side on our servers, so a huge battle in one game is far less likely to slow down yours. And if a server ever has all it can handle, it will say so when you try to start a new game, and leave the matches already under way alone.
+- Matches are now spread across the server's processors, so heavy fighting in one game no longer holds up the others in the same way.
+- A very busy server asks you to try again shortly instead of starting a match that would slow the rest.
+- A player whose connection falls a very long way behind is now reconnected and brought up to date.
+
 ## 2026-12-27
 ### A brand new tutorial, pause your solo game, and smoother movement
 Sergeant Marlow is ready for you! The Training Range is a brand new, fully voiced tutorial: seven missions that take you from your very first order to landing a base of your own, learning one idea at a time. New commanders are offered it on their first visit, and if you already know a lesson, you can skip straight past it. You will have lively company on the radio, from eager Scout pilot Pip to Control, calling down from the mothership. Each mission begins when you press Start, and the music and the sounds of battle dip while your crew are talking, so you can catch every word. Familiar faces are easy to spot, too, with name tags on the battlefield. Mission messages have a fresh home too: they appear at the bottom of the screen, and the Comms panel keeps every one to read again.

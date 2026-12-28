@@ -145,6 +145,8 @@ class WorkerRoom implements Room {
     if (conn === undefined) return;
     this.conns.delete(socket);
     this.thread.sockets.delete(conn);
+    // A room that is gone (removed, or its worker lost) has nobody to answer.
+    if (this.closing) return left();
     const waiting = this.waiting.get(conn);
     if (waiting) waiting.left = left;
     else this.waiting.set(conn, { left });

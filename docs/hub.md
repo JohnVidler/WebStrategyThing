@@ -4,7 +4,7 @@
 
 `packages/hub` is a small HTTP service, separate from the game servers, that ties them together: an index of the games on every server, plus match history and player totals. It is the place for work that must not sit in a match's tick. One hub serves any number of game servers. It keeps its history in SQLite (Node's built-in `node:sqlite`).
 
-Game servers push to it in the background; it never calls them. If it is slow or down, matches carry on: finished matches wait in a queue (the newest 500, in memory, so a server restart loses them) and are sent when it is back.
+Game servers push to it in the background; it never calls them. A server that is stopped (`SIGTERM`) sends what it has queued and takes itself out of the index. If it is slow or down, matches carry on: finished matches wait in a queue (the newest 500, in memory, so a server restart loses them) and are sent when it is back.
 
 ## In the game
 

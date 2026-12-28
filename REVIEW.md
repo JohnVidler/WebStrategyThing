@@ -21,12 +21,12 @@ Ranked by least change for most gain. Engine numbers are from the `perf-combat` 
 - [ ] **P9 Tick frames are lumped**: `applyTick`, `updateVision` (a full shadowcast and two whole-map passes on the main thread), the fog upload, `sync`, sounds and the panel all land in the frame that receives the tick. Move vision and fog to the next frame, or to a worker.
 - [ ] **P10 `powerSystem` per tick**: 5.7% of the battle's CPU time with two bases; fresh arrays and closures per network per tick. Reuse buffers.
 - [ ] **P11 Script VM**: `scriptSystem` 13%, `runFlow` 9% of the battle's CPU time. The "Script-system hot paths" items under Engine now have a profile behind them.
-- [ ] **P12 One thread for every match**: matches share the process, and a late match loop runs up to 4 ticks back to back, sent as a burst. If production hosts several matches on a small machine, consider a worker per match.
+- [x] **P12 One thread for every match** (2026-12-28): matches run in a pool of worker threads (`TODO_WORKERS.md`). A late match loop still runs up to 4 ticks back to back, sent as a burst.
 
 ### Security and web hardening
 - [ ] **S7** Add a Content-Security-Policy (test in a browser) and tighten the open CORS header on the room list. nginx already sends `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`.
 - [ ] **S8** The reconnect token is in the WebSocket URL (low: 128 random bits, usable only in the 60 s grace). Send it as a first message or keep it out of access logs.
-- [ ] **S9** Pin `tsx` and `ws` in the server package. (`@wst/engine: "*"` is the normal workspace link, not a problem.)
+- [x] **S9** (2026-12-28) Pin `tsx` and `ws` in the server package. (`@wst/engine: "*"` is the normal workspace link, not a problem.)
 - [ ] **S10** Per-job permissions in the GitHub workflows.
 - [ ] **S11** One name rule (`cleanName`) for players and classes.
 - [ ] **S12** A short cache on the sound/music manifests.
