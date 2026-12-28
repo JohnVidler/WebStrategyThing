@@ -2,6 +2,21 @@
 
 Changes to the codebase, grouped by day (newest first). Recent days are in detail; older days are summarised in "Earlier work". The full pre-2026-10-27 log is in git (commit `b449816`, `git show b449816:PROGRESS.md`).
 
+## 2026-12-28 (Insane computer players raid harvesters)
+John asked for harvester raids at Insane.
+- `difficulty.ts` (`raidEvery`, 90 s at Insane, 0 elsewhere), `ai.ts` (`raid`): after the first attack time, parties of 3 or 4 of the fastest fighters (at most a third of the army) go for harvesters seen lately, else a resource field on the enemy's side, a different one each time. They turn home when outgunned, low on charge or after 3 minutes, and the main army's plan leaves them alone. No cheating: a harvester is targeted only while in sight.
+- Raiders travel on move orders, and get an attack order only once the harvester is within their own sensor range. Attack-moves, and attack orders from further off, stopped them at the first building.
+- Measured (seed 7, Small Basin and Crossroads, passive player with buildings kept standing): both harvesters lost by 4.3 min with raids, none lost in 15 min without (that player has no army or turrets). `npm test` (2150 passed, 1 todo) and typecheck pass. Not played against by a person.
+- Dev control: none added; choose Insane for a computer player, and the first raid leaves at about 2.6 min.
+
+## 2026-12-28 (Computer players: a real difficulty curve)
+John: the computer builds a ton of units and attacks en masse even on the easiest level.
+- Cause: a level mostly delayed the first attack while nothing limited the army, and each attack took everyone gathered. Patsy's first attack (10.5 min) was 37 to 39 units against Hard's 21 to 22.
+- `difficulty.ts`, `ai.ts`: each level now has `armyCap` and `waveCap` (matter), `waveRest`, `maxTurrets`, `maxFactories`. Patsy 900 / 500 / 4 min / 2 / 1; Beginner 1800 / 1000 / 3 min / 3 / 1; Normal 2800 / 1600 / 2.5 min / 5 / 2; Experienced 7000 / 4500 / 1 min / 6 / 3. Hard and Insane are unlimited and play as before. Campaign computer factions use the same levels, so they are gentler below Hard too.
+- Measured (seed 7, Small Basin and Crossroads, against a passive player whose base is kept alive and who destroys attackers on arrival): Patsy first attacks at 10.5 min with 4 units, then 2 to 4 every 4 min; Beginner 7 min, 8 units, then 5 to 9 every 3 min; Normal 5.3 min, 18 to 20 units falling to 13 every 2.5 min; Experienced 4.2 min, 16 to 32 every 1 to 2 min; Hard 3.5 min, 10 to 29; Insane 2.6 min, 8 to 21. Not played against by a person.
+- Test added in `ai.test.ts`. `npm test` (2149 passed, 1 todo) and typecheck pass.
+- Dev control: none added; the level picker is on screen wherever there are computer players.
+
 ## 2026-12-28 (Own modals, and one player file)
 John: the delete-stats question froze the tab; no system dialogs. Then: save and restore everything about a player as one zip from the Player screen.
 - **Modals**: `dialog`/`confirmDialog`/`noticeDialog` moved to `client/src/dialog.ts` (`designs.ts` re-exports `dialog`, `esc`). Every `confirm`/`alert` replaced: delete stats, replace player code, the handed-over key (`takeHandedOverKey` is now async; `main.ts` awaits it), program templates, campaign launch errors, the editor's dev samples. `beforeunload` stays. Rule added to `STYLE.md`.

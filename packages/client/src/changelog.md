@@ -6,8 +6,8 @@
 # Other lines starting with # and blank lines are ignored.
 
 ## 2026-12-28
-### Your army finds its voice, you in one file, and a refitted mothership
-You can now take yourself with you: the Player screen saves your name, designs, progress and settings as a single file, ready to restore on this computer or another. There is plenty more below, from new voices to busier servers.
+### Fairer computer opponents, new unit voices, and you in one file
+Computer opponents now have a much better spread of difficulty, so there is a gentle first match for new players and a tough fight for experts. Every level below Hard now plays more gently than before: if you want the challenge you are used to, move up a level or pick Hard, which plays as it did. Experts, watch your harvesters: Insane now sends raiding parties after them. There is plenty more below, from new voices to a single file that holds your designs and progress.
 
 The crew you meet in the Training Range now speak for your units everywhere! Scouts answer with Pip's cheek, Builders and Harvesters with Tully's calm, and Tanks grumble just like Grist, so the battlefield feels full of familiar company. The radio behind the menus has a whole new crew too, from an unhurried flight director to a rookie who really hates the drop.
 
@@ -15,6 +15,8 @@ Busy evening? Matches now run side by side on our servers, so a huge battle in o
 
 The mothership behind the menus is back from the yards. Her crew now live in a slowly turning habitat ahead of the drop pods, long girders tie her bow to her stern, pods slip cleanly out of their cradles, and her engines now burn with long blazing plumes worthy of a ship her size. Watch the pods, too: they now wear their numbers, and not every one comes home in one piece. The view is lighter work for your computer as well. You can now choose how lively it is under the new Graphics tab in Options, and left on Automatic it eases off by itself if your computer is working hard. And when your last rival leaves a free-for-all, the victory is yours right away. In the Training Range, when Marlow asks for Pip or Tully, it is now that very crew member the mission is waiting for.
 
+- Computer opponents below Hard now keep smaller armies, send smaller attacks with a breather between them, and build fewer turrets and factories. Patsy opens with just a handful of units, and each level up brings more.
+- Insane opponents now raid: small, fast parties go after your harvesters and pull back when outgunned, so guard your fields.
 - The Player screen can download everything that makes you you (name, player code, designs, campaign progress, program history and settings) as one zip file, and restore it on this or another device. Keep it private if you keep stats: it holds your player code.
 - Questions such as deleting your stats or replacing a program now appear in the game's own style, and the game carries on behind them.
 - The first two training missions now wait for the crew member they name: Pip for the first marked pad, and Tully for the trip to the eastern field.

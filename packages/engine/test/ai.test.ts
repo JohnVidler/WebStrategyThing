@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOT_SKILLS, CORNERS, createMatch, DEFAULT_BOT_LEVEL, parseBotLevel, setUpAi, setUpPlayer, type AiPlayer, type Simulation } from '../src';
+import { BOT_SKILLS, CORNERS, createMatch, DEFAULT_BOT_LEVEL, parseBotLevel, setUpAi, setUpPlayer, TaskType, type AiPlayer, type Simulation } from '../src';
 
 declare const performance: { now(): number };
 
@@ -107,6 +107,53 @@ describe('bot difficulty levels', () => {
     const scores = [0, 2, 4, 5].map((l) => at(l, 4500).sim.score(2));
     for (let i = 1; i < scores.length; i++) expect(scores[i]).toBeGreaterThan(scores[i - 1]);
   }, 30_000); // four full matches of 4500 ticks: about 6 s, over the 5 s default
+
+  it('keeps the army and each attack small on the gentle levels', () => {
+    for (const level of [0, 1, 2]) {
+      const sim = createMatch(7, 'small-basin');
+      sim.requirePlacementVision = true;
+      setUpPlayer(sim, 1, CORNERS[0], 300);
+      const ai = setUpAi(sim, 2, CORNERS[1], 1, level).bot;
+      const skill = BOT_SKILLS[level];
+      let sent = 0, peak = 0, biggest = 0, last = 0, soonest = Infinity;
+      for (let t = 0; t < 9000; t++) {
+        run(sim, [ai], 1);
+        // The passive player is kept alive, so the attacks go on.
+        for (const e of sim.unit.dense) if (sim.unit.f.owner[e] === 1) sim.health.f.hp[e] = sim.stats(e).hp;
+        if (t % 10 !== 0 && ai.wavesSent === sent) continue;
+        const army = sim.unit.dense.filter((e) => sim.unit.f.owner[e] === 2 && sim.motion.has(e) && sim.stats(e).weapon);
+        const value = (list: number[]) => list.reduce((c, e) => c + sim.stats(e).cost, 0);
+        peak = Math.max(peak, value(army));
+        if (ai.wavesSent === sent) continue;
+        sent = ai.wavesSent;
+        biggest = Math.max(biggest, value(army.filter((e) => (sim.tasks[e]?.count ?? 0) > 0 && sim.tasks[e]!.type(0) === TaskType.Attack)));
+        if (last) soonest = Math.min(soonest, t - last);
+        last = t;
+      }
+      expect(sent).toBeGreaterThanOrEqual(1);
+      // A unit can finish training after the one that reached the cap, and survivors of the last attack march on with the next.
+      expect(peak).toBeLessThan(skill.armyCap * 1.5);
+      expect(biggest).toBeLessThanOrEqual(skill.armyCap);
+      expect(soonest).toBeGreaterThanOrEqual(skill.waveRest);
+    }
+  }, 30_000);
+
+  it('sends raiding parties after the harvesters at Insane only', () => {
+    expect(BOT_SKILLS.map((s) => s.raidEvery > 0)).toEqual([false, false, false, false, false, true]);
+    const sim = createMatch(7, 'small-basin');
+    sim.requirePlacementVision = true;
+    setUpPlayer(sim, 1, CORNERS[0], 300);
+    const ai = setUpAi(sim, 2, CORNERS[1], 1, 5).bot;
+    const harvesters = sim.unit.dense.filter((e) => sim.unit.f.owner[e] === 1 && sim.blueprintOf(e)?.name === 'Harvester').map((e) => sim.world.handle(e));
+    expect(harvesters.length).toBeGreaterThan(0);
+    for (let t = 0; t < 3600; t++) {
+      run(sim, [ai], 1);
+      // The buildings are kept standing, as a base a raid should drive past.
+      for (const e of sim.unit.dense) if (sim.unit.f.owner[e] === 1 && sim.stats(e).structure) sim.health.f.hp[e] = sim.stats(e).hp;
+    }
+    expect(ai.raids).toBeGreaterThanOrEqual(1);
+    expect(harvesters.filter((h) => sim.world.resolve(h) < 0).length).toBeGreaterThan(0);
+  }, 30_000);
 
   it('Hard plays exactly as the AI did before levels', () => {
     const a = at(4, 1500).sim;

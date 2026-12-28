@@ -42,6 +42,11 @@ export const AI_EXPANSION_COOLDOWN = 1800;
 export const AI_EXPANSION_TIMEOUT = 4800;
 /** Longest straight hop of a pylon chain in tiles (a pylon links 12 tiles edge to edge). */
 const PYLON_HOP = 10;
+/** Fighters in a raiding party (never more than a third of the army), and the fewest worth sending. */
+export const AI_RAID_SIZE = 4;
+const AI_RAID_MIN = 3;
+/** Ticks after which a raiding party is called home. */
+const AI_RAID_TIMEOUT = 1800;
 
 /** The AI's view of a player-facing controller: the server only needs to step it. */
 export interface BotController {
@@ -55,6 +60,8 @@ interface Seen {
   structure: boolean;
   fighter: boolean;
   armed: boolean;
+  /** A unit that mines: what raids go after. */
+  worker: boolean;
   cost: number;
   tick: number;
 }
@@ -120,6 +127,12 @@ export class AiPlayer implements BotController {
   active = true;
   /** A mission's `aiAttack`: send every idle fighter here (tile coordinates) at the next think. */
   private forced: { x: number; y: number } | undefined;
+  /** The fighters out raiding (entity handles); the rest of the plan leaves them alone. */
+  private readonly raiders = new Set<number>();
+  private raidsSent = 0;
+  private nextRaid = 0;
+  private raidEnds = 0;
+  private raidLeg = 0;
 
   private readonly classes = new Map<string, Blueprint>();
   private readonly seen = new Map<number, Seen>();
@@ -166,6 +179,11 @@ export class AiPlayer implements BotController {
   /** Number of attacks launched so far. */
   get wavesSent(): number {
     return this.wave;
+  }
+
+  /** Number of raids on the enemy's harvesters sent so far. */
+  get raids(): number {
+    return this.raidsSent;
   }
 
   /** A mission sets the pace again (as for the constructor: 1 is normal, more is slower and gentler); the level's skill still applies. */
@@ -304,6 +322,7 @@ export class AiPlayer implements BotController {
         structure: s.structure,
         fighter,
         armed: s.weapon !== null,
+        worker: !s.structure && (s.caps & Caps.Harvest) !== 0,
         cost: s.cost,
         tick: sim.tick,
       });
@@ -570,14 +589,14 @@ export class AiPlayer implements BotController {
     this.expand(t, h);
 
     // Production: another factory as the income grows.
-    const wantFactories = h >= 11 ? 4 : h >= 8 ? 3 : h >= 5 ? 2 : h >= 3 ? 1 : 0;
+    const wantFactories = Math.min(this.skill.maxFactories, h >= 11 ? 4 : h >= 8 ? 3 : h >= 5 ? 2 : h >= 3 ? 1 : 0);
     if (factories < wantFactories && !this.sites.get('Vehicle Factory') && !this.sites.get('Light Factory')) {
       const kind = this.count('Vehicle Factory') <= this.count('Light Factory') ? 'Vehicle Factory' : 'Light Factory';
       if (can(kind)) this.buildNear(kind, this.home.x, this.home.y, 10);
     }
 
     // Defences: turrets between the base and the enemy, more as the game goes on or when attacked.
-    const wantTurrets = Math.min(8, 1 + Math.floor(t / 2400) + (this.threat ? 2 : 0));
+    const wantTurrets = Math.min(this.skill.maxTurrets, 1 + Math.floor(t / 2400) + (this.threat ? 2 : 0));
     if (turrets < wantTurrets && t > 900 && !this.sites.get('Laser Turret') && can('Laser Turret')) {
       this.buildNear('Laser Turret', front.x, front.y, 8);
     }
@@ -733,22 +752,24 @@ export class AiPlayer implements BotController {
     const wantBuilders = Math.min(4, 1 + (this.harvesters.length >= 4 ? 1 : 0) + (claimed > 0 ? 1 : 0) + (t > 6000 ? 1 : 0));
     const wantScout = t >= 300 && t - this.lastScoutAt >= 900 && this.scouts.length === 0;
     const armySize = this.fighters.length;
+    let armyValue = this.armyValue();
     for (const b of this.structures) {
       const queue = sim.productionQueue[b];
       const s = sim.stats(b);
       if (!queue || !s.factory || queue.length >= this.skill.queueDepth) continue;
       for (let slot = queue.length; slot < this.skill.queueDepth; slot++) {
-        const pick = this.pick(s.factoryTiers, free, wantHarvesters, wantBuilders, wantScout, armySize);
+        const pick = this.pick(s.factoryTiers, free, wantHarvesters, wantBuilders, wantScout, armySize, armyValue);
         if (!pick) break;
         if (!this.tryCommand(() => sim.enqueueProduction(this.owner, b, pick.id))) break;
         free -= pick.stats.cost;
+        if (pick.name !== 'Harvester' && pick.name !== 'Builder' && pick.name !== 'Pathfinder') armyValue += pick.stats.cost;
         this.queued.set(pick.name, (this.queued.get(pick.name) ?? 0) + 1);
         if (pick.name === 'Pathfinder') this.lastScoutAt = t;
       }
     }
   }
 
-  private pick(tiers: number, free: number, wantH: number, wantB: number, wantScout: boolean, army: number): Blueprint | undefined {
+  private pick(tiers: number, free: number, wantH: number, wantB: number, wantScout: boolean, army: number, armyValue: number): Blueprint | undefined {
     const ok = (name: string): Blueprint | undefined => {
       const bp = this.classes.get(name);
       return bp && !bp.retired && factoryCanBuild(tiers, bp.stats.size) && free >= bp.stats.cost ? bp : undefined;
@@ -767,6 +788,7 @@ export class AiPlayer implements BotController {
       if (bp) return bp;
     }
     if ((this.saving && army + this.queuedArmy() >= this.armyFloor()) || army + this.queuedArmy() >= MAX_UNITS_PER_PLAYER - 40) return undefined;
+    if (armyValue >= this.skill.armyCap) return undefined;
     // Weighted round robin over the units this factory can build and that have joined the rotation.
     const eligible: Recipe[] = [];
     let best: Recipe | undefined;
@@ -799,6 +821,14 @@ export class AiPlayer implements BotController {
   /** Fighters the AI trains whatever else it is saving for. */
   private armyFloor(): number {
     return Math.min(14, 2 + Math.floor(this.sim.tick / 500));
+  }
+
+  /** Matter in fighters queued or alive; one stranded with a flat battery does not count, or it would hold a capped army short for good. */
+  private armyValue(): number {
+    let n = 0;
+    for (const e of this.fighters) if (this.sim.energyFraction(e) > 0.05) n += this.sim.stats(e).cost;
+    for (const [name, c] of this.queued) if (name !== 'Harvester' && name !== 'Builder' && name !== 'Pathfinder') n += c * (this.classes.get(name)?.stats.cost ?? 0);
+    return n;
   }
 
   private queuedArmy(): number {
@@ -876,7 +906,10 @@ export class AiPlayer implements BotController {
     const t = sim.tick;
     const near = (e: number, p: { x: number; y: number }, tiles: number): boolean =>
       Math.hypot(sim.tileX(sim.pos.f.x[e]) - p.x, sim.tileY(sim.pos.f.y[e]) - p.y) <= tiles;
-    const idle = this.fighters.filter((e) => this.idle(e));
+    if (this.forced) this.raiders.clear();
+    else this.raid();
+    const free = this.raiders.size ? this.fighters.filter((e) => !this.raiders.has(sim.world.handle(e))) : this.fighters;
+    const idle = free.filter((e) => this.idle(e));
     if (this.forced) {
       const goal = this.forced;
       this.forced = undefined;
@@ -884,7 +917,7 @@ export class AiPlayer implements BotController {
       if (idle.length) this.wave++;
       return;
     }
-    const attacking = this.fighters.filter((e) => (sim.tasks[e]?.count ?? 0) > 0 && sim.tasks[e]!.type(0) === TaskType.Attack);
+    const attacking = free.filter((e) => (sim.tasks[e]?.count ?? 0) > 0 && sim.tasks[e]!.type(0) === TaskType.Attack);
 
     // Defend: fighters nearby go for whatever is attacking a building of ours.
     const threat = this.threat;
@@ -936,7 +969,7 @@ export class AiPlayer implements BotController {
     let need = Math.min(AI_ATTACK_MAX, AI_ATTACK_BASE + AI_ATTACK_GROWTH * this.wave) * this.pace;
     let enemy = 0;
     for (const s of this.seen.values()) if (s.armed) enemy += s.cost;
-    need = Math.max(need, Math.min(AI_ATTACK_MAX, enemy * 1.2));
+    need = Math.min(this.skill.waveCap, Math.max(need, Math.min(AI_ATTACK_MAX, enemy * 1.2)));
     if (this.cost(gathered) < need) return;
     const goal = this.pickTarget();
     if (!goal) return;
@@ -949,8 +982,127 @@ export class AiPlayer implements BotController {
     }
     this.needForward = ready.length < gathered.length * 0.4 && gathered.every((e) => sim.energyFraction(e) >= 0.6 || this.range(e) < trip);
     if (this.cost(ready) < need * 0.8) return;
-    for (const e of ready) this.attackMove(e, goal.x, goal.y);
+    let sent = 0;
+    for (const e of ready) {
+      const cost = sim.stats(e).cost;
+      if (sent > 0 && sent + cost > this.skill.waveCap) continue;
+      this.attackMove(e, goal.x, goal.y);
+      sent += cost;
+    }
+    this.nextAttack = t + this.skill.waveRest;
     this.wave++;
+  }
+
+  // --- raids: a few fast units after the enemy's harvesters ----------------------------
+  // They travel on move orders, which shoot in passing but do not stop to fight the first building on the way.
+
+  private raid(): void {
+    const sim = this.sim;
+    const t = sim.tick;
+    if (!this.skill.raidEvery) return;
+    if (!this.raiders.size) {
+      this.launchRaid();
+      return;
+    }
+    const party: number[] = [];
+    let cx = 0, cy = 0;
+    for (const h of this.raiders) {
+      const e = sim.world.resolve(h);
+      if (e < 0) {
+        this.raiders.delete(h);
+        continue;
+      }
+      party.push(e);
+      cx += sim.tileX(sim.pos.f.x[e]);
+      cy += sim.tileY(sim.pos.f.y[e]);
+    }
+    if (!party.length) return;
+    // Home again when it is outgunned or has been out long enough: a raid is not a fight to the death.
+    const c = { x: cx / party.length, y: cy / party.length };
+    let enemy = 0;
+    for (const s of this.seen.values()) if (s.armed && this.dist(s, c) <= 10 && t - s.tick < 100) enemy += s.cost;
+    if (t >= this.raidEnds || enemy > this.cost(party) * 1.2) {
+      for (const e of party) this.move(e, this.rally.x, this.rally.y);
+      this.raiders.clear();
+      return;
+    }
+    for (const e of party) {
+      const at = { x: sim.tileX(sim.pos.f.x[e]), y: sim.tileY(sim.pos.f.y[e]) };
+      // Enough charge to get back, or it turns for home now.
+      if (this.range(e) < this.dist(at, this.home) * 1.15) {
+        this.move(e, this.home.x, this.home.y);
+        this.raiders.delete(sim.world.handle(e));
+        continue;
+      }
+      // A harvester is picked out only while in sight, as for a person, and only from within this unit's own sensor:
+      // ordered from further off, an attack turns into an attack-move that stops at the first building.
+      let prey = -1;
+      let preyD = sim.stats(e).sensorRange / TILE;
+      let px = 0, py = 0;
+      for (const [h, s] of this.seen) {
+        if (!s.worker || s.tick !== t) continue;
+        const d = this.dist(s, at);
+        const u = sim.world.resolve(h);
+        if (u < 0 || d >= preyD) continue;
+        prey = u;
+        preyD = d;
+        px = s.x;
+        py = s.y;
+      }
+      const tasks = sim.tasks[e];
+      const order = tasks?.count ? tasks.type(0) : TaskType.None;
+      if (prey >= 0) {
+        if (order !== TaskType.Attack || tasks!.target(0) !== sim.world.handle(prey)) {
+          this.tryCommand(() => sim.issueCommand(this.owner, e, TaskType.Attack, px, py, prey, false));
+        }
+      } else if (order === TaskType.Attack || this.idle(e)) {
+        const goal = this.raidGoal(at);
+        if (goal) this.move(e, goal.x, goal.y);
+      }
+    }
+  }
+
+  private launchRaid(): void {
+    const sim = this.sim;
+    const t = sim.tick;
+    if (t < this.nextRaid || t < this.nextAttack || t < this.noAttackUntil || this.threat) return;
+    const size = Math.min(AI_RAID_SIZE, Math.floor(this.fighters.length / 3));
+    const goal = size >= AI_RAID_MIN ? this.raidGoal(this.rally) : undefined;
+    if (!goal) return;
+    const trip = this.dist(this.rally, goal) + this.dist(goal, this.home);
+    const party = this.fighters
+      .filter((e) => this.idle(e) && sim.energyFraction(e) >= 0.6 && this.range(e) >= trip * 1.25 && Math.hypot(sim.tileX(sim.pos.f.x[e]) - this.rally.x, sim.tileY(sim.pos.f.y[e]) - this.rally.y) <= 20)
+      .sort((a, b) => sim.stats(b).speed - sim.stats(a).speed || a - b)
+      .slice(0, size);
+    if (party.length < AI_RAID_MIN) return;
+    for (const e of party) {
+      this.raiders.add(sim.world.handle(e));
+      this.move(e, goal.x, goal.y);
+    }
+    this.raidsSent++;
+    this.raidLeg++;
+    this.nextRaid = t + this.skill.raidEvery;
+    this.raidEnds = t + AI_RAID_TIMEOUT;
+  }
+
+  /** Where harvesters are likely: the nearest one seen lately, else a resource field on the enemy's side (a different one each raid). */
+  private raidGoal(from: { x: number; y: number }): { x: number; y: number } | undefined {
+    let best: { x: number; y: number } | undefined;
+    let bestD = Infinity;
+    for (const s of this.seen.values()) {
+      if (!s.worker) continue;
+      const d = this.dist(s, from);
+      if (d < bestD) {
+        best = s;
+        bestD = d;
+      }
+    }
+    if (best) return { x: best.x, y: best.y };
+    const focus = this.focus();
+    const fields = this.clusters.filter((c) => this.dist(c, focus) < this.dist(c, this.home));
+    if (!fields.length) return undefined;
+    const field = fields[this.raidLeg % fields.length];
+    return { x: Math.round(field.x), y: Math.round(field.y) };
   }
 
   /** The place to hit: the enemy building that is closest and least covered by turrets; failing that, where a base may be. */
