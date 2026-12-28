@@ -29,6 +29,12 @@ services:
       - ${LICENSED_ASSETS_PATH:-./assets/licensed}:/app/assets/licensed:ro
     expose:
       - "8080"
+    networks:
+      internal:
+        # The client's Nginx uses this name: plain `server` could be another stack's container on `http`.
+        aliases: [wst-server]
+      # For outbound traffic only (reporting to a hub elsewhere); nothing needs to forward to the server.
+      http:
     # CPUs the server may use; 0 is no limit. The server sizes its pool of match workers to it.
     cpus: ${WST_SERVER_CPUS:-0}
     restart: unless-stopped
@@ -59,8 +65,12 @@ services:
     depends_on:
       server:
         condition: service_healthy
-    ports:
-      - "${CLIENT_PORT:-8081}:80"
+    # No published ports: the reverse proxy on `http` forwards to wst-client:80.
+    # For a local port, add docker-compose.local.yml (docs/deployment.md).
+    networks:
+      internal:
+      http:
+        aliases: [wst-client]
     restart: unless-stopped
 
   # Only started with `docker compose --profile hub up`; one of these serves any number of game servers.
@@ -77,10 +87,22 @@ services:
       WST_HUB_OUTSIDE_SERVERS: ${WST_HUB_OUTSIDE_SERVERS:-}
     volumes:
       - hub-data:/app/data
-    ports:
-      # This machine only by default. Game servers elsewhere should reach it through a TLS proxy.
-      - "${HUB_BIND:-127.0.0.1}:${HUB_PORT:-8090}:8090"
+    # No published ports: game servers in this file use http://wst-hub:8090; for servers elsewhere,
+    # have the reverse proxy forward to wst-hub:8090 over TLS.
+    networks:
+      internal:
+        aliases: [wst-hub]
+      http:
+        aliases: [wst-hub]
     restart: unless-stopped
+
+networks:
+  # The reverse proxy's network, made outside this file (`docker network create http`).
+  http:
+    external: true
+  # Traffic between our own containers. No route out of the host.
+  internal:
+    internal: true
 
 volumes:
   hub-data:

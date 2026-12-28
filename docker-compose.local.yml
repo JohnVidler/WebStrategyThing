@@ -1,0 +1,11 @@
+# Publishes ports on this machine, for running without a reverse proxy:
+#   docker compose -f docker-compose.yml -f docker-compose.local.yml up
+services:
+  client:
+    ports:
+      - "${CLIENT_PORT:-8081}:80"
+
+  # A published port does not work from the `internal` network alone; the hub is also on `http`.
+  hub:
+    ports:
+      - "${HUB_BIND:-127.0.0.1}:${HUB_PORT:-8090}:8090"

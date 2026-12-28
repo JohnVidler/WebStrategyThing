@@ -18,11 +18,23 @@ npm run typecheck
 
 Requires Docker with Compose.
 
+The shipped `docker-compose.yml` is for running behind a reverse proxy, and publishes no ports. It expects an existing Docker network called `http`, shared with the proxy:
+
 ```sh
-docker compose up
+docker network create http   # once, if the proxy's setup has not already made it
+docker compose up -d
 ```
 
-By default, Compose pulls the latest client and server images from GHCR. Use `docker compose up --build` to build both targets from the current checkout instead; the image has no `.git`, so pass the version shown on the main menu with `GIT_HASH=$(git rev-parse --short HEAD) GIT_BRANCH=$(git rev-parse --abbrev-ref HEAD) docker compose up --build` (the published images get it from the CI workflow; without it the menu shows `unknown`). Set `IMAGE_TAG` to pull another published tag. Open `http://localhost:8081`. Compose publishes only the client port; its Nginx forwards `/api/v1/*` to the private game server, including WebSocket upgrades at `/api/v1/ws`. The room-list endpoint is `/api/v1/rooms`. For `nginx-proxy`, route the host to the client container on port 80. Set `CLIENT_PORT` to change the local published port. The client derives HTTP and WebSocket endpoints from the current origin, using `wss` on HTTPS. Set `VITE_SERVER_URL` only when the WebSocket endpoint is hosted elsewhere; it must include `/api/v1/ws`. Set `FOG=off` to disable fog of war. 
+In the proxy (e.g. nginx-proxy-manager), forward your host name over `http` to `wst-client`, port 80, with WebSocket support on. The containers talk to each other on a second network, `internal`, which has no route out. The server also joins `http` so that it can reach a hub elsewhere.
+
+To run it without a proxy, on a local port:
+
+```sh
+docker network create http   # once
+docker compose -f docker-compose.yml -f docker-compose.local.yml up
+```
+
+By default, Compose pulls the latest client and server images from GHCR. Add `--build` to build both targets from the current checkout instead; the image has no `.git`, so pass the version shown on the main menu with `GIT_HASH=$(git rev-parse --short HEAD) GIT_BRANCH=$(git rev-parse --abbrev-ref HEAD) docker compose -f docker-compose.yml -f docker-compose.local.yml up --build` (the published images get it from the CI workflow; without it the menu shows `unknown`). Set `IMAGE_TAG` to pull another published tag. With the local file, open `http://localhost:8081`. The client's Nginx forwards `/api/v1/*` to the private game server, including WebSocket upgrades at `/api/v1/ws`. The room-list endpoint is `/api/v1/rooms`. Set `CLIENT_PORT` to change the local published port. The client derives HTTP and WebSocket endpoints from the current origin, using `wss` on HTTPS. Set `VITE_SERVER_URL` only when the WebSocket endpoint is hosted elsewhere; it must include `/api/v1/ws`. Set `FOG=off` to disable fog of war. 
 
 **Behind another proxy (e.g. nginx-proxy-manager):** the server limits sockets (30) and open rooms (5) per client address, so it needs the real address, not the proxy's. The client container's Nginx takes it from `X-Forwarded-For` (skipping private addresses, `set_real_ip_from` in `docker/nginx.conf`) and passes it on as `X-Real-IP`; the server trusts that header only when the connection comes from a private address. Make sure the outer proxy sends `X-Forwarded-For` (nginx-proxy-manager does), and if it sits behind a CDN, configure the real-IP header there too. If addresses still all look the same, raise or turn off the limits with `WST_MAX_SOCKETS_PER_ADDRESS` and `WST_MAX_ROOMS_PER_ADDRESS` (`0` = no limit; Compose passes both through).
 
@@ -57,7 +69,7 @@ Music lives under `assets/` (see "Sound effects" below for the `core` and `licen
 docker compose down
 ```
 
-The `Publish Docker images` GitHub Action runs tests and typechecking on pull requests, then publishes the Dockerfile's two targets to GHCR on pushes to `main` and `v*` tags. The images are `ghcr.io/johnvidler/webstrategything-client` and `ghcr.io/johnvidler/webstrategything-server`; each gets branch/tag and short-SHA tags, and `latest` is updated from the default branch. The client and server images must run on the same Docker network so the client Nginx proxy can reach the server at `server:8080`.
+The `Publish Docker images` GitHub Action runs tests and typechecking on pull requests, then publishes the Dockerfile's two targets to GHCR on pushes to `main` and `v*` tags. The images are `ghcr.io/johnvidler/webstrategything-client` and `ghcr.io/johnvidler/webstrategything-server`; each gets branch/tag and short-SHA tags, and `latest` is updated from the default branch. The client and server images must run on the same Docker network so the client Nginx proxy can reach the server at `wst-server:8080`.
 
 ### Sound effects
 

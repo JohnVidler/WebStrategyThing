@@ -18,10 +18,10 @@ A server in developer mode (`WST_DEV_TOOLS=1`) is shown as **Development Instanc
 
 `npm run dev` starts it on `http://localhost:8090` and points the dev server at it. The database is `packages/hub/data/hub.db`.
 
-With Docker, on one machine:
+With Docker, on one machine (after `docker network create http`; see [deployment](deployment.md#docker)):
 
 ```sh
-WST_HUB_TOKEN=change-me WST_HUB_URL=http://hub:8090 WST_PUBLIC_URL=https://game.example.com docker compose --profile hub up
+WST_HUB_TOKEN=change-me WST_HUB_URL=http://wst-hub:8090 WST_PUBLIC_URL=https://game.example.com docker compose --profile hub up
 ```
 
 For game servers on other machines, put a TLS proxy in front of the hub (the token is sent with every write) and give each server its own `WST_PUBLIC_URL`.

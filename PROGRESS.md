@@ -2,6 +2,14 @@
 
 Changes to the codebase, grouped by day (newest first). Recent days are in detail; older days are summarised in "Earlier work". The full pre-2026-10-27 log is in git (commit `b449816`, `git show b449816:PROGRESS.md`).
 
+## 2026-12-28 (Compose: the reverse proxy's `http` network)
+John deploys behind nginx-proxy-manager, which reaches containers only over an external Docker network, `http`.
+- `docker-compose.yml`: `client`, `server` and `hub` are on `http` and on a new `internal` network (`internal: true`); no published ports. `server` is on `http` for its outbound hub reports.
+- Aliases `wst-client`, `wst-server`, `wst-hub`, so generic service names cannot collide with other stacks on `http`; `nginx.conf` now proxies to `wst-server:8080`.
+- New `docker-compose.local.yml` publishes the old ports (8081, hub 8090) for running without a proxy. `docker network create http` is now needed once. Docs updated (`deployment.md`, `hub.md`).
+- Not run: Docker is not installed here and Podman could not connect, so only the YAML was parsed. `npm test` and typecheck pass.
+- Dev control: none; deployment only.
+
 ## 2026-12-28 (Insane computer players raid harvesters)
 John asked for harvester raids at Insane.
 - `difficulty.ts` (`raidEvery`, 90 s at Insane, 0 elsewhere), `ai.ts` (`raid`): after the first attack time, parties of 3 or 4 of the fastest fighters (at most a third of the army) go for harvesters seen lately, else a resource field on the enemy's side, a different one each time. They turn home when outgunned, low on charge or after 3 minutes, and the main army's plan leaves them alone. No cheating: a harvester is targeted only while in sight.
@@ -16,6 +24,20 @@ John: the computer builds a ton of units and attacks en masse even on the easies
 - Measured (seed 7, Small Basin and Crossroads, against a passive player whose base is kept alive and who destroys attackers on arrival): Patsy first attacks at 10.5 min with 4 units, then 2 to 4 every 4 min; Beginner 7 min, 8 units, then 5 to 9 every 3 min; Normal 5.3 min, 18 to 20 units falling to 13 every 2.5 min; Experienced 4.2 min, 16 to 32 every 1 to 2 min; Hard 3.5 min, 10 to 29; Insane 2.6 min, 8 to 21. Not played against by a person.
 - Test added in `ai.test.ts`. `npm test` (2149 passed, 1 todo) and typecheck pass.
 - Dev control: none added; the level picker is on screen wherever there are computer players.
+
+## 2026-12-28 (Rockets no longer target rockets)
+John: rocket vehicles kept aiming at rockets they could never hit.
+- A missile's burst only hurts units and buildings, so a missile can't hurt another at any speed. Launchers now drop a lock on a missile without firing (`systems.ts`).
+- New `BlueprintStats.ignoresMissiles` (working weapons all missile or lobbed, no drone bay): such a unit's sensor leaves missiles out of ENEMY and AIR (the MISSILE kind still reports them, for dodging), and orders onto a missile are not attacks. Mixed loadouts still see missiles, for their guns.
+- Tests in `missile.test.ts`. Not looked at in a browser. Seen in any match between rocket units (Dev Options can spawn them), so no new dev control.
+
+## 2026-12-28 (Point defence fires like a C-RAM)
+John: point defence had no visible weapon effect, only sparks on the missiles.
+- **Stream** (`beams.ts`, kind `pd`): ten orange tracers a burst, a flickering muzzle flash, some rounds flying past and bursting. 540 ms a burst, longer than the 400 ms cooldown, so it reads as continuous; two strokes a burst. The old darts were thin, 150 ms and drawn at ground level below the missile.
+- It follows the missile or shell at the height it is drawn at (`renderer.ts` `defenceEnds`).
+- **Mounts**: a building with point defence and no weapon gets a turning mount per module (`art.ts`; a tower of mounts and batteries shows just the mounts), which swings to the target in both views. A vehicle's fires from the top of its hull and its gun is left alone.
+- Seen in headless Chrome with two towers against Rocket Trucks (`scripts/match-shots.mjs`). Not looked at: Firefox, shells, vehicles with point defence, the `?oldgfx` view.
+- Dev control: Dev Options > Effects > "Point defence" (the stream alone).
 
 ## 2026-12-28 (Wider, shorter in-match pane)
 John: the left pane's scrollbar overlapped the controls; widen it for one more column of orders, fit the minimap, and cut the height.
