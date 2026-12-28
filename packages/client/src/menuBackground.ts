@@ -12,12 +12,13 @@
  * animated elements, no per-frame work), and the timer is stopped whenever the backdrop is hidden.
  * The same texture also carries structures and crystal fields drawn with the game's art (still pictures:
  * no match, no sound), placed on clear ground as in the game. A CRT overlay of scanlines, strongest at the
- * edges, sits on top. Now and then something enormous blows up down there (`surfaceBlasts.ts`).
+ * edges, sits on top (one still picture: `menuOverlay.ts`). Now and then something enormous blows up down there (`surfaceBlasts.ts`).
  * Layout lives in style.css under `#menu-bg`.
  */
 import { HQ_CLASS, LASER_TURRET_CLASS, RADAR_TOWER_CLASS, SOLAR_CLASS, VEHICLE_FACTORY_CLASS, WIND_CLASS } from '@wst/engine';
 import { onReduceMotionChange, reduceMotion } from './settings';
 import { glitch as glitchLayer, glitchBands } from './glitch';
+import { startMenuOverlay } from './menuOverlay';
 import { startSurfaceBlasts, type SurfaceBlasts } from './surfaceBlasts';
 import { startMenuShip, type MenuShip } from './mothership/menuShip';
 
@@ -808,6 +809,7 @@ async function begin(root: HTMLElement): Promise<void> {
   el.hidden = root.hidden;
   document.body.prepend(el);
   backdrop = el;
+  startMenuOverlay(el.querySelector<HTMLElement>('.menu-bg-crt')!);
   veil = el.querySelector<HTMLElement>('.menu-bg-veil')!;
   if (!veilTouched && reduceMotion()) veilLevel = 0;
   veil.style.opacity = String(veilLevel);
