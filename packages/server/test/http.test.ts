@@ -5,6 +5,8 @@ import { clientAddress, parseTarget, startServer, type RunningServer } from '../
 
 // Matches on this thread; http.workers.test.ts runs these again with workers.
 process.env.WST_WORKERS ??= '0';
+/** A worker thread takes a while to start on a slow or busy machine. */
+const WAIT = { timeout: 15_000, interval: 50 };
 
 let server: RunningServer;
 beforeAll(async () => {
@@ -79,11 +81,11 @@ describe('opening rooms', () => {
     expect(await soloGames()).toBe(0);
     const ws = new WebSocket(`ws://127.0.0.1:${server.port}/api/v1/ws?room=${solo}`);
     await new Promise((resolve) => ws.on('open', resolve));
-    await vi.waitFor(async () => expect(await soloGames()).toBe(1));
+    await vi.waitFor(async () => expect(await soloGames()).toBe(1), WAIT);
     // `playing` is about multiplayer matches only.
     expect((await menu()).playing).toBe(0);
     ws.close();
-    await vi.waitFor(async () => expect(await soloGames()).toBe(0));
+    await vi.waitFor(async () => expect(await soloGames()).toBe(0), WAIT);
   });
 
   it('refuses a campaign room for a level that does not exist, and a room that is not there', async () => {

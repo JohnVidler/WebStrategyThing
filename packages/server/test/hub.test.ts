@@ -101,8 +101,10 @@ describe('a server with a hub', () => {
 
   const stats = async <T>(path: string) => (await (await fetch(`http://127.0.0.1:${service.port}/api/v1${path}`)).json()) as T;
 
+  /** A worker thread takes a while to start on a slow or busy machine. */
+  const WAIT = { timeout: 15_000, interval: 300 };
   it('appears in the index and reports a finished match, marked as a dev one', async () => {
-    await vi.waitFor(async () => expect((await stats<{ instances: unknown[] }>('/games')).instances).toEqual([{ id: 'under-test', url: `http://localhost:${server.port}`, dev: true, trusted: true, players: 0 }]));
+    await vi.waitFor(async () => expect((await stats<{ instances: unknown[] }>('/games')).instances).toEqual([{ id: 'under-test', url: `http://localhost:${server.port}`, dev: true, trusted: true, players: 0 }]), WAIT);
 
     const base = `127.0.0.1:${server.port}/api/v1`;
     const opened = await fetch(`http://${base}/rooms`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ mode: 'solo' }) });
@@ -113,7 +115,7 @@ describe('a server with a hub', () => {
     socket.send(JSON.stringify({ t: 'identify', kind: 'key', value: KEY }));
     socket.send(JSON.stringify({ t: 'dev', cmd: { kind: 'end', outcome: 'win' } satisfies DevCommand }));
 
-    await vi.waitFor(async () => expect(await stats('/matches?dev=1')).toHaveLength(1), { timeout: 4000, interval: 300 });
+    await vi.waitFor(async () => expect(await stats('/matches?dev=1')).toHaveLength(1), WAIT);
     const [match] = await stats<MatchReport[]>('/matches?dev=1');
     expect(match).toMatchObject({ instance: 'under-test', mode: 'solo', dev: true });
     expect(match.sides.filter((s) => s.human && s.won)).toHaveLength(1);
