@@ -5,6 +5,13 @@
 # one "- " line per change. Write for players: no file names or internals.
 # Other lines starting with # and blank lines are ignored.
 
+## 2026-12-28
+### Your whole army finds its voice
+The crew you meet in the Training Range now speak for your units everywhere! Scouts answer with Pip's cheek, Builders and Harvesters with Tully's calm, and Tanks grumble just like Grist, so the battlefield feels full of familiar company. The radio behind the menus has a whole new crew too, from an unhurried flight director to a rookie who really hates the drop.
+- Every unit voice has been re-recorded with new, more expressive performances that match the characters in the Training Range.
+- Match alerts now come from Control, with her chime first, so you know at once that the message is for you.
+- The radio chatter behind the menus has been re-recorded with eleven different voices, so the mothership sounds busier than ever.
+
 ## 2026-12-27
 ### A brand new tutorial, pause your solo game, and smoother movement
 Sergeant Marlow is ready for you! The Training Range is a brand new, fully voiced tutorial: seven missions that take you from your very first order to landing a base of your own, learning one idea at a time. New commanders are offered it on their first visit, and if you already know a lesson, you can skip straight past it. You will have lively company on the radio, from eager Scout pilot Pip to Control, calling down from the mothership. Each mission begins when you press Start, and the music and the sounds of battle dip while your crew are talking, so you can catch every word. Familiar faces are easy to spot, too, with name tags on the battlefield. Mission messages have a fresh home too: they appear at the bottom of the screen, and the Comms panel keeps every one to read again.

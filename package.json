@@ -16,7 +16,9 @@
     "load": "tsx scripts/load.mts",
     "voice": "node tools/voice/run.mjs",
     "voice:install": "node tools/voice/run.mjs install",
-    "voice:tutorial": "node tools/voice/run.mjs tutorial"
+    "voice:tutorial": "node tools/voice/run.mjs tutorial",
+    "voice:units": "node tools/voice/run.mjs units",
+    "voice:chatter": "node tools/voice/run.mjs chatter"
   },
   "devDependencies": {
     "typescript": "7.0.2",

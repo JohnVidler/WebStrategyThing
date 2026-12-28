@@ -1,0 +1,709 @@
+{
+  "approved": {
+    "control": [
+      {
+        "text": "Contacts on the road. Small group.",
+        "voice": "Adult American woman in her thirties, soft, cool, medium pitch, close to the microphone. A command-post radio operator: clipped, level and professional, no emotion.",
+        "mood": "Level and factual.",
+        "seed": 2
+      },
+      {
+        "text": "Scout down. Pilot recovered.",
+        "voice": "Adult American woman in her thirties, soft, cool, medium pitch, close to the microphone. A command-post radio operator: clipped, level and professional, no emotion.",
+        "mood": "Level and factual, slightly softer.",
+        "seed": 2
+      },
+      {
+        "text": "Explosion, east wall. Second way in.",
+        "voice": "Adult American woman in her thirties, soft, cool, medium pitch, close to the microphone. A command-post radio operator: clipped, level and professional, no emotion.",
+        "mood": "Level but a little quicker, urgent and controlled.",
+        "seed": 2
+      }
+    ],
+    "flight": [
+      {
+        "text": "All pods, hold at the rail until my mark.",
+        "voice": "American man in his late fifties, deep, calm baritone. A veteran flight director who has seen every launch go wrong once. Slow, dry and completely unhurried. Natural acting.",
+        "mood": "Calling a launch over the radio, level and sure.",
+        "seed": 2
+      },
+      {
+        "text": "Surface reports cloud over the landing zone.",
+        "voice": "American man in his late fifties, deep, calm baritone. A veteran flight director who has seen every launch go wrong once. Slow, dry and completely unhurried. Natural acting.",
+        "mood": "Calling a launch over the radio, level and sure.",
+        "seed": 2
+      },
+      {
+        "text": "Bay three, you are clear to drop.",
+        "voice": "American man in his late fifties, deep, calm baritone. A veteran flight director who has seen every launch go wrong once. Slow, dry and completely unhurried. Natural acting.",
+        "mood": "Calling a launch over the radio, level and sure.",
+        "seed": 2
+      }
+    ],
+    "deck": [
+      {
+        "text": "Hangar deck, give me a status.",
+        "voice": "Scottish woman in her forties, clear, firm, medium-low pitch, Edinburgh accent. A hangar deck officer who runs a tight ship. Brisk and exact, with a dry edge. Natural acting.",
+        "mood": "Giving instructions over the radio, brisk and businesslike.",
+        "seed": 1
+      },
+      {
+        "text": "Your beacon is weak. Check your transponder.",
+        "voice": "Scottish woman in her forties, clear, firm, medium-low pitch, Edinburgh accent. A hangar deck officer who runs a tight ship. Brisk and exact, with a dry edge. Natural acting.",
+        "mood": "Giving instructions over the radio, brisk and businesslike.",
+        "seed": 1
+      },
+      {
+        "text": "Shift change in ten. Log your positions.",
+        "voice": "Scottish woman in her forties, clear, firm, medium-low pitch, Edinburgh accent. A hangar deck officer who runs a tight ship. Brisk and exact, with a dry edge. Natural acting.",
+        "mood": "Giving instructions over the radio, brisk and businesslike.",
+        "seed": 1
+      }
+    ],
+    "traffic": [
+      {
+        "text": "Be advised, traffic crossing below the keel.",
+        "voice": "Indian man in his thirties, light, clear, medium pitch, Indian English accent. A traffic controller handling ten ships at once. Quick, precise and polite. Natural acting.",
+        "mood": "Reading traffic over the radio, quick and even.",
+        "seed": 1
+      },
+      {
+        "text": "Come right two zero degrees and hold that.",
+        "voice": "Indian man in his thirties, light, clear, medium pitch, Indian English accent. A traffic controller handling ten ships at once. Quick, precise and polite. Natural acting.",
+        "mood": "Reading traffic over the radio, quick and even.",
+        "seed": 1
+      },
+      {
+        "text": "Drop window opens in two minutes.",
+        "voice": "Indian man in his thirties, light, clear, medium pitch, Indian English accent. A traffic controller handling ten ships at once. Quick, precise and polite. Natural acting.",
+        "mood": "Reading traffic over the radio, quick and even.",
+        "seed": 1
+      }
+    ],
+    "lead": [
+      {
+        "text": "Wing two, form up on me.",
+        "voice": "English woman in her late forties, low, smooth, slightly smoky voice, received pronunciation. An escort wing leader. Cool, economical, faintly amused. Natural acting.",
+        "mood": "Leading a flight over the radio, relaxed and in charge.",
+        "seed": 2
+      },
+      {
+        "text": "Keep it tight going past the drive section.",
+        "voice": "English woman in her late forties, low, smooth, slightly smoky voice, received pronunciation. An escort wing leader. Cool, economical, faintly amused. Natural acting.",
+        "mood": "Leading a flight over the radio, relaxed and in charge.",
+        "seed": 2
+      },
+      {
+        "text": "Too quiet out here.",
+        "voice": "English woman in her late forties, low, smooth, slightly smoky voice, received pronunciation. An escort wing leader. Cool, economical, faintly amused. Natural acting.",
+        "mood": "Leading a flight over the radio, relaxed and in charge.",
+        "seed": 2
+      }
+    ],
+    "wing": [
+      {
+        "text": "One more sweep, then we head home.",
+        "voice": "Australian man in his late twenties, easy-going, medium pitch, Australian accent. A fighter pilot who takes nothing very seriously. Loose and friendly. Natural acting.",
+        "mood": "Chatting over the radio, relaxed.",
+        "seed": 2
+      },
+      {
+        "text": "You never get used to that view.",
+        "voice": "Australian man in his late twenties, easy-going, medium pitch, Australian accent. A fighter pilot who takes nothing very seriously. Loose and friendly. Natural acting.",
+        "mood": "Chatting over the radio, relaxed.",
+        "seed": 2
+      },
+      {
+        "text": "Say again? You're breaking up.",
+        "voice": "Australian man in his late twenties, easy-going, medium pitch, Australian accent. A fighter pilot who takes nothing very seriously. Loose and friendly. Natural acting.",
+        "mood": "Chatting over the radio, relaxed.",
+        "seed": 2
+      }
+    ],
+    "drop": [
+      {
+        "text": "Clamps disengaging, starting the drop.",
+        "voice": "Irish woman in her early thirties, warm, medium pitch, Dublin accent. A drop pod pilot who loves her job. Bright but steady, a smile in her voice. Natural acting.",
+        "mood": "Reporting over the radio in the middle of a job, cheerful and focused.",
+        "seed": 2
+      },
+      {
+        "text": "Hitting atmosphere. Getting warm in here.",
+        "voice": "Irish woman in her early thirties, warm, medium pitch, Dublin accent. A drop pod pilot who loves her job. Bright but steady, a smile in her voice. Natural acting.",
+        "mood": "Reporting over the radio in the middle of a job, cheerful and focused.",
+        "seed": 2
+      },
+      {
+        "text": "Touchdown. Pod is down and safe.",
+        "voice": "Irish woman in her early thirties, warm, medium pitch, Dublin accent. A drop pod pilot who loves her job. Bright but steady, a smile in her voice. Natural acting.",
+        "mood": "Reporting over the radio in the middle of a job, cheerful and focused.",
+        "seed": 2
+      }
+    ],
+    "rookie": [
+      {
+        "text": "I really hate the drop.",
+        "voice": "American man in his early twenties, light, slightly thin voice, medium-high pitch. A nervous new recruit on his first drop, trying to sound braver than he is. Natural acting.",
+        "mood": "Tense and a little breathless, trying to stay calm.",
+        "seed": 1
+      },
+      {
+        "text": "Strapped in. Still waiting.",
+        "voice": "American man in his early twenties, light, slightly thin voice, medium-high pitch. A nervous new recruit on his first drop, trying to sound braver than he is. Natural acting.",
+        "mood": "Tense and a little breathless, trying to stay calm.",
+        "seed": 1
+      },
+      {
+        "text": "Understood.",
+        "voice": "American man in his early twenties, light, slightly thin voice, medium-high pitch. A nervous new recruit on his first drop, trying to sound braver than he is. Natural acting.",
+        "mood": "Tense and a little breathless, trying to stay calm.",
+        "seed": 1
+      }
+    ],
+    "dock": [
+      {
+        "text": "Who took the last of the coffee?",
+        "voice": "American man in his sixties, rough, nasal, gravelly voice, strong New York accent. A dock foreman who has been complaining for forty years. Blunt and impatient. Natural acting.",
+        "mood": "Grumbling over the radio while working.",
+        "seed": 2
+      },
+      {
+        "text": "Heard you the first time.",
+        "voice": "American man in his sixties, rough, nasal, gravelly voice, strong New York accent. A dock foreman who has been complaining for forty years. Blunt and impatient. Natural acting.",
+        "mood": "Grumbling over the radio while working.",
+        "seed": 2
+      },
+      {
+        "text": "That crate is not going to load itself.",
+        "voice": "American man in his sixties, rough, nasal, gravelly voice, strong New York accent. A dock foreman who has been complaining for forty years. Blunt and impatient. Natural acting.",
+        "mood": "Grumbling over the radio while working.",
+        "seed": 2
+      }
+    ],
+    "loader": [
+      {
+        "text": "Cargo secure, lifting off.",
+        "voice": "Nigerian man in his forties, very deep, rich, resonant voice, Nigerian English accent. A cargo loadmaster, patient and good-humoured. Unhurried. Natural acting.",
+        "mood": "Speaking over the radio, warm and steady.",
+        "seed": 2
+      },
+      {
+        "text": "Got it. Give us a minute.",
+        "voice": "Nigerian man in his forties, very deep, rich, resonant voice, Nigerian English accent. A cargo loadmaster, patient and good-humoured. Unhurried. Natural acting.",
+        "mood": "Speaking over the radio, warm and steady.",
+        "seed": 2
+      },
+      {
+        "text": "Something's rattling back here.",
+        "voice": "Nigerian man in his forties, very deep, rich, resonant voice, Nigerian English accent. A cargo loadmaster, patient and good-humoured. Unhurried. Natural acting.",
+        "mood": "Speaking over the radio, warm and steady.",
+        "seed": 2
+      }
+    ],
+    "engineer": [
+      {
+        "text": "Clamp four is sticking again.",
+        "voice": "Polish woman in her thirties, flat, low-pitched, matter-of-fact voice, Polish accent. A ship's engineer who expects the worst and is usually right. Deadpan. Natural acting.",
+        "mood": "Deadpan over the radio, unimpressed.",
+        "seed": 1
+      },
+      {
+        "text": "Yeah, working on it.",
+        "voice": "Polish woman in her thirties, flat, low-pitched, matter-of-fact voice, Polish accent. A ship's engineer who expects the worst and is usually right. Deadpan. Natural acting.",
+        "mood": "Deadpan over the radio, unimpressed.",
+        "seed": 1
+      },
+      {
+        "text": "Anyone else getting that signal?",
+        "voice": "Polish woman in her thirties, flat, low-pitched, matter-of-fact voice, Polish accent. A ship's engineer who expects the worst and is usually right. Deadpan. Natural acting.",
+        "mood": "Deadpan over the radio, unimpressed.",
+        "seed": 1
+      }
+    ]
+  },
+  "lines": {
+    "c-bay-clear-control": {
+      "who": "control",
+      "text": "Bay three, you are clear to drop.",
+      "voice": "Adult American woman in her thirties, soft, cool, medium pitch, close to the microphone. A command-post radio operator: clipped, level and professional, no emotion.",
+      "mood": "A dispatcher in a busy control room, calling the commander over the radio. Natural and conversational, calm and professional.",
+      "seed": 4
+    },
+    "c-hold-flight": {
+      "who": "flight",
+      "text": "All pods, hold at the rail until my mark.",
+      "voice": "American man in his late fifties, deep, calm baritone. A veteran flight director who has seen every launch go wrong once. Slow, dry and completely unhurried. Natural acting.",
+      "mood": "Calling a launch over the radio, level and sure.",
+      "seed": 2
+    },
+    "c-window-traffic": {
+      "who": "traffic",
+      "text": "Drop window opens in two minutes.",
+      "voice": "Indian man in his thirties, light, clear, medium pitch, Indian English accent. A traffic controller handling ten ships at once. Quick, precise and polite. Natural acting.",
+      "mood": "Reading traffic over the radio, quick and even.",
+      "seed": 1
+    },
+    "c-traffic-traffic": {
+      "who": "traffic",
+      "text": "Be advised, traffic crossing below the keel.",
+      "voice": "Indian man in his thirties, light, clear, medium pitch, Indian English accent. A traffic controller handling ten ships at once. Quick, precise and polite. Natural acting.",
+      "mood": "Reading traffic over the radio, quick and even.",
+      "seed": 1
+    },
+    "c-vector-traffic": {
+      "who": "traffic",
+      "text": "Come right two zero degrees and hold that.",
+      "voice": "Indian man in his thirties, light, clear, medium pitch, Indian English accent. A traffic controller handling ten ships at once. Quick, precise and polite. Natural acting.",
+      "mood": "Reading traffic over the radio, quick and even.",
+      "seed": 1
+    },
+    "c-status-deck": {
+      "who": "deck",
+      "text": "Hangar deck, give me a status.",
+      "voice": "Scottish woman in her forties, clear, firm, medium-low pitch, Edinburgh accent. A hangar deck officer who runs a tight ship. Brisk and exact, with a dry edge. Natural acting.",
+      "mood": "Giving instructions over the radio, brisk and businesslike.",
+      "seed": 1
+    },
+    "c-beacon-control": {
+      "who": "control",
+      "text": "Your beacon is weak. Check your transponder.",
+      "voice": "Adult American woman in her thirties, soft, cool, medium pitch, close to the microphone. A command-post radio operator: clipped, level and professional, no emotion.",
+      "mood": "A dispatcher in a busy control room, calling the commander over the radio. Natural and conversational, calm and professional.",
+      "seed": 4
+    },
+    "c-weather-control": {
+      "who": "control",
+      "text": "Surface reports cloud over the landing zone.",
+      "voice": "Adult American woman in her thirties, soft, cool, medium pitch, close to the microphone. A command-post radio operator: clipped, level and professional, no emotion.",
+      "mood": "A dispatcher in a busy control room, calling the commander over the radio. Natural and conversational, calm and professional.",
+      "seed": 3
+    },
+    "c-form-lead": {
+      "who": "lead",
+      "text": "Wing two, form up on me.",
+      "voice": "English woman in her late forties, low, smooth, slightly smoky voice, received pronunciation. An escort wing leader. Cool, economical, faintly amused. Natural acting.",
+      "mood": "Leading a flight over the radio, relaxed and in charge.",
+      "seed": 2
+    },
+    "c-fuel-lead": {
+      "who": "lead",
+      "text": "Call your fuel state.",
+      "voice": "English woman in her late forties, low, smooth, slightly smoky voice, received pronunciation. An escort wing leader. Cool, economical, faintly amused. Natural acting.",
+      "mood": "Leading a flight over the radio, relaxed and in charge.",
+      "seed": 1
+    },
+    "c-tight-lead": {
+      "who": "lead",
+      "text": "Keep it tight going past the drive section.",
+      "voice": "English woman in her late forties, low, smooth, slightly smoky voice, received pronunciation. An escort wing leader. Cool, economical, faintly amused. Natural acting.",
+      "mood": "Leading a flight over the radio, relaxed and in charge.",
+      "seed": 2
+    },
+    "c-break-lead": {
+      "who": "lead",
+      "text": "Breaking left. Stay with me.",
+      "voice": "English woman in her late forties, low, smooth, slightly smoky voice, received pronunciation. An escort wing leader. Cool, economical, faintly amused. Natural acting.",
+      "mood": "Leading a flight over the radio, relaxed and in charge.",
+      "seed": 2
+    },
+    "c-sweep-lead": {
+      "who": "lead",
+      "text": "One more sweep, then we head home.",
+      "voice": "English woman in her late forties, low, smooth, slightly smoky voice, received pronunciation. An escort wing leader. Cool, economical, faintly amused. Natural acting.",
+      "mood": "Leading a flight over the radio, relaxed and in charge.",
+      "seed": 1
+    },
+    "d-clamps-drop": {
+      "who": "drop",
+      "text": "Clamps disengaging, starting the drop.",
+      "voice": "Irish woman in her early thirties, warm, medium pitch, Dublin accent. A drop pod pilot who loves her job. Bright but steady, a smile in her voice. Natural acting.",
+      "mood": "Reporting over the radio in the middle of a job, cheerful and focused.",
+      "seed": 2
+    },
+    "d-locked-drop": {
+      "who": "drop",
+      "text": "Locked in, back on board.",
+      "voice": "Irish woman in her early thirties, warm, medium pitch, Dublin accent. A drop pod pilot who loves her job. Bright but steady, a smile in her voice. Natural acting.",
+      "mood": "Reporting over the radio in the middle of a job, cheerful and focused.",
+      "seed": 1
+    },
+    "d-away-drop": {
+      "who": "drop",
+      "text": "Pod away, tracking clean.",
+      "voice": "Irish woman in her early thirties, warm, medium pitch, Dublin accent. A drop pod pilot who loves her job. Bright but steady, a smile in her voice. Natural acting.",
+      "mood": "Reporting over the radio in the middle of a job, cheerful and focused.",
+      "seed": 4
+    },
+    "d-retro-drop": {
+      "who": "drop",
+      "text": "Retro burn in three, two, one.",
+      "voice": "Irish woman in her early thirties, warm, medium pitch, Dublin accent. A drop pod pilot who loves her job. Bright but steady, a smile in her voice. Natural acting.",
+      "mood": "Reporting over the radio in the middle of a job, cheerful and focused.",
+      "seed": 4
+    },
+    "d-atmo-drop": {
+      "who": "drop",
+      "text": "Hitting atmosphere. Getting warm in here.",
+      "voice": "Irish woman in her early thirties, warm, medium pitch, Dublin accent. A drop pod pilot who loves her job. Bright but steady, a smile in her voice. Natural acting.",
+      "mood": "Reporting over the radio in the middle of a job, cheerful and focused.",
+      "seed": 2
+    },
+    "d-down-drop": {
+      "who": "drop",
+      "text": "Touchdown. Pod is down and safe.",
+      "voice": "Irish woman in her early thirties, warm, medium pitch, Dublin accent. A drop pod pilot who loves her job. Bright but steady, a smile in her voice. Natural acting.",
+      "mood": "Reporting over the radio in the middle of a job, cheerful and focused.",
+      "seed": 2
+    },
+    "d-liftoff-drop": {
+      "who": "drop",
+      "text": "Cargo secure, lifting off.",
+      "voice": "Irish woman in her early thirties, warm, medium pitch, Dublin accent. A drop pod pilot who loves her job. Bright but steady, a smile in her voice. Natural acting.",
+      "mood": "Reporting over the radio in the middle of a job, cheerful and focused.",
+      "seed": 3
+    },
+    "d-approach-drop": {
+      "who": "drop",
+      "text": "On final approach to the rail.",
+      "voice": "Irish woman in her early thirties, warm, medium pitch, Dublin accent. A drop pod pilot who loves her job. Bright but steady, a smile in her voice. Natural acting.",
+      "mood": "Reporting over the radio in the middle of a job, cheerful and focused.",
+      "seed": 1
+    },
+    "d-welcome-control": {
+      "who": "control",
+      "text": "Docking clamps engaged. Welcome home.",
+      "voice": "Adult American woman in her thirties, soft, cool, medium pitch, close to the microphone. A command-post radio operator: clipped, level and professional, no emotion.",
+      "mood": "A dispatcher in a busy control room, calling the commander over the radio. Natural and conversational, calm and professional.",
+      "seed": 1
+    },
+    "t-window-control": {
+      "who": "control",
+      "text": "Drop window opens in two minutes.",
+      "voice": "Adult American woman in her thirties, soft, cool, medium pitch, close to the microphone. A command-post radio operator: clipped, level and professional, no emotion.",
+      "mood": "A dispatcher in a busy control room, calling the commander over the radio. Natural and conversational, calm and professional.",
+      "seed": 3
+    },
+    "t-bay-clear-flight": {
+      "who": "flight",
+      "text": "Bay three, you are clear to drop.",
+      "voice": "American man in his late fifties, deep, calm baritone. A veteran flight director who has seen every launch go wrong once. Slow, dry and completely unhurried. Natural acting.",
+      "mood": "Calling a launch over the radio, level and sure.",
+      "seed": 2
+    },
+    "t-status-control": {
+      "who": "control",
+      "text": "Hangar deck, give me a status.",
+      "voice": "Adult American woman in her thirties, soft, cool, medium pitch, close to the microphone. A command-post radio operator: clipped, level and professional, no emotion.",
+      "mood": "A dispatcher in a busy control room, calling the commander over the radio. Natural and conversational, calm and professional.",
+      "seed": 5
+    },
+    "t-weather-flight": {
+      "who": "flight",
+      "text": "Surface reports cloud over the landing zone.",
+      "voice": "American man in his late fifties, deep, calm baritone. A veteran flight director who has seen every launch go wrong once. Slow, dry and completely unhurried. Natural acting.",
+      "mood": "Calling a launch over the radio, level and sure.",
+      "seed": 2
+    },
+    "y-copy-wing": {
+      "who": "wing",
+      "text": "Copy that.",
+      "voice": "Australian man in his late twenties, easy-going, medium pitch, Australian accent. A fighter pilot who takes nothing very seriously. Loose and friendly. Natural acting.",
+      "mood": "Chatting over the radio, relaxed.",
+      "seed": 4
+    },
+    "y-copy-loader": {
+      "who": "loader",
+      "text": "Copy that.",
+      "voice": "Nigerian man in his forties, very deep, rich, resonant voice, Nigerian English accent. A cargo loadmaster, patient and good-humoured. Unhurried. Natural acting.",
+      "mood": "Speaking over the radio, warm and steady.",
+      "seed": 2
+    },
+    "y-wilco-wing": {
+      "who": "wing",
+      "text": "Wilco.",
+      "voice": "Australian man in his late twenties, easy-going, medium pitch, Australian accent. A fighter pilot who takes nothing very seriously. Loose and friendly. Natural acting.",
+      "mood": "Chatting over the radio, relaxed.",
+      "seed": 2
+    },
+    "y-wilco-loader": {
+      "who": "loader",
+      "text": "Wilco.",
+      "voice": "Nigerian man in his forties, very deep, rich, resonant voice, Nigerian English accent. A cargo loadmaster, patient and good-humoured. Unhurried. Natural acting.",
+      "mood": "Speaking over the radio, warm and steady.",
+      "seed": 3
+    },
+    "y-onit-wing": {
+      "who": "wing",
+      "text": "Roger, on it.",
+      "voice": "Australian man in his late twenties, easy-going, medium pitch, Australian accent. A fighter pilot who takes nothing very seriously. Loose and friendly. Natural acting.",
+      "mood": "Chatting over the radio, relaxed.",
+      "seed": 1
+    },
+    "y-onit-rookie": {
+      "who": "rookie",
+      "text": "Roger, on it.",
+      "voice": "American man in his early twenties, light, slightly thin voice, medium-high pitch. A nervous new recruit on his first drop, trying to sound braver than he is. Natural acting.",
+      "mood": "Tense and a little breathless, trying to stay calm.",
+      "seed": 8
+    },
+    "y-again-wing": {
+      "who": "wing",
+      "text": "Say again? You're breaking up.",
+      "voice": "Australian man in his late twenties, easy-going, medium pitch, Australian accent. A fighter pilot who takes nothing very seriously. Loose and friendly. Natural acting.",
+      "mood": "Chatting over the radio, relaxed.",
+      "seed": 2
+    },
+    "y-again-rookie": {
+      "who": "rookie",
+      "text": "Say again? You're breaking up.",
+      "voice": "American man in his early twenties, light, slightly thin voice, medium-high pitch. A nervous new recruit on his first drop, trying to sound braver than he is. Natural acting.",
+      "mood": "Tense and a little breathless, trying to stay calm.",
+      "seed": 3
+    },
+    "y-understood-rookie": {
+      "who": "rookie",
+      "text": "Understood.",
+      "voice": "American man in his early twenties, light, slightly thin voice, medium-high pitch. A nervous new recruit on his first drop, trying to sound braver than he is. Natural acting.",
+      "mood": "Tense and a little breathless, trying to stay calm.",
+      "seed": 1
+    },
+    "y-understood-engineer": {
+      "who": "engineer",
+      "text": "Understood.",
+      "voice": "Polish woman in her thirties, flat, low-pitched, matter-of-fact voice, Polish accent. A ship's engineer who expects the worst and is usually right. Deadpan. Natural acting.",
+      "mood": "Deadpan over the radio, unimpressed.",
+      "seed": 8
+    },
+    "y-standby-rookie": {
+      "who": "rookie",
+      "text": "Stand by one.",
+      "voice": "American man in his early twenties, light, slightly thin voice, medium-high pitch. A nervous new recruit on his first drop, trying to sound braver than he is. Natural acting.",
+      "mood": "Tense and a little breathless, trying to stay calm.",
+      "seed": 3
+    },
+    "y-standby-engineer": {
+      "who": "engineer",
+      "text": "Stand by one.",
+      "voice": "Polish woman in her thirties, flat, low-pitched, matter-of-fact voice, Polish accent. A ship's engineer who expects the worst and is usually right. Deadpan. Natural acting.",
+      "mood": "Deadpan over the radio, unimpressed.",
+      "seed": 1
+    },
+    "y-workingit-engineer": {
+      "who": "engineer",
+      "text": "Yeah, working on it.",
+      "voice": "Polish woman in her thirties, flat, low-pitched, matter-of-fact voice, Polish accent. A ship's engineer who expects the worst and is usually right. Deadpan. Natural acting.",
+      "mood": "Deadpan over the radio, unimpressed.",
+      "seed": 1
+    },
+    "y-workingit-dock": {
+      "who": "dock",
+      "text": "Yeah, working on it.",
+      "voice": "American man in his sixties, rough, nasal, gravelly voice, strong New York accent. A dock foreman who has been complaining for forty years. Blunt and impatient. Natural acting.",
+      "mood": "Grumbling over the radio while working.",
+      "seed": 2
+    },
+    "y-ack-dock": {
+      "who": "dock",
+      "text": "Acknowledged.",
+      "voice": "American man in his sixties, rough, nasal, gravelly voice, strong New York accent. A dock foreman who has been complaining for forty years. Blunt and impatient. Natural acting.",
+      "mood": "Grumbling over the radio while working.",
+      "seed": 4
+    },
+    "y-ack-loader": {
+      "who": "loader",
+      "text": "Acknowledged.",
+      "voice": "Nigerian man in his forties, very deep, rich, resonant voice, Nigerian English accent. A cargo loadmaster, patient and good-humoured. Unhurried. Natural acting.",
+      "mood": "Speaking over the radio, warm and steady.",
+      "seed": 7
+    },
+    "y-gotit-dock": {
+      "who": "dock",
+      "text": "Got it. Give us a minute.",
+      "voice": "American man in his sixties, rough, nasal, gravelly voice, strong New York accent. A dock foreman who has been complaining for forty years. Blunt and impatient. Natural acting.",
+      "mood": "Grumbling over the radio while working.",
+      "seed": 19
+    },
+    "y-gotit-loader": {
+      "who": "loader",
+      "text": "Got it. Give us a minute.",
+      "voice": "Nigerian man in his forties, very deep, rich, resonant voice, Nigerian English accent. A cargo loadmaster, patient and good-humoured. Unhurried. Natural acting.",
+      "mood": "Speaking over the radio, warm and steady.",
+      "seed": 2
+    },
+    "y-heard-dock": {
+      "who": "dock",
+      "text": "Heard you the first time.",
+      "voice": "American man in his sixties, rough, nasal, gravelly voice, strong New York accent. A dock foreman who has been complaining for forty years. Blunt and impatient. Natural acting.",
+      "mood": "Grumbling over the radio while working.",
+      "seed": 2
+    },
+    "y-heard-engineer": {
+      "who": "engineer",
+      "text": "Heard you the first time.",
+      "voice": "Polish woman in her thirties, flat, low-pitched, matter-of-fact voice, Polish accent. A ship's engineer who expects the worst and is usually right. Deadpan. Natural acting.",
+      "mood": "Deadpan over the radio, unimpressed.",
+      "seed": 3
+    },
+    "t-copy-engineer": {
+      "who": "engineer",
+      "text": "Copy that.",
+      "voice": "Polish woman in her thirties, flat, low-pitched, matter-of-fact voice, Polish accent. A ship's engineer who expects the worst and is usually right. Deadpan. Natural acting.",
+      "mood": "Deadpan over the radio, unimpressed.",
+      "seed": 8
+    },
+    "t-onit-loader": {
+      "who": "loader",
+      "text": "Roger, on it.",
+      "voice": "Nigerian man in his forties, very deep, rich, resonant voice, Nigerian English accent. A cargo loadmaster, patient and good-humoured. Unhurried. Natural acting.",
+      "mood": "Speaking over the radio, warm and steady.",
+      "seed": 2
+    },
+    "t-understood-loader": {
+      "who": "loader",
+      "text": "Understood.",
+      "voice": "Nigerian man in his forties, very deep, rich, resonant voice, Nigerian English accent. A cargo loadmaster, patient and good-humoured. Unhurried. Natural acting.",
+      "mood": "Speaking over the radio, warm and steady.",
+      "seed": 1
+    },
+    "t-ack-engineer": {
+      "who": "engineer",
+      "text": "Acknowledged.",
+      "voice": "Polish woman in her thirties, flat, low-pitched, matter-of-fact voice, Polish accent. A ship's engineer who expects the worst and is usually right. Deadpan. Natural acting.",
+      "mood": "Deadpan over the radio, unimpressed.",
+      "seed": 7
+    },
+    "a-coffee-dock": {
+      "who": "dock",
+      "text": "Who took the last of the coffee?",
+      "voice": "American man in his sixties, rough, nasal, gravelly voice, strong New York accent. A dock foreman who has been complaining for forty years. Blunt and impatient. Natural acting.",
+      "mood": "Grumbling over the radio while working.",
+      "seed": 2
+    },
+    "a-coffee-engineer": {
+      "who": "engineer",
+      "text": "Who took the last of the coffee?",
+      "voice": "Polish woman in her thirties, flat, low-pitched, matter-of-fact voice, Polish accent. A ship's engineer who expects the worst and is usually right. Deadpan. Natural acting.",
+      "mood": "Deadpan over the radio, unimpressed.",
+      "seed": 1
+    },
+    "a-clamp-dock": {
+      "who": "dock",
+      "text": "Clamp four is sticking again.",
+      "voice": "American man in his sixties, rough, nasal, gravelly voice, strong New York accent. A dock foreman who has been complaining for forty years. Blunt and impatient. Natural acting.",
+      "mood": "Grumbling over the radio while working.",
+      "seed": 2
+    },
+    "a-clamp-engineer": {
+      "who": "engineer",
+      "text": "Clamp four is sticking again.",
+      "voice": "Polish woman in her thirties, flat, low-pitched, matter-of-fact voice, Polish accent. A ship's engineer who expects the worst and is usually right. Deadpan. Natural acting.",
+      "mood": "Deadpan over the radio, unimpressed.",
+      "seed": 1
+    },
+    "a-crate-dock": {
+      "who": "dock",
+      "text": "That crate is not going to load itself.",
+      "voice": "American man in his sixties, rough, nasal, gravelly voice, strong New York accent. A dock foreman who has been complaining for forty years. Blunt and impatient. Natural acting.",
+      "mood": "Grumbling over the radio while working.",
+      "seed": 2
+    },
+    "a-crate-loader": {
+      "who": "loader",
+      "text": "That crate is not going to load itself.",
+      "voice": "Nigerian man in his forties, very deep, rich, resonant voice, Nigerian English accent. A cargo loadmaster, patient and good-humoured. Unhurried. Natural acting.",
+      "mood": "Speaking over the radio, warm and steady.",
+      "seed": 7
+    },
+    "a-view-wing": {
+      "who": "wing",
+      "text": "You never get used to that view.",
+      "voice": "Australian man in his late twenties, easy-going, medium pitch, Australian accent. A fighter pilot who takes nothing very seriously. Loose and friendly. Natural acting.",
+      "mood": "Chatting over the radio, relaxed.",
+      "seed": 2
+    },
+    "a-view-drop": {
+      "who": "drop",
+      "text": "You never get used to that view.",
+      "voice": "Irish woman in her early thirties, warm, medium pitch, Dublin accent. A drop pod pilot who loves her job. Bright but steady, a smile in her voice. Natural acting.",
+      "mood": "Reporting over the radio in the middle of a job, cheerful and focused.",
+      "seed": 1
+    },
+    "a-rattle-wing": {
+      "who": "wing",
+      "text": "Something's rattling back here.",
+      "voice": "Australian man in his late twenties, easy-going, medium pitch, Australian accent. A fighter pilot who takes nothing very seriously. Loose and friendly. Natural acting.",
+      "mood": "Chatting over the radio, relaxed.",
+      "seed": 4
+    },
+    "a-rattle-loader": {
+      "who": "loader",
+      "text": "Something's rattling back here.",
+      "voice": "Nigerian man in his forties, very deep, rich, resonant voice, Nigerian English accent. A cargo loadmaster, patient and good-humoured. Unhurried. Natural acting.",
+      "mood": "Speaking over the radio, warm and steady.",
+      "seed": 2
+    },
+    "a-strapped-rookie": {
+      "who": "rookie",
+      "text": "Strapped in. Still waiting.",
+      "voice": "American man in his early twenties, light, slightly thin voice, medium-high pitch. A nervous new recruit on his first drop, trying to sound braver than he is. Natural acting.",
+      "mood": "Tense and a little breathless, trying to stay calm.",
+      "seed": 1
+    },
+    "a-hate-rookie": {
+      "who": "rookie",
+      "text": "I really hate the drop.",
+      "voice": "American man in his early twenties, light, slightly thin voice, medium-high pitch. A nervous new recruit on his first drop, trying to sound braver than he is. Natural acting.",
+      "mood": "Tense and a little breathless, trying to stay calm.",
+      "seed": 1
+    },
+    "a-channel-control": {
+      "who": "control",
+      "text": "This channel's still open, people.",
+      "voice": "Adult American woman in her thirties, soft, cool, medium pitch, close to the microphone. A command-post radio operator: clipped, level and professional, no emotion.",
+      "mood": "A dispatcher in a busy control room, calling the commander over the radio. Natural and conversational, calm and professional.",
+      "seed": 3
+    },
+    "a-shift-deck": {
+      "who": "deck",
+      "text": "Shift change in ten. Log your positions.",
+      "voice": "Scottish woman in her forties, clear, firm, medium-low pitch, Edinburgh accent. A hangar deck officer who runs a tight ship. Brisk and exact, with a dry edge. Natural acting.",
+      "mood": "Giving instructions over the radio, brisk and businesslike.",
+      "seed": 1
+    },
+    "a-ghost-lead": {
+      "who": "lead",
+      "text": "Anyone else getting that signal?",
+      "voice": "English woman in her late forties, low, smooth, slightly smoky voice, received pronunciation. An escort wing leader. Cool, economical, faintly amused. Natural acting.",
+      "mood": "Leading a flight over the radio, relaxed and in charge.",
+      "seed": 4
+    },
+    "a-ghost-engineer": {
+      "who": "engineer",
+      "text": "Anyone else getting that signal?",
+      "voice": "Polish woman in her thirties, flat, low-pitched, matter-of-fact voice, Polish accent. A ship's engineer who expects the worst and is usually right. Deadpan. Natural acting.",
+      "mood": "Deadpan over the radio, unimpressed.",
+      "seed": 1
+    },
+    "a-quiet-lead": {
+      "who": "lead",
+      "text": "Too quiet out here.",
+      "voice": "English woman in her late forties, low, smooth, slightly smoky voice, received pronunciation. An escort wing leader. Cool, economical, faintly amused. Natural acting.",
+      "mood": "Leading a flight over the radio, relaxed and in charge.",
+      "seed": 2
+    },
+    "t-shift-control": {
+      "who": "control",
+      "text": "Shift change in ten. Log your positions.",
+      "voice": "Adult American woman in her thirties, soft, cool, medium pitch, close to the microphone. A command-post radio operator: clipped, level and professional, no emotion.",
+      "mood": "A dispatcher in a busy control room, calling the commander over the radio. Natural and conversational, calm and professional.",
+      "seed": 2
+    },
+    "t-rattle-engineer": {
+      "who": "engineer",
+      "text": "Something's rattling back here.",
+      "voice": "Polish woman in her thirties, flat, low-pitched, matter-of-fact voice, Polish accent. A ship's engineer who expects the worst and is usually right. Deadpan. Natural acting.",
+      "mood": "Deadpan over the radio, unimpressed.",
+      "seed": 2
+    }
+  }
+}

@@ -1,0 +1,52 @@
+# The unit voices and match alerts in the voices of the tutorial's cast (`npm run voice:units`, units.py).
+# The lines, their tags and the radios are in voices.yaml; the cast's voices are in tutorial.yaml. This file says who
+# speaks for whom, and how each emotion sounds, in words for the voice model (Qwen3-TTS). Changing a mood chooses new
+# takes for its lines. The takes John approved (2026-12-27) are in unit_takes.json.
+
+# Speaker in voices.yaml: who speaks for it.
+who:
+  marine: "tully"        # Builders, Harvesters and every unit that names no speaker
+  scout: "pip"
+  veteran: "grist"
+  operator: "control"
+  machine: "seven"
+  drone: "seven"         # the same voice as `machine`, through the smaller, buzzier `drone` radio
+
+# Put before every match alert (not before a unit's own lines): Control's chime from the tutorial.
+alert_wrap: "{uplink}"
+
+# One recording per line, speaker and emotion, plus one for each spoken prefix ("Hmm...") the emotion has in voices.yaml.
+pitchVariance: 0.02      # a character should sound like one person; the old voices used 0.05
+
+mood:
+  pip:
+    neutral: "Relaxed and confident, a quick word over the radio, low husky voice."
+    eager: "Quietly thrilled, low husky voice, a smile in it, understated."
+    annoyed: "Dry and mildly irritated, low voice."
+    concerned: "Hushed and wary, low voice."
+    panicked: "Under fire, urgent and tense, breathless, voice kept low."
+  tully:
+    neutral: "Easy and practical, a quick word over the radio."
+    eager: "Cheerful and willing, understated."
+    annoyed: "Mildly put out, patient."
+    concerned: "Uneasy, a little worried."
+    panicked: "Under fire, frightened and urgent, voice kept low."
+  grist:
+    neutral: "Gruff and matter-of-fact, a few words over the radio."
+    bored: "Bored, unimpressed grumble."
+    tired: "Weary, slow, sighing grumble."
+    annoyed: "Irritated growl."
+    concerned: "Low and grim."
+    panicked: "Under heavy fire, shouting an urgent warning in a deep voice."
+  control:
+    neutral: "A dispatcher in a busy control room, calling the commander over the radio. Natural and conversational, calm and professional."
+  seven:
+    robot: "Flat and polite."
+
+# The {tags} in voices.yaml that Qwen has no sound for: said in the mood instead, and taken out of the words.
+tag_mood:
+  sigh: "Starting with a sigh."
+  groan: "Starting with a groan of pain."
+  gasp: "Starting with a gasp."
+  angry: "Angry, through gritted teeth."
+  fear: "Terrified."

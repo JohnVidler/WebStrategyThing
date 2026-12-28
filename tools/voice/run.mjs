@@ -12,8 +12,10 @@ if (!python) {
   process.exit(1);
 }
 // `npm run voice:tutorial` passes `tutorial`: records and installs the tutorial's lines.
+// `npm run voice:units` passes `units`: records and installs the unit voices and match alerts.
+// `npm run voice:chatter` passes `chatter`: records and installs the background radio chatter.
 // `npm run voice:install` passes `install`: copy the clips into assets/core/sound and write their manifest entries.
 const [first, ...rest] = process.argv.slice(2);
-const [script, args] = first === 'install' ? ['install.py', rest] : first === 'tutorial' ? ['tutorial.py', rest] : ['generate.py', process.argv.slice(2)];
+const [script, args] = first === 'install' ? ['install.py', rest] : first === 'tutorial' ? ['tutorial.py', rest] : first === 'units' ? ['units.py', rest] : first === 'chatter' ? ['chatter.py', rest] : ['generate.py', process.argv.slice(2)];
 const r = spawnSync(python, [resolve(here, script), ...args], { stdio: 'inherit' });
 process.exit(r.status ?? 1);
