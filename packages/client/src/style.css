@@ -1202,6 +1202,8 @@ button.primary { border-color: var(--accent); background: #1b2a40; }
 #lobby .options-panel .options { background: none; border: 0; border-radius: 0; box-shadow: none; backdrop-filter: none; width: auto; margin: 0; padding: 0; }
 .option-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .option-row input[type='range'] { width: 220px; }
+/* One width for every list, with room for the longest entry ("Automatic (now Simple)"): its entries change as they are picked, and the text beside it must not wrap anew. */
+.option-row select { flex: none; box-sizing: border-box; width: 14em; max-width: 50%; }
 
 /* Glass slide toggle: every checkbox in the app. */
 input[type='checkbox'] {
