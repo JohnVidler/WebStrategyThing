@@ -29,6 +29,8 @@ Planned work and decisions. Compacted 2026-10-27: finished milestones are summar
 
 17. **Pausing single-player games** (built 2026-12-27; browser checks in `TODO.md`): a player's pause that closes the match after 30 minutes with no activity, and closing any match 5 minutes after it is decided or its last human is out. Full plan in `PAUSE_PLAN.md`.
 
+18. **Main menu speed, the rest** (analysed 2026-12-28; the three changes that keep the look are built, see `PROGRESS.md`). These change the look or need John's decision: a cheaper stand-in for the blur behind the panels; the rolling band and haze; the focus blur and `will-change` during the ship's zooms; the ship and patrols at 30 fps; no panel blur while the menu is faded; a depth pass before the ship's costly shading; a menu background setting in Options; stepping the quality down by itself when frames run long.
+
 ## Weapon weight follow-ups (added 2026-11-16)
 - Lobbed artillery: let a program fire at targets allies see (a `scan` that includes allied sight, or a spotter block that hands targets to artillery), so artillery works without manual Attack orders; teach bots to build and use mortars, howitzers and spotters; sounds (`combat.lob_*`) and a lock indicator.
 - Consider counter-battery (a firing flash that radar can see), and whether lobs should hurt friendly units.
