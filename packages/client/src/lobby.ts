@@ -10,7 +10,7 @@ import { CHANGELOG } from './changelog';
 import { playSound, sound } from './sound';
 import { fadeOutMusic, musicPlayer, placeMusic } from './music';
 import { fadeIn, growRow, isShown, setShown, shrinkRow, swapContent } from './transition';
-import { blastPlanet, glitchMenuBackground, setMenuCentre, setMenuVeil, searchMothership, sendFighters, sendPatrol, sendPod, startMenuBackground, stepMothership, zoomMothership } from './menuBackground';
+import { blastPlanet, glitchMenuBackground, setMenuCentre, setMenuVeil, searchMothership, sendFighters, sendPatrol, sendPod, sendWreck, startMenuBackground, stepMothership, zoomMothership } from './menuBackground';
 import { menuChoice, menuDetail, onMenuDetailChange, setMenuChoice, stepMenuDown, type MenuChoice } from './menuDetail';
 import { watchMenuIdle, type MenuGhost } from './menuGhost';
 import { glitchBuildUp } from './glitch';
@@ -755,7 +755,11 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
       podBtn.textContent = 'Dev: pod leaves or returns to the mothership';
       podBtn.style.cssText = 'position:fixed;left:8px;bottom:120px;z-index:5;font-size:11px;opacity:.7';
       podBtn.onclick = () => sendPod();
-      devHost.append(glitchBtn, shipBtn, zoomBtn, wingBtn, podBtn, chatterBtn, ghostBtn, firstVisit, searchBtn, blastBtn, patrolBtn, slowBtn);
+      const wreckBtn = document.createElement('button');
+      wreckBtn.textContent = 'Dev: a damaged pod comes home';
+      wreckBtn.style.cssText = 'position:fixed;left:8px;bottom:344px;z-index:5;font-size:11px;opacity:.7';
+      wreckBtn.onclick = () => sendWreck();
+      devHost.append(glitchBtn, shipBtn, zoomBtn, wingBtn, podBtn, chatterBtn, ghostBtn, firstVisit, searchBtn, blastBtn, patrolBtn, slowBtn, wreckBtn);
     }
     const designer = view.querySelector<HTMLButtonElement>('#menu-designer')!;
     designer.onclick = async () => {

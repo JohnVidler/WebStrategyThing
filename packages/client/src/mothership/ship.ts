@@ -15,8 +15,8 @@ const MAX_DENSITY = 1.5;
 export const drawDensity = (): number => Math.min(MAX_DENSITY, window.devicePixelRatio || 1);
 /** Towards the sun, on the screen: up and to the left, as the units' art is lit. */
 const SUN = [-0.46, -0.6, 0.655] as const;
-/** Floats per light instance: position, colour + power, radius + stretch + direction. */
-const LIGHT_FLOATS = 10;
+/** Floats per light instance: position, colour + power, radius + stretch + direction + kind. */
+const LIGHT_FLOATS = 11;
 
 /** Where the ship is. Its ends and landmarks, in ship pixels along its length, are in `model.ts` (`SHIP_BOW`, `SHIP_PARTS`...). */
 export interface ShipPose {
@@ -35,7 +35,7 @@ export interface ShipPose {
 
 /** A small craft flying by the ship, in the ship's own space: ship pixels from its middle, `z` up towards the camera (below the camera; as far down as you like). */
 export interface Craft {
-  readonly kind: 'fighter' | 'pod';
+  readonly kind: 'fighter' | 'pod' | 'wreck';
   /** How bright its beacons are, 1 when left out: 0 while it is clamped to the ship. */
   readonly lamps?: number;
   /** 0..1: how far it has got out of the ship's shadow; 0 when left out. */
@@ -175,12 +175,13 @@ export class ShipView {
     this.shadow = compile(gl, SHADOW_VERTEX, SHADOW_FRAGMENT);
     this.light = compile(gl, LIGHT_VERTEX, LIGHT_FRAGMENT);
     this.at = { castShadow: gl.getUniformLocation(this.shadow, 'u_shadow') };
-    for (const name of ['place', 'view', 'roll', 'craft', 'dim', 'sun', 'shadow', 'overs', 'over', 'worn', 'berth', 'clear', 'spun', 'burn']) this.at[name] = gl.getUniformLocation(this.hull, `u_${name}`);
+    for (const name of ['place', 'view', 'roll', 'craft', 'dim', 'sun', 'shadow', 'overs', 'over', 'worn', 'berth', 'clear', 'spun', 'burn', 'hurt']) this.at[name] = gl.getUniformLocation(this.hull, `u_${name}`);
     for (const name of ['place', 'view', 'roll', 'craft', 'time']) this.at[`light_${name}`] = gl.getUniformLocation(this.light, `u_${name}`);
     this.ship = this.load(model);
     if (spinner) this.spinner = this.load(spinner());
     if (craft.fighter) this.craft.fighter = this.load(craft.fighter());
     if (craft.pod) this.craft.pod = this.load(craft.pod());
+    if (craft.wreck) this.craft.wreck = this.load(craft.wreck());
 
     const map = (this.shadowMap = gl.createTexture());
     gl.bindTexture(gl.TEXTURE_2D, map);
@@ -226,10 +227,10 @@ export class ShipView {
 
     const { glows, beacons } = model;
     const lights = new Float32Array((glows.length + beacons.length) * LIGHT_FLOATS);
-    const put = (i: number, at: readonly number[], colour: number, power: number, radius: number, stretch: number, turn: number): void => {
-      lights.set([at[0], at[1], at[2], ((colour >> 16) & 255) / 255, ((colour >> 8) & 255) / 255, (colour & 255) / 255, power, radius, stretch, turn], i * LIGHT_FLOATS);
+    const put = (i: number, at: readonly number[], colour: number, power: number, radius: number, stretch: number, turn: number, kind = 0): void => {
+      lights.set([at[0], at[1], at[2], ((colour >> 16) & 255) / 255, ((colour >> 8) & 255) / 255, (colour & 255) / 255, power, radius, stretch, turn, kind], i * LIGHT_FLOATS);
     };
-    glows.forEach((g, i) => put(i, g.at, g.colour, g.power, g.radius, (g.drive ? -1 : 1) * (g.stretch ?? 1), g.turn ?? 0));
+    glows.forEach((g, i) => put(i, g.at, g.colour, g.power, g.radius, g.stretch ?? 1, g.turn ?? 0, g.drive ? 1 : g.down ? 2 : 0));
     beacons.forEach((b, i) => put(glows.length + i, b.at, b.colour, 0, b.radius ?? 120, 1, 0));
     const lit = gl.createVertexArray();
     gl.bindVertexArray(lit);
@@ -240,7 +241,7 @@ export class ShipView {
     const buffer = this.buffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
     gl.bufferData(gl.ARRAY_BUFFER, lights, gl.DYNAMIC_DRAW);
-    for (const [i, size, offset] of [[1, 3, 0], [2, 4, 12], [3, 3, 28]]) {
+    for (const [i, size, offset] of [[1, 3, 0], [2, 4, 12], [3, 4, 28]]) {
       gl.enableVertexAttribArray(i);
       gl.vertexAttribPointer(i, size, gl.FLOAT, false, LIGHT_FLOATS * 4, offset);
       gl.vertexAttribDivisor(i, 1);
@@ -289,7 +290,9 @@ export class ShipView {
     const { beacons, glows } = of.model;
     for (let i = 0; i < glows.length; i++) {
       const { power, engine, jet, weld } = glows[i];
-      of.lights[i * LIGHT_FLOATS + 6] = power * (jet !== undefined ? jets?.[jet] ?? 0 : engine ? engines : weld === undefined ? 1 : time === 'steady' ? WELD_STEADY : time === 'off' ? 0 : weldLevel(time, weld));
+      // A welder's flicker; an engine that has it is misfiring.
+      const flicker = weld === undefined ? 1 : time === 'steady' ? WELD_STEADY : time === 'off' ? 0 : weldLevel(time, weld);
+      of.lights[i * LIGHT_FLOATS + 6] = power * (jet !== undefined ? jets?.[jet] ?? 0 : engine ? engines * flicker : flicker);
     }
     for (let i = 0; i < beacons.length; i++) {
       of.lights[(glows.length + i) * LIGHT_FLOATS + 6] = time === 'steady' ? BEACON_STEADY : time === 'off' ? 0 : beaconLevel(time, beacons[i].delay) * 1.6;
@@ -355,6 +358,7 @@ export class ShipView {
     gl.uniform1f(at.berth, 0);
     gl.uniform1f(at.clear, 0);
     gl.uniform1f(at.spun, 0);
+    gl.uniform1f(at.hurt, 0);
     gl.uniform1f(at.burn, engines * brightness);
     let overs = 0;
     for (const o of craft) {
@@ -385,6 +389,9 @@ export class ShipView {
       gl.uniform1f(at.dim, brightness * one.brightness);
       gl.uniform1f(at.berth, of.model.berth ?? 0);
       gl.uniform1f(at.clear, one.clear ?? 0);
+      // A damaged pod is grimy and scorched.
+      gl.uniform1f(at.worn, one.kind === 'wreck' ? 1 : 0);
+      gl.uniform1f(at.hurt, one.kind === 'wreck' ? 1 : 0);
       gl.uniformMatrix4fv(at.craft, false, this.matrixOf(one));
       gl.drawArrays(gl.TRIANGLES, 0, of.model.count);
     }
@@ -449,7 +456,7 @@ export class ShipView {
 /** The mothership, with its fighters and pods to fly by it. */
 export type Mothership = ShipView;
 export const Mothership = {
-  create: (): ShipView | undefined => ShipView.open(buildMothership, { reach: [3300, 1000, 2600], pixels: [4096, 2048], worn: true }, { fighter: buildFighter, pod: () => ({ ...buildDropPod(), berth: POD_BERTH }) }, undefined, buildSpinner),
+  create: (): ShipView | undefined => ShipView.open(buildMothership, { reach: [3300, 1000, 2600], pixels: [4096, 2048], worn: true }, { fighter: buildFighter, pod: () => ({ ...buildDropPod({ flames: true }), berth: POD_BERTH }), wreck: () => ({ ...buildDropPod({ flames: true, damaged: true }), berth: POD_BERTH }) }, undefined, buildSpinner),
 };
 
 /** One drop pod, `POD_LEN` ship pixels long; with `host`, drawn in its context. */

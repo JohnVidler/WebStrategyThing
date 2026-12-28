@@ -2,6 +2,12 @@
 
 Changes to the codebase, grouped by day (newest first). Recent days are in detail; older days are summarised in "Earlier work". The full pre-2026-10-27 log is in git (commit `b449816`, `git show b449816:PROGRESS.md`).
 
+## 2026-12-28 (Pods: lift flames, and damaged returns)
+John: the pods' main engines looked weak, and some returning pods should dock less cleanly and show damage.
+- **Flames** (`Glow.down`, `v_plume == 3`): each corner of the mothership's pods throws a flame down from its bell, turning with the pod, with a glare round it. The drop pod in a match is unchanged (it draws its own, `dropPod.ts`).
+- **Damaged pods**: about a third of returns (`DAMAGE_CHANCE`). A holed, scorched roof (`u_hurt`), venting gas, sparks, a misfiring thruster, a wallowing approach with a missed first try and a hard seat. The rough flying is all well below the neighbours, so the cradle stays clear. It stays in its cradle for the rest of that pass and does not launch again.
+- New dev button on the main menu: "Dev: a damaged pod comes home". Tests in `mothership.test.ts`. Seen in stills only; the flight has not been watched in motion, Firefox not looked at.
+
 ## 2026-12-28 (Mothership: bigger drive plumes)
 John: the plume looked anaemic for a ship of that size.
 - Each main engine now has a torch about 2,600 ship px long (was 640 visible): blue sheath, white-hot core, shock diamonds and a gentle ripple running astern (`Glow.drive`, `v_plume == 2` in `shaders.ts`), a glare at the bell's mouth, and blue light on the stern (`u_burn`). The ripple holds still unless the beacons may flash (`flickerAllowed()`, not Reduce motion).

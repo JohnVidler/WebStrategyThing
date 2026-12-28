@@ -51,6 +51,8 @@ const FIRST_POD_S: readonly [number, number] = [4, 14];
 const PATROL_GAP_S: readonly [number, number] = [22, 55];
 const FIRST_PATROL_S: readonly [number, number] = [3, 6];
 const CONTACT_CHANCE = 0.75;
+/** How many of the pods that come back have been damaged. */
+const DAMAGE_CHANCE = 0.33;
 /** The fighters in the still picture: a vic over the pods. */
 const STILL_WING: Wing = { height: 480, heading: 0, speed: 0, lane: -0.62, slots: [[0, 0], [-100, -92], [-100, 92]] };
 const STILL_AT: readonly [number, number] = [620, 0];
@@ -76,8 +78,10 @@ export interface MenuShip {
   fighters(): void;
   /** Dev only: a patrol passes far below now, and the camera picks it out. */
   patrol(): void;
-  /** Dev only: a pod leaves, or the next time one comes back. */
-  pod(): void;
+  /** Dev only: a pod leaves, or the next time one comes back. With `damaged`, a damaged one comes home. */
+  pod(damaged?: boolean): void;
+  /** Dev only: a damaged pod comes home. */
+  wreck(): void;
 }
 
 export interface MenuShipParts {
@@ -122,10 +126,10 @@ export function startMenuShip({ host, view, planet, onClear }: MenuShipParts): M
   let wingDue: number | undefined;
   let over = Math.random() < 0.5;
   const flying: Craft[] = [];
-  /** Which of the empty cradles have a pod in them during this crossing; settled before the ship is in view. */
-  const docked = POD_BAYS.map(() => false);
+  /** Which of the empty cradles have a pod in them during this crossing, and in what state; settled before the ship is in view. */
+  const docked: ('' | 'sound' | 'damaged')[] = POD_BAYS.map(() => '');
   /** The pod on the move: `t` is its place in the flight (`podAt`), which a return runs backwards. */
-  let moving: { bay: number; t: number; back: boolean } | undefined;
+  let moving: { bay: number; t: number; back: boolean; rough: boolean } | undefined;
   let podDue: number | undefined;
   /** The patrol far below: `t` seconds on its way; `noticed` is when the camera picked it out, `pick` whether it will. */
   let patrol: { of: Patrol; t: number; pick: boolean; noticed?: number; part?: Part } | undefined;
@@ -208,9 +212,9 @@ export function startMenuShip({ host, view, planet, onClear }: MenuShipParts): M
   };
   const addPods = (): void => {
     docked.forEach((there, i) => {
-      if (there) flying.push(podAt(POD_BAYS[i], 0));
+      if (there) flying.push(podAt(POD_BAYS[i], 0, there === 'damaged'));
     });
-    if (moving) flying.push(podAt(POD_BAYS[moving.bay], moving.t));
+    if (moving) flying.push(podAt(POD_BAYS[moving.bay], moving.t, moving.rough));
   };
   /** Takes the ship away. The zoom stays until the next cut, so nothing jumps. */
   const clear = (): void => {
@@ -303,16 +307,16 @@ export function startMenuShip({ host, view, planet, onClear }: MenuShipParts): M
   /** Whether a pod `t` seconds into its flight is off the screen, at this zoom. */
   const unseen = (of: Pass, bay: number, t: number, w: number, h: number, at: number): boolean => {
     const { x, y, near } = seenAt(podAt(POD_BAYS[bay], t), shipAt(of, h, at), of.heading, shipScale(w, h) * at);
-    const room = 200 * shipScale(w, h) * at * near;
+    const room = 460 * shipScale(w, h) * at * near; // the pod and its flames
     return Math.abs(x) > w / 2 + room || Math.abs(y) > h / 2 + room;
   };
-  const sendPod = (of: Pass, bay: number, w: number, h: number): void => {
+  const sendPod = (of: Pass, bay: number, w: number, h: number, rough?: boolean): void => {
     let t = 0;
     const back = !docked[bay];
     // A return starts where its flight is off the screen, however far out the camera zooms meanwhile.
     if (back) for (t = 4; t < POD_FLIGHT_S && !unseen(of, bay, t, w, h, ZOOM_STOPS[0]); ) t += 0.25;
-    docked[bay] = false;
-    moving = { bay, t, back };
+    docked[bay] = '';
+    moving = { bay, t, back, rough: back && (rough ?? Math.random() < DAMAGE_CHANCE) };
   };
   /** How far from the middle of the screen a cradle will be in `seconds`, as a share of the way to the edge (stricter towards the top and bottom, where pods head: they need room to be seen). */
   const bayAt = (of: Pass, bay: number, w: number, h: number, seconds: number): number => {
@@ -325,14 +329,15 @@ export function startMenuShip({ host, view, planet, onClear }: MenuShipParts): M
     if (moving) {
       moving.t += moving.back ? -dt : dt;
       if (moving.back ? moving.t > 0 : moving.t < POD_FLIGHT_S && (moving.t < 4 || !unseen(of, moving.bay, moving.t, w, h, zoom))) return;
-      docked[moving.bay] = moving.back;
+      docked[moving.bay] = !moving.back ? '' : moving.rough ? 'damaged' : 'sound';
       moving = undefined;
       podDue = clock + between(POD_GAP_S);
     } else if (here) {
       podDue ??= clock + between(FIRST_POD_S);
       if (clock < podDue || move) return;
       // Only where the cradle itself will be in view for the part that matters: the leaving, or the docking at the end.
-      const good = POD_BAYS.map((_, i) => i).filter((i) => (docked[i] ? bayAt(of, i, w, h, 0) < 0.8 && bayAt(of, i, w, h, 5) < 0.8 : bayAt(of, i, w, h, 9) < 0.8 && bayAt(of, i, w, h, 16) < 0.8));
+      // A damaged one stays where it is.
+      const good = POD_BAYS.map((_, i) => i).filter((i) => docked[i] !== 'damaged' && (docked[i] ? bayAt(of, i, w, h, 0) < 0.8 && bayAt(of, i, w, h, 5) < 0.8 : bayAt(of, i, w, h, 9) < 0.8 && bayAt(of, i, w, h, 16) < 0.8));
       if (good.length) sendPod(of, good[Math.floor(Math.random() * good.length)], w, h);
       else podDue = clock + 1;
     }
@@ -405,7 +410,7 @@ export function startMenuShip({ host, view, planet, onClear }: MenuShipParts): M
     pass = choosePass(Math.random);
     along = approach(pass, window.innerWidth, window.innerHeight, zoom, seconds);
     empty = Math.round(between(EMPTY_VIEWS));
-    for (let i = 0; i < docked.length; i++) docked[i] = Math.random() < 0.5;
+    for (let i = 0; i < docked.length; i++) docked[i] = Math.random() < 0.5 ? 'sound' : '';
     wake();
     return pass.heading;
   };
@@ -462,7 +467,10 @@ export function startMenuShip({ host, view, planet, onClear }: MenuShipParts): M
     patrol() {
       if (!menuStill() && !ship.lost) sendPatrol(true);
     },
-    pod() {
+    wreck() {
+      this.pod(true);
+    },
+    pod(damaged?: boolean) {
       if (menuStill() || ship.lost) return;
       if (!pass) this.step();
       if (!pass) return;
@@ -473,9 +481,9 @@ export function startMenuShip({ host, view, planet, onClear }: MenuShipParts): M
         straighten();
         along = -POD_BAYS[bay].at[0] * shipScale(w, h);
       }
-      docked[bay] = devLaunch;
-      devLaunch = !devLaunch;
-      sendPod(of, bay, w, h);
+      docked[bay] = !damaged && devLaunch ? 'sound' : '';
+      if (!damaged) devLaunch = !devLaunch;
+      sendPod(of, bay, w, h, damaged ? true : undefined);
     },
   };
 }

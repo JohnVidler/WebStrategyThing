@@ -311,6 +311,31 @@ describe('the spin habitat', () => {
   });
 });
 
+describe('a damaged pod coming home', () => {
+  it('wallows on the way, but goes into its cradle as straight as any other', () => {
+    for (const bay of POD_BAYS) {
+      expect([podAt(bay, 0, true).x, podAt(bay, 0, true).y, podAt(bay, 0, true).z]).toEqual([...bay.at]);
+      let strayed = 0;
+      for (let t = 0; t <= POD_FLIGHT_S; t += 0.05) {
+        const pod = podAt(bay, t, true), sound = podAt(bay, t);
+        expect(pod.kind).toBe('wreck');
+        expect(pod.z).toBeLessThanOrEqual(bay.at[2]);
+        // Its roof below the underside of its neighbours before it may stray from the sound pod's course.
+        if (pod.z > bay.at[2] - POD_TALL - 36) expect(Math.hypot(pod.x - sound.x, pod.y - sound.y, pod.roll - sound.roll, pod.heading - sound.heading)).toBeLessThan(0.01);
+        strayed = Math.max(strayed, Math.hypot(pod.x - sound.x, pod.y - sound.y));
+      }
+      expect(strayed).toBeGreaterThan(40);
+    }
+  });
+
+  it('shows its damage with everything still held on, and flames under it as under a sound one', () => {
+    const [, ...loose] = groupsOf(piecesOf(() => buildDropPod({ damaged: true })));
+    expect(loose).toEqual([]);
+    expect(buildDropPod({ damaged: true }).count).toBeGreaterThan(buildDropPod().count);
+    for (const damaged of [false, true]) expect(buildDropPod({ flames: true, damaged }).glows.filter((g) => g.down)).toHaveLength(4);
+  });
+});
+
 describe('the drop pod', () => {
   it('is the same mesh clamped to the ship as in flight, and rests there unlit', () => {
     const one = piecesOf(buildDropPod), ship = piecesOf(buildMothership);

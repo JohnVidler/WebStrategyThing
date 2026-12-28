@@ -730,6 +730,11 @@ export function sendPod(): void {
   ship?.pod();
 }
 
+/** Dev only: a damaged pod comes back to the mothership. */
+export function sendWreck(): void {
+  ship?.wreck();
+}
+
 /** Dev only: search the mothership, then zoom in on what was found (straight ahead if nothing worth it is in view). */
 export function searchMothership(): void {
   ship?.search();

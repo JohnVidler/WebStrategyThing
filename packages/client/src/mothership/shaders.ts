@@ -73,6 +73,7 @@ uniform float u_worn;   // 1: grime, scorch marks and odd plates
 uniform float u_clear;  // 0..1: how far a craft has got out of the ship's own shadow
 uniform float u_berth;  // added to a craft's own height when judging how deep in the gloom it sits
 uniform float u_burn;   // the main engines' light on the stern: 0 for anything but the ship
+uniform float u_hurt;   // 1: the burns of a damaged pod, placed by its own shape
 uniform float u_spun;   // 1 for a part that turns about the long axis: its height is where it is now
 uniform int u_overs;    // small craft that may throw a shadow on this: where they are (ship space) and their course
 uniform vec4 u_over[${MOST_CRAFT}];
@@ -180,6 +181,20 @@ void main() {
     }
   }
 
+  if (u_hurt > 0.5) {
+    // Soot in soft, ragged clouds round the hole, one end and one side, browned at the edges. It hides the paint, not what glows.
+    float ragged = noise(v_pos.xy / 13.0) * 0.55 + noise((v_pos.xy + v_pos.z) / 4.5) * 0.3;
+    float burnt = 0.0;
+    burnt = max(burnt, 1.0 - length((v_pos.xy - vec2(8.0, 0.0)) / vec2(70.0, 52.0)));
+    burnt = max(burnt, 1.0 - length((v_pos.xy - vec2(-88.0, -40.0)) / vec2(66.0, 46.0)));
+    burnt = max(burnt, 1.0 - length((v_pos.xy - vec2(108.0, 52.0)) / vec2(52.0, 46.0)));
+    // The plate torn up round the hole, above the roof, stays bright where it was ripped.
+    float torn = 1.0 - 0.85 * smoothstep(54.0, 57.0, v_pos.z);
+    float soot = smoothstep(0.12, 0.62, burnt + ragged - 0.42) * torn;
+    base = mix(base, vec3(0.30, 0.19, 0.12), smoothstep(0.0, 0.25, burnt + ragged - 0.42) * 0.6 * torn);
+    base = mix(base, INK * 0.8, soot * 0.9);
+  }
+
   // The rim, and the plate's edge lit or shaded by which way it faces: the units' own look.
   vec3 edge = normalize(v_edge);
   float facing = dot(edge, u_sun);
@@ -234,15 +249,28 @@ precision highp float;
 layout(location = 0) in vec2 a_corner;
 layout(location = 1) in vec3 a_at;
 layout(location = 2) in vec4 a_look;   // colour, power
-layout(location = 3) in vec3 a_size;   // radius, stretch, which way it points
+layout(location = 3) in vec4 a_size;   // radius, stretch, which way it points, kind (1: a drive's torch, 2: a lift flame)
 out vec2 v_corner;
 out vec4 v_look;
 flat out int v_plume;
 ${PROJECT}
 void main() {
   // A stretched light reaches astern from its point (an engine's plume).
-  // A negative stretch marks a main engine's torch.
-  float stretch = abs(a_size.y);
+  float stretch = a_size.y;
+  if (a_size.w > 1.5) {
+    // A lift flame: a ribbon from the bell to a point below it in the pod's own space, turned to face the camera.
+    vec4 head = project((u_craft * vec4(a_at, 1.0)).xyz);
+    vec4 tail = project((u_craft * vec4(a_at - vec3(0.0, 0.0, a_size.x * stretch), 1.0)).xyz);
+    vec2 along = (tail.xy / tail.w - head.xy / head.w) * u_view.xy * 0.5;
+    vec2 side = length(along) > 0.01 ? normalize(vec2(-along.y, along.x)) : vec2(1.0, 0.0);
+    float s = a_corner.x * 0.5 + 0.5;
+    gl_Position = mix(head, tail, s);
+    gl_Position.xy += side * a_corner.y * a_size.x * u_view.z * 2.0 / u_view.xy;
+    v_corner = vec2(-s, a_corner.y);
+    v_look = a_look;
+    v_plume = 3;
+    return;
+  }
   vec2 corner = stretch > 1.0 ? vec2(a_corner.x * 0.5 - 0.5, a_corner.y) : a_corner;
   vec2 off = corner * a_size.x * vec2(max(1.0, stretch), 1.0);
   off = vec2(off.x * cos(a_size.z) - off.y * sin(a_size.z), off.x * sin(a_size.z) + off.y * cos(a_size.z));
@@ -251,7 +279,7 @@ void main() {
   gl_Position.z = depth(mid.y * u_roll.y + mid.z * u_roll.x + 18.0) * gl_Position.w;
   v_corner = corner;
   v_look = a_look;
-  v_plume = a_size.y < 0.0 ? 2 : stretch > 1.0 ? 1 : 0;
+  v_plume = a_size.w > 0.5 ? 2 : stretch > 1.0 ? 1 : 0;
 }`;
 
 export const LIGHT_FRAGMENT = `#version 300 es
@@ -262,6 +290,17 @@ flat in int v_plume;
 uniform float u_time;
 out vec4 o_colour;
 void main() {
+  if (v_plume == 3) {
+    // A lift flame: orange, hottest at the bell, opening out a little and breaking up towards its end.
+    float far = -v_corner.x;
+    float y = v_corner.y;
+    float flow = 1.0 + 0.2 * sin(far * 34.0 - u_time * 23.0 + abs(y) * 4.0) * sin(far * 13.0 - u_time * 15.0);
+    float body = (1.0 - smoothstep(0.2, 1.0, abs(y) / (0.55 + 0.45 * far))) * pow(1.0 - far, 1.6);
+    float core = exp(-y * y * 14.0) * exp(-far * 4.0);
+    vec3 e = (v_look.rgb * body * 1.1 * flow + vec3(1.0, 0.9, 0.7) * core) * v_look.a * smoothstep(0.0, 0.05, far);
+    o_colour = vec4(e, max(max(e.r, e.g), e.b) * 0.7);
+    return;
+  }
   if (v_plume == 2) {
     // A torch drive: a wide blue sheath that opens out into the vacuum, a white-hot core, and shock diamonds in its throat.
     float far = -v_corner.x;

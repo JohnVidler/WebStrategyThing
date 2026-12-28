@@ -31,6 +31,8 @@ export interface Glow {
   readonly engine?: boolean;
   /** A main engine's torch: drawn with a core, shock diamonds and a flow, not as a plain streak. */
   readonly drive?: boolean;
+  /** A pod's lift flame: a stretched light that points down out of its bell, whichever way the pod has turned. */
+  readonly down?: boolean;
   /** Direction a stretched light points, radians from astern. */
   readonly turn?: number;
   /** One of the small manoeuvring jets (`Jet`): lit only by `Craft.jets`. */
