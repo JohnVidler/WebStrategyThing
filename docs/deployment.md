@@ -43,6 +43,8 @@ The pool keeps two threads ready, adds one whenever every thread already holds t
 
 **Production (32 cores, up to 16 for the game):** set `WST_SERVER_CPUS=16` and leave `WST_WORKERS` unset, which gives at most 15 workers. About 20 matches fit the default `WST_MAX_ROOMS` with room to spare. Neither the 16-CPU setting nor an x86-64 host has been tested.
 
+**Memory** (measured on macOS, arm64): about 60 MB for the server itself, 45 MB for each idle worker, 20 matches just started about 800 MB in 11 workers (225 MB on one thread), and 20 heavy battles about 1.1 GB. Allow 2 GB for about 20 matches; the heap limit allows each worker 512 MB at worst.
+
 **If a worker fails** (an error nothing caught, out of memory, or silent for 10 s), the players in its matches are disconnected with code 1011, those rooms are removed and a new worker takes its place; the other matches carry on. Repeated failures make the replacements wait longer (up to 30 s). If no worker can start at all, matches run on the main thread and the log says so. Results not yet handed to the main thread are lost with the worker.
 
 **Stopping:** on `SIGTERM` or `SIGINT` the server stops the matches, takes what results they hold, sends them to the hub and leaves its list, then exits (within 8 s).

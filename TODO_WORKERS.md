@@ -38,7 +38,7 @@ Each step should leave the server working.
 - [x] Shutdown: stop matches, collect any pending results, then close the hub link and end the workers.
 - [x] Tests: join, play, leave and reconnect through a real worker; a crash in one worker leaves the others running; limits still hold.
 - [x] Docker (built and run with podman, arm64, 2 GiB; not at 16 CPUs): build and run the image with Node 24; document the setting in `docs/deployment.md`.
-- [x] Measure again with the same load script and record before and after in `PROGRESS.md`.
+- [x] Measure again with the same load script and record before and after in `PROGRESS.md` (2026-12-28: at 64 heavy matches one thread is late or collapses, 11 workers run clean).
 
 ## Concerns
 

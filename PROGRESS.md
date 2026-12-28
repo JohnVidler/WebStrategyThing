@@ -2,6 +2,28 @@
 
 Changes to the codebase, grouped by day (newest first). Recent days are in detail; older days are summarised in "Earlier work". The full pre-2026-10-27 log is in git (commit `b449816`, `git show b449816:PROGRESS.md`).
 
+## 2026-12-28 (Matches in worker threads, branch `worker-threads`)
+`TODO_WORKERS.md`, decided by John (production: 32 cores, up to 16 for the game; about 20 matches now).
+- **Shape**: `server.ts` holds a `Room` (`room.ts`): a `Match` on the main thread, or a handle on one in a worker (`workerPool.ts`, `matchWorker.ts`, `worker.mjs`, `workerProtocol.ts`). `Match` takes a `MatchSocket` in place of `ws`'s socket. The client protocol is unchanged.
+- **Pool**: two threads kept ready, one more whenever each holds two matches, idle extras stopped after a minute; at most CPUs - 1 and 15 (11 on this Mac). `WST_WORKERS=0` runs everything on the main thread.
+- **Failure**: a worker that throws, runs out of memory (512 MB heap limit) or is silent for 10 s loses its own matches only (players closed with 1011) and is replaced, with a backoff; if none can start, matches run on the main thread.
+- **Limits**: `WST_MAX_ROOMS` (20), no new room on a thread more than 75% busy (`WST_BUSY_LOAD`), a client with over 8 MiB unsent is cut off (`WST_MAX_UNSENT_BYTES`), player messages for a far-behind worker are dropped.
+- **Stopping**: `SIGTERM`/`SIGINT` now close the server, after results are collected from the workers. The image runs `node --import tsx` rather than `npm run start`, so `docker stop` reaches it. `tsx` 4.23.16 and `ws` 8.23.4 are pinned (REVIEW S9).
+- **Load** (`npm run load`, 200 units and 40 towers a side, 20 s windows, two alternating rounds; server's own figures). Apple M6, 12 cores (2 super, 4 performance, 6 efficiency), Node 26.15.1, load generator on the same machine, other agents running browsers, 7 to 8 GB of swap in use.
+
+| Matches | Main thread only | 11 workers |
+|---|---|---|
+| 20 | mean tick 1.3 and 2.1 ms, 0% late | mean 6.3 and 1.5 ms, 0.6% and 0% late (the first round's 6.3 ms was not seen again) |
+| 40 | 1.4 ms, 0% late; event loop delay p99 4.0 and 4.9 ms | 1.5 and 1.7 ms, 0% late; main thread delay p99 1.3 and 1.8 ms |
+| 64 | round 1: 4.7 ticks/s, 99.8% late, 1667 dropped, loop delay 760 ms; round 2: 10 ticks/s, 4% late, p99 21 ms | 10 ticks/s, 1.6 and 1.5 ms, 0% late; main thread delay p99 1.3 ms |
+
+  With the default busy threshold and one thread, the 50th of these matches was refused and the 49 running had no late ticks. Workers do not make a match faster; they move where one thread gives out from about 50 to 64 heavy matches to beyond 64 (not found).
+- **Memory** (macOS physical footprint): 60 MB with no workers, 150 MB with the two idle ones (about 45 MB each); 20 matches just started 225 MB on one thread and 820 MB in 11 workers; 20 heavy matches in workers 1.1 GB, 49 on one thread 0.9 GB.
+- **Messages**: a tick's message from a worker costs 1 to 6 microseconds to post and to receive (1 to 8 fogged players, 2.5 kB frames).
+- **Checked**: headless Firefox and Chrome played single-player and free-for-all with a dropped link and a reload, with workers on and off; `tsx watch` restarts on worker-only files; the server image built with podman and ran on Node 24.24 (arm64), `--cpus` respected, clean stop, a match reported to a hub container. Not at 16 CPUs, on x86-64 or with Docker Compose; the client image was not built (`TODO.md`).
+- **Found, not fixed**: a two-player free-for-all is usually not decided when one leaves (`TODO.md`).
+- Dev control: none needed, nothing new is on screen; the server's `stats:` line says how many workers are running.
+
 ## 2026-12-28 (Radio chatter with its own cast)
 Asked for by John, who approved the voices from samples.
 - **Eleven speakers**: Control, a flight director, a traffic controller and a deck chief share the command lines; a drop crew, wing leader, wing pilot, engineer, loader, dock hand and rookie do the rest. Nobody both calls and replies. The words are unchanged, and Control has no chime here, as that means a message for the player. 79 Qwen3-TTS clips replace the Kokoro ones, so no Kokoro clip is left in the game.
