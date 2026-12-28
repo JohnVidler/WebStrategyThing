@@ -96,6 +96,24 @@ describe('First Orders', () => {
     expect(busy.spoken.map((s) => s.key)).not.toContain('pip_ready');
   });
 
+  it('moves on only for Pip, not for another Scout on the pad', () => {
+    const t = start();
+    ready(t);
+    t.go([t.named('Scout_Two')], 12, 19);
+    t.run(200);
+    expect(t.state('move')).toBe('shown');
+    t.go([t.named('Pip')], 12, 20);
+    expect(t.runUntil(() => t.state('move') === 'done', 200)).toBe(true);
+  });
+
+  it('counts Pip who reached the pad before being asked', () => {
+    const t = start();
+    t.go([t.named('Pip')], 12, 19);
+    t.run(200);
+    ready(t);
+    expect(t.runUntil(() => t.state('move') === 'done', 20)).toBe(true);
+  });
+
   it('cannot be lost: nothing can hurt the Scouts, and they never run flat', () => {
     const t = start();
     t.run(3000);

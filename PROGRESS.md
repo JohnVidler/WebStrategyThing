@@ -2,6 +2,13 @@
 
 Changes to the codebase, grouped by day (newest first). Recent days are in detail; older days are summarised in "Earlier work". The full pre-2026-10-27 log is in git (commit `b449816`, `git show b449816:PROGRESS.md`).
 
+## 2026-12-28 (Tutorial steps wait for the named unit)
+Asked for by John: any Scout on the first pad counted as Pip.
+- `Entered` and `Left` take a `unit: U_...` setting (`mission/host.ts`, `director.ts`; in `docs/level-format.md`).
+- **First Orders**: the pad step is now an `Every` check of `inRegion(U_PIP, R_PAD_ONE)`, not `Entered`, so Pip arriving before being asked still counts.
+- **Groundwork**: "Send Tully to the eastern field" needs Tully; another Builder counts only once Tully is lost. Building the silo there by any means still ticks it off, as before.
+- Levels rebuilt with `npx tsx scripts/build-tutorial.mjs`. Tests in `mission.test.ts` and `training01.test.ts`; typecheck and `npm test` pass. Not seen in a browser (TODO.md). No new dev control: both steps are reached by playing the missions.
+
 ## 2026-12-28 (Menu background setting, and free-for-alls decided when a player leaves)
 Both asked for by John.
 - **Options > Graphics** (new tab): **Menu background** is Automatic, Full, Simple or Still (`menuDetail.ts`); Weather effects moved here from General. Simple drops the blur behind the menu panels (they are more solid instead), the rolling band and the focus blur during zooms, and draws the ship and patrols at 30 fps. Still is the picture Reduce motion shows, without the panel blur.

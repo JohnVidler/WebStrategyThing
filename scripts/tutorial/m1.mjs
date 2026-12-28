@@ -124,8 +124,9 @@ on(Interface, { action: ACT_SELECT, unit: U_PIP }, () => {
   }
 });
 
-on(Entered, { region: R_PAD_ONE, faction: F_YOU }, () => {
-  if (step === 1) {
+// Pip and nobody else, looked for where she is now: she may have gone to the pad before being asked.
+on(Every, { ticks: 5 }, () => {
+  if (step === 1 && inRegion(U_PIP, R_PAD_ONE)) {
     step = 2;
     clearOverlay(ANY);
     objective(O_MOVE, DONE);

@@ -155,7 +155,8 @@ on(Every, { ticks: 5 }, () => {
       objective(O_GROW, DONE);
       comms(S_GROW_DONE, BOTTOM);
     }
-    if (seen === 0 && step >= 3 && count(F_YOU, C_BUILDER, R_EAST_FIELD) > 0) {
+    // Tully has to make the trip; another Builder only counts once Tully is gone.
+    if (seen === 0 && step >= 3 && (inRegion(U_TULLY, R_EAST_FIELD) || (!alive(U_TULLY) && count(F_YOU, C_BUILDER, R_EAST_FIELD) > 0))) {
       seen = 1;
       objective(O_LOOK, DONE);
       if (inRegion(U_TULLY, R_EAST_FIELD) && count(F_YOU, C_RESOURCE_SILO, R_EAST_FIELD) === 0) {

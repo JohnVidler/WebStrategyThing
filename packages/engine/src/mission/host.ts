@@ -32,12 +32,12 @@ export const MISSION_EVENTS: readonly EventDef[] = [
   { id: MissionEvent.Start, name: 'Start', params: [], config: [], multi: true, doc: 'The match has begun (raised once, on the first step of the mission).' },
   {
     id: MissionEvent.Entered, name: 'Entered', params: ['unit', 'faction'], multi: true,
-    config: [which('region', 'The region (R_...) to watch'), which('faction', 'Only units of this faction (F_...); -1: any')],
+    config: [which('region', 'The region (R_...) to watch'), which('faction', 'Only units of this faction (F_...); -1: any'), which('unit', 'Only this named object (U_...); -1: any')],
     doc: 'A unit came into the region. `unit` is its name constant (U_...) or -1 if it has none, `faction` its faction. Units already inside when the match starts do not count. Checked every few ticks.',
   },
   {
     id: MissionEvent.Left, name: 'Left', params: ['unit', 'faction'], multi: true,
-    config: [which('region', 'The region (R_...) to watch'), which('faction', 'Only units of this faction (F_...); -1: any')],
+    config: [which('region', 'The region (R_...) to watch'), which('faction', 'Only units of this faction (F_...); -1: any'), which('unit', 'Only this named object (U_...); -1: any')],
     doc: 'A unit went out of the region (or died there). Same settings and parameters as Entered.',
   },
   {

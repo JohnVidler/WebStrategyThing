@@ -492,7 +492,7 @@ export class MissionDirector implements MissionCalls {
     switch (this.program!.handlers[h].event.id) {
       case MissionEvent.Entered:
       case MissionEvent.Left:
-        ok = s[0] === this.f0 && (s[1] < 0 || s[1] === this.f1);
+        ok = s[0] === this.f0 && (s[1] < 0 || s[1] === this.f1) && (s[2] < 0 || s[2] === this.f2);
         break;
       case MissionEvent.Destroyed:
         ok = (s[0] < 0 || s[0] === this.f0) && (s[1] < 0 || s[1] === this.f1) && (s[2] < 0 || s[2] === this.f2);
@@ -609,6 +609,7 @@ export class MissionDirector implements MissionCalls {
   private raiseRegion(id: number, region: number, slot: number, unit: number): void {
     this.f0 = region;
     this.f1 = slot;
+    this.f2 = unit;
     this.raiseEvent(id, unit, slot, 0, 0);
   }
 

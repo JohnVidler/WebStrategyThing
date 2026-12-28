@@ -11,7 +11,9 @@ The crew you meet in the Training Range now speak for your units everywhere! Sco
 
 Busy evening? Matches now run side by side on our servers, so a huge battle in one game is far less likely to slow down yours. And if a server ever has all it can handle, it will say so when you try to start a new game, and leave the matches already under way alone.
 
-The view from the mothership is lighter work for your computer as well, with the same planet, patrols and passing ship to watch while you plan your next match. You can now choose how lively it is under the new Graphics tab in Options, and left on Automatic it eases off by itself if your computer is working hard. And when your last rival leaves a free-for-all, the victory is yours right away.
+The view from the mothership is lighter work for your computer as well, with the same planet, patrols and passing ship to watch while you plan your next match. You can now choose how lively it is under the new Graphics tab in Options, and left on Automatic it eases off by itself if your computer is working hard. And when your last rival leaves a free-for-all, the victory is yours right away. In the Training Range, when Marlow asks for Pip or Tully, it is now that very crew member the mission is waiting for.
+
+- The first two training missions now wait for the crew member they name: Pip for the first marked pad, and Tully for the trip to the eastern field.
 - Every unit voice has been re-recorded with new, more expressive performances that match the characters in the Training Range.
 - Match alerts now come from Control, with her chime first, so you know at once that the message is for you.
 - The radio chatter behind the menus has been re-recorded with eleven different voices, so the mothership sounds busier than ever.

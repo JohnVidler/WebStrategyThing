@@ -173,6 +173,25 @@ describe('mission events', () => {
     expect(t.v('out')).toBe(1);
   });
 
+  it('Entered and Left can ask for one named unit', () => {
+    const t = start(
+      'let hero = 0;\nlet other = 0;\n' +
+        'on(Entered, { region: R_GATE, unit: U_HERO }, () => {\n  hero = hero + 1;\n});\n' +
+        'on(Entered, { region: R_GATE, unit: U_GATE_TURRET }, () => {\n  other = other + 1;\n});\n' +
+        'on(Left, { region: R_GATE, unit: U_HERO }, () => {\n  hero = hero + 10;\n});',
+      [{ name: 'a' }, { name: 'b' }, { name: 'c' }],
+    );
+    expect(t.d.problems).toEqual([]);
+    t.run(12);
+    t.sim.issueCommand(1, t.entity('Hero'), 1, 20, 15, -1, false);
+    t.run(300);
+    expect(t.v('hero')).toBe(1);
+    expect(t.v('other')).toBe(0);
+    t.sim.issueCommand(1, t.entity('Hero'), 1, 20, 28, -1, false);
+    t.run(400);
+    expect(t.v('hero')).toBe(11);
+  });
+
   it('Destroyed matches a named object, a class and a faction, and tells which', () => {
     const t = start(
       'let turret = 0;\nlet anyRaider = 0;\nlet scouts = 0;\nlet mine = 0;\n' +

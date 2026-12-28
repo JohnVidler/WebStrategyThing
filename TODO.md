@@ -131,6 +131,8 @@ Also done and folded into this note on 2026-12-25 (wording in `git show 6079985:
 
 ## Look at in a browser
 
+- [ ] **Named units in training (2026-12-28)**: First Orders: put another Scout on the first pad (nothing should happen), then Pip; also try sending Pip there before pressing Ready. Groundwork: the eastern field step needs Tully.
+
 - [ ] **Manual in the Docker image (2026-12-26)**: build and run the client image, then open Manual from the main menu and in a match; it should not be blank.
 
 - [ ] **First visit and Player screen (2026-12-26)**: main menu > "Dev: first visit again". Read the wording of "What is stored and sent" as the person answerable for it, including anything your hosting or proxy logs.
