@@ -256,6 +256,8 @@ export class Match {
   private devUsed = false;
   /** Players who left for good after fielding forces and before the end: they still count as having played. */
   private readonly departed: Side[] = [];
+  /** A player has left a running free-for-all since the scores were last looked at. */
+  private sideLeft = false;
   /** Set from the Dev Options menu: the simulation stands still, or shows the waiting-for-a-player notice. */
   private devPause: 'off' | 'dev' | 'disconnect' = 'off';
   readonly mode: GameMode;
@@ -823,7 +825,8 @@ export class Match {
       if (this.sim.tick % NETWORK_REPORT_TICKS === 0) this.reportNetworks(p);
     }
     if (this.sim.tick % NETWORK_REPORT_TICKS === 0) this.flowSums.clear();
-    if (this.sim.tick % NETWORK_REPORT_TICKS === 0) this.reportScoreboard();
+    // Someone leaving may stop the clock on any tick, and may have decided the match: look at once.
+    if (this.sim.tick % NETWORK_REPORT_TICKS === 0 || this.sideLeft) this.reportScoreboard();
     this.expireAway();
     this.sim.commit();
   }
@@ -910,7 +913,8 @@ export class Match {
     if (this.pausedByPlayer) reasons.push('You paused the game');
     if (this.awaitingStart) reasons.push('Waiting for you to start the mission');
     const needed = this.minPlayers;
-    if (this.players.size < needed) reasons.push(needed === 1 ? 'Waiting for a player' : 'Waiting for another player — a match needs at least two');
+    // A decided match waits for nobody.
+    if (this.players.size < needed && !this.over) reasons.push(needed === 1 ? 'Waiting for a player' : 'Waiting for another player — a match needs at least two');
     if (this.devPause === 'dev') reasons.push('Paused from the Dev Options menu');
     else if (this.devPause === 'disconnect') reasons.push('A player disconnected — waiting for them to come back (simulated by Dev Options)');
     return reasons;
@@ -1100,15 +1104,18 @@ export class Match {
       this.lastScoreboard = text;
       this.broadcast({ t: 'scoreboard', players });
     }
-    this.checkVictory(everyone.map((p) => ({ p, e: entry(p) })), powered);
+    // The last one left has won, even if the pods had not landed yet.
+    const deserted = this.sideLeft && everyone.length === 1;
+    this.sideLeft = false;
+    this.checkVictory(everyone.map((p) => ({ p, e: entry(p) })), powered, deserted);
   }
 
-  /** A match needs two sides to have fielded forces and some game time to have passed before anyone can win. */
-  private checkVictory(sides: { p: Side; e: ScoreEntry }[], powered: ReadonlySet<number>): void {
-    if (this.over || this.sim.tick === 0) return;
+  /** A match needs two sides to have fielded forces and some game time to have passed before anyone can win, unless everyone else has left (`deserted`). */
+  private checkVictory(sides: { p: Side; e: ScoreEntry }[], powered: ReadonlySet<number>, deserted: boolean): void {
+    if (this.over || (this.sim.tick === 0 && !deserted)) return;
     // The mission is asked first: win() and lose() end a level whatever its victory preset says; the `script` preset ends only that way.
     const missionEnd = this.levelRoom ? missionResult(this.levelRoom) : undefined;
-    if (!missionEnd && !this.levelRoom && this.fielded.size < 2) return;
+    if (!missionEnd && !this.levelRoom && this.fielded.size < 2 && !deserted) return;
     if (this.levelRoom) {
       const result = missionEnd ?? (levelOutcome(this.levelRoom, sides.map((s) => ({ id: s.e.id, hadForces: s.p.hadForces, eliminated: s.e.eliminated })), (a, b) => this.sim.allied(a, b)));
       if (!result) return;
@@ -1335,6 +1342,11 @@ export class Match {
         this.removeForces(player.id);
         return;
       case 'leave': {
+        if (this.started && !this.over && !this.botted && !this.levelRoom) {
+          // They took part however early they went: also while their pod was still on its way down.
+          player.hadForces = true;
+          this.sideLeft = true;
+        }
         if (!this.over && player.hadForces) this.departed.push(player);
         const opponents = this.bots.get(player.id);
         this.removeForces(player.id, ...(opponents ?? []).map((b) => b.id));

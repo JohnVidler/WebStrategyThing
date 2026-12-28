@@ -26,7 +26,7 @@ function ticks(match: Match, n: number): void {
 }
 
 /** Ticks until every HQ pod has landed and unloaded, and orders are accepted. */
-const LANDED = Math.ceil((DROP_LAND_TICKS + DROP_UNLOCK_TICKS + 1) / 5) * 5; // a multiple of the scoreboard's 5 ticks, as the clock stands still while someone is away
+const LANDED = Math.ceil((DROP_LAND_TICKS + DROP_UNLOCK_TICKS + 1) / 5) * 5; // a multiple of the scoreboard's 5 ticks
 
 /** The host (first to join) starts the match, and the pods land. */
 const begin = (match: Match, host: FakeSocket) => {
@@ -658,6 +658,53 @@ describe('match', () => {
     expect(over).toHaveLength(1);
     expect(over[0].winner).toBe(idA);
     expect(over[0].reason).toBe('last-player');
+  });
+
+  /** Two players in a running free-for-all, `n` ticks after the start. */
+  const duel = (n: number) => {
+    const match = new Match();
+    const [a, b] = [new FakeSocket(), new FakeSocket()];
+    match.join(asSocket(a));
+    match.join(asSocket(b));
+    match.receive(asSocket(a), { t: 'startGame' });
+    ticks(match, n);
+    const idA = a.messages.find((m) => m.t === 'welcome')!.playerId as number;
+    return { match, a, b, idA };
+  };
+
+  it.each([0, 1, 2, 3, 4])('gives the win to the player who stays, whatever tick the other leaves on (%i past a scoreboard)', (extra) => {
+    const { match, a, b, idA } = duel(LANDED + extra);
+    match.receive(asSocket(b), { t: 'leave' });
+    ticks(match, 2);
+    const over = a.messages.filter((m) => m.t === 'matchOver');
+    expect(over).toHaveLength(1);
+    expect(over[0]).toMatchObject({ winner: idA, reason: 'last-player' });
+    // The end screen is not covered by a notice about waiting for another player.
+    expect(match.pauseReasons).toEqual([]);
+    expect(a.messages.filter((m) => m.t === 'pause').at(-1)?.reasons ?? []).toEqual([]);
+  });
+
+  it.each([1, 7, 30])('gives the win to the player who stays when the other leaves during the drop (tick %i)', (n) => {
+    const { match, a, b, idA } = duel(n);
+    expect(ownedBy(match, idA)).toHaveLength(0); // still on the way down
+    match.receive(asSocket(b), { t: 'leave' });
+    ticks(match, 2);
+    expect(a.messages.filter((m) => m.t === 'matchOver')).toMatchObject([{ winner: idA, reason: 'last-player' }]);
+  });
+
+  it('plays on when one of three leaves, and ends when the second does', () => {
+    const match = new Match();
+    const [a, b, c] = [new FakeSocket(), new FakeSocket(), new FakeSocket()];
+    for (const s of [a, b, c]) match.join(asSocket(s));
+    begin(match, a);
+    ticks(match, 3);
+    match.receive(asSocket(c), { t: 'leave' });
+    ticks(match, 11);
+    expect(match.isOver).toBe(false);
+    expect(match.pauseReasons).toEqual([]);
+    match.receive(asSocket(b), { t: 'leave' });
+    ticks(match, 2);
+    expect(a.messages.filter((m) => m.t === 'matchOver')).toHaveLength(1);
   });
 
   it('does not end a match before any game time has passed', () => {
