@@ -4,6 +4,7 @@ import { smoothLoad } from './capacity';
 import type { MatchOptions } from './match';
 import { roomInfo, type Room, type RoomSummary } from './room';
 import type { MatchSocket } from './socket';
+import { addReport, emptyReport, type TickReport } from './tickStats';
 import { payloadBytes, traffic } from './traffic';
 import type { FromWorker, OutEntry, ToWorker } from './workerProtocol';
 
@@ -99,6 +100,7 @@ class WorkerRoom implements Room {
   private readonly conns = new Map<MatchSocket, number>();
   private readonly waiting = new Map<number, { joined?: () => void; left?: () => void }>();
   private closing = false;
+  private ticks = emptyReport();
 
   constructor(
     private readonly pool: WorkerPool,
@@ -149,6 +151,12 @@ class WorkerRoom implements Room {
     this.post({ t: 'leave', room: this.id, conn });
   }
 
+  takeTicks(): TickReport {
+    const out = this.ticks;
+    this.ticks = emptyReport();
+    return out;
+  }
+
   forget(credential: string): void {
     this.pool.forgotten(credential);
     this.post({ t: 'forget', room: this.id, credential });
@@ -178,6 +186,9 @@ class WorkerRoom implements Room {
       case 'left':
         this.waiting.get(message.conn)?.left?.();
         this.waiting.delete(message.conn);
+        return;
+      case 'ticks':
+        addReport(this.ticks, message.report);
         return;
       case 'result':
         this.onOver?.(this.pool.scrubbed(message.result));

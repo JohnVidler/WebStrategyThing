@@ -1,6 +1,7 @@
 import type { ClientMessage } from '@wst/engine';
 import type { MatchOptions, MatchResult } from './match';
 import type { RoomSummary } from './room';
+import type { TickReport } from './tickStats';
 
 /*
  * What passes between the main thread (workerPool.ts) and a match worker (matchWorker.ts). `room` and `conn`
@@ -31,6 +32,8 @@ export type FromWorker =
   | { t: 'left'; room: number; conn: number }
   | { t: 'summary'; room: number; summary: RoomSummary }
   | { t: 'result'; room: number; result: MatchResult }
+  /** Tick timing since the last such message, once a second while the match ticks. */
+  | { t: 'ticks'; room: number; report: TickReport }
   /** The match could not be made. */
   | { t: 'failed'; room: number }
   | { t: 'closed'; room: number }

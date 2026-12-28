@@ -67,7 +67,7 @@ import { emptyNetwork, powerLinks, powerNetworks, powerTopology, wind, Weather, 
 import { dropSystem, type DropPlan } from './drop';
 import { LOB_RADAR_TICKS, factoryCanBuild, FACTORY_TIER_NAMES, FLAME_VULNERABILITY, BASE_LINK_RANGE, BUILD_RANGE, BUILDING_BUILD_RANGE, BUILDING_TRANSFER_RANGE, DEMOLISH_REFUND, DOCK_RANGE, FLY_LOITER_RADIUS, HARVEST_RANGE, MAX_PRODUCTION_QUEUE, MAX_SITES_PER_PLAYER, MAX_UNITS_PER_PLAYER, MOONLIGHT, PLAN_WORK_PER_TICK, RADAR_COOLDOWN_TICKS, RADAR_ENERGY_PER_TILE, SITE_START_HP, STARTING_SHOTS, UNIT_TRANSFER_RANGE } from './rules';
 import { SpatialGrid } from './spatial';
-import { inSight, viewersOf, VisionGrid } from './vision';
+import { TeamSight, viewersOf, type Viewer } from './vision';
 import {
   buildSystem,
   repairSystem,
@@ -390,6 +390,8 @@ export class Simulation {
   readonly drops: DropPlan[] = [];
   /** Tiles each player (key: owner, or `-1 - team`) has seen so far; buildings may also go on these. Only kept while `requirePlacementVision`. */
   private readonly explored = new Map<number, Uint8Array>();
+  private readonly exploredRevision = new Map<number, number>();
+  private readonly sights = new Map<number, TeamSight>();
   /** Dev tools only: a fixed sunlight / wind level 0..100 for testing, or -1 for the natural cycle (see `sunNow`, `windNow`). */
   devSun = -1;
   devWind = -1;
@@ -448,6 +450,8 @@ export class Simulation {
   networks: PowerNetwork[] = [];
   readonly networkOf: number[] = [];
   powerDirty = true;
+  /** Per building, the stats the power networks were last built from (see `linksWouldChange`). */
+  private readonly powerStats: (BlueprintStats | undefined)[] = [];
 
   // Store objects are stable for the world's lifetime, so cache them.
   readonly pos = this.world.store(Position);
@@ -819,6 +823,7 @@ export class Simulation {
     const e = this.world.create();
     this.pos.add(e, { x: this.clamp((tx + def.size / 2) * TILE, this.widthSub), y: this.clamp((ty + def.size / 2) * TILE, this.heightSub) });
     this.feature.add(e, { kind });
+    if (kind === FeatureKind.Vent) this.powerDirty = true; // a steam building may be standing on it
     if (def.solid) this.terrain.occupy(tx, ty, def.size, 1);
     return e;
   }
@@ -970,8 +975,19 @@ export class Simulation {
   /** The set of working modules of `t` changed (switched or broken or mended): refresh what depends on it. */
   modulesChanged(t: number): void {
     this.modules.markChanged(t);
-    if (this.stats(t).structure) this.powerDirty = true;
+    if (!this.powerDirty && this.stats(t).structure && this.linksWouldChange(t)) this.powerDirty = true;
     if (this.motion.has(t) && this.stats(t).speed <= 0) this.halt(t);
+  }
+
+  /**
+   * Whether `t`'s working modules now differ from what the power networks were last built with, in anything a rebuild
+   * reads: its link reach and capacity and its steam turbines. (Where it stands, whose it is and whether it is a site
+   * mark the networks dirty where they change.) A gun or a sensor breaking leaves the networks as they are.
+   */
+  private linksWouldChange(t: number): boolean {
+    const was = this.powerStats[t];
+    const s = this.stats(t);
+    return !was || was.linkRange !== s.linkRange || was.linkThroughput !== s.linkThroughput || was.steam !== s.steam || was.steamTurbines !== s.steamTurbines;
   }
 
   emit(type: number, a: number, b: number): void {
@@ -1640,8 +1656,21 @@ export class Simulation {
     if (bp) this.refundPool(owner, bp.stats.cost);
   }
 
-  /** Key of the shared explored map for an owner: their team's, or their own. */
-  private exploredKey(owner: number): number {
+  /** The view kept for an owner's team, or for the owner alone (see `TeamSight`). */
+  teamSight(owner: number): TeamSight {
+    const key = this.sightKey(owner);
+    let sight = this.sights.get(key);
+    if (!sight) this.sights.set(key, (sight = new TeamSight()));
+    return sight;
+  }
+
+  /** Whether the point (sub-tile units) is in view of the viewers, who are `owner` or their team. */
+  canSee(owner: number, viewers: readonly Viewer[], x: number, y: number): boolean {
+    return this.teamSight(owner).look(this.terrain, viewers).seen(Math.floor(x / TILE), Math.floor(y / TILE));
+  }
+
+  /** Key of the shared explored map and view for an owner: their team's, or their own. */
+  private sightKey(owner: number): number {
     const team = this.teams.get(owner);
     return team !== undefined ? -1 - team : owner;
   }
@@ -1650,11 +1679,11 @@ export class Simulation {
   private canSeeTile(owner: number, x: number, y: number): boolean {
     const tx = Math.floor(x);
     const ty = Math.floor(y);
-    if (tx >= 0 && ty >= 0 && tx < this.terrain.width && ty < this.terrain.height && this.explored.get(this.exploredKey(owner))?.[ty * this.terrain.width + tx]) return true;
+    if (tx >= 0 && ty >= 0 && tx < this.terrain.width && ty < this.terrain.height && this.explored.get(this.sightKey(owner))?.[ty * this.terrain.width + tx]) return true;
     const team = this.teams.get(owner);
     const owners = new Set([owner]);
     if (team !== undefined) for (const [o, t] of this.teams) if (t === team) owners.add(o);
-    return inSight(this.terrain, viewersOf(this.world, owners, (e) => this.stats(e), (e) => this.isSite(e), this.sunNow(), this.hazeNow()), x * TILE, y * TILE);
+    return this.canSee(owner, viewersOf(this.world, owners, (e) => this.stats(e), (e) => this.isSite(e), this.sunNow(), this.hazeNow()), x * TILE, y * TILE);
   }
 
   /** Records the tiles each player (or team) can see as explored; only runs while placement needs vision, every other tick. */
@@ -1663,18 +1692,19 @@ export class Simulation {
     const groups = new Map<number, Set<number>>();
     for (const e of this.unit.dense) {
       const o = this.unit.f.owner[e];
-      const key = this.exploredKey(o);
+      const key = this.sightKey(o);
       let set = groups.get(key);
       if (!set) groups.set(key, (set = new Set()));
       set.add(o);
     }
     const n = this.terrain.width * this.terrain.height;
-    const grid = VisionGrid.of(this.terrain);
     for (const [key, owners] of groups) {
       let map = this.explored.get(key);
       if (!map) this.explored.set(key, (map = new Uint8Array(n)));
-      grid.begin();
-      grid.add(this.terrain, viewersOf(this.world, owners, (e) => this.stats(e), (e) => this.isSite(e), this.sunNow(), this.hazeNow()));
+      const sight = this.teamSight(owners.values().next().value!);
+      const grid = sight.look(this.terrain, viewersOf(this.world, owners, (e) => this.stats(e), (e) => this.isSite(e), this.sunNow(), this.hazeNow()));
+      if (this.exploredRevision.get(key) === sight.revision) continue; // nothing new to record
+      this.exploredRevision.set(key, sight.revision);
       for (let i = 0; i < n; i++) if (grid.stamp[i] === grid.gen) map[i] = 1;
     }
   }
@@ -1855,7 +1885,9 @@ export class Simulation {
 
   rebuildNetworks(): void {
     const nodes = this.powerNodes();
-    const ids = powerNetworks(nodes);
+    const links = powerLinks(nodes);
+    const ids = powerNetworks(nodes, links);
+    for (const n of nodes) this.powerStats[n.e] = this.stats(n.e);
     this.networks = [];
     nodes.forEach((n, i) => {
       const net = (this.networks[ids[i]] ??= emptyNetwork());
@@ -1866,7 +1898,7 @@ export class Simulation {
     // Short links (and links to construction sites) join clusters; long antenna links are capped bridges.
     // A long link exists because an end's reach covers it, and carries what the stronger such end can.
     const through = (n: PowerNode, g: number) => (n.reach >= g ? this.stats(n.e).linkThroughput : 0);
-    const { topologies, linkTiles } = powerTopology(nodes, ids, powerLinks(nodes), BASE_LINK_RANGE, (i, j, g) =>
+    const { topologies, linkTiles } = powerTopology(nodes, ids, links, BASE_LINK_RANGE, (i, j, g) =>
       Math.max(through(nodes[i], g), through(nodes[j], g)),
     );
     this.networks.forEach((net, id) => {

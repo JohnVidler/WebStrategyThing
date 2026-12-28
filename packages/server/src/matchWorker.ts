@@ -188,6 +188,12 @@ export function runWorker(port: MessagePort): ReadonlyMap<number, { readonly mat
     for (const [room, held] of rooms) report(room, held, false);
   }, CHECK_MS);
   setInterval(() => post({ t: 'alive', messages, bytes }), ALIVE_MS);
+  setInterval(() => {
+    for (const [room, { match }] of rooms) {
+      const report = match.tickStats.take();
+      if (report.ticks || report.dropped) post({ t: 'ticks', room, report });
+    }
+  }, SUMMARY_MS);
   post({ t: 'ready' });
   return rooms;
 }

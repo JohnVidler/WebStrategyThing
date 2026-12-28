@@ -70,6 +70,7 @@ import { buildLevelRoom, HUMAN_OWNER, levelOutcome, missionResult, setUpHuman, s
 import { credentialOf } from './hub';
 import { SOCKET_OPEN, type MatchSocket } from './socket';
 import { payloadBytes, traffic } from './traffic';
+import { TickStats } from './tickStats';
 
 /** How long a disconnected player's base is kept for them to come back to. */
 const RECONNECT_GRACE_MS = 60_000;
@@ -242,6 +243,8 @@ export class Match {
   /** Players who have ever had forces: a match only counts once two sides have. */
   private readonly fielded = new Set<number>();
   private timer: NodeJS.Timeout | undefined;
+  /** How long ticks take and how late they start, since the last stats line. */
+  readonly tickStats = new TickStats();
   /** Called when the match ends itself (its closing count ran out, or its tick threw). */
   onEnded?: () => void;
   /** The tick loop threw: the match is over and its room is removed at the next sweep. */
@@ -408,18 +411,23 @@ export class Match {
       const now = performance.now();
       let steps = 0;
       while (now >= next && steps < 4) {
+        const began = performance.now();
         try {
           this.tick();
         } catch (err) {
           this.crash(err);
           return;
         }
+        if (this.started) this.tickStats.record(performance.now() - began, began - next);
         if (this.closed) return;
         next += stepMs;
         steps++;
       }
       // Too far behind: drop time rather than spiral.
-      if (now - next > stepMs * 4) next = now + stepMs;
+      if (now - next > stepMs * 4) {
+        if (this.started) this.tickStats.drop(Math.floor((now - next) / stepMs));
+        next = now + stepMs;
+      }
       this.timer = setTimeout(loop, Math.max(0, next - performance.now()));
     };
     this.timer = setTimeout(loop, stepMs);
@@ -1238,7 +1246,7 @@ export class Match {
     const have = key === undefined ? undefined : shared?.get(key);
     if (have) return have;
     const mates = team === undefined ? undefined : new Set([...this.players.values(), ...[...this.away.values()].map((a) => a.player), ...this.allBots].filter((s) => this.sim.teams.get(s.id) === team).map((s) => s.id));
-    const seen = visibleTo(this.sim.world, mates ?? player.id,(e) => this.sim.stats(e), this.sim.terrain, this.sim.sunNow(), this.sim.hazeNow());
+    const seen = visibleTo(this.sim.world, mates ?? player.id,(e) => this.sim.stats(e), this.sim.terrain, this.sim.sunNow(), this.sim.hazeNow(), this.sim.teamSight(player.id));
     if (key !== undefined) shared?.set(key, seen);
     return seen;
   }

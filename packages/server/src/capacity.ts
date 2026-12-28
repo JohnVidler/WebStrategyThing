@@ -4,7 +4,7 @@
  */
 
 const DEFAULT_MAX_ROOMS = 20;
-const HIGHEST_MAX_ROOMS = 500;
+const HIGHEST_MAX_ROOMS = 1000;
 /** A thread busier than this (share of its time not idle, over the last few seconds) is given no new match. */
 const DEFAULT_BUSY_LOAD = 0.75;
 /** Data waiting to be sent to one client. A player this far behind is minutes behind on an ordinary match. */
@@ -18,7 +18,7 @@ function setting(name: string, env: string | undefined, fallback: number, valid:
   return fallback;
 }
 
-/** `WST_MAX_ROOMS`: rooms at once, 1 to 500. */
+/** `WST_MAX_ROOMS`: rooms at once, 1 to 1000 (the high end is for load tests). */
 export const maxRooms = (env = process.env.WST_MAX_ROOMS): number =>
   setting('WST_MAX_ROOMS', env, DEFAULT_MAX_ROOMS, (n) => Number.isInteger(n) && n >= 1 && n <= HIGHEST_MAX_ROOMS);
 

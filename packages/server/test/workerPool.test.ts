@@ -159,6 +159,13 @@ describe('the pool', { timeout: 60_000 }, () => {
     expect(results[0].sides.map((s) => !!s.credential)).toEqual([false, true]);
   });
 
+  it('hands the tick timing of its matches back to the main thread', () =>
+    pooled({ max: 1 }, async (pool) => {
+      const room = opened(pool, { mode: 'solo', mapId: 'small-basin' });
+      await joined(room);
+      await vi.waitFor(() => expect(room.takeTicks().ticks).toBeGreaterThan(0), WAIT);
+    }));
+
   it('gives up on workers that never start', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const pool = new WorkerPool({ max: 4, entry: new URL('./no-such-worker.mjs', import.meta.url) });

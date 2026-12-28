@@ -13,6 +13,7 @@
     "assets:check": "node scripts/assets.mjs check",
     "assets:fetch": "node scripts/assets.mjs fetch",
     "assets:lock": "node scripts/assets.mjs lock",
+    "load": "tsx scripts/load.mts",
     "voice": "node tools/voice/run.mjs",
     "voice:install": "node tools/voice/run.mjs install",
     "voice:tutorial": "node tools/voice/run.mjs tutorial"

@@ -8,6 +8,7 @@ import { localRoom, type Room as MatchRoom } from './room';
 import { maxWorkers, WorkerPool, type PoolOptions } from './workerPool';
 import { busyLoad, dropSlow, maxRooms, maxUnsent, smoothLoad } from './capacity';
 import { traffic } from './traffic';
+import { addReport, describeTicks, emptyReport, loopDelayMonitor } from './tickStats';
 import { campaignLevel, campaignMap, refreshCampaigns, sendCampaignImage } from './campaign';
 import { devToolsEnabled } from './devTools';
 import { handleDevLevels } from './devLevels';
@@ -476,6 +477,7 @@ setInterval(() => {
 const events = { opened: 0, closed: 0, joined: 0, left: 0, messages: 0 };
 const STATS_MS = Math.max(1000, Number(process.env.STATS_INTERVAL_MS) || 60000);
 let statsAt = Date.now();
+const loopDelay = loopDelayMonitor();
 
 /** Bytes per second as a short human figure. */
 function rate(bytes: number, seconds: number): string {
@@ -495,7 +497,16 @@ setInterval(() => {
   statsAt = now;
   const { in: bytesIn, out: bytesOut } = traffic;
   traffic.in = traffic.out = 0;
-  console.log(`stats: ${rooms.size} games, ${players} players online, ${menuSockets.size} on menu | bandwidth: ${rate(bytesOut, seconds)} out, ${rate(bytesIn, seconds)} in (payload, avg ${(bytesOut / Math.max(players, 1) / seconds / 1024).toFixed(1)} kB/s out per player) | since last: ${opened} opened, ${closed} closed, ${joined} joins, ${left} leaves, ${messages} messages`);
+  const ticks = emptyReport();
+  const perRoom: string[] = [];
+  for (const [name, { match }] of rooms) {
+    const report = match.takeTicks();
+    if (report.ticks === 0) continue;
+    addReport(ticks, report);
+    perRoom.push(`stats:   room "${name}": ${describeTicks(report)}`);
+  }
+  console.log(`stats: ${rooms.size} games, ${players} players online, ${menuSockets.size} on menu | bandwidth: ${rate(bytesOut, seconds)} out, ${rate(bytesIn, seconds)} in (payload, avg ${(bytesOut / Math.max(players, 1) / seconds / 1024).toFixed(1)} kB/s out per player) | since last: ${opened} opened, ${closed} closed, ${joined} joins, ${left} leaves, ${messages} messages | ${describeTicks(ticks)} | event loop delay ${loopDelay()}${pool ? ` (main thread; ${pool.size} workers)` : ''}`);
+  for (const line of perRoom) console.log(line);
 }, STATS_MS).unref();
 
 function byteLength(data: Buffer | ArrayBuffer | Buffer[]): number {

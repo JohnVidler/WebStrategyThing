@@ -325,15 +325,26 @@ export function gap(a: PowerNode, b: PowerNode): number {
  */
 export function powerLinks(nodes: readonly PowerNode[]): [number, number][] {
   const candidates: { i: number; j: number; gap: number; dist: number }[] = [];
+  // Only same-owner nodes can link, so only those are paired (the sort below makes the order they are found in irrelevant).
+  const owned = new Map<number, number[]>();
   for (let i = 0; i < nodes.length; i++) {
-    for (let j = i + 1; j < nodes.length; j++) {
+    const group = owned.get(nodes[i].owner);
+    if (group) group.push(i);
+    else owned.set(nodes[i].owner, [i]);
+  }
+  for (const group of owned.values()) {
+    for (let m = 0; m < group.length; m++) {
+      const i = group[m];
       const a = nodes[i];
-      const b = nodes[j];
-      const g = gap(a, b);
-      if (a.owner !== b.owner || g > Math.max(a.reach, b.reach)) continue;
-      const dx = a.x + a.size / 2 - (b.x + b.size / 2);
-      const dy = a.y + a.size / 2 - (b.y + b.size / 2);
-      candidates.push({ i, j, gap: g, dist: dx * dx + dy * dy });
+      for (let n = m + 1; n < group.length; n++) {
+        const j = group[n];
+        const b = nodes[j];
+        const g = gap(a, b);
+        if (g > Math.max(a.reach, b.reach)) continue;
+        const dx = a.x + a.size / 2 - (b.x + b.size / 2);
+        const dy = a.y + a.size / 2 - (b.y + b.size / 2);
+        candidates.push({ i, j, gap: g, dist: dx * dx + dy * dy });
+      }
     }
   }
   candidates.sort((p, q) => p.gap - q.gap || p.dist - q.dist || p.i - q.i || p.j - q.j);
@@ -363,10 +374,10 @@ export function powerLinks(nodes: readonly PowerNode[]): [number, number][] {
 }
 
 /** Connected components: returns, for each node, the index of its network (in order of first member). */
-export function powerNetworks(nodes: readonly PowerNode[]): number[] {
+export function powerNetworks(nodes: readonly PowerNode[], links: readonly (readonly [number, number])[] = powerLinks(nodes)): number[] {
   const parent = nodes.map((_, i) => i);
   const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i])));
-  for (const [i, j] of powerLinks(nodes)) {
+  for (const [i, j] of links) {
     const a = find(i);
     const b = find(j);
     if (a !== b) parent[Math.max(a, b)] = Math.min(a, b);
@@ -503,13 +514,11 @@ export function powerTopology(
     });
     const routes = Array.from({ length: clusters }, (_, t): PowerRoute => {
       const via: number[] = new Array(clusters).fill(-1);
-      const seen = new Set<number>([t]);
       const order = [t];
       for (let n = 0; n < order.length; n++) {
         for (const bi of adjacent[order[n]]) {
           const other = bridges[net][bi].a === order[n] ? bridges[net][bi].b : bridges[net][bi].a;
-          if (seen.has(other)) continue;
-          seen.add(other);
+          if (other === t || via[other] >= 0) continue; // already reached
           via[other] = bi;
           order.push(other);
         }

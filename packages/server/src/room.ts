@@ -1,5 +1,6 @@
 import type { ClientMessage, GameMode, Scenario } from '@wst/engine';
 import { Match, roomShape, type MatchOptions } from './match';
+import type { TickReport } from './tickStats';
 import type { MatchSocket } from './socket';
 
 /*
@@ -43,6 +44,8 @@ export interface Room {
   receive(socket: MatchSocket, msg: ClientMessage, bytes: number): void;
   /** `left` is called once the match has let the player go. */
   leave(socket: MatchSocket, left: () => void): void;
+  /** The match's tick timing since this was last asked. From a worker it arrives once a second. */
+  takeTicks(): TickReport;
   /** A player asked to be forgotten. */
   forget(credential: string): void;
   /** The room is being removed. */
@@ -104,6 +107,7 @@ export function localRoom(options: MatchOptions): Room {
       }
       left();
     },
+    takeTicks: () => match.tickStats.take(),
     forget: (credential) => match.forget(credential),
     stop: () => match.stop(),
   };
