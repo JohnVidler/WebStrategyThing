@@ -205,587 +205,6 @@
   {"tag": "sting.defeat", "use": []},
 
   {
-    "filename": "sound/chatter/c-bay-clear/neutral/kokoro/control.flat.1.mp3",
-    "name": "Voice: Bay three, you are clear to drop. (neutral, kokoro, control, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.call"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/c-hold/neutral/kokoro/control.flat.1.mp3",
-    "name": "Voice: All pods, hold at the rail until my mark. (neutral, kokoro, control, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.call"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/c-window/neutral/kokoro/control.flat.1.mp3",
-    "name": "Voice: Drop window opens in two minutes. (neutral, kokoro, control, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.call"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/c-traffic/neutral/kokoro/control.flat.1.mp3",
-    "name": "Voice: {beep} Be advised, traffic crossing below the keel. (neutral, kokoro, control, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.call"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/c-vector/neutral/kokoro/control.flat.1.mp3",
-    "name": "Voice: Come right two zero degrees and hold that. (neutral, kokoro, control, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.call"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/c-status/neutral/kokoro/control.flat.1.mp3",
-    "name": "Voice: Hangar deck, give me a status. (neutral, kokoro, control, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.call"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/c-beacon/neutral/kokoro/control.flat.1.mp3",
-    "name": "Voice: Your beacon is weak. Check your transponder. (neutral, kokoro, control, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.call"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/c-weather/neutral/kokoro/control.flat.1.mp3",
-    "name": "Voice: Surface reports cloud over the landing zone. (neutral, kokoro, control, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.call"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/c-form/neutral/kokoro/lead.flat.1.mp3",
-    "name": "Voice: Wing two, form up on me. (neutral, kokoro, lead, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.call"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/c-fuel/neutral/kokoro/lead.flat.1.mp3",
-    "name": "Voice: Call your fuel state. (neutral, kokoro, lead, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.call"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/c-tight/neutral/kokoro/lead.flat.1.mp3",
-    "name": "Voice: Keep it tight going past the drive section. (neutral, kokoro, lead, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.call"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/c-break/neutral/kokoro/lead.flat.1.mp3",
-    "name": "Voice: Breaking left. Stay with me. (neutral, kokoro, lead, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.call"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/c-sweep/neutral/kokoro/lead.flat.1.mp3",
-    "name": "Voice: One more sweep, then we head home. (neutral, kokoro, lead, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.call"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/d-clamps/neutral/kokoro/drop.flat.1.mp3",
-    "name": "Voice: Clamps disengaging, starting the drop. (neutral, kokoro, drop, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.call"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/d-locked/neutral/kokoro/drop.flat.1.mp3",
-    "name": "Voice: Locked in, back on board. (neutral, kokoro, drop, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.call"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/d-away/neutral/kokoro/drop.flat.1.mp3",
-    "name": "Voice: Pod away, tracking clean. (neutral, kokoro, drop, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.call"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/d-retro/neutral/kokoro/drop.flat.1.mp3",
-    "name": "Voice: Retro burn in three, two, one. (neutral, kokoro, drop, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.call"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/d-atmo/neutral/kokoro/drop.flat.1.mp3",
-    "name": "Voice: Hitting atmosphere. Getting warm in here. (neutral, kokoro, drop, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.call"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/d-down/neutral/kokoro/drop.flat.1.mp3",
-    "name": "Voice: Touchdown. Pod is down and safe. (neutral, kokoro, drop, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.call"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/d-liftoff/neutral/kokoro/drop.flat.1.mp3",
-    "name": "Voice: Cargo secure, lifting off. (neutral, kokoro, drop, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.call"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/d-approach/neutral/kokoro/drop.flat.1.mp3",
-    "name": "Voice: On final approach to the rail. (neutral, kokoro, drop, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.call"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/d-welcome/neutral/kokoro/control.flat.1.mp3",
-    "name": "Voice: Docking clamps engaged. Welcome home. (neutral, kokoro, control, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.call"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/t-window/neutral/kokoro/control.flat.1.mp3",
-    "name": "Voice: {keyup} Drop window opens in two minutes. {keydown} (neutral, kokoro, control, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.call"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/t-bay-clear/neutral/kokoro/control.flat.1.mp3",
-    "name": "Voice: {keyup} Bay three, you are clear to drop. {keydown} (neutral, kokoro, control, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.call"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/t-status/neutral/kokoro/control.flat.1.mp3",
-    "name": "Voice: {chime} Hangar deck, give me a status. (neutral, kokoro, control, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.call"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/t-weather/neutral/kokoro/control.flat.1.mp3",
-    "name": "Voice: {chime} Surface reports cloud over the landing zone. (neutral, kokoro, control, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.call"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/t-fuel/neutral/kokoro/lead.flat.1.mp3",
-    "name": "Voice: {pips} Call your fuel state. (neutral, kokoro, lead, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.call"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/t-form/neutral/kokoro/lead.flat.1.mp3",
-    "name": "Voice: Wing two, form up on me. {pips} (neutral, kokoro, lead, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.call"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/t-away/neutral/kokoro/drop.flat.1.mp3",
-    "name": "Voice: Pod away, tracking clean. {ping} {ping} (neutral, kokoro, drop, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.call"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/t-retro/neutral/kokoro/drop.flat.1.mp3",
-    "name": "Voice: {pips} Retro burn in three, two, one. {roger} (neutral, kokoro, drop, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.call"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/y-copy/neutral/kokoro/wing.flat.1.mp3",
-    "name": "Voice: Copy that. (neutral, kokoro, wing, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.reply"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/y-wilco/neutral/kokoro/wing.flat.1.mp3",
-    "name": "Voice: Wilco. {roger} (neutral, kokoro, wing, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.reply"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/y-onit/neutral/kokoro/wing.flat.1.mp3",
-    "name": "Voice: Roger, on it. (neutral, kokoro, wing, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.reply"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/y-again/neutral/kokoro/wing.flat.1.mp3",
-    "name": "Voice: Say again? You're breaking up. (neutral, kokoro, wing, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.reply"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/y-understood/neutral/kokoro/pod.flat.1.mp3",
-    "name": "Voice: Understood. (neutral, kokoro, pod, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.reply"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/y-standby/neutral/kokoro/pod.flat.1.mp3",
-    "name": "Voice: Stand by one. (neutral, kokoro, pod, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.reply"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/y-workingit/neutral/kokoro/pod.flat.1.mp3",
-    "name": "Voice: Yeah, working on it. (neutral, kokoro, pod, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.reply"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/y-ack/neutral/kokoro/dock.flat.1.mp3",
-    "name": "Voice: Acknowledged. (neutral, kokoro, dock, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.reply"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/y-gotit/neutral/kokoro/dock.flat.1.mp3",
-    "name": "Voice: Got it. Give us a minute. (neutral, kokoro, dock, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.reply"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/y-heard/neutral/kokoro/dock.flat.1.mp3",
-    "name": "Voice: Heard you the first time. (neutral, kokoro, dock, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.reply"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/t-copy/neutral/kokoro/wing.flat.1.mp3",
-    "name": "Voice: {chirp} Copy that. (neutral, kokoro, wing, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.reply"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/t-onit/neutral/kokoro/wing.flat.1.mp3",
-    "name": "Voice: Roger, on it. {pips} (neutral, kokoro, wing, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.reply"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/t-understood/neutral/kokoro/pod.flat.1.mp3",
-    "name": "Voice: Understood. {roger} (neutral, kokoro, pod, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.reply"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/t-ack/neutral/kokoro/dock.flat.1.mp3",
-    "name": "Voice: {pips} Acknowledged. (neutral, kokoro, dock, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.reply"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/a-coffee/neutral/kokoro/dock.flat.1.mp3",
-    "name": "Voice: Who took the last of the coffee? (neutral, kokoro, dock, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.aside"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/a-clamp/neutral/kokoro/dock.flat.1.mp3",
-    "name": "Voice: Clamp four is sticking again. (neutral, kokoro, dock, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.aside"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/a-crate/neutral/kokoro/dock.flat.1.mp3",
-    "name": "Voice: That crate is not going to load itself. (neutral, kokoro, dock, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.aside"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/a-view/neutral/kokoro/wing.flat.1.mp3",
-    "name": "Voice: You never get used to that view. (neutral, kokoro, wing, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.aside"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/a-rattle/neutral/kokoro/wing.flat.1.mp3",
-    "name": "Voice: Something's rattling back here. (neutral, kokoro, wing, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.aside"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/a-strapped/neutral/kokoro/pod.flat.1.mp3",
-    "name": "Voice: Strapped in. Still waiting. (neutral, kokoro, pod, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.aside"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/a-hate/neutral/kokoro/pod.flat.1.mp3",
-    "name": "Voice: I really hate the drop. (neutral, kokoro, pod, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.aside"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/a-channel/neutral/kokoro/control.flat.1.mp3",
-    "name": "Voice: This channel's still open, people. (neutral, kokoro, control, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.aside"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/a-shift/neutral/kokoro/control.flat.1.mp3",
-    "name": "Voice: Shift change in ten. Log your positions. (neutral, kokoro, control, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.aside"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/a-ghost/neutral/kokoro/lead.flat.1.mp3",
-    "name": "Voice: {static} Anyone else getting that signal? (neutral, kokoro, lead, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.aside"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/a-quiet/neutral/kokoro/lead.flat.1.mp3",
-    "name": "Voice: Too quiet out here. (neutral, kokoro, lead, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.aside"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/t-shift/neutral/kokoro/control.flat.1.mp3",
-    "name": "Voice: {chime} Shift change in ten. Log your positions. (neutral, kokoro, control, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.aside"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/t-ghost/neutral/kokoro/lead.flat.1.mp3",
-    "name": "Voice: {ping} {ping} Anyone else getting that signal? (neutral, kokoro, lead, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.aside"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-  {
-    "filename": "sound/chatter/t-rattle/neutral/kokoro/wing.flat.1.mp3",
-    "name": "Voice: {chirp} {chirp} Something's rattling back here. (neutral, kokoro, wing, flat 1)",
-    "author": "Generated with Kokoro-82M",
-    "license": "Apache 2.0 (Kokoro-82M model and voices); generated audio",
-    "url": "https://huggingface.co/hexgrad/Kokoro-82M",
-    "tags": ["chatter.aside"],
-    "volume": { "min": 0.8, "max": 1.0 },
-    "pitchVariance": 0.03
-  },
-
-  {
     "filename": "sound/campaign/training/01-first-orders/welcome.warm.qwen.marlow.flat.1.mp3",
     "name": "Voice: {static_in} Marlow here. You have four Scouts, and nothing out here can hurt them. {click} {static_out} (warm, qwen, marlow, flat 1)",
     "author": "Generated with Qwen3-TTS VoiceDesign",
@@ -10577,5 +9996,796 @@
   {"tag": "voice.drone.revived", "use": [], "positional": false},
   {"tag": "voice.drone.select", "use": [], "positional": false},
   {"tag": "voice.drone.select_spam", "use": [], "positional": false},
-  {"tag": "voice.drone.spawn", "use": [], "positional": false}
+  {"tag": "voice.drone.spawn", "use": [], "positional": false},
+
+  {
+    "filename": "sound/chatter/c-bay-clear/qwen.control.mp3",
+    "name": "Voice: Bay three, you are clear to drop. (neutral, qwen, control, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.call"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/c-hold/qwen.flight.mp3",
+    "name": "Voice: All pods, hold at the rail until my mark. (neutral, qwen, flight, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.call"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/c-window/qwen.traffic.mp3",
+    "name": "Voice: Drop window opens in two minutes. (neutral, qwen, traffic, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.call"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/c-traffic/qwen.traffic.mp3",
+    "name": "Voice: {beep} Be advised, traffic crossing below the keel. (neutral, qwen, traffic, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.call"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/c-vector/qwen.traffic.mp3",
+    "name": "Voice: Come right two zero degrees and hold that. (neutral, qwen, traffic, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.call"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/c-status/qwen.deck.mp3",
+    "name": "Voice: Hangar deck, give me a status. (neutral, qwen, deck, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.call"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/c-beacon/qwen.control.mp3",
+    "name": "Voice: Your beacon is weak. Check your transponder. (neutral, qwen, control, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.call"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/c-weather/qwen.control.mp3",
+    "name": "Voice: Surface reports cloud over the landing zone. (neutral, qwen, control, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.call"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/c-form/qwen.lead.mp3",
+    "name": "Voice: Wing two, form up on me. (neutral, qwen, lead, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.call"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/c-fuel/qwen.lead.mp3",
+    "name": "Voice: Call your fuel state. (neutral, qwen, lead, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.call"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/c-tight/qwen.lead.mp3",
+    "name": "Voice: Keep it tight going past the drive section. (neutral, qwen, lead, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.call"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/c-break/qwen.lead.mp3",
+    "name": "Voice: Breaking left. Stay with me. (neutral, qwen, lead, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.call"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/c-sweep/qwen.lead.mp3",
+    "name": "Voice: One more sweep, then we head home. (neutral, qwen, lead, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.call"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/d-clamps/qwen.drop.mp3",
+    "name": "Voice: Clamps disengaging, starting the drop. (neutral, qwen, drop, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.call"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/d-locked/qwen.drop.mp3",
+    "name": "Voice: Locked in, back on board. (neutral, qwen, drop, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.call"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/d-away/qwen.drop.mp3",
+    "name": "Voice: Pod away, tracking clean. (neutral, qwen, drop, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.call"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/d-retro/qwen.drop.mp3",
+    "name": "Voice: Retro burn in three, two, one. (neutral, qwen, drop, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.call"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/d-atmo/qwen.drop.mp3",
+    "name": "Voice: Hitting atmosphere. Getting warm in here. (neutral, qwen, drop, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.call"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/d-down/qwen.drop.mp3",
+    "name": "Voice: Touchdown. Pod is down and safe. (neutral, qwen, drop, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.call"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/d-liftoff/qwen.drop.mp3",
+    "name": "Voice: Cargo secure, lifting off. (neutral, qwen, drop, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.call"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/d-approach/qwen.drop.mp3",
+    "name": "Voice: On final approach to the rail. (neutral, qwen, drop, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.call"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/d-welcome/qwen.control.mp3",
+    "name": "Voice: Docking clamps engaged. Welcome home. (neutral, qwen, control, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.call"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/t-window/qwen.control.mp3",
+    "name": "Voice: {keyup} Drop window opens in two minutes. {keydown} (neutral, qwen, control, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.call"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/t-bay-clear/qwen.flight.mp3",
+    "name": "Voice: {keyup} Bay three, you are clear to drop. {keydown} (neutral, qwen, flight, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.call"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/t-status/qwen.control.mp3",
+    "name": "Voice: {chime} Hangar deck, give me a status. (neutral, qwen, control, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.call"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/t-weather/qwen.flight.mp3",
+    "name": "Voice: {chime} Surface reports cloud over the landing zone. (neutral, qwen, flight, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.call"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/t-fuel/qwen.lead.mp3",
+    "name": "Voice: {pips} Call your fuel state. (neutral, qwen, lead, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.call"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/t-form/qwen.lead.mp3",
+    "name": "Voice: Wing two, form up on me. {pips} (neutral, qwen, lead, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.call"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/t-away/qwen.drop.mp3",
+    "name": "Voice: Pod away, tracking clean. {ping} {ping} (neutral, qwen, drop, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.call"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/t-retro/qwen.drop.mp3",
+    "name": "Voice: {pips} Retro burn in three, two, one. {roger} (neutral, qwen, drop, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.call"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/y-copy/qwen.wing.mp3",
+    "name": "Voice: Copy that. (neutral, qwen, wing, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.reply"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/y-copy/qwen.loader.mp3",
+    "name": "Voice: Copy that. (neutral, qwen, loader, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.reply"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/y-wilco/qwen.wing.mp3",
+    "name": "Voice: Wilco. {roger} (neutral, qwen, wing, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.reply"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/y-wilco/qwen.loader.mp3",
+    "name": "Voice: Wilco. {roger} (neutral, qwen, loader, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.reply"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/y-onit/qwen.wing.mp3",
+    "name": "Voice: Roger, on it. (neutral, qwen, wing, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.reply"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/y-onit/qwen.rookie.mp3",
+    "name": "Voice: Roger, on it. (neutral, qwen, rookie, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.reply"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/y-again/qwen.wing.mp3",
+    "name": "Voice: Say again? You're breaking up. (neutral, qwen, wing, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.reply"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/y-again/qwen.rookie.mp3",
+    "name": "Voice: Say again? You're breaking up. (neutral, qwen, rookie, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.reply"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/y-understood/qwen.rookie.mp3",
+    "name": "Voice: Understood. (neutral, qwen, rookie, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.reply"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/y-understood/qwen.engineer.mp3",
+    "name": "Voice: Understood. (neutral, qwen, engineer, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.reply"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/y-standby/qwen.rookie.mp3",
+    "name": "Voice: Stand by one. (neutral, qwen, rookie, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.reply"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/y-standby/qwen.engineer.mp3",
+    "name": "Voice: Stand by one. (neutral, qwen, engineer, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.reply"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/y-workingit/qwen.engineer.mp3",
+    "name": "Voice: Yeah, working on it. (neutral, qwen, engineer, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.reply"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/y-workingit/qwen.dock.mp3",
+    "name": "Voice: Yeah, working on it. (neutral, qwen, dock, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.reply"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/y-ack/qwen.dock.mp3",
+    "name": "Voice: Acknowledged. (neutral, qwen, dock, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.reply"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/y-ack/qwen.loader.mp3",
+    "name": "Voice: Acknowledged. (neutral, qwen, loader, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.reply"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/y-gotit/qwen.dock.mp3",
+    "name": "Voice: Got it. Give us a minute. (neutral, qwen, dock, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.reply"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/y-gotit/qwen.loader.mp3",
+    "name": "Voice: Got it. Give us a minute. (neutral, qwen, loader, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.reply"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/y-heard/qwen.dock.mp3",
+    "name": "Voice: Heard you the first time. (neutral, qwen, dock, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.reply"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/y-heard/qwen.engineer.mp3",
+    "name": "Voice: Heard you the first time. (neutral, qwen, engineer, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.reply"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/t-copy/qwen.wing.mp3",
+    "name": "Voice: {chirp} Copy that. (neutral, qwen, wing, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.reply"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/t-copy/qwen.engineer.mp3",
+    "name": "Voice: {chirp} Copy that. (neutral, qwen, engineer, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.reply"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/t-onit/qwen.wing.mp3",
+    "name": "Voice: Roger, on it. {pips} (neutral, qwen, wing, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.reply"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/t-onit/qwen.loader.mp3",
+    "name": "Voice: Roger, on it. {pips} (neutral, qwen, loader, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.reply"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/t-understood/qwen.rookie.mp3",
+    "name": "Voice: Understood. {roger} (neutral, qwen, rookie, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.reply"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/t-understood/qwen.loader.mp3",
+    "name": "Voice: Understood. {roger} (neutral, qwen, loader, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.reply"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/t-ack/qwen.dock.mp3",
+    "name": "Voice: {pips} Acknowledged. (neutral, qwen, dock, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.reply"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/t-ack/qwen.engineer.mp3",
+    "name": "Voice: {pips} Acknowledged. (neutral, qwen, engineer, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.reply"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/a-coffee/qwen.dock.mp3",
+    "name": "Voice: Who took the last of the coffee? (neutral, qwen, dock, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.aside"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/a-coffee/qwen.engineer.mp3",
+    "name": "Voice: Who took the last of the coffee? (neutral, qwen, engineer, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.aside"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/a-clamp/qwen.dock.mp3",
+    "name": "Voice: Clamp four is sticking again. (neutral, qwen, dock, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.aside"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/a-clamp/qwen.engineer.mp3",
+    "name": "Voice: Clamp four is sticking again. (neutral, qwen, engineer, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.aside"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/a-crate/qwen.dock.mp3",
+    "name": "Voice: That crate is not going to load itself. (neutral, qwen, dock, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.aside"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/a-crate/qwen.loader.mp3",
+    "name": "Voice: That crate is not going to load itself. (neutral, qwen, loader, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.aside"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/a-view/qwen.wing.mp3",
+    "name": "Voice: You never get used to that view. (neutral, qwen, wing, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.aside"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/a-view/qwen.drop.mp3",
+    "name": "Voice: You never get used to that view. (neutral, qwen, drop, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.aside"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/a-rattle/qwen.wing.mp3",
+    "name": "Voice: Something's rattling back here. (neutral, qwen, wing, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.aside"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/a-rattle/qwen.loader.mp3",
+    "name": "Voice: Something's rattling back here. (neutral, qwen, loader, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.aside"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/a-strapped/qwen.rookie.mp3",
+    "name": "Voice: Strapped in. Still waiting. (neutral, qwen, rookie, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.aside"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/a-hate/qwen.rookie.mp3",
+    "name": "Voice: I really hate the drop. (neutral, qwen, rookie, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.aside"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/a-channel/qwen.control.mp3",
+    "name": "Voice: This channel's still open, people. (neutral, qwen, control, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.aside"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/a-shift/qwen.deck.mp3",
+    "name": "Voice: Shift change in ten. Log your positions. (neutral, qwen, deck, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.aside"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/a-ghost/qwen.lead.mp3",
+    "name": "Voice: {static} Anyone else getting that signal? (neutral, qwen, lead, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.aside"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/a-ghost/qwen.engineer.mp3",
+    "name": "Voice: {static} Anyone else getting that signal? (neutral, qwen, engineer, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.aside"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/a-quiet/qwen.lead.mp3",
+    "name": "Voice: Too quiet out here. (neutral, qwen, lead, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.aside"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/t-shift/qwen.control.mp3",
+    "name": "Voice: {chime} Shift change in ten. Log your positions. (neutral, qwen, control, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.aside"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/t-ghost/qwen.lead.mp3",
+    "name": "Voice: {ping} {ping} Anyone else getting that signal? (neutral, qwen, lead, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.aside"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/t-rattle/qwen.wing.mp3",
+    "name": "Voice: {chirp} {chirp} Something's rattling back here. (neutral, qwen, wing, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.aside"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  },
+  {
+    "filename": "sound/chatter/t-rattle/qwen.engineer.mp3",
+    "name": "Voice: {chirp} {chirp} Something's rattling back here. (neutral, qwen, engineer, flat 1)",
+    "author": "Generated with Qwen3-TTS VoiceDesign",
+    "license": "Apache 2.0 (Qwen3-TTS model); generated audio",
+    "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tags": ["chatter.aside"],
+    "volume": { "min": 0.8, "max": 1.0 },
+    "pitchVariance": 0.03
+  }
 ]

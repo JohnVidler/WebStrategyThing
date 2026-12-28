@@ -286,13 +286,15 @@ and the two Kokoro voices (`am_onyx`, `af_sky`) are untuned: nothing was listene
 
 ## Background chatter
 
-The radio traffic behind the menus is a separate set (`chatter.yaml`, Kokoro only, kept under `chatter/`), so it can be remade without the unit voices:
+The radio traffic behind the menus is a separate set, kept under `chatter/`, so it can be remade without the unit voices:
 
 ```
-npm run voice -- --config tools/voice/chatter.yaml --out tools/voice/out/chatter
-npm run voice:install -- --chatter
+npm run voice:chatter -- --review   # record changed lines into out/chatter only, to listen to first
+npm run voice:chatter               # record changed lines and install them
 npm run assets:lock
 ```
+
+The lines and their radios are in `chatter.yaml`, the takes in `chatter_takes.json`. The speakers are in `cast.yaml`, the register of every Qwen3-TTS voice made for the game: look there before writing a new one, and add it there.
 
 ## Adding clips to the game
 

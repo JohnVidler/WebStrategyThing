@@ -1,0 +1,84 @@
+# Register of every Qwen3-TTS voice made for the game, so one can be used again, or kept from being used twice.
+# Look here before writing a new voice, and add it here when it is chosen.
+#
+#   voice    the description that makes the speaker. The same words give the same person, give or take: each take
+#            differs a little, so approved takes (below) are what a voice is compared with.
+#   used     where it is heard. Empty: free to use.
+#   status   approved (John chose it), candidate (waiting for John to listen), or rejected (do not offer again)
+#   (approved takes of the chatter's voices are in chatter_takes.json)
+
+# The main cast. Their descriptions are in tutorial.yaml (`profile`), and only there; approved takes in tutorial_takes.json
+# and unit_takes.json. These are characters players know: do not use them for anybody else.
+characters:
+  marlow:  { status: "approved", used: ["tutorial: Sergeant Marlow"] }
+  control: { status: "approved", used: ["tutorial: Control", "match alerts", "units that name the `operator` speaker", "radio chatter: about half of the command lines"] }
+  pip:     { status: "approved", used: ["tutorial: Pip", "units: `scout`"] }
+  tully:   { status: "approved", used: ["tutorial: Tully", "units: `marine`, the default"] }
+  grist:   { status: "approved", used: ["tutorial: Grist", "units: `veteran`"] }
+  seven:   { status: "approved", used: ["tutorial: Seven", "units: `machine` and `drone`"] }
+
+# Voices for the background radio chatter. `radio` is a preset in chatter.yaml.
+voices:
+  # Command: they give the calls, with Control, so orders do not all come from one person.
+  flight:
+    voice: "American man in his late fifties, deep, calm baritone. A veteran flight director who has seen every launch go wrong once. Slow, dry and completely unhurried. Natural acting."
+    mood: "Calling a launch over the radio, level and sure."
+    radio: "comms"
+    status: "approved"
+    used: ["radio chatter"]
+  deck:
+    voice: "Scottish woman in her forties, clear, firm, medium-low pitch, Edinburgh accent. A hangar deck officer who runs a tight ship. Brisk and exact, with a dry edge. Natural acting."
+    mood: "Giving instructions over the radio, brisk and businesslike."
+    radio: "comms"
+    status: "approved"
+    used: ["radio chatter"]
+  traffic:
+    voice: "Indian man in his thirties, light, clear, medium pitch, Indian English accent. A traffic controller handling ten ships at once. Quick, precise and polite. Natural acting."
+    mood: "Reading traffic over the radio, quick and even."
+    radio: "comms"
+    status: "approved"
+    used: ["radio chatter"]
+
+  # Crews: escort pilots, pod crews and dock hands. They answer, and grumble.
+  lead:
+    voice: "English woman in her late forties, low, smooth, slightly smoky voice, received pronunciation. An escort wing leader. Cool, economical, faintly amused. Natural acting."
+    mood: "Leading a flight over the radio, relaxed and in charge."
+    radio: "field"
+    status: "approved"
+    used: ["radio chatter"]
+  wing:
+    voice: "Australian man in his late twenties, easy-going, medium pitch, Australian accent. A fighter pilot who takes nothing very seriously. Loose and friendly. Natural acting."
+    mood: "Chatting over the radio, relaxed."
+    radio: "field"
+    status: "approved"
+    used: ["radio chatter"]
+  drop:
+    voice: "Irish woman in her early thirties, warm, medium pitch, Dublin accent. A drop pod pilot who loves her job. Bright but steady, a smile in her voice. Natural acting."
+    mood: "Reporting over the radio in the middle of a job, cheerful and focused."
+    radio: "field"
+    status: "approved"
+    used: ["radio chatter"]
+  rookie:
+    voice: "American man in his early twenties, light, slightly thin voice, medium-high pitch. A nervous new recruit on his first drop, trying to sound braver than he is. Natural acting."
+    mood: "Tense and a little breathless, trying to stay calm."
+    radio: "battered"
+    status: "approved"
+    used: ["radio chatter"]
+  dock:
+    voice: "American man in his sixties, rough, nasal, gravelly voice, strong New York accent. A dock foreman who has been complaining for forty years. Blunt and impatient. Natural acting."
+    mood: "Grumbling over the radio while working."
+    radio: "battered"
+    status: "approved"
+    used: ["radio chatter"]
+  loader:
+    voice: "Nigerian man in his forties, very deep, rich, resonant voice, Nigerian English accent. A cargo loadmaster, patient and good-humoured. Unhurried. Natural acting."
+    mood: "Speaking over the radio, warm and steady."
+    radio: "field"
+    status: "approved"
+    used: ["radio chatter"]
+  engineer:
+    voice: "Polish woman in her thirties, flat, low-pitched, matter-of-fact voice, Polish accent. A ship's engineer who expects the worst and is usually right. Deadpan. Natural acting."
+    mood: "Deadpan over the radio, unimpressed."
+    radio: "battered"
+    status: "approved"
+    used: ["radio chatter"]

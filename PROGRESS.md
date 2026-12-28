@@ -2,6 +2,14 @@
 
 Changes to the codebase, grouped by day (newest first). Recent days are in detail; older days are summarised in "Earlier work". The full pre-2026-10-27 log is in git (commit `b449816`, `git show b449816:PROGRESS.md`).
 
+## 2026-12-28 (Radio chatter with its own cast)
+Asked for by John, who approved the voices from samples.
+- **Eleven speakers**: Control, a flight director, a traffic controller and a deck chief share the command lines; a drop crew, wing leader, wing pilot, engineer, loader, dock hand and rookie do the rest. Nobody both calls and replies. The words are unchanged, and Control has no chime here, as that means a message for the player. 79 Qwen3-TTS clips replace the Kokoro ones, so no Kokoro clip is left in the game.
+- **Register of voices**: `tools/voice/cast.yaml` lists every voice made for the game, where it is used and whether John approved it. Look there before writing a new one.
+- **How**: `npm run voice:chatter` (`chatter.py`); `chatter_takes.json` keeps the takes.
+- **Checked by machine**: every line has the right words; 8 stay just outside the voice or pitch limits, most of them one or two words long. Not heard in the game (`TODO.md`).
+- Dev control: "Dev: radio chatter now" on the main menu.
+
 ## 2026-12-28 (Unit voices and match alerts in the tutorial cast's voices)
 Asked for by John, who approved a sample of each speaker, and the choice of take for the doubtful lines.
 - **Who speaks**: Scouts sound like Pip, Builders, Harvesters and most other units like Tully, Tanks and heavy units like Grist, machines and small flyers like Seven, and match alerts like Control, with her chime first (`tools/voice/units.yaml`). The words are unchanged. 811 clips replace the 814 Kokoro ones under `assets/core/sound/voice/`.

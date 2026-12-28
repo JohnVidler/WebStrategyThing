@@ -7,9 +7,10 @@
 
 ## 2026-12-28
 ### Your whole army finds its voice
-The crew you meet in the Training Range now speak for your units everywhere! Scouts answer with Pip's cheek, Builders and Harvesters with Tully's calm, and Tanks grumble just like Grist, so the battlefield feels full of familiar company.
+The crew you meet in the Training Range now speak for your units everywhere! Scouts answer with Pip's cheek, Builders and Harvesters with Tully's calm, and Tanks grumble just like Grist, so the battlefield feels full of familiar company. The radio behind the menus has a whole new crew too, from an unhurried flight director to a rookie who really hates the drop.
 - Every unit voice has been re-recorded with new, more expressive performances that match the characters in the Training Range.
 - Match alerts now come from Control, with her chime first, so you know at once that the message is for you.
+- The radio chatter behind the menus has been re-recorded with eleven different voices, so the mothership sounds busier than ever.
 
 ## 2026-12-27
 ### A brand new tutorial, pause your solo game, and smoother movement
