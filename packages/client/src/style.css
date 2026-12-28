@@ -1199,6 +1199,8 @@ button.primary { border-color: var(--accent); background: #1b2a40; }
 #lobby .options { display: flex; flex-direction: column; gap: 14px; width: min(920px, 100%); box-sizing: border-box; margin: 16px auto; padding: 16px 20px; }
 /* Options sits in glass tabs: the tab panel is the frame, so the rows inside it are not a second panel. */
 #lobby .options-tabs { width: min(920px, 100%); margin: 16px auto; }
+/* Every tab has the same height, as tall as Controls or as the window has room for (Controls then scrolls inside it), so nothing moves as you go from one to another: a scroll bar on the page would push it all sideways. */
+#lobby .options-panel { box-sizing: border-box; height: max(300px, min(870px, calc(100vh - 236px))); overflow-y: auto; }
 #lobby .options-panel .options { background: none; border: 0; border-radius: 0; box-shadow: none; backdrop-filter: none; width: auto; margin: 0; padding: 0; }
 .option-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .option-row input[type='range'] { width: 220px; }
