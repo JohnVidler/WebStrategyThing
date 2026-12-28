@@ -6,16 +6,20 @@
 # Other lines starting with # and blank lines are ignored.
 
 ## 2026-12-28
-### Your army finds its voice, with room for more battles at once
+### Your army finds its voice, room for more battles, and a lighter main menu
 The crew you meet in the Training Range now speak for your units everywhere! Scouts answer with Pip's cheek, Builders and Harvesters with Tully's calm, and Tanks grumble just like Grist, so the battlefield feels full of familiar company. The radio behind the menus has a whole new crew too, from an unhurried flight director to a rookie who really hates the drop.
 
 Busy evening? Matches now run side by side on our servers, so a huge battle in one game is far less likely to slow down yours. And if a server ever has all it can handle, it will say so when you try to start a new game, and leave the matches already under way alone.
+
+The view from the mothership is lighter work for your computer as well, with the same planet, patrols and passing ship to watch while you plan your next match.
 - Every unit voice has been re-recorded with new, more expressive performances that match the characters in the Training Range.
 - Match alerts now come from Control, with her chime first, so you know at once that the message is for you.
 - The radio chatter behind the menus has been re-recorded with eleven different voices, so the mothership sounds busier than ever.
 - Matches are now spread across the server's processors, so heavy fighting in one game no longer holds up the others in the same way.
 - A very busy server asks you to try again shortly instead of starting a match that would slow the rest.
 - A player whose connection falls a very long way behind is now reconnected and brought up to date.
+- The scene behind the menus moves much more smoothly in browsers that draw pages without help from the graphics card: about twice the frame rate in our Firefox tests.
+- The main menu gets ready with a shorter pause, and distant patrols ask less of your graphics card.
 
 ## 2026-12-27
 ### A brand new tutorial, pause your solo game, and smoother movement

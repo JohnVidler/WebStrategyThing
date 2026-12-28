@@ -56,11 +56,33 @@ export const leaderAt = (p: Patrol, t: number): [number, number] => [p.from[0] +
 /** How far off it is, km. */
 export const rangeOf = (p: Patrol, [x, y]: readonly [number, number]): number => Math.hypot(CAMERA - p.height, x / nearness(p.height), y / nearness(p.height)) * KM;
 
-/** What is on the screen of the patrol: its middle and half its size, px. */
+/** What is on the screen of the patrol: its middle and half its size, px, and half the size of a square that takes in its lamps and exhaust too. */
 export interface Extent {
   x: number;
   y: number;
   half: number;
+  reach: number;
+}
+
+/** A square piece of the screen, in canvas pixels from its top left corner. */
+export interface Part {
+  readonly left: number;
+  readonly top: number;
+  readonly size: number;
+}
+
+/** How far a fighter's exhaust and lamps reach from its middle, ship px. */
+const GLOW_REACH = 84;
+/** A patrol's square grows by this many pixels at a time, as its fighters sway in and out: a canvas is costly to resize. */
+const PART_STEP = 96;
+/** It is put down on multiples of this many canvas pixels, which are whole screen pixels at the usual pixel ratios, so the picture is never resampled askew. */
+const PART_SNAP = 6;
+
+/** The square to draw a patrol in on a screen of `width` x `height` px with `density` canvas pixels each; never smaller than `least`, the size it had before. */
+export function partRound({ x, y, reach }: Extent, width: number, height: number, density: number, least = 0): Part {
+  const size = Math.max(least, Math.ceil((reach * 2 * density + PART_SNAP) / PART_STEP) * PART_STEP);
+  const snap = (middle: number): number => Math.round((middle * density - size / 2) / PART_SNAP) * PART_SNAP;
+  return { left: snap(width / 2 + x), top: snap(height / 2 + y), size };
 }
 
 /**
@@ -80,5 +102,6 @@ export function placePatrol(p: Patrol, lead: readonly [number, number], at: { x:
     const dx = (sx / near - at.x) / scale, dy = (sy / near - at.y) / scale;
     out.push({ kind: 'fighter', x: dx * hc + dy * hs, y: dy * hc - dx * hs, z: p.height, heading: p.course - heading, roll: Math.cos(sway) * 0.13, brightness: 1.5, clear: 1 });
   });
-  return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, half: Math.max(x1 - x0, y1 - y0) / 2 + 46 * size };
+  const spread = Math.max(x1 - x0, y1 - y0) / 2;
+  return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, half: spread + 46 * size, reach: spread + GLOW_REACH * size };
 }

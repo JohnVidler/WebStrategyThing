@@ -24,6 +24,30 @@ Changes to the codebase, grouped by day (newest first). Recent days are in detai
 - **Found, not fixed**: a two-player free-for-all is usually not decided when one leaves (`TODO.md`).
 - Dev control: none needed, nothing new is on screen; the server's `stats:` line says how many workers are running.
 
+## 2026-12-28 (A lighter main menu, branch `menu-perf`)
+Asked for by John after a measured analysis of the menu. Three changes meant to leave the picture as it was; the ideas that would change the look are in `PLAN.md`, item 18.
+- **Scanlines and vignette painted once** (`menuOverlay.ts`): a canvas with one pixel per screen pixel instead of CSS gradients drawn anew every frame. Painted again 150 ms after the last change of size or pixel ratio, and stretched meanwhile. The rolling band, the haze and the panel blur are unchanged.
+- **A distant patrol on a small canvas** (`partRound` in `mothership/patrol.ts`, `setPart` in `mothership/menuShip.ts`): with no ship in view, only a square round the patrol is drawn (192 px in the case looked at), at full frame rate. It goes back to the whole screen in one step when the ship arrives.
+- **The planet painted once** (`groundPaint.ts`): when the art is ready, not bare first and then again. Art that fails, or takes over 2.5 s, gives the bare ground, and late art is added when it comes. The black veil now lifts only once a ground is there, so with Reduce motion the menu stays black for that moment, then cuts in.
+- **Measured** at 1920x1080, before and after alternated in one session, on an M6 Mac with a load average of 1.5 to 3.2:
+
+| | Before | After |
+| --- | --- | --- |
+| Firefox, planet only, fps | 13.8 | 30.7 |
+| Firefox, patrol, fps | 13.5 | 28.9 |
+| Firefox, ship in view, fps | 14.0 | 30.0 |
+| Firefox, Multiplayer with the ship, fps | 10.3 | 18.6 |
+| Firefox, Options with the ship, fps | 14.0 | 30.5 |
+| Firefox at pixel ratio 2, planet / patrol / ship, fps | 14.3 / 13.2 / 13.0 | 31.2 / 29.2 / 26.8 |
+| Chrome, patrol, GPU ms per second | 124 | 78 |
+| Firefox, longest hold-up while loading, ms | 366 to 438 | 251 to 255 |
+| Chrome, long tasks while loading, total / longest, ms | 494 / 307 | 314 / 192 |
+
+- **What the figures mean**: headless Firefox composites pages without the graphics card, so its gain (nearly all from the overlay) is for that case; Firefox in a window with the card was not measured. Chrome held 60 fps before and after, and its GPU time did not change for the planet alone and hardly for the ship.
+- **Looked at** in stills from both browsers at pixel ratio 1 and 2: no visible difference. Resize, hidden tab, Reduce motion, the ship joining a patrol, and slow and failing art were checked by script. In Chrome a change of pixel ratio alone, faked through its debugging tools, did not repaint the overlay, as the page was sent no event; not tried on real monitors (`TODO.md`).
+- Tests: `menuOverlay.test.ts`, `groundPaint.test.ts`, one more in `patrol.test.ts`.
+- Dev controls, all on the main menu: "Dev: distant patrol, picked out", then "Dev: next view of the mothership" for the hand-over. The overlay is on screen by default, and reloading the menu shows the planet arriving.
+
 ## 2026-12-28 (Radio chatter with its own cast)
 Asked for by John, who approved the voices from samples.
 - **Eleven speakers**: Control, a flight director, a traffic controller and a deck chief share the command lines; a drop crew, wing leader, wing pilot, engineer, loader, dock hand and rookie do the rest. Nobody both calls and replies. The words are unchanged, and Control has no chime here, as that means a message for the player. 79 Qwen3-TTS clips replace the Kokoro ones, so no Kokoro clip is left in the game.

@@ -12,12 +12,14 @@
  * animated elements, no per-frame work), and the timer is stopped whenever the backdrop is hidden.
  * The same texture also carries structures and crystal fields drawn with the game's art (still pictures:
  * no match, no sound), placed on clear ground as in the game. A CRT overlay of scanlines, strongest at the
- * edges, sits on top. Now and then something enormous blows up down there (`surfaceBlasts.ts`).
+ * edges, sits on top (one still picture: `menuOverlay.ts`). Now and then something enormous blows up down there (`surfaceBlasts.ts`).
  * Layout lives in style.css under `#menu-bg`.
  */
 import { HQ_CLASS, LASER_TURRET_CLASS, RADAR_TOWER_CLASS, SOLAR_CLASS, VEHICLE_FACTORY_CLASS, WIND_CLASS } from '@wst/engine';
 import { onReduceMotionChange, reduceMotion } from './settings';
+import { layGround } from './groundPaint';
 import { glitch as glitchLayer, glitchBands } from './glitch';
+import { startMenuOverlay } from './menuOverlay';
 import { startSurfaceBlasts, type SurfaceBlasts } from './surfaceBlasts';
 import { startMenuShip, type MenuShip } from './mothership/menuShip';
 
@@ -795,8 +797,6 @@ export function startMenuBackground(root: HTMLElement): void {
 let starting = false;
 
 async function begin(root: HTMLElement): Promise<void> {
-  const url = await paintTexture();
-  if (!url) return;
   const el = document.createElement('div');
   el.id = 'menu-bg';
   el.setAttribute('aria-hidden', 'true');
@@ -804,12 +804,11 @@ async function begin(root: HTMLElement): Promise<void> {
   el.style.setProperty('--menu-bg-pad', `${PAD}px`);
   el.innerHTML = '<div class="menu-bg-view"><div class="menu-bg-planet"><div class="menu-bg-scroll menu-bg-ground"></div><div class="menu-bg-haze"></div><div class="menu-bg-scroll menu-bg-cloud low"></div><div class="menu-bg-scroll menu-bg-cloud high"></div></div></div><div class="menu-bg-crt"></div><div class="menu-bg-centre"></div><div class="menu-bg-veil"></div>';
   const scroll = el.querySelector<HTMLElement>('.menu-bg-ground')!;
-  scroll.style.backgroundImage = `url(${url})`;
   el.hidden = root.hidden;
   document.body.prepend(el);
   backdrop = el;
+  startMenuOverlay(el.querySelector<HTMLElement>('.menu-bg-crt')!);
   veil = el.querySelector<HTMLElement>('.menu-bg-veil')!;
-  if (!veilTouched && reduceMotion()) veilLevel = 0;
   veil.style.opacity = String(veilLevel);
   centre = el.querySelector<HTMLElement>('.menu-bg-centre')!;
   centre.style.opacity = String(centreLevel);
@@ -833,14 +832,8 @@ async function begin(root: HTMLElement): Promise<void> {
     ship?.wake();
     blasts?.wake();
   }).observe(root, { attributes: true, attributeFilter: ['hidden'] });
-  // Structures and crystals arrive once their pictures are drawn; the grid shows meanwhile.
-  const artReady = renderArt();
-  // Fade up from black once the structures are drawn (or after a moment, whichever is first), unless the credits got there first.
-  void Promise.race([artReady, new Promise((done) => window.setTimeout(done, 2500))]).then(() => {
-    if (!veilTouched) applyVeil(0, VEIL_IN_MS);
-  });
-  const art = await artReady;
-  if (!art) return;
-  const withArt = await paintTexture(art);
-  if (withArt) scroll.style.backgroundImage = `url(${withArt})`;
+  // Everything is black until the ground is there, structures and all.
+  await layGround(renderArt(), paintTexture, (url) => (scroll.style.backgroundImage = `url(${url})`));
+  // Fade up, unless the credits got there first.
+  if (!veilTouched) applyVeil(0, VEIL_IN_MS);
 }

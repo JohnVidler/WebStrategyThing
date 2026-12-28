@@ -263,7 +263,6 @@ body.spectating #build-section, body.spectating #buildmenu, body.spectating #uni
 /* Menu backdrop: a flat pre-painted tile scrolled diagonally by the compositor (no JS per frame). */
 #menu-bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; background: #04060a; }
 #menu-bg[hidden] { display: none; }
-#menu-bg::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(4, 6, 10, 0) 30%, rgba(4, 6, 10, 0.75) 100%); }
 /* The layer reaches --menu-bg-pad past the screen on every side; menuBackground.ts slides it (and cuts to new offsets and headings) with the Web Animations API. */
 .menu-bg-scroll { position: absolute; inset: calc(var(--menu-bg-pad) * -1); background-repeat: repeat; background-size: var(--menu-bg-tile) var(--menu-bg-tile); }
 /* A bright bar that flickers across the screen during a camera-cut glitch. */
@@ -316,9 +315,9 @@ body.spectating #build-section, body.spectating #buildmenu, body.spectating #uni
 .menu-bg-spark.h.back { background: linear-gradient(to left, transparent, #cfe8ff); }
 .menu-bg-spark.v.fwd { background: linear-gradient(to bottom, transparent, #cfe8ff); }
 .menu-bg-spark.v.back { background: linear-gradient(to top, transparent, #cfe8ff); }
-/* CRT overlay: faux scanlines, faint in the middle and strongest at the screen edges, plus a slow bright band rolling down. */
+/* CRT overlay: a canvas with the vignette and the scanlines (menuOverlay.ts), plus a slow bright band rolling down. */
 .menu-bg-crt { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
-.menu-bg-crt::before { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0.55) 0, rgba(0, 0, 0, 0.55) 1px, transparent 1px, transparent 3px); -webkit-mask-image: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.12) 35%, #000 100%); mask-image: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.12) 35%, #000 100%); }
+.menu-bg-crt canvas { position: absolute; left: 0; top: 0; }
 .menu-bg-crt::after { content: ''; position: absolute; left: 0; right: 0; top: -20%; height: 20%; background: linear-gradient(to bottom, transparent, rgba(150, 200, 255, 0.04), transparent); animation: menu-bg-roll 9s linear infinite; }
 @keyframes menu-bg-roll { to { transform: translateY(600%); } }
 html[data-reduce-motion] .menu-bg-crt::after { animation: none; display: none; }
