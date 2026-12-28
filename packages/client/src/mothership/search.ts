@@ -8,6 +8,7 @@ import { ZOOM_LOCK_S } from './flight';
 /** Things worth a closer look, in ship space, with what the camera calls them. */
 export const SIGHTS: readonly { readonly name: string; readonly at: Point }[] = [
   { name: 'BRIDGE', at: [2320, 0, 190] },
+  { name: 'SPIN HABITAT', at: [1320, 0, 160] },
   { name: 'MAIN HANGAR', at: [1880, 0, 40] },
   { name: 'PORT HANGAR', at: [2265, -460, -90] },
   { name: 'STBD HANGAR', at: [2265, 460, -90] },

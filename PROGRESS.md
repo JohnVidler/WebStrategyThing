@@ -2,6 +2,14 @@
 
 Changes to the codebase, grouped by day (newest first). Recent days are in detail; older days are summarised in "Earlier work". The full pre-2026-10-27 log is in git (commit `b449816`, `git show b449816:PROGRESS.md`).
 
+## 2026-12-28 (Mothership: clear cradles, outriggers, spin habitat)
+Asked for by John: pods flew through the cradles' undersides, the bow looked hung on the spine alone, and a hard sci-fi ship wants spin gravity.
+- **Cradles**: an empty one now holds only side claws and a stowed umbilical; the crossbars, claws and hose in the pod's way are gone (gantry arms are a little narrower).
+- **Outriggers**: a girder down each side, with cross-frames at both ends, sponsons into the fore section and members raking back to the engine block.
+- **Spin habitat** (new `mothership/spinner.ts`): three modules on spokes with a ring tunnel, one turn in 18 s, inside the outriggers. It is a mesh of its own turned as it is drawn (`ShipLook.spin`); it receives the ship's shadow but **casts none**, which would mean redrawing the shadow map every frame. A resting angle under Reduce motion / Still.
+- **To make room**: one pod station fewer (32 slots, was 36). Passing fighters keep further above and below (`WING_ABOVE`, `WING_BELOW`).
+- Tests (`mothership.test.ts`): clear space under each empty cradle, room for the habitat to turn, nothing floating, triangle budget including it. `npm test` and typecheck pass. Stills only, in headless Chrome (the model drawn directly, plus the real menu behind the notice for shader errors); not watched in motion, frame rate not measured, Firefox not looked at. On screen by default; existing dev button "next view of the mothership" shows the habitat and "pod leaves or returns" the cradles.
+
 ## 2026-12-28 (Tutorial steps wait for the named unit)
 Asked for by John: any Scout on the first pad counted as Pip.
 - `Entered` and `Left` take a `unit: U_...` setting (`mission/host.ts`, `director.ts`; in `docs/level-format.md`).

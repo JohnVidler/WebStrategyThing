@@ -6,12 +6,12 @@
 # Other lines starting with # and blank lines are ignored.
 
 ## 2026-12-28
-### Your army finds its voice, room for more battles, and a lighter main menu
+### Your army finds its voice, room for more battles, and a refitted mothership
 The crew you meet in the Training Range now speak for your units everywhere! Scouts answer with Pip's cheek, Builders and Harvesters with Tully's calm, and Tanks grumble just like Grist, so the battlefield feels full of familiar company. The radio behind the menus has a whole new crew too, from an unhurried flight director to a rookie who really hates the drop.
 
 Busy evening? Matches now run side by side on our servers, so a huge battle in one game is far less likely to slow down yours. And if a server ever has all it can handle, it will say so when you try to start a new game, and leave the matches already under way alone.
 
-The view from the mothership is lighter work for your computer as well, with the same planet, patrols and passing ship to watch while you plan your next match. You can now choose how lively it is under the new Graphics tab in Options, and left on Automatic it eases off by itself if your computer is working hard. And when your last rival leaves a free-for-all, the victory is yours right away. In the Training Range, when Marlow asks for Pip or Tully, it is now that very crew member the mission is waiting for.
+The mothership behind the menus is back from the yards. Her crew now live in a slowly turning habitat ahead of the drop pods, long girders tie her bow to her stern, and pods slip cleanly out of their cradles. The view is lighter work for your computer as well. You can now choose how lively it is under the new Graphics tab in Options, and left on Automatic it eases off by itself if your computer is working hard. And when your last rival leaves a free-for-all, the victory is yours right away. In the Training Range, when Marlow asks for Pip or Tully, it is now that very crew member the mission is waiting for.
 
 - The first two training missions now wait for the crew member they name: Pip for the first marked pad, and Tully for the trip to the eastern field.
 - Every unit voice has been re-recorded with new, more expressive performances that match the characters in the Training Range.
@@ -25,6 +25,9 @@ The view from the mothership is lighter work for your computer as well, with the
 - The Weather effects setting has moved from General to the Graphics tab, and your choice is kept.
 - When everyone else leaves a free-for-all, the player who stays is declared the winner straight away, even during the opening drop.
 - The main menu gets ready with a shorter pause, and distant patrols ask less of your graphics card.
+- The mothership has a rotating crew habitat: three modules turning about her spine to give the crew their weight.
+- Heavy girders now run the length of the mothership, firmly joining the bow and stern.
+- Drop pods leaving and returning to the mothership now pass through clear space under their cradles.
 
 ## 2026-12-27
 ### A brand new tutorial, pause your solo game, and smoother movement

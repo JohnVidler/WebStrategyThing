@@ -12,6 +12,7 @@ import { ContactHud } from './contactHud';
 import { POD_BAYS, SHIP_PARTS } from './model';
 import { POD_FLIGHT_S, podAt, seenAt } from './podFlight';
 import { choosePatrol, leaderAt, partRound, placePatrol, rangeOf, type Extent, type Part, type Patrol } from './patrol';
+import { SPIN_RATE, SPIN_STILL } from './spinner';
 import { planSearch, searchAt, type Search } from './search';
 import { Mothership, drawDensity, type Craft } from './ship';
 import { chooseWing, placeWing, viewCentre, wingReach, type Wing } from './wing';
@@ -166,7 +167,7 @@ export function startMenuShip({ host, view, planet, onClear }: MenuShipParts): M
     const seen = !still && patrol ? followPatrol(patrol, pose, w, h) : undefined;
     const part = !of && patrol && seen ? (patrol.part = partRound(seen, w, h, drawDensity(), patrol.part?.size)) : undefined;
     setPart(part);
-    ship.draw(w, h, pose, { brightness: BRIGHTNESS, ship: of !== undefined, beacons: still || !flickerAllowed() ? 'steady' : clock }, flying, part);
+    ship.draw(w, h, pose, { brightness: BRIGHTNESS, ship: of !== undefined, beacons: still || !flickerAllowed() ? 'steady' : clock, spin: still ? SPIN_STILL : SPIN_STILL + clock * SPIN_RATE }, flying, part);
   };
   /** Adds the patrol's fighters and puts the brackets round them while the camera has noticed them; returns where they are. */
   const followPatrol = (one: NonNullable<typeof patrol>, pose: { x: number; y: number; heading: number; scale: number }, w: number, h: number): Extent => {

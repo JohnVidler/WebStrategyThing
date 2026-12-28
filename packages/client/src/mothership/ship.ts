@@ -6,6 +6,7 @@ import { buildFighter } from './fighter';
 import { POD_BERTH, buildMothership, type ShipModel } from './model';
 import type { Part } from './patrol';
 import { buildDropPod } from './pod';
+import { SPIN_STILL, buildSpinner } from './spinner';
 import { HULL_FRAGMENT, HULL_VERTEX, LIGHT_FRAGMENT, LIGHT_VERTEX, MOST_CRAFT, SHADOW_FRAGMENT, SHADOW_VERTEX } from './shaders';
 
 /** Drawn at most this many canvas pixels per CSS pixel: more costs fill rate on a big screen and shows nothing extra. */
@@ -78,6 +79,8 @@ export interface ShipLook {
   readonly brightness?: number;
   /** False leaves the ship itself out and only draws the craft. */
   readonly ship?: boolean;
+  /** How far the spin habitat has turned, radians; a resting angle when left out. It casts no shadow. */
+  readonly spin?: number;
   /** Exhaust from the main engines: 0 is off, 1 is cruising. */
   readonly engines?: number;
   /** Seconds into the beacons' flashing, or a fixed state. Pass `'steady'` (the default) unless `flickerAllowed()`. */
@@ -121,6 +124,9 @@ export class ShipView {
   private readonly sun = new Float32Array(3);
   private readonly shadowMatrix = new Float32Array(16);
   private readonly craftMatrix = new Float32Array(IDENTITY);
+  private readonly spinMatrix = new Float32Array(IDENTITY);
+  /** The part of the model that turns about its long axis, if it has one. */
+  private readonly spinner?: Loaded;
   private readonly overs = new Float32Array(MOST_CRAFT * 4);
   private readonly at: Record<string, WebGLUniformLocation | null>;
   private litFor = NaN;
@@ -137,15 +143,15 @@ export class ShipView {
    * Makes a view of a model, and of the small craft that may fly by it; undefined where WebGL2 is missing. With `host` it
    * draws in that context instead of on a canvas of its own.
    */
-  static open(model: () => ShipModel, box: ShadowBox, craft: Partial<Record<Craft['kind'], () => ShipModel>> = {}, host?: GlHost): ShipView | undefined {
+  static open(model: () => ShipModel, box: ShadowBox, craft: Partial<Record<Craft['kind'], () => ShipModel>> = {}, host?: GlHost, spinner?: () => ShipModel): ShipView | undefined {
     try {
       if (host) {
         if (host.gl.isContextLost()) return undefined;
-        return new ShipView(host.gl.canvas as HTMLCanvasElement, host.gl, box, model(), craft, host);
+        return new ShipView(host.gl.canvas as HTMLCanvasElement, host.gl, box, model(), craft, host, spinner);
       }
       const canvas = document.createElement('canvas');
       const gl = canvas.getContext('webgl2', { alpha: true, antialias: true, powerPreference: 'low-power' });
-      return gl ? new ShipView(canvas, gl, box, model(), craft) : undefined;
+      return gl ? new ShipView(canvas, gl, box, model(), craft, undefined, spinner) : undefined;
     } catch (err) {
       console.warn('No ship:', err);
       host?.resetState();
@@ -159,7 +165,7 @@ export class ShipView {
     this.onLost?.();
   };
 
-  private constructor(readonly canvas: HTMLCanvasElement, private readonly gl: WebGL2RenderingContext, private readonly box: ShadowBox, model: ShipModel, craft: Partial<Record<Craft['kind'], () => ShipModel>>, private readonly host?: GlHost) {
+  private constructor(readonly canvas: HTMLCanvasElement, private readonly gl: WebGL2RenderingContext, private readonly box: ShadowBox, model: ShipModel, craft: Partial<Record<Craft['kind'], () => ShipModel>>, private readonly host?: GlHost, spinner?: () => ShipModel) {
     canvas.addEventListener('webglcontextlost', this.lose);
     if (host) {
       this.targets = new SharedTargets(host, 1);
@@ -169,9 +175,10 @@ export class ShipView {
     this.shadow = compile(gl, SHADOW_VERTEX, SHADOW_FRAGMENT);
     this.light = compile(gl, LIGHT_VERTEX, LIGHT_FRAGMENT);
     this.at = { castShadow: gl.getUniformLocation(this.shadow, 'u_shadow') };
-    for (const name of ['place', 'view', 'roll', 'craft', 'dim', 'sun', 'shadow', 'overs', 'over', 'worn', 'berth', 'clear']) this.at[name] = gl.getUniformLocation(this.hull, `u_${name}`);
+    for (const name of ['place', 'view', 'roll', 'craft', 'dim', 'sun', 'shadow', 'overs', 'over', 'worn', 'berth', 'clear', 'spun']) this.at[name] = gl.getUniformLocation(this.hull, `u_${name}`);
     for (const name of ['place', 'view', 'roll', 'craft']) this.at[`light_${name}`] = gl.getUniformLocation(this.light, `u_${name}`);
     this.ship = this.load(model);
+    if (spinner) this.spinner = this.load(spinner());
     if (craft.fighter) this.craft.fighter = this.load(craft.fighter());
     if (craft.pod) this.craft.pod = this.load(craft.pod());
 
@@ -322,7 +329,12 @@ export class ShipView {
       canvas.height = part?.size ?? ch;
     }
     const { x, y, heading, scale, roll = 0 } = pose;
-    const { brightness = 1, engines = 1, beacons = 'steady', ship = true } = look;
+    const { brightness = 1, engines = 1, beacons = 'steady', ship = true, spin = SPIN_STILL } = look;
+    const turning = ship ? this.spinner : undefined;
+    if (turning) {
+      const m = this.spinMatrix, sc = Math.cos(spin), ss = Math.sin(spin);
+      m[5] = sc; m[6] = ss; m[9] = -ss; m[10] = sc;
+    }
     this.lightFor(heading, roll);
     const c = Math.cos(heading), s = Math.sin(heading);
     const camera = (pose.camera ?? CAMERA) * scale;
@@ -342,6 +354,7 @@ export class ShipView {
     gl.uniform1f(at.worn, this.box.worn ? 1 : 0);
     gl.uniform1f(at.berth, 0);
     gl.uniform1f(at.clear, 0);
+    gl.uniform1f(at.spun, 0);
     let overs = 0;
     for (const o of craft) {
       if (o.kind !== 'fighter' || overs === MOST_CRAFT) continue;
@@ -354,6 +367,13 @@ export class ShipView {
     if (overs) gl.uniform4fv(at.over, this.overs);
     gl.bindVertexArray(this.ship.hull);
     if (ship) gl.drawArrays(gl.TRIANGLES, 0, this.ship.model.count);
+    if (turning) {
+      gl.bindVertexArray(turning.hull);
+      gl.uniformMatrix4fv(at.craft, false, this.spinMatrix);
+      gl.uniform1f(at.spun, 1);
+      gl.drawArrays(gl.TRIANGLES, 0, turning.model.count);
+      gl.uniform1f(at.spun, 0);
+    }
     gl.uniform1i(at.overs, 0);
     gl.uniform1f(at.worn, 0);
     for (const one of craft) {
@@ -379,6 +399,12 @@ export class ShipView {
     const lit = (of: Loaded): void => gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, of.model.glows.length + of.model.beacons.length);
     gl.bindVertexArray(this.ship.lit);
     if (ship) lit(this.ship);
+    if (turning) {
+      this.setLights(turning, engines, beacons);
+      gl.bindVertexArray(turning.lit);
+      gl.uniformMatrix4fv(at.light_craft, false, this.spinMatrix);
+      lit(turning);
+    }
     for (const one of craft) {
       const of = this.craft[one.kind];
       if (!of) continue;
@@ -419,7 +445,7 @@ export class ShipView {
 /** The mothership, with its fighters and pods to fly by it. */
 export type Mothership = ShipView;
 export const Mothership = {
-  create: (): ShipView | undefined => ShipView.open(buildMothership, { reach: [3300, 1000, 2600], pixels: [4096, 2048], worn: true }, { fighter: buildFighter, pod: () => ({ ...buildDropPod(), berth: POD_BERTH }) }),
+  create: (): ShipView | undefined => ShipView.open(buildMothership, { reach: [3300, 1000, 2600], pixels: [4096, 2048], worn: true }, { fighter: buildFighter, pod: () => ({ ...buildDropPod(), berth: POD_BERTH }) }, undefined, buildSpinner),
 };
 
 /** One drop pod, `POD_LEN` ship pixels long; with `host`, drawn in its context. */

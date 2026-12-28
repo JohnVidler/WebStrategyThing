@@ -6,7 +6,7 @@ import { CAMERA, type Pass } from './flight';
 import type { Craft } from './ship';
 
 export interface Wing {
-  /** Height above the ship's middle, ship px: always well clear of the hull and its masts. */
+  /** Height above the ship's middle, ship px: always well clear of the hull, its masts and the spin habitat. */
   readonly height: number;
   /** Course relative to the ship's, radians: near enough parallel to it, or slanting across under it. */
   readonly heading: number;
@@ -18,8 +18,8 @@ export interface Wing {
   readonly slots: readonly (readonly [number, number])[];
 }
 
-export const WING_ABOVE: readonly [number, number] = [430, 660];
-export const WING_BELOW: readonly [number, number] = [-820, -440];
+export const WING_ABOVE: readonly [number, number] = [540, 700];
+export const WING_BELOW: readonly [number, number] = [-850, -540];
 export const WING_SPEED: readonly [number, number] = [360, 520];
 /** Pair, vic, finger-four, echelon and a five-ship arrow. */
 export const FORMATIONS: readonly Wing['slots'][] = [

@@ -72,6 +72,7 @@ uniform float u_dim;    // brightness of the whole ship
 uniform float u_worn;   // 1: grime, scorch marks and odd plates
 uniform float u_clear;  // 0..1: how far a craft has got out of the ship's own shadow
 uniform float u_berth;  // added to a craft's own height when judging how deep in the gloom it sits
+uniform float u_spun;   // 1 for a part that turns about the long axis: its height is where it is now
 uniform int u_overs;    // small craft that may throw a shadow on this: where they are (ship space) and their course
 uniform vec4 u_over[${MOST_CRAFT}];
 out vec4 o_colour;
@@ -206,7 +207,7 @@ void main() {
     sun *= 1.0 - 0.9 * smoothstep(-soft, soft, inside);
   }
   // Fill light: dim from above, with a little blue bounced up off the planet onto the sides; lower parts sit in more gloom.
-  float height_ = smoothstep(-190.0, 160.0, v_pos.z + u_berth);
+  float height_ = smoothstep(-190.0, 160.0, mix(v_pos.z + u_berth, v_at.z, u_spun));
   vec3 fill = mix(vec3(0.20, 0.25, 0.32), vec3(0.38, 0.41, 0.46), height_) * (0.75 + 0.25 * n.z);
   vec3 light = fill + vec3(0.92, 0.88, 0.80) * direct * sun;
   vec3 c = mix(base, INK, ink) * light + shine;

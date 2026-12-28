@@ -1,12 +1,14 @@
 /**
  * The mothership, from stern to bow: a drive section (engine bells, reactors, radiators, propellant tanks), a long spine
- * with the drop pods clamped along both sides under gantries, and a fore section with the hangars, crew decks and bridge.
+ * with the drop pods clamped along both sides under gantries, the crew's spin habitat (`spinner.ts`) ahead of them, outriggers
+ * from end to end, and a fore section with the hangars, crew decks and bridge.
  * The pods (`pod.ts`) are the ones that deliver the HQ at the start of a match, the craft in the hangars are `fighter.ts`.
  */
 import { MeshBuilder, Surface, type BlockPaint, type Flat, type Paint, type Point } from './builder';
 import { addFighter } from './fighter';
 import { addWear } from './wear';
 import { POD_LEN, POD_TALL, POD_WID, addPod } from './pod';
+import { SPIN_X } from './spinner';
 
 /** A light at one of the ship's extremities that flashes twice, then waits. */
 export interface Beacon {
@@ -69,12 +71,16 @@ const STROBE = 0xe8f4ff;
 
 const plates = (colour: number, chamfer = 10, side?: Paint): BlockPaint => ({ colour, surface: Surface.Plates, chamfer, side: side ?? { colour, surface: Surface.Plates } });
 
-/** Pod slots along the spine: this many a side in each of two rows. */
-const STATIONS = 9;
+/** Pod slots along the spine: this many a side in each of two rows. The bay ahead of them is the spin habitat's (`spinner.ts`). */
+const STATIONS = 8;
 const PITCH = 320;
 const FIRST = -1280;
 /** Slots whose pod has already been dropped (row, side, station): only the cradle is left. */
 const EMPTY = new Set(['1,1,2', '1,-1,5', '0,1,6', '1,1,6', '1,-1,0']);
+
+/** How far the outriggers run outboard of the gantries' ends, and an open claw's distance from the side of its pod's place. */
+const OUTRIGGER = 48;
+const CLAW = 24;
 
 /** Centre line and floor height of each row of pods: the outer one hangs lower. */
 const ROWS = [{ y: 104 + 44 + POD_WID / 2, z: -76 }, { y: 104 + 44 + POD_WID * 1.5 + 44, z: -118 }] as const;
@@ -158,6 +164,10 @@ export function buildMothership(): ShipModel {
   for (const [y, r, colour] of [[-70, 7, STEEL], [70, 7, STEEL], [-14, 9, HULL_DEEP], [12, 6, FOIL]] as const) {
     m.lathe(y, Math.abs(y) > 40 ? 70 : 92, [[-1500, r], [spineEnd, r]], { colour }, 6);
   }
+  // The trunk the spin habitat turns on, with a bearing race either side of its drum.
+  m.lathe(0, 0, [[FIRST - PITCH / 2 + STATIONS * PITCH + 60, 108], [1560, 108]], { colour: HULL, surface: Surface.Tube }, 18);
+  for (const x of [SPIN_X - 66, SPIN_X + 66]) m.lathe(0, 0, [[x - 10, 108], [x - 10, 134], [x + 10, 134], [x + 10, 108]], { colour: STEEL }, 18);
+
   // Collars: solid blocks that flare out from the spine's ends into the drive section and the fore section, with a housing where the pipes go in.
   for (const [thin, wide, broad] of [[-1450, -1530, 250], [1450, 1560, 230]] as const) {
     m.prism([[thin, -124], [thin, 124], [wide, broad], [wide, -broad]], -140, 66, plates(HULL_DEEP, 10));
@@ -172,7 +182,7 @@ export function buildMothership(): ShipModel {
     for (let i = 0; i <= STATIONS; i++) {
       const x = FIRST - PITCH / 2 + i * PITCH;
       // The gantry arm: a lattice girder over the gap between pods, stepping down with the rows.
-      m.truss([x, side * 100, 52], [x, side * reach, 14], 34, 30, 7, { colour: STEEL });
+      m.truss([x, side * 100, 52], [x, side * reach, 14], 28, 30, 7, { colour: STEEL });
       m.box(x - 24, side > 0 ? reach - 10 : -reach - 14, x + 24, side > 0 ? reach + 14 : -reach + 10, -60, 24, { colour: HULL_PALE, chamfer: 5 });
       if (i % 3 === 0) {
         m.bar([x, side * (reach + 10), 14], [x, side * (reach + 62), 14], 9, { colour: STEEL });
@@ -194,20 +204,46 @@ export function buildMothership(): ShipModel {
             for (const e of [-1, 1]) m.box(sx - 13, y + e * (POD_WID / 2 + 11) - 16, sx + 13, y + e * (POD_WID / 2 + 11) + 16, row.z + 70, row.z + 106, { colour: FRAME, chamfer: 4 });
           }
         } else {
-          // An empty cradle: open claws, a pair of rails and an unplugged umbilical.
+          // An empty cradle: the claws swung back to either side and the umbilical stowed. Nothing lies under the pod's
+          // place or across it, so a pod drops out and comes back through clear space.
+          const clear = POD_WID / 2 + CLAW;
           for (const at of [0.3, 0.64]) {
             const sx = cx - POD_LEN / 2 + POD_LEN * at;
-            m.bar([sx, y - POD_WID / 2 - 16, row.z + 44], [sx, y + POD_WID / 2 + 16, row.z + 44], 10, { colour: HULL_DEEP });
-            for (const e of [-1, 1]) {
-              m.box(sx - 15, y + e * (POD_WID / 2 + 6) - 14, sx + 15, y + e * (POD_WID / 2 + 6) + 14, row.z + 40, row.z + 108, { colour: HAZARD, chamfer: 4 });
-            }
+            for (const e of [-1, 1]) m.box(sx - 14, y + e * clear - 7, sx + 14, y + e * clear + 7, row.z + 70, row.z + 122, { colour: HAZARD, chamfer: 4 });
+            // The inner row's claws nearest the spine hang from an arm of their own.
+            if (r === 0) m.bar([sx, side * 80, 48], [sx, y - side * clear, row.z + 114], 12, { colour: HULL_DEEP });
           }
-          m.bar([cx - POD_LEN / 2 + POD_LEN * 0.64, y - side * POD_WID * 0.5, row.z + 60], [cx + 78, y, row.z + 30], 8, { colour: FOIL });
-          glows.push({ at: [cx - POD_LEN / 2 + 16, y, row.z + 70], colour: AMBER, radius: 34, power: 0.5 });
+          // It hangs on the walkway's side of the cradle.
+          const walk = r === 0 ? side : -side;
+          m.bar([cx + 20, wy, 2], [cx + 66, y + walk * clear, row.z + 74], 8, { colour: FOIL });
+          m.box(cx + 58, y + walk * clear - 7, cx + 76, y + walk * clear + 7, row.z + 62, row.z + 80, { colour: FRAME, chamfer: 3 });
+          glows.push({ at: [cx - POD_LEN / 2 + POD_LEN * 0.3, y - side * clear, row.z + 128], colour: AMBER, radius: 34, power: 0.5 });
         }
       });
     }
   }
+  // ---- Outriggers ----
+  // A heavy girder down each side, outboard of the pods and the spin habitat, ties the bow to the stern.
+  const rail = reach + OUTRIGGER;
+  for (const side of [-1, 1]) {
+    m.box(-1540, side * rail - 20, 1600, side * rail + 20, -64, -8, { ...plates(HULL, 8), side: { colour: HULL_DEEP, surface: Surface.Ribs } });
+    // Doubler straps along its top, and a tie to the end of every gantry arm.
+    for (let x = -1360; x <= 1440; x += 160) m.box(x - 22, side * rail - 23, x + 22, side * rail + 23, -12, -3, { colour: HULL_PALE, chamfer: 3 });
+    for (let i = 0; i <= STATIONS; i++) {
+      const x = FIRST - PITCH / 2 + i * PITCH;
+      m.box(x - 18, side * (reach + 8) - 6, x + 18, side * (reach + OUTRIGGER - 14) + 6, -44, -10, { colour: FRAME, chamfer: 4 });
+    }
+    // At the bow a sponson carries it into the fore section's flank.
+    m.prism([[1490, side * 420], [1760, side * 440], [1650, side * (rail + 26)], [1490, side * (rail + 26)]], -124, 4, plates(HULL_PALE, 14));
+    // At the stern a second member rakes in to the engine block, outside the tanks.
+    m.bar([-1530, side * rail, -36], [-2180, side * 358, -30], 36, { colour: HULL_PALE });
+  }
+  // Cross-frames at both ends, so the two girders and the spine work as one.
+  for (const [x0, x1] of [[-1544, -1472], [1494, 1558]]) {
+    m.box(x0, -rail - 20, x1, rail + 20, -112, -24, plates(HULL_DEEP, 12));
+    for (const side of [-1, 1]) m.box(x0 + 6, side * 250 - 90, x1 - 6, side * 250 + 90, -24, -10, { colour: HULL_PALE, chamfer: 4 });
+  }
+
   // The pod crane: a portal on the outboard rails, astride the spine, with its trolley over the empty slots.
   const crane = FIRST + 6 * PITCH + 30;
   for (const dx of [-38, 38]) {

@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { STRIDE, MeshBuilder, inset } from '../src/mothership/builder';
 import { BASE_ZOOM, BEACON_CYCLE_S, ZOOM_LOCK_S, ZOOM_STOPS, ZOOM_TOTAL_S, approach, beaconLevel, centred, choosePass, nextZoom, panAt, passSpan, placeShip, shipScale, weldLevel, zoomAt } from '../src/mothership/flight';
 import { POD_BAYS, SHIP_BOW, SHIP_HALF_BEAM, SHIP_STERN, buildMothership } from '../src/mothership/model';
-import { POD_TALL, buildDropPod } from '../src/mothership/pod';
-import { groupsOf, piecesOf } from './shipPieces';
+import { POD_LEN, POD_TALL, POD_WID, buildDropPod } from '../src/mothership/pod';
+import { groupsOf, piecesOf, type Piece } from './shipPieces';
+import { SPIN_HALF_LENGTH, SPIN_RADIUS, SPIN_X, buildSpinner } from '../src/mothership/spinner';
 import { POD_FLIGHT_S, podAt, seenAt } from '../src/mothership/podFlight';
 import { SEARCH_FRAME, SIGHTS, planSearch, searchAt } from '../src/mothership/search';
 import { MOST_CRAFT } from '../src/mothership/shaders';
@@ -266,6 +267,47 @@ describe('a pod leaving the mothership', () => {
         }
       }
     }
+  });
+});
+
+describe('the way out of a cradle', () => {
+  it('is clear: nothing of the ship lies across or under the place of a pod that has gone', () => {
+    const ship = piecesOf(buildMothership);
+    for (const { at: [x, y, z] } of POD_BAYS) {
+      // A pod only goes down from here (and comes up the same way), so each part of it sweeps what lies under that part:
+      // the corner housings from the lugs on the roof, the wider thruster bells from the underside.
+      const sweeps = [[13, z + POD_TALL / 2 + 11], [15, z - POD_TALL / 2 - 6]];
+      const inTheWay = ship.filter((p) => sweeps.some(([out, top]) => {
+        const half = [POD_LEN / 2 + out, POD_WID / 2 + out];
+        return p.min[0] < x + half[0] && p.max[0] > x - half[0] && p.min[1] < y + half[1] && p.max[1] > y - half[1] && p.min[2] < top;
+      }));
+      expect(inTheWay.map((p) => `${p.kind} ${p.min.map(Math.round)} to ${p.max.map(Math.round)}`)).toEqual([]);
+    }
+  });
+});
+
+describe('the spin habitat', () => {
+  /** Nearest a box round a piece comes to the axis the habitat turns about, and the farthest of its points. */
+  const fromAxis = ({ min, max, points }: Piece): [number, number] => [
+    Math.hypot(...[1, 2].map((i) => Math.max(0, min[i], -max[i]))),
+    Math.max(...points.map((p) => Math.hypot(p[1], p[2]))),
+  ];
+
+  it('has room to turn all the way round', () => {
+    const ship = piecesOf(buildMothership);
+    const within = (half: number, inner: number): string[] => ship
+      .filter((p) => p.min[0] < SPIN_X + half && p.max[0] > SPIN_X - half)
+      .filter((p) => fromAxis(p)[1] > inner && fromAxis(p)[0] < SPIN_RADIUS + 10)
+      .map((p) => `${p.kind} ${p.min.map(Math.round)} to ${p.max.map(Math.round)}`);
+    // Where the spokes and stays sweep, only the trunk they ride on; under the modules' ends, only what is well inside them.
+    expect(within(SPIN_HALF_LENGTH - 24, 150)).toEqual([]);
+    expect(within(SPIN_HALF_LENGTH + 18, 360)).toEqual([]);
+  });
+
+  it('is held on by its bearing, and the whole ship stays cheap to draw with it', () => {
+    const [, ...loose] = groupsOf(piecesOf(() => [buildMothership(), buildSpinner()]));
+    expect(loose).toEqual([]);
+    expect((buildMothership().count + buildSpinner().count) / 3).toBeLessThan(80_000);
   });
 });
 
