@@ -1,26 +1,28 @@
-# Background radio chatter for the menu and other in-space scenes. Same format as voices.yaml (see README.md), kept
+# Background radio chatter for the menu and other in-space scenes. Same line format as voices.yaml (see README.md), kept
 # apart so it can be made and installed without remaking the unit voice clips:
 #
-#   npm run voice -- --config tools/voice/chatter.yaml --out tools/voice/out/chatter
-#   npm run voice:install -- --chatter
+#   npm run voice:chatter          (add `-- --review` to only make the clips, in out/chatter)
 #   npm run assets:lock
 #
-# Tags: `chatter.call` (flight control and the wing leader), `chatter.reply` (crews answering; different voices from
+# The speakers (`profiles` below) are voices of cast.yaml, said by Qwen3-TTS (chatter.py). Control and three other
+# command voices give the orders. Control has no chime here: that means a message for the player.
+#
+# Tags: `chatter.call` (command, the wing leader and the drop crew), `chatter.reply` (crews answering; different voices from
 # the callers, so nobody answers themselves) and `chatter.aside` (someone talking to nobody in particular). Calls and
 # replies are paired at random, so any reply must make sense after any call. Distance, stereo position and overlap are
 # added by the game (packages/client/src/radioChatter.ts), so the clips themselves stay fairly clean.
 
 meta:
-  author: "Generated with Kokoro-82M"
-  license: "Apache 2.0 (Kokoro-82M model and voices); generated audio"
-  url: "https://huggingface.co/hexgrad/Kokoro-82M"
+  author: "Generated with Qwen3-TTS VoiceDesign"
+  license: "Apache 2.0 (Qwen3-TTS model); generated audio"
+  url: "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign"
   language: "en-gb"
   sample_rate: 24000
   format: "mp3"
   volume: { min: 0.8, max: 1.0 }
   pitchVariance: 0.03
   peak_db: -3.0
-  engines: ["kokoro"]
+  engines: ["qwen"]
   inflections: ["flat"]
   inflect_mode: "pitch"
   inflect_semitones: 2.0
@@ -56,25 +58,17 @@ radio:
   field: {highpass_hz: 350, lowpass_hz: 3200, drive: 2.2, noise_db: -38, squelch_ms: 70, keyclick_ms: 18}
   battered: {highpass_hz: 450, lowpass_hz: 2800, drive: 3.5, noise_db: -30, squelch_ms: 110, keyclick_ms: 25}
 
-profile:
-  control: {voice: "af_nicole", radio: "comms", speeds: [1.0]}
-  lead: {voice: "bm_george", radio: "field", speeds: [1.0]}
-  wing: {voice: "am_michael", radio: "field", speeds: [1.02]}
-  pod: {voice: "bf_emma", radio: "battered", speeds: [1.03]}
-  dock: {voice: "am_fenrir", radio: "battered", speeds: [0.96]}
-  drop: {voice: "am_puck", radio: "field", speeds: [1.02]}
-
 emotion:
   neutral: {}
 
 line:
   # ---- calls -------------------------------------------------------------------------------------------------------
   - {id: "c-bay-clear", text: "Bay three, you are clear to drop.", tags: ["chatter.call"], profiles: ["control"]}
-  - {id: "c-hold", text: "All pods, hold at the rail until my mark.", tags: ["chatter.call"], profiles: ["control"]}
-  - {id: "c-window", text: "Drop window opens in two minutes.", tags: ["chatter.call"], profiles: ["control"]}
-  - {id: "c-traffic", text: "{beep} Be advised, traffic crossing below the keel.", tags: ["chatter.call"], profiles: ["control"]}
-  - {id: "c-vector", text: "Come right two zero degrees and hold that.", tags: ["chatter.call"], profiles: ["control"]}
-  - {id: "c-status", text: "Hangar deck, give me a status.", tags: ["chatter.call"], profiles: ["control"]}
+  - {id: "c-hold", text: "All pods, hold at the rail until my mark.", tags: ["chatter.call"], profiles: ["flight"]}
+  - {id: "c-window", text: "Drop window opens in two minutes.", tags: ["chatter.call"], profiles: ["traffic"]}
+  - {id: "c-traffic", text: "{beep} Be advised, traffic crossing below the keel.", tags: ["chatter.call"], profiles: ["traffic"]}
+  - {id: "c-vector", text: "Come right two zero degrees and hold that.", tags: ["chatter.call"], profiles: ["traffic"]}
+  - {id: "c-status", text: "Hangar deck, give me a status.", tags: ["chatter.call"], profiles: ["deck"]}
   - {id: "c-beacon", text: "Your beacon is weak. Check your transponder.", tags: ["chatter.call"], profiles: ["control"]}
   - {id: "c-weather", text: "Surface reports cloud over the landing zone.", tags: ["chatter.call"], profiles: ["control"]}
   - {id: "c-form", text: "Wing two, form up on me.", tags: ["chatter.call"], profiles: ["lead"]}
@@ -96,43 +90,43 @@ line:
 
   # the same kind of traffic with tones on it
   - {id: "t-window", text: "{keyup} Drop window opens in two minutes. {keydown}", tags: ["chatter.call"], profiles: ["control"]}
-  - {id: "t-bay-clear", text: "{keyup} Bay three, you are clear to drop. {keydown}", tags: ["chatter.call"], profiles: ["control"]}
+  - {id: "t-bay-clear", text: "{keyup} Bay three, you are clear to drop. {keydown}", tags: ["chatter.call"], profiles: ["flight"]}
   - {id: "t-status", text: "{chime} Hangar deck, give me a status.", tags: ["chatter.call"], profiles: ["control"]}
-  - {id: "t-weather", text: "{chime} Surface reports cloud over the landing zone.", tags: ["chatter.call"], profiles: ["control"]}
+  - {id: "t-weather", text: "{chime} Surface reports cloud over the landing zone.", tags: ["chatter.call"], profiles: ["flight"]}
   - {id: "t-fuel", text: "{pips} Call your fuel state.", tags: ["chatter.call"], profiles: ["lead"]}
   - {id: "t-form", text: "Wing two, form up on me. {pips}", tags: ["chatter.call"], profiles: ["lead"]}
   - {id: "t-away", text: "Pod away, tracking clean. {ping} {ping}", tags: ["chatter.call"], profiles: ["drop"]}
   - {id: "t-retro", text: "{pips} Retro burn in three, two, one. {roger}", tags: ["chatter.call"], profiles: ["drop"]}
 
   # ---- replies (must fit any call) ---------------------------------------------------------------------------------
-  - {id: "y-copy", text: "Copy that.", tags: ["chatter.reply"], profiles: ["wing"]}
-  - {id: "y-wilco", text: "Wilco. {roger}", tags: ["chatter.reply"], profiles: ["wing"]}
-  - {id: "y-onit", text: "Roger, on it.", tags: ["chatter.reply"], profiles: ["wing"]}
-  - {id: "y-again", text: "Say again? You're breaking up.", tags: ["chatter.reply"], profiles: ["wing"], dropout: "weak"}
-  - {id: "y-understood", text: "Understood.", tags: ["chatter.reply"], profiles: ["pod"]}
-  - {id: "y-standby", text: "Stand by one.", tags: ["chatter.reply"], profiles: ["pod"]}
-  - {id: "y-workingit", text: "Yeah, working on it.", tags: ["chatter.reply"], profiles: ["pod"]}
-  - {id: "y-ack", text: "Acknowledged.", tags: ["chatter.reply"], profiles: ["dock"]}
-  - {id: "y-gotit", text: "Got it. Give us a minute.", tags: ["chatter.reply"], profiles: ["dock"]}
-  - {id: "y-heard", text: "Heard you the first time.", tags: ["chatter.reply"], profiles: ["dock"]}
+  - {id: "y-copy", text: "Copy that.", tags: ["chatter.reply"], profiles: ["wing", "loader"]}
+  - {id: "y-wilco", text: "Wilco. {roger}", tags: ["chatter.reply"], profiles: ["wing", "loader"]}
+  - {id: "y-onit", text: "Roger, on it.", tags: ["chatter.reply"], profiles: ["wing", "rookie"]}
+  - {id: "y-again", text: "Say again? You're breaking up.", tags: ["chatter.reply"], profiles: ["wing", "rookie"], dropout: "weak"}
+  - {id: "y-understood", text: "Understood.", tags: ["chatter.reply"], profiles: ["rookie", "engineer"]}
+  - {id: "y-standby", text: "Stand by one.", tags: ["chatter.reply"], profiles: ["rookie", "engineer"]}
+  - {id: "y-workingit", text: "Yeah, working on it.", tags: ["chatter.reply"], profiles: ["engineer", "dock"]}
+  - {id: "y-ack", text: "Acknowledged.", tags: ["chatter.reply"], profiles: ["dock", "loader"]}
+  - {id: "y-gotit", text: "Got it. Give us a minute.", tags: ["chatter.reply"], profiles: ["dock", "loader"]}
+  - {id: "y-heard", text: "Heard you the first time.", tags: ["chatter.reply"], profiles: ["dock", "engineer"]}
 
-  - {id: "t-copy", text: "{chirp} Copy that.", tags: ["chatter.reply"], profiles: ["wing"]}
-  - {id: "t-onit", text: "Roger, on it. {pips}", tags: ["chatter.reply"], profiles: ["wing"]}
-  - {id: "t-understood", text: "Understood. {roger}", tags: ["chatter.reply"], profiles: ["pod"]}
-  - {id: "t-ack", text: "{pips} Acknowledged.", tags: ["chatter.reply"], profiles: ["dock"]}
+  - {id: "t-copy", text: "{chirp} Copy that.", tags: ["chatter.reply"], profiles: ["wing", "engineer"]}
+  - {id: "t-onit", text: "Roger, on it. {pips}", tags: ["chatter.reply"], profiles: ["wing", "loader"]}
+  - {id: "t-understood", text: "Understood. {roger}", tags: ["chatter.reply"], profiles: ["rookie", "loader"]}
+  - {id: "t-ack", text: "{pips} Acknowledged.", tags: ["chatter.reply"], profiles: ["dock", "engineer"]}
 
   # ---- asides ------------------------------------------------------------------------------------------------------
-  - {id: "a-coffee", text: "Who took the last of the coffee?", tags: ["chatter.aside"], profiles: ["dock"]}
-  - {id: "a-clamp", text: "Clamp four is sticking again.", tags: ["chatter.aside"], profiles: ["dock"]}
-  - {id: "a-crate", text: "That crate is not going to load itself.", tags: ["chatter.aside"], profiles: ["dock"]}
-  - {id: "a-view", text: "You never get used to that view.", tags: ["chatter.aside"], profiles: ["wing"]}
-  - {id: "a-rattle", text: "Something's rattling back here.", tags: ["chatter.aside"], profiles: ["wing"]}
-  - {id: "a-strapped", text: "Strapped in. Still waiting.", tags: ["chatter.aside"], profiles: ["pod"]}
-  - {id: "a-hate", text: "I really hate the drop.", tags: ["chatter.aside"], profiles: ["pod"]}
+  - {id: "a-coffee", text: "Who took the last of the coffee?", tags: ["chatter.aside"], profiles: ["dock", "engineer"]}
+  - {id: "a-clamp", text: "Clamp four is sticking again.", tags: ["chatter.aside"], profiles: ["dock", "engineer"]}
+  - {id: "a-crate", text: "That crate is not going to load itself.", tags: ["chatter.aside"], profiles: ["dock", "loader"]}
+  - {id: "a-view", text: "You never get used to that view.", tags: ["chatter.aside"], profiles: ["wing", "drop"]}
+  - {id: "a-rattle", text: "Something's rattling back here.", tags: ["chatter.aside"], profiles: ["wing", "loader"]}
+  - {id: "a-strapped", text: "Strapped in. Still waiting.", tags: ["chatter.aside"], profiles: ["rookie"]}
+  - {id: "a-hate", text: "I really hate the drop.", tags: ["chatter.aside"], profiles: ["rookie"]}
   - {id: "a-channel", text: "This channel's still open, people.", tags: ["chatter.aside"], profiles: ["control"]}
-  - {id: "a-shift", text: "Shift change in ten. Log your positions.", tags: ["chatter.aside"], profiles: ["control"]}
-  - {id: "a-ghost", text: "{static} Anyone else getting that signal?", tags: ["chatter.aside"], profiles: ["lead"], dropout: "failing"}
+  - {id: "a-shift", text: "Shift change in ten. Log your positions.", tags: ["chatter.aside"], profiles: ["deck"]}
+  - {id: "a-ghost", text: "{static} Anyone else getting that signal?", tags: ["chatter.aside"], profiles: ["lead", "engineer"], dropout: "failing"}
   - {id: "a-quiet", text: "Too quiet out here.", tags: ["chatter.aside"], profiles: ["lead"]}
   - {id: "t-shift", text: "{chime} Shift change in ten. Log your positions.", tags: ["chatter.aside"], profiles: ["control"]}
   - {id: "t-ghost", text: "{ping} {ping} Anyone else getting that signal?", tags: ["chatter.aside"], profiles: ["lead"], dropout: "weak"}
-  - {id: "t-rattle", text: "{chirp} {chirp} Something's rattling back here.", tags: ["chatter.aside"], profiles: ["wing"]}
+  - {id: "t-rattle", text: "{chirp} {chirp} Something's rattling back here.", tags: ["chatter.aside"], profiles: ["wing", "engineer"]}

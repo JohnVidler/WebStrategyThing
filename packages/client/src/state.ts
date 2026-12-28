@@ -374,8 +374,34 @@ export class ClientState {
     return set;
   }
 
+  /** Frames still to draw before the sight owed for the last tick is worked out (0: none is owed). */
+  private visionDue = 0;
+
+  /**
+   * The sight for a tick just applied: worked out a frame later, so that it does not land in the frame that draws the
+   * tick. At once after a snapshot or when there is none yet, as there would be a frame of the wrong fog otherwise.
+   */
+  deferVision(snapshot: boolean): void {
+    if (snapshot || this.vision.length !== this.terrain.width * this.terrain.height) this.updateVision();
+    else this.visionDue = 2;
+  }
+
+  /** Called at the start of every frame drawn. */
+  visionFrame(): void {
+    if (this.visionDue > 0 && --this.visionDue === 0) this.updateVision();
+  }
+
+  /**
+   * Before the next tick is applied: works out any sight still owed, from the world it belongs to. A hidden tab draws
+   * no frames, and what was seen in each tick must still be remembered.
+   */
+  flushVision(): void {
+    if (this.visionDue > 0) this.updateVision();
+  }
+
   /** Recomputes which tiles own units and buildings can see (same rule the server uses). */
   updateVision(): void {
+    this.visionDue = 0;
     const { width, height } = this.terrain;
     if (this.vision.length !== width * height) this.vision = new Uint8Array(width * height);
     const v = this.vision;

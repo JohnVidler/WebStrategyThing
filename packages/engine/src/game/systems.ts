@@ -11,7 +11,7 @@ import { carriesFlame, flameBurst, launchFlame } from './flame';
 import { moveBlocked, reachDistance, shieldAbsorb, shieldBlock, shieldHit } from './shield';
 import { SimEvent } from './events';
 import { PART_LIST, PARTS, TILE } from './parts';
-import { routeEnergy, share, StorageMode, strikeIsAimed, strikeSpot } from './power';
+import { routeEnergyInto, shareInto, StorageMode, strikeIsAimed, strikeSpot } from './power';
 import { GENERATION_SCALE } from './parts';
 import { ACCEL_TICKS_BASE, ACCEL_TICKS_PER_TILE, BRAKE_FACTOR, CORNER_MIN_SPEED, BUILDER_ENERGY_RESERVE, CLIMB_SPEED_PERMILLE, LAVA_HEAT_DAMAGE, LAVA_HEAT_TICKS, LAVA_STRAND_DAMAGE, WADE_SPEED_PERMILLE, FLY_LOITER_RADIUS, FLY_LOITER_SPEED, FLY_LOITER_SPREAD, FLY_LOITER_TICKS, FLY_TURN_RADIUS, FLY_WEAVE, SEPARATION_GAP, DECAY_TICKS, MAX_TRANSMISSION_LOSS, MOBILE_SOLAR_EFFICIENCY_PERCENT, RESOURCE_REGEN_INTERVAL_TICKS, SOLAR_GENERATION_MULTIPLIER, STEAM_GENERATION_MULTIPLIER, STORAGE_DISCHARGE_FRACTION, STORAGE_RESERVE_FRACTION, LIGHTNING_RADIUS, LIGHTNING_STUN_TICKS, TESLA_SELF_STUN_FACTOR, TESLA_STUN_TICKS, TRANSMISSION_LOSS_PER_TILE, WIND_GENERATION_MULTIPLIER, buildEnergyCost } from './rules';
 import { launchLob, spotTarget, Spot } from './lob';
@@ -32,6 +32,38 @@ function drawsPower(s: ReturnType<Simulation['stats']>): boolean {
   return s.chargeRate > 0 || s.factoryUse > 0 || s.builderUse > 0 || s.repairUse > 0 || s.shield !== null || s.radioUse > 0 || s.laserUse > 0 || s.sensorUse > 0 || s.radarMaxEnergy > 0;
 }
 
+/*
+ * The power step's working lists, used again for every network every tick (grown to the largest one). Lists by member
+ * hold one entry per member of a kind, lists by cluster one per cluster; `...Start` and `...Order` group a list by
+ * cluster (the entries of cluster c are `Order[Start[c]]` up to `Start[c + 1]`).
+ */
+const NAMES = [
+  'gen', 'normal', 'normalRoom', 'charging', 'chargingRoom', 'discharging', 'avail', 'wants', 'grants', 'used',
+  'normalStart', 'normalOrder', 'chargingStart', 'chargingOrder',
+  'genK', 'demandK', 'shortK', 'availK', 'takeK', 'leftK', 'chargeK',
+  'got1', 'gave1', 'got2', 'gave2', 'got3', 'gave3', 'left', 'need', 'targets',
+] as const;
+type Scratch = Record<(typeof NAMES)[number], Float64Array>;
+let scratchSize = 0;
+let scratch: Scratch;
+
+function scratchFor(size: number): Scratch {
+  if (size <= scratchSize) return scratch;
+  scratchSize = Math.max(64, size * 2);
+  return (scratch = Object.fromEntries(NAMES.map((name) => [name, new Float64Array(scratchSize + 1)])) as Scratch);
+}
+
+/** Groups the first `n` positions of `list` (member indices) by the cluster of each member, keeping their order. */
+function groupByCluster(list: Float64Array, n: number, clusterOf: readonly number[], clusters: number, start: Float64Array, order: Float64Array): void {
+  start.fill(0, 0, clusters + 1);
+  for (let k = 0; k < n; k++) start[clusterOf[list[k]] + 1]++;
+  for (let c = 0; c < clusters; c++) start[c + 1] += start[c];
+  // Placing moves each cluster's start along to its end; the shift back afterwards restores them.
+  for (let k = 0; k < n; k++) order[start[clusterOf[list[k]]]++] = k;
+  for (let c = clusters; c > 0; c--) start[c] = start[c - 1];
+  start[0] = 0;
+}
+
 /** Generation, then distribution inside each power network (consumers first, then storage). */
 export function powerSystem(sim: Simulation): void {
   if (sim.powerDirty) sim.rebuildNetworks();
@@ -39,18 +71,24 @@ export function powerSystem(sim: Simulation): void {
   const air = sim.windNow();
   const store = sim.energy.f.amount;
   for (const net of sim.networks) {
+    const m = net.members;
+    const size = m.length;
+    // Energy moves freely inside a cluster (short links); long antenna links between clusters are capped.
+    const K = net.clusters;
+    const cl = net.clusterOf;
+    const S = scratchFor(Math.max(size, K, net.bridges.length));
+    const { gen, normal, normalRoom, charging, chargingRoom, discharging, avail, wants, grants } = S;
     let generated = 0;
     const efficiency = 1 - Math.min(MAX_TRANSMISSION_LOSS, net.linkTiles * TRANSMISSION_LOSS_PER_TILE);
     // Indices into net.members.
-    const normal: number[] = [];
-    const normalRoom: number[] = [];
-    const charging: number[] = [];
-    const chargingRoom: number[] = [];
-    const discharging: number[] = [];
-    const gen = net.members.map(() => 0);
-    const flow = (net.flow = net.members.map(() => 0));
-    for (let i = 0; i < net.members.length; i++) {
-      const b = net.members[i];
+    let normals = 0;
+    let chargers = 0;
+    let dischargers = 0;
+    if (net.flow.length !== size) net.flow = new Array<number>(size);
+    const flow = net.flow.fill(0);
+    gen.fill(0, 0, size);
+    for (let i = 0; i < size; i++) {
+      const b = m[i];
       if (!sim.world.isAlive(b) || sim.isSite(b)) continue; // sites only carry links
       const s = sim.stats(b);
       // Output is in 1/GENERATION_SCALE energy; the fraction left over carries to the next tick.
@@ -63,9 +101,10 @@ export function powerSystem(sim: Simulation): void {
           (s.steam > 0 ? (s.steam * Math.min(sim.ventsUnder[b] ?? 0, s.steamTurbines) * 100 * STEAM_GENERATION_MULTIPLIER) / s.steamTurbines : 0)) *
           efficiency +
         (sim.genCarry[b] ?? 0);
-      gen[i] = Math.floor(total / unit);
-      sim.genCarry[b] = total - gen[i] * unit;
-      generated += gen[i];
+      const whole = Math.floor(total / unit);
+      gen[i] = whole;
+      sim.genCarry[b] = total - whole * unit;
+      generated += whole;
       const room = s.energyCapacity - store[b];
       // Below a small floor a store takes part as a normal consumer whatever its mode: a store
       // left in DISCHARGE or HOLD that ran dry could never power its CPU to switch back.
@@ -77,92 +116,104 @@ export function powerSystem(sim: Simulation): void {
       if (mode === StorageMode.Normal && !starving && !drawsPower(s)) mode = StorageMode.Charge;
       switch (mode) {
         case StorageMode.Charge:
-          charging.push(i);
-          chargingRoom.push(room);
+          charging[chargers] = i;
+          chargingRoom[chargers++] = room;
           break;
         case StorageMode.Discharge:
-          discharging.push(i);
+          discharging[dischargers++] = i;
           break;
         case StorageMode.Hold:
           break;
         default:
-          normal.push(i);
-          normalRoom.push(room);
+          normal[normals] = i;
+          normalRoom[normals++] = room;
       }
     }
-    const demand = normalRoom.reduce((a, b) => a + b, 0);
-    const m = net.members;
-    // Energy moves freely inside a cluster (short links); long antenna links between clusters are capped.
-    const K = net.clusters;
-    const cl = net.clusterOf;
-    const perCluster = (): number[] => new Array(K).fill(0);
-    /** Positions in `list` grouped by cluster of the member each refers to. */
-    const bucket = (list: readonly number[]): number[][] => {
-      const out: number[][] = Array.from({ length: K }, () => []);
-      list.forEach((i, k) => out[cl[i]].push(k));
-      return out;
-    };
-    const normalK = bucket(normal);
-    const chargingK = bucket(charging);
-    const bridgeFlow = net.bridges.map(() => 0);
-    const genK = perCluster();
-    gen.forEach((g, i) => (genK[cl[i]] += g));
-    const demandK = normalK.map((ks) => ks.reduce((t, k) => t + normalRoom[k], 0));
-    const first = routeEnergy(net, bridgeFlow, genK, demandK);
+    let demand = 0;
+    for (let k = 0; k < normals; k++) demand += normalRoom[k];
+    const { normalStart, normalOrder, chargingStart, chargingOrder, used, genK, demandK, shortK, availK, takeK, leftK, chargeK, got1, gave1, got2, gave2, got3, gave3, left, need, targets } = S;
+    groupByCluster(normal, normals, cl, K, normalStart, normalOrder);
+    groupByCluster(charging, chargers, cl, K, chargingStart, chargingOrder);
+    used.fill(0, 0, net.bridges.length);
+    genK.fill(0, 0, K);
+    for (let i = 0; i < size; i++) genK[cl[i]] += gen[i];
+    for (let c = 0; c < K; c++) {
+      let wanted = 0;
+      for (let p = normalStart[c]; p < normalStart[c + 1]; p++) wanted += normalRoom[normalOrder[p]];
+      demandK[c] = wanted;
+    }
+    routeEnergyInto(net, used, genK, demandK, K, got1, gave1, left, need, targets);
     // Storage in discharge mode covers what generation could not deliver.
-    const shortK = demandK.map((d, c) => d - first.got[c]);
-    const availK = perCluster();
-    const avail = discharging.map((i) => {
+    for (let c = 0; c < K; c++) shortK[c] = demandK[c] - got1[c];
+    availK.fill(0, 0, K);
+    for (let k = 0; k < dischargers; k++) {
+      const i = discharging[k];
       const cap = sim.stats(m[i]).energyCapacity;
       const give = Math.max(0, store[m[i]] - reserveOf(cap)); // keep enough to run the CPU
       const a = Math.min(give, Math.ceil(cap * STORAGE_DISCHARGE_FRACTION));
       availK[cl[i]] += a;
-      return a;
-    });
-    const second = routeEnergy(net, bridgeFlow, availK, shortK);
-    const takeK = [...second.gave];
-    discharging.forEach((i, k) => {
+      avail[k] = a;
+    }
+    routeEnergyInto(net, used, availK, shortK, K, got2, gave2, left, need, targets);
+    for (let c = 0; c < K; c++) takeK[c] = gave2[c];
+    for (let k = 0; k < dischargers; k++) {
+      const i = discharging[k];
       const take = Math.min(takeK[cl[i]], avail[k]);
       takeK[cl[i]] -= take;
       store[m[i]] -= take;
       flow[i] -= take;
-    });
+    }
     let delivered = 0;
     for (let c = 0; c < K; c++) {
-      const ks = normalK[c];
-      share(first.got[c] + second.got[c], ks.map((k) => normalRoom[k])).forEach((g, j) => {
-        const i = normal[ks[j]];
-        store[m[i]] += g;
-        flow[i] += g;
-        delivered += g;
-      });
+      const from = normalStart[c];
+      const count = normalStart[c + 1] - from;
+      for (let j = 0; j < count; j++) wants[j] = normalRoom[normalOrder[from + j]];
+      shareInto(got1[c] + got2[c], wants, count, grants);
+      for (let j = 0; j < count; j++) {
+        const i = normal[normalOrder[from + j]];
+        store[m[i]] += grants[j];
+        flow[i] += grants[j];
+        delivered += grants[j];
+      }
     }
     // Whatever generation is left tops up storage in charge mode.
-    const leftK = genK.map((g, c) => g - first.gave[c]);
-    const chargeK = chargingK.map((ks) => ks.reduce((t, k) => t + chargingRoom[k], 0));
-    const third = routeEnergy(net, bridgeFlow, leftK, chargeK);
     for (let c = 0; c < K; c++) {
-      const ks = chargingK[c];
-      share(third.got[c], ks.map((k) => chargingRoom[k])).forEach((g, j) => {
-        const i = charging[ks[j]];
-        store[m[i]] += g;
-        flow[i] += g;
-      });
+      leftK[c] = genK[c] - gave1[c];
+      let wanted = 0;
+      for (let p = chargingStart[c]; p < chargingStart[c + 1]; p++) wanted += chargingRoom[chargingOrder[p]];
+      chargeK[c] = wanted;
+    }
+    routeEnergyInto(net, used, leftK, chargeK, K, got3, gave3, left, need, targets);
+    for (let c = 0; c < K; c++) {
+      const from = chargingStart[c];
+      const count = chargingStart[c + 1] - from;
+      for (let j = 0; j < count; j++) wants[j] = chargingRoom[chargingOrder[from + j]];
+      shareInto(got3[c], wants, count, grants);
+      for (let j = 0; j < count; j++) {
+        const i = charging[chargingOrder[from + j]];
+        store[m[i]] += grants[j];
+        flow[i] += grants[j];
+      }
       // Generators gave what was used beyond the discharged energy, in proportion to their output.
       const givers = net.byCluster[c];
-      share(first.gave[c] + third.gave[c], givers.map((i) => gen[i])).forEach((g, k) => (flow[givers[k]] -= g));
+      for (let j = 0; j < givers.length; j++) wants[j] = gen[givers[j]];
+      shareInto(gave1[c] + gave3[c], wants, givers.length, grants);
+      for (let j = 0; j < givers.length; j++) flow[givers[j]] -= grants[j];
     }
 
     net.supply = generated;
     net.delivered = delivered;
     net.demand = demand;
-    net.stored = 0;
-    net.capacity = 0;
-    for (const b of net.members) {
+    let stored = 0;
+    let capacity = 0;
+    for (let i = 0; i < size; i++) {
+      const b = m[i];
       if (!sim.world.isAlive(b) || sim.isSite(b)) continue;
-      net.stored += store[b];
-      net.capacity += sim.stats(b).energyCapacity;
+      stored += store[b];
+      capacity += sim.stats(b).energyCapacity;
     }
+    net.stored = stored;
+    net.capacity = capacity;
   }
 }
 

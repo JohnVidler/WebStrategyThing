@@ -699,6 +699,7 @@ async function main(): Promise<void> {
     },
     json: handle,
     binary: (data) => {
+      state.flushVision();
       const info = applyTick(state.world, data);
       state.tick = info.tick;
       net.tickNumber(info.tick);
@@ -716,7 +717,7 @@ async function main(): Promise<void> {
       music.hold(phase === 'waiting');
       music.setContext(phase === 'fighting' ? 'combat' : 'idle');
       sound.setAmbient('combat', inCombat ? 'ambient.combat' : undefined);
-      if (state.fog || state.spectating) state.updateVision();
+      if (state.fog || state.spectating) state.deferVision(info.full);
       renderer.sync(info);
       const view = renderer.listener();
       sound.setListener(view.x, view.y, view.radius);

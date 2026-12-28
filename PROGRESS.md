@@ -2,6 +2,36 @@
 
 Changes to the codebase, grouped by day (newest first). Recent days are in detail; older days are summarised in "Earlier work". The full pre-2026-10-27 log is in git (commit `b449816`, `git show b449816:PROGRESS.md`).
 
+## 2026-12-28 (Radio chatter with its own cast)
+Asked for by John, who approved the voices from samples.
+- **Eleven speakers**: Control, a flight director, a traffic controller and a deck chief share the command lines; a drop crew, wing leader, wing pilot, engineer, loader, dock hand and rookie do the rest. Nobody both calls and replies. The words are unchanged, and Control has no chime here, as that means a message for the player. 79 Qwen3-TTS clips replace the Kokoro ones, so no Kokoro clip is left in the game.
+- **Register of voices**: `tools/voice/cast.yaml` lists every voice made for the game, where it is used and whether John approved it. Look there before writing a new one.
+- **How**: `npm run voice:chatter` (`chatter.py`); `chatter_takes.json` keeps the takes.
+- **Checked by machine**: every line has the right words; 8 stay just outside the voice or pitch limits, most of them one or two words long. Not heard in the game (`TODO.md`).
+- Dev control: "Dev: radio chatter now" on the main menu.
+
+## 2026-12-28 (Unit voices and match alerts in the tutorial cast's voices)
+Asked for by John, who approved a sample of each speaker, and the choice of take for the doubtful lines.
+- **Who speaks**: Scouts sound like Pip, Builders, Harvesters and most other units like Tully, Tanks and heavy units like Grist, machines and small flyers like Seven, and match alerts like Control, with her chime first (`tools/voice/units.yaml`). The words are unchanged. 811 clips replace the 814 Kokoro ones under `assets/core/sound/voice/`.
+- **How**: `npm run voice:units` (`units.py`) uses the lines of `voices.yaml` and picks each take as the tutorial does, against the approved ones; `unit_takes.json` keeps the choice. `pick_takes.py` saves as it goes and does not count sounds such as "uh" as words.
+- **Checked by machine**: words, voice and pitch of all 722 different lines. 28 were flagged: 2 only wrote "100 percent" as a number, 19 passed after more takes, and 7 stay just outside the limits, all a word or a shout ("Ow!", "Contact!", "Aah!", "Hello?").
+- Not heard in a match (`TODO.md`). Dev control: none needed, units speak when ordered; the voice tool's tests cover the new script.
+
+## 2026-12-27 (Performance: network and server-tick items from the review; tick timing and a load test)
+`REVIEW.md` P2, P3, P5, P9 and P10, and the measuring in `TODO_WORKERS.md`. No worker threads here. Apple silicon, 12 cores, Node 26, other jobs running (load average 3 to 20), old and new alternated, medians.
+- **Same results**: a fogged 200-a-side fight with towers, smoke and artillery, run for 400 ticks on three seeds, hashes positions, hit points, energy, events, what each player sees, placement answers and explored ground identically before and after (commit `b8655a4` against this branch). The golden fixture and perf budgets are untouched.
+- **P2 power rebuild**: links are computed once and only same-owner buildings are paired; each cluster's routes no longer build a set; a module breaking or mending rebuilds only if link reach, link capacity or steam turbines changed (a vent spawned during a match now marks the networks too). `rebuildNetworks`, two bases of 100 / 200 / 400 buildings a side: 0.50 / 1.55 / 6.8 ms to 0.28 / 0.59 / 2.1 ms (my bases, not the review's, which read 1.7 / 6.1 / 15.4).
+- **P3 one sight per team** (`TeamSight` in `vision.ts`, `Simulation.teamSight`): kept between callers and scanned again only when the viewers, terrain or smoke differ, so `Match.visibleTo`, exploring, artillery spotting, placement and points of interest each get exactly what their own scan would have given; explored ground is only rewritten after a new scan. In the fight above: step 1.75 to 1.23 ms, step plus fog and encoding 3.05 to 2.25 ms.
+- **P5 cone trig**: the heading's sine and cosine once per viewer, at most one `atan2` per tile and none well inside the wedge. 80 wedges of 24 tiles: 7 to 3.3 us a viewer on the ground, 54 to 17 us flying. `cone-fog.test.ts` checks the same tiles for all 256 headings.
+- **P10 power step**: working lists are kept and reused (`routeEnergyInto`, `shareInto`), `net.flow` is refilled in place. `powerSystem` with 20 / 100 / 200 buildings a side: 48 / 77 / 130 us to 8 / 26 / 57 us. `power-step.test.ts` compares it with the old code.
+- **The four engine items together**, the fight above: step plus fog and encoding mean 2.83 to 1.84 ms, p95 4.5 to 3.1 ms.
+- **P9 lumped tick frames**: the client works out sight on the second frame after a tick (at once after a snapshot; owed sight is settled before the next tick is applied, so a hidden tab still remembers what it saw). Single-player match, 405 units walking: the frame that draws a tick went from 2.4 to 1.4 ms in headless Firefox and 1.8 to 1.0 ms in headless Chrome, the next one taking 0.5 to 0.8 ms more; the heaviest frame is a few tenths of a millisecond lighter. A small gain on this machine. Movement prediction is unchanged.
+- **Tick timing**: the stats line now gives tick count, mean, p95 and longest duration, share started late (over 25 ms), ticks dropped and event loop delay, with a line per room (`server/src/tickStats.ts`; reports are plain data, for workers). `WST_MAX_ROOMS` raises the room limit (default 20).
+- **Load test** (`npm run load`, `scripts/load.mts`): a real server over HTTP and WebSockets, two-client fogged matches of 200 units and 40 towers a side, re-marched every 25 s. On this machine, one process: clean up to 40 matches, 48 borderline (4.8% of ticks late), 56 clean again, **64 over** (73.8% of ticks started late, up to 187 ms; event loop delay p99 110 ms). That last run judged steps by the client's gaps only and printed "no ticks ran late"; the script now counts the server's late share too. These matches cost about 1.4 ms a tick, lighter than the review's worst case, so take the figure as an upper one.
+- `npm test` and the type check pass. One server test failed once in an earlier run under heavy load and passed three times after; its name was not caught.
+- Seen: fog in one still from headless Firefox; a Chrome still was taken but not looked at. Not watched by a person; see `TODO.md`. Both browsers log Pixi warnings about textures destroyed while bound, from `Renderer.syncHeap`, not touched here.
+- Dev control: none needed; fog, fights and power grids are on screen in any match, and the figures are in the server's output.
+
 ## 2026-12-27 (Tutorial: notes from John's full play-through)
 John played all seven missions in Firefox and they run fine; these are the points that came out of it.
 - **Opening view**: a start with units and no building now closes in on them (`Renderer.frameBase`), so mission 1 can be panned sideways. `Pad_Two` moved up three tiles to stay in that view.

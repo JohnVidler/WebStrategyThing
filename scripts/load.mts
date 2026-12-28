@@ -11,8 +11,9 @@
 // Each match is a fogged free-for-all with two clients, two armies and two tower lines facing each other across the middle
 // of the default map. The fight is kept going: everyone is healed once a second and every 25 s both armies are cleared away
 // and marched in afresh. A client counts a tick as late when its frame arrives more
-// than 125 ms after the one before (the step is 100 ms); a step is over the limit when more than 5% are, or when clients
-// get under 9.8 ticks a second.
+// than 125 ms after the one before (the step is 100 ms). A step is over the limit when more than 5% are, when the server's
+// stats line says more than 5% of ticks started late (over 25 ms after they were due), or when clients get under 9.8
+// ticks a second.
 
 import { spawn, type ChildProcess } from 'node:child_process';
 import { cpus, loadavg } from 'node:os';
@@ -244,11 +245,13 @@ async function main(): Promise<void> {
       while (rooms.length < n) rooms.push(await openRoom(url));
       await sleep(5000);
       const m = await measure(rooms);
-      const over = m.late > 5 || m.rate < 9.8 || m.closed > 0;
+      // The server's own count catches ticks that all start late by much the same, which leaves the gaps between them even.
+      const stats = serverStats.at(-1);
+      const serverLate = Number(/([\d.]+)% late/.exec(stats ?? '')?.[1] ?? 0);
+      const over = m.late > 5 || serverLate > 5 || m.rate < 9.8 || m.closed > 0;
       console.log(
         `${String(n).padStart(3)} matches: ${m.rate.toFixed(2)} ticks/s (slowest client ${m.slowest.toFixed(2)}), gap p95 ${m.p95.toFixed(0)} ms, worst ${m.worst.toFixed(0)} ms, ${m.late.toFixed(1)}% late, ${m.kb.toFixed(1)} KB/frame, ${m.units.toFixed(0)} units and buildings a match (${m.shots.toFixed(0)} shots and ${m.deaths.toFixed(0)} deaths a second)${m.closed ? `, ${m.closed} clients dropped` : ''}${over ? '  <- late' : ''}`,
       );
-      const stats = serverStats.at(-1);
       if (stats) console.log(`      server: ${stats.slice(stats.indexOf('messages | ') + 'messages | '.length)}`);
       if (over) firstLate ??= n;
       else if (firstLate === undefined) lastGood = n;

@@ -391,22 +391,36 @@ export function powerNetworks(nodes: readonly PowerNode[], links: readonly (read
   });
 }
 
-/**
- * Splits `total` between `wants` in proportion, never exceeding any want;
- * rounding leftovers go to the earliest entries. Returns the grants.
- */
-export function share(total: number, wants: readonly number[]): number[] {
-  const sum = wants.reduce((a, b) => a + b, 0);
-  if (sum <= 0 || total <= 0) return wants.map(() => 0);
-  if (total >= sum) return [...wants];
-  const grants = wants.map((w) => Math.floor((total * w) / sum));
-  let left = total - grants.reduce((a, b) => a + b, 0);
-  for (let i = 0; i < grants.length && left > 0; i++) {
+/** A list of amounts: an array, or a typed buffer used again tick after tick. */
+export type Amounts = number[] | Float64Array;
+
+/** `share` into a buffer: the first `n` of `wants` are served, and `grants` gets as many. */
+export function shareInto(total: number, wants: Amounts, n: number, grants: Amounts): void {
+  let sum = 0;
+  for (let i = 0; i < n; i++) sum += wants[i];
+  if (sum <= 0 || total <= 0 || total >= sum) {
+    const all = sum > 0 && total > 0;
+    for (let i = 0; i < n; i++) grants[i] = all ? wants[i] : 0;
+    return;
+  }
+  let given = 0;
+  for (let i = 0; i < n; i++) given += grants[i] = Math.floor((total * wants[i]) / sum);
+  let left = total - given;
+  for (let i = 0; i < n && left > 0; i++) {
     if (grants[i] < wants[i]) {
       grants[i]++;
       left--;
     }
   }
+}
+
+/**
+ * Splits `total` between `wants` in proportion, never exceeding any want;
+ * rounding leftovers go to the earliest entries. Returns the grants.
+ */
+export function share(total: number, wants: readonly number[]): number[] {
+  const grants = new Array<number>(wants.length);
+  shareInto(total, wants as number[], wants.length, grants);
   return grants;
 }
 
@@ -547,48 +561,80 @@ export function routeEnergy(
   supply: readonly number[],
   want: readonly number[],
 ): { got: number[]; gave: number[] } {
-  const { bridges, routes } = topo;
-  const got = supply.map(() => 0);
-  const gave = supply.map(() => 0);
-  const left = [...supply];
-  const need = [...want];
-  const take = (t: number, s: number, amount: number): void => {
-    got[t] += amount;
-    gave[s] += amount;
-    left[s] -= amount;
-    need[t] -= amount;
-  };
-  /** Serves up to `target` of cluster t's need: from itself, then from the nearest clusters. */
-  const serve = (t: number, target: number): void => {
-    const local = Math.min(target, left[t]);
-    take(t, t, local);
-    target -= local;
-    if (bridges.length === 0) return;
-    const { order, via } = routes[t];
-    for (let n = 1; n < order.length && target > 0; n++) {
-      const s = order[n];
-      if (left[s] <= 0) continue;
-      // Free capacity along the way from s to t.
-      let free = Math.min(target, left[s]);
-      for (let c = s; c !== t; ) {
-        const br = bridges[via[c]];
-        free = Math.min(free, br.cap - used[via[c]]);
-        c = br.a === c ? br.b : br.a;
-      }
-      if (free <= 0) continue;
-      for (let c = s; c !== t; ) {
-        const br = bridges[via[c]];
-        used[via[c]] += free;
-        c = br.a === c ? br.b : br.a;
-      }
-      take(t, s, free);
-      target -= free;
-    }
-  };
-  const targets = share(supply.reduce((a, b) => a + b, 0), want);
-  for (let t = 0; t < need.length; t++) if (targets[t] > 0) serve(t, targets[t]);
-  if (bridges.length > 0) for (let t = 0; t < need.length; t++) if (need[t] > 0 && left.some((l) => l > 0)) serve(t, need[t]);
+  const n = supply.length;
+  const got = new Array<number>(n);
+  const gave = new Array<number>(n);
+  routeEnergyInto(topo, used, supply as number[], want as number[], n, got, gave, new Array<number>(n), new Array<number>(n), new Array<number>(n));
   return { got, gave };
+}
+
+/**
+ * `routeEnergy` for `n` clusters with every list supplied by the caller, so that the per-tick power step allocates
+ * nothing. `got` and `gave` are the results; `left`, `need` and `targets` are scratch.
+ */
+export function routeEnergyInto(
+  topo: Pick<PowerTopology, 'bridges' | 'routes'>,
+  used: Amounts,
+  supply: Amounts,
+  want: Amounts,
+  n: number,
+  got: Amounts,
+  gave: Amounts,
+  left: Amounts,
+  need: Amounts,
+  targets: Amounts,
+): void {
+  let total = 0;
+  for (let c = 0; c < n; c++) {
+    got[c] = gave[c] = 0;
+    left[c] = supply[c];
+    need[c] = want[c];
+    total += supply[c];
+  }
+  shareInto(total, want, n, targets);
+  for (let t = 0; t < n; t++) if (targets[t] > 0) serve(topo, used, got, gave, left, need, t, targets[t]);
+  if (topo.bridges.length === 0) return;
+  for (let t = 0; t < n; t++) {
+    if (need[t] <= 0) continue;
+    let any = false;
+    for (let c = 0; c < n && !any; c++) any = left[c] > 0;
+    if (any) serve(topo, used, got, gave, left, need, t, need[t]);
+  }
+}
+
+/** Serves up to `target` of cluster t's need: from itself, then from the nearest clusters. */
+function serve(topo: Pick<PowerTopology, 'bridges' | 'routes'>, used: Amounts, got: Amounts, gave: Amounts, left: Amounts, need: Amounts, t: number, target: number): void {
+  const local = Math.min(target, left[t]);
+  got[t] += local;
+  gave[t] += local;
+  left[t] -= local;
+  need[t] -= local;
+  target -= local;
+  const bridges = topo.bridges;
+  if (bridges.length === 0) return;
+  const { order, via } = topo.routes[t];
+  for (let n = 1; n < order.length && target > 0; n++) {
+    const s = order[n];
+    if (left[s] <= 0) continue;
+    // Free capacity along the way from s to t.
+    let free = Math.min(target, left[s]);
+    for (let c = s; c !== t; ) {
+      const br = bridges[via[c]];
+      free = Math.min(free, br.cap - used[via[c]]);
+      c = br.a === c ? br.b : br.a;
+    }
+    if (free <= 0) continue;
+    for (let c = s; c !== t; ) {
+      const br = bridges[via[c]];
+      used[via[c]] += free;
+      c = br.a === c ? br.b : br.a;
+    }
+    got[t] += free;
+    gave[s] += free;
+    left[s] -= free;
+    need[t] -= free;
+    target -= free;
+  }
 }
 
 /** How a power network treats a building's own energy store. Set by scripts with storageMode(). */

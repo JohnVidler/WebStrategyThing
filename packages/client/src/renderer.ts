@@ -3096,6 +3096,7 @@ export class Renderer {
 
   private frame(): void {
     const now = performance.now();
+    this.state.visionFrame();
     if (this.frameOwnBase && !this.state.spectating && this.frameBase()) this.frameOwnBase = false;
     this.followCombat(now);
     this.stepSceneCamera(now);

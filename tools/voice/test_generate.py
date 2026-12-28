@@ -24,6 +24,7 @@ import generate  # noqa: E402
 import install  # noqa: E402
 import pick_takes  # noqa: E402
 import tutorial  # noqa: E402
+import units  # noqa: E402
 
 PY = sys.executable  # the interpreter running the tests also runs the tone worker (it has numpy and soundfile)
 
@@ -518,6 +519,30 @@ class InstallTests(unittest.TestCase):
             other = pick_takes.judge("Got one!", {**take, **worse}, approved)
             self.assertFalse(other["good"], worse)
             self.assertLess(other["score"], best["score"], worse)
+
+    def test_unit_lines_in_the_casts_voices(self):
+        cfg = {
+            "units": {"who": {"scout": "pip", "drone": "seven", "operator": "control"}, "alert_wrap": "{uplink}",
+                      "mood": {"pip": {"hurt": "Tense."}, "seven": {"robot": "Flat."}, "control": {"hurt": "Calm."}},
+                      "tag_mood": {"groan": "Starting with a groan."}},
+            "voices": {"profile": {"scout": {"emotions": ["hurt"]}, "drone": {"emotions": ["robot"]}, "operator": {}},
+                       "emotion": {"hurt": {"prefixes": ["", "Uh...", "{groan}"]}},
+                       "line": [{"id": "hit", "text": "{groan} I'm hit! {beep}", "tags": ["voice.hit"], "emotion": "hurt",
+                                 "profiles": ["scout", "drone"], "speeds": [1.0, 1.01], "dropout": "weak"},
+                                {"id": "op", "text": "Unit lost.", "tags": ["alert.unit_lost"], "emotion": "hurt",
+                                 "profiles": ["operator"], "prefixes": [""]}]},
+        }
+        cast = {"profile": {w: {"voices": {"qwen": w.upper()}} for w in ("pip", "seven", "control")}}
+        clips = units.clips_of(cfg, cast, {"beep", "uplink"})
+        self.assertEqual([c["place"] for c in clips], [
+            "voice/hit/hurt/plain/qwen.scout.1", "voice/hit/hurt/plain/qwen.scout.2",
+            "voice/hit/hurt/uh/qwen.scout.1", "voice/hit/hurt/uh/qwen.scout.2", "voice/op/hurt/plain/qwen.operator.1"])
+        first, second, prefixed, _, alert = clips
+        self.assertEqual((first["text"], first["mood"], first["voice"]), ("I'm hit!", "Tense. Starting with a groan.", "PIP"))
+        self.assertEqual((first["clip"]["text"], first["clip"]["dropout"]), ("I'm hit! {beep}", "weak"))
+        self.assertNotEqual(first["offset"], second["offset"])  # another take, not the same one twice
+        self.assertEqual(prefixed["text"], "Uh... I'm hit!")
+        self.assertEqual((alert["clip"]["text"], alert["text"]), ("{uplink} Unit lost.", "Unit lost."))
 
     def test_the_same_line_in_two_missions_is_one_recording(self):
         def line(n: int, key: str, text: str):

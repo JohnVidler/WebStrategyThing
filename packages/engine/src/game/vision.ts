@@ -129,6 +129,10 @@ export class VisionGrid {
   /** The wedge being scanned (radians), or `coneHalf` < 0 for a full circle. */
   private coneHeading = 0;
   private coneHalf = -1;
+  /** The wedge's direction as a unit vector and the tangent of its half angle, worked out once per viewer for `inWedge`. */
+  private coneX = 1;
+  private coneY = 0;
+  private coneTan = 0;
   /** The viewer being scanned sees over 1x1 buildings. */
   private tall = false;
 
@@ -218,6 +222,11 @@ export class VisionGrid {
     this.coneHalf = v.half ?? -1;
     this.tall = v.tall === true;
     this.coneHeading = v.heading ?? 0;
+    if (v.half !== undefined) {
+      this.coneX = Math.cos(this.coneHeading);
+      this.coneY = Math.sin(this.coneHeading);
+      this.coneTan = v.half < Math.PI / 2 ? Math.tan(v.half) : 0;
+    }
     if (v.air) {
       for (let y = Math.max(0, this.cy - this.reach); y <= Math.min(this.height - 1, this.cy + this.reach); y++) {
         for (let x = Math.max(0, this.cx - this.reach); x <= Math.min(this.width - 1, this.cx + this.reach); x++) this.mark(x, y);
@@ -299,8 +308,8 @@ export class VisionGrid {
       this.scan(1, 1, 0, xx, xy, yx, yy);
       return;
     }
-    const ux = Math.cos(this.coneHeading);
-    const uy = Math.sin(this.coneHeading);
+    const ux = this.coneX;
+    const uy = this.coneY;
     const along = -xy * ux - yy * uy;
     if (along <= 0) return; // more than 90 degrees off this octant's axis
     const centre = Math.atan2(-xx * ux - yx * uy, along);
@@ -317,10 +326,7 @@ export class VisionGrid {
     const dy = y + 0.5 - this.fy;
     const d2 = dx * dx + dy * dy;
     if (d2 > this.rt * this.rt) return;
-    if (this.coneHalf >= 0 && d2 > 2) {
-      const diff = Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - this.coneHeading), Math.cos(Math.atan2(dy, dx) - this.coneHeading)));
-      if (diff > this.coneHalf + 0.75 / Math.sqrt(d2)) return; // a tile counts if any part of it is in the wedge
-    }
+    if (this.coneHalf >= 0 && !this.inWedge(dx, dy, d2)) return;
     this.stamp[y * this.width + x] = this.gen;
     if (this.rec !== null) this.rec.push(y * this.width + x);
   }
@@ -383,9 +389,11 @@ export class VisionGrid {
   /** Is a tile at this offset from the viewer inside the wedge being scanned (a tile counts if any part of it is)? */
   private inWedge(dx: number, dy: number, d2: number): boolean {
     if (d2 <= 2) return true;
-    const a = Math.atan2(dy, dx);
-    const diff = Math.abs(Math.atan2(Math.sin(a - this.coneHeading), Math.cos(a - this.coneHeading)));
-    return diff <= this.coneHalf + 0.75 / Math.sqrt(d2);
+    const along = dx * this.coneX + dy * this.coneY;
+    const across = Math.abs(dy * this.coneX - dx * this.coneY);
+    // Well inside the wedge proper: no trigonometry needed.
+    if (across < along * this.coneTan) return true;
+    return Math.atan2(across, along) <= this.coneHalf + 0.75 / Math.sqrt(d2);
   }
 }
 

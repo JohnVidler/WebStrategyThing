@@ -43,6 +43,18 @@ The words live in `scripts/tutorial/m<n>.mjs`, beside the script that plays them
 
 The recorder owns the manifest entries under `campaign/` whose tags are all `story.tutorial.*`, and unlisted files there named like its recordings (`*.qwen.*.flat.*`, and the older `*.kokoro.*.flat.*`). Other sounds can be added to the `campaign/` folders by hand (give them a manifest entry): they are left alone.
 
+## Unit voices and match alerts
+
+```
+npm run voice:units -- --review     # record changed lines into out/units only, to listen to first
+npm run voice:units                 # record changed lines and install them
+npm run assets:lock
+```
+
+The tutorial's cast says the lines of `voices.yaml` (Apple Silicon only, same setup as the tutorial's). `units.yaml` says who speaks for which speaker (Pip for `scout`, Tully for `marine`, Grist for `veteran`, Control for `operator`, Seven for `machine` and `drone`), how each emotion sounds, and what a `{groan}` or `{sigh}` becomes (Qwen has no such tags, so it is asked for in the mood). Match alerts open with Control's chime. The chosen takes are in `unit_takes.json`, which works like the tutorial's (below). A full run is about 800 clips and takes one to two hours; a run that is stopped goes on where it was, from the takes kept in `out/qwen-cache` (safe to delete, several hundred MB).
+
+`npm run voice` and `npm run voice:install` still make and install the older Kokoro and Chatterbox set from the same lines: installing it replaces the cast's clips.
+
 ### Choosing takes
 
 Qwen3-TTS makes a slightly different speaker on every take, so `pick_takes.py` makes 4 of each new or changed line (6 more if none is good) and keeps the best: every word is heard (Whisper), the speaker is close to the takes a person approved (Chatterbox's voice encoder), and the pitch is in their range. `tutorial_takes.json` stores the number of the take, which makes the same recording again on the same setup; `approved` holds each character's takes that a person chose, for comparison. Delete a line's entry to choose again, or change its `seed` to use another take from `out/takes/<line>.<seed>.wav`. `out/takes/results.json` has the measurements. The checks cannot judge acting: listen.
@@ -105,7 +117,7 @@ makes its own clips, so the same line can be rendered by several engines to comp
 
 ### Qwen3-TTS (Apple Silicon)
 
-[Qwen3-TTS VoiceDesign](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign) (1.7B, Apache 2.0 on its model card, checked 2026-12-27) makes a speaker from a description in plain words and takes a mood per line. Used for the tutorial. It runs on MLX, about 2 s a clip on an M6; the setup is in `requirements-qwen.txt`, the worker is `workers/qwen_worker.py`, and the models go in `models/hf`. A profile's voice for it is the description; `options: { qwen: { mood, seed } }` say how the line is said and which take to use.
+[Qwen3-TTS VoiceDesign](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign) (1.7B, Apache 2.0 on its model card, checked 2026-12-27) makes a speaker from a description in plain words and takes a mood per line. Used for the tutorial, the unit voices and the match alerts. It runs on MLX, about 2 s a clip on an M6; the setup is in `requirements-qwen.txt`, the worker is `workers/qwen_worker.py`, and the models go in `models/hf`. A profile's voice for it is the description; `options: { qwen: { mood, seed } }` say how the line is said and which take to use.
 
 ### Chatterbox (CPU)
 
@@ -264,7 +276,7 @@ take about five seconds each on a CPU. Keep unit lines under about 1.5 s: a unit
 
 ### Robot voices
 
-The `machine` and `drone` speakers are Kokoro only (a Chatterbox clone adds humanity, and its groans and sighs break the
+In `npm run voice`, the `machine` and `drone` speakers are Kokoro only (a Chatterbox clone adds humanity, and its groans and sighs break the
 machine character), with the `robot` emotion (no tick, no exclamations or questions) and a radio preset that adds, in
 this order, before the distortion: `decimate_hz` (hold samples at a lower rate, grainy), `vocoder` (`bands`, `carrier`
 `saw` or `square`, `carrier_hz`, `mix`: the speech shapes a fixed-pitch buzz, which flattens the pitch that Kokoro cannot flatten
@@ -274,13 +286,15 @@ and the two Kokoro voices (`am_onyx`, `af_sky`) are untuned: nothing was listene
 
 ## Background chatter
 
-The radio traffic behind the menus is a separate set (`chatter.yaml`, Kokoro only, kept under `chatter/`), so it can be remade without the unit voices:
+The radio traffic behind the menus is a separate set, kept under `chatter/`, so it can be remade without the unit voices:
 
 ```
-npm run voice -- --config tools/voice/chatter.yaml --out tools/voice/out/chatter
-npm run voice:install -- --chatter
+npm run voice:chatter -- --review   # record changed lines into out/chatter only, to listen to first
+npm run voice:chatter               # record changed lines and install them
 npm run assets:lock
 ```
+
+The lines and their radios are in `chatter.yaml`, the takes in `chatter_takes.json`. The speakers are in `cast.yaml`, the register of every Qwen3-TTS voice made for the game: look there before writing a new one, and add it there.
 
 ## Adding clips to the game
 

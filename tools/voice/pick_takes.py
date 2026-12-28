@@ -26,12 +26,14 @@ FILE = HERE / "tutorial_takes.json"
 ROUNDS = ((1, 2, 3, 4), (5, 6, 7, 8, 9, 10))  # the second only for lines the first gave nothing good for
 GOOD = 0.70        # likeness to the approved takes (1 = the same) at which a take is good enough
 PITCH_ROOM = 2.0   # semitones outside the approved takes' pitch before it counts against a take
+CHUNK = 80         # lines chosen between saves, so a long run that is stopped keeps most of its work
+NOISES = {"hmm", "hm", "mm", "uh", "um", "ugh", "ah", "aah", "ow"}  # sounds no two listeners spell alike: not counted
 NUMBERS = {str(i): w for i, w in enumerate("zero one two three four five six seven eight nine ten".split())}
 
 
 def words(text: str) -> list[str]:
     text = re.sub(r"[-\u2010-\u2015]", " ", text.lower().replace("\u2019", "'"))
-    return [NUMBERS.get(w, w).replace("'", "") for w in re.findall(r"[a-z0-9']+", text)]
+    return [NUMBERS.get(w, w).replace("'", "") for w in re.findall(r"[a-z0-9']+", text) if w not in NOISES]
 
 
 def misheard(text: str, heard: str) -> float:
@@ -72,9 +74,10 @@ def measure(files: list[str]) -> dict:
     return {f: {**a[f], "heard": b[f]} for f in files}
 
 
-def pick(lines: list[dict], engine: engines.Engine, out: Path) -> dict:
-    """The takes of `lines` ({id, who, text, voice, mood}), choosing those that are missing or out of date."""
-    kept = json.loads(FILE.read_text(encoding="utf8"))
+def pick(lines: list[dict], engine: engines.Engine, out: Path, file: Path = FILE, rounds=ROUNDS) -> dict:
+    """The takes of `lines` ({id, who, text, voice, mood}), choosing those that are missing or out of date. `file` keeps
+    them, with the approved ones. A line's `offset` is added to the numbers of its takes, for a second take of the same words."""
+    kept = json.loads(file.read_text(encoding="utf8"))
     takes = kept["lines"]
     by_id = {n["id"]: n for n in lines}
 
@@ -101,28 +104,31 @@ def pick(lines: list[dict], engine: engines.Engine, out: Path) -> dict:
                 for who in sorted(whos) for i, t in enumerate(kept["approved"].get(who, []))]
     missing = whos - {n["who"] for n, _ in examples}
     if missing:
-        sys.exit(f"no approved takes for {', '.join(sorted(missing))} in {FILE.name}: a person has to choose a few first")
+        sys.exit(f"no approved takes for {', '.join(sorted(missing))} in {file.name}: a person has to choose a few first")
     measured = record(examples)
     approved: dict = {}
     for n, s in examples:
         approved.setdefault(n["who"], []).append(measured[path(n, s)])
     results: dict = {}
-    for seeds in ROUNDS:
-        left = [n for n in todo if not any(r["good"] for r in results.get(n["id"], {}).values())]
-        if not left:
-            break
-        measured = record([(n, s) for n in left for s in seeds])
-        for n in left:
-            for s in seeds:
+    for at in range(0, len(todo), CHUNK):
+        chunk = todo[at:at + CHUNK]
+        for seeds in rounds:
+            left = [n for n in chunk if not any(r["good"] for r in results.get(n["id"], {}).values())]
+            if not left:
+                break
+            tries = [(n, s + n.get("offset", 0)) for n in left for s in seeds]
+            measured = record(tries)
+            for n, s in tries:
                 results.setdefault(n["id"], {})[s] = judge(n["text"], measured[path(n, s)], approved[n["who"]])
-    for line_id, tried in results.items():
-        n = by_id[line_id]
-        seed = max(tried, key=lambda s: (tried[s]["good"], tried[s]["score"]))
-        takes[line_id] = {"who": n["who"], "text": n["text"], "voice": n["voice"], "mood": n["mood"], "seed": seed,
-                          **({"say": n["say"]} if n.get("say") else {})}
-        if not tried[seed]["good"]:
-            print(f"  listen to {line_id}: {tried[seed]}")
-    takes = {i: takes[i] for i in by_id if i in takes}
-    FILE.write_text(json.dumps({"approved": kept["approved"], "lines": takes}, indent=2, ensure_ascii=False) + "\n", encoding="utf8")
-    (out / "results.json").write_text(json.dumps(results, indent=1), encoding="utf8")
+        for n in chunk:
+            tried = results[n["id"]]
+            seed = max(tried, key=lambda s: (tried[s]["good"], tried[s]["score"]))
+            takes[n["id"]] = {"who": n["who"], "text": n["text"], "voice": n["voice"], "mood": n["mood"], "seed": seed,
+                              **({"say": n["say"]} if n.get("say") else {})}
+            if not tried[seed]["good"]:
+                print(f"  listen to {n['id']}: {tried[seed]}")
+        takes = {i: takes[i] for i in by_id if i in takes}
+        file.write_text(json.dumps({"approved": kept["approved"], "lines": takes}, indent=2, ensure_ascii=False) + "\n", encoding="utf8")
+        (out / "results.json").write_text(json.dumps(results, indent=1), encoding="utf8")
+        print(f"takes chosen: {min(at + CHUNK, len(todo))} of {len(todo)}", flush=True)
     return takes
