@@ -2,6 +2,12 @@
 
 Changes to the codebase, grouped by day (newest first). Recent days are in detail; older days are summarised in "Earlier work". The full pre-2026-10-27 log is in git (commit `b449816`, `git show b449816:PROGRESS.md`).
 
+## 2026-12-28 (Mothership: bigger drive plumes)
+John: the plume looked anaemic for a ship of that size.
+- Each main engine now has a torch about 2,600 ship px long (was 640 visible): blue sheath, white-hot core, shock diamonds and a gentle ripple running astern (`Glow.drive`, `v_plume == 2` in `shaders.ts`), a glare at the bell's mouth, and blue light on the stern (`u_burn`). The ripple holds still unless the beacons may flash (`flickerAllowed()`, not Reduce motion).
+- A pass now ends when the plume has left the screen (`PLUME_END` in `flight.ts`), so it is not cut off; crossings are correspondingly longer.
+- Frame time drawn in headless Chrome at 1600x900 with the stern filling the screen: 0.61 ms before, 0.64 ms after (before the diamonds' last reshaping). Stills only; not watched in motion, Firefox not looked at. On screen by default; "Dev: next view of the mothership" reaches the stern.
+
 ## 2026-12-28 (Mothership: clear cradles, outriggers, spin habitat)
 Asked for by John: pods flew through the cradles' undersides, the bow looked hung on the spine alone, and a hard sci-fi ship wants spin gravity.
 - **Cradles**: an empty one now holds only side claws and a stowed umbilical; the crossbars, claws and hose in the pod's way are gone (gantry arms are a little narrower).

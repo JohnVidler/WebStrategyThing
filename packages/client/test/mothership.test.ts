@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { STRIDE, MeshBuilder, inset } from '../src/mothership/builder';
 import { BASE_ZOOM, BEACON_CYCLE_S, ZOOM_LOCK_S, ZOOM_STOPS, ZOOM_TOTAL_S, approach, beaconLevel, centred, choosePass, nextZoom, panAt, passSpan, placeShip, shipScale, weldLevel, zoomAt } from '../src/mothership/flight';
-import { POD_BAYS, SHIP_BOW, SHIP_HALF_BEAM, SHIP_STERN, buildMothership } from '../src/mothership/model';
+import { PLUME_END, POD_BAYS, SHIP_BOW, SHIP_HALF_BEAM, SHIP_STERN, buildMothership } from '../src/mothership/model';
 import { POD_LEN, POD_TALL, POD_WID, buildDropPod } from '../src/mothership/pod';
 import { groupsOf, piecesOf, type Piece } from './shipPieces';
 import { SPIN_HALF_LENGTH, SPIN_RADIUS, SPIN_X, buildSpinner } from '../src/mothership/spinner';
@@ -62,7 +62,7 @@ describe('mothership views', () => {
             const at = placeShip(pass, along, h, zoom);
             for (let i = 0; i <= 60; i++) {
               for (let j = -4; j <= 4; j++) {
-                const x = (SHIP_STERN + ((SHIP_BOW - SHIP_STERN) * i) / 60) * s, y = ((SHIP_HALF_BEAM * j) / 4) * s;
+                const x = (PLUME_END + ((SHIP_BOW - PLUME_END) * i) / 60) * s, y = ((SHIP_HALF_BEAM * j) / 4) * s;
                 if (Math.abs(at.x + x * c - y * d) < w / 2 && Math.abs(at.y + x * d + y * c) < h / 2) return true;
               }
             }

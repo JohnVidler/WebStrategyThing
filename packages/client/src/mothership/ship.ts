@@ -175,8 +175,8 @@ export class ShipView {
     this.shadow = compile(gl, SHADOW_VERTEX, SHADOW_FRAGMENT);
     this.light = compile(gl, LIGHT_VERTEX, LIGHT_FRAGMENT);
     this.at = { castShadow: gl.getUniformLocation(this.shadow, 'u_shadow') };
-    for (const name of ['place', 'view', 'roll', 'craft', 'dim', 'sun', 'shadow', 'overs', 'over', 'worn', 'berth', 'clear', 'spun']) this.at[name] = gl.getUniformLocation(this.hull, `u_${name}`);
-    for (const name of ['place', 'view', 'roll', 'craft']) this.at[`light_${name}`] = gl.getUniformLocation(this.light, `u_${name}`);
+    for (const name of ['place', 'view', 'roll', 'craft', 'dim', 'sun', 'shadow', 'overs', 'over', 'worn', 'berth', 'clear', 'spun', 'burn']) this.at[name] = gl.getUniformLocation(this.hull, `u_${name}`);
+    for (const name of ['place', 'view', 'roll', 'craft', 'time']) this.at[`light_${name}`] = gl.getUniformLocation(this.light, `u_${name}`);
     this.ship = this.load(model);
     if (spinner) this.spinner = this.load(spinner());
     if (craft.fighter) this.craft.fighter = this.load(craft.fighter());
@@ -229,7 +229,7 @@ export class ShipView {
     const put = (i: number, at: readonly number[], colour: number, power: number, radius: number, stretch: number, turn: number): void => {
       lights.set([at[0], at[1], at[2], ((colour >> 16) & 255) / 255, ((colour >> 8) & 255) / 255, (colour & 255) / 255, power, radius, stretch, turn], i * LIGHT_FLOATS);
     };
-    glows.forEach((g, i) => put(i, g.at, g.colour, g.power, g.radius, g.stretch ?? 1, g.turn ?? 0));
+    glows.forEach((g, i) => put(i, g.at, g.colour, g.power, g.radius, (g.drive ? -1 : 1) * (g.stretch ?? 1), g.turn ?? 0));
     beacons.forEach((b, i) => put(glows.length + i, b.at, b.colour, 0, b.radius ?? 120, 1, 0));
     const lit = gl.createVertexArray();
     gl.bindVertexArray(lit);
@@ -355,6 +355,7 @@ export class ShipView {
     gl.uniform1f(at.berth, 0);
     gl.uniform1f(at.clear, 0);
     gl.uniform1f(at.spun, 0);
+    gl.uniform1f(at.burn, engines * brightness);
     let overs = 0;
     for (const o of craft) {
       if (o.kind !== 'fighter' || overs === MOST_CRAFT) continue;
@@ -376,6 +377,7 @@ export class ShipView {
     }
     gl.uniform1i(at.overs, 0);
     gl.uniform1f(at.worn, 0);
+    gl.uniform1f(at.burn, 0);
     for (const one of craft) {
       const of = this.craft[one.kind];
       if (!of) continue;
@@ -393,6 +395,8 @@ export class ShipView {
     gl.uniform4f(at.light_view, width, height, scale, camera);
     gl.uniform2f(at.light_roll, Math.cos(roll), Math.sin(roll));
     gl.uniformMatrix4fv(at.light_craft, false, IDENTITY);
+    // The plumes flow only where things may move.
+    gl.uniform1f(at.light_time, typeof beacons === 'number' ? beacons % 3600 : 0);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE);
     gl.depthMask(false);

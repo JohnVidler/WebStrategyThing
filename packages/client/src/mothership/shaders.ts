@@ -72,6 +72,7 @@ uniform float u_dim;    // brightness of the whole ship
 uniform float u_worn;   // 1: grime, scorch marks and odd plates
 uniform float u_clear;  // 0..1: how far a craft has got out of the ship's own shadow
 uniform float u_berth;  // added to a craft's own height when judging how deep in the gloom it sits
+uniform float u_burn;   // the main engines' light on the stern: 0 for anything but the ship
 uniform float u_spun;   // 1 for a part that turns about the long axis: its height is where it is now
 uniform int u_overs;    // small craft that may throw a shadow on this: where they are (ship space) and their course
 uniform vec4 u_over[${MOST_CRAFT}];
@@ -211,7 +212,10 @@ void main() {
   vec3 fill = mix(vec3(0.20, 0.25, 0.32), vec3(0.38, 0.41, 0.46), height_) * (0.75 + 0.25 * n.z);
   vec3 light = fill + vec3(0.92, 0.88, 0.80) * direct * sun;
   vec3 c = mix(base, INK, ink) * light + shine;
-  o_colour = vec4(c * u_dim, 1.0);
+  // The torch lights whatever faces astern at this end of the ship, and catches the rest of the drive section.
+  float aft_ = smoothstep(-2450.0, -3200.0, v_pos.x);
+  vec3 torch = vec3(0.24, 0.50, 1.0) * aft_ * (0.12 + 0.75 * max(-n.x, 0.0)) * u_burn;
+  o_colour = vec4(c * u_dim + torch, 1.0);
 }`;
 
 export const SHADOW_VERTEX = `#version 300 es
@@ -237,15 +241,17 @@ flat out int v_plume;
 ${PROJECT}
 void main() {
   // A stretched light reaches astern from its point (an engine's plume).
-  vec2 corner = a_size.y > 1.0 ? vec2(a_corner.x * 0.5 - 0.5, a_corner.y) : a_corner;
-  vec2 off = corner * a_size.x * vec2(max(1.0, a_size.y), 1.0);
+  // A negative stretch marks a main engine's torch.
+  float stretch = abs(a_size.y);
+  vec2 corner = stretch > 1.0 ? vec2(a_corner.x * 0.5 - 0.5, a_corner.y) : a_corner;
+  vec2 off = corner * a_size.x * vec2(max(1.0, stretch), 1.0);
   off = vec2(off.x * cos(a_size.z) - off.y * sin(a_size.z), off.x * sin(a_size.z) + off.y * cos(a_size.z));
   vec3 mid = (u_craft * vec4(a_at, 1.0)).xyz;
   gl_Position = project((u_craft * vec4(a_at + vec3(off, 0.0), 1.0)).xyz);
   gl_Position.z = depth(mid.y * u_roll.y + mid.z * u_roll.x + 18.0) * gl_Position.w;
   v_corner = corner;
   v_look = a_look;
-  v_plume = a_size.y > 1.0 ? 1 : 0;
+  v_plume = a_size.y < 0.0 ? 2 : stretch > 1.0 ? 1 : 0;
 }`;
 
 export const LIGHT_FRAGMENT = `#version 300 es
@@ -253,8 +259,26 @@ precision highp float;
 in vec2 v_corner;
 in vec4 v_look;
 flat in int v_plume;
+uniform float u_time;
 out vec4 o_colour;
 void main() {
+  if (v_plume == 2) {
+    // A torch drive: a wide blue sheath that opens out into the vacuum, a white-hot core, and shock diamonds in its throat.
+    float far = -v_corner.x;
+    float y = v_corner.y;
+    float sheath = (1.0 - smoothstep(0.15, 1.0, abs(y) / mix(0.58, 1.0, sqrt(far)))) * pow(1.0 - far, 1.7);
+    float across = y / (0.40 - 0.22 * far);
+    float core = exp(-across * across * 1.8) * exp(-far * 2.4) * (1.0 - far);
+    // Shock diamonds: soft lozenges down the axis, each closer to the last and fainter.
+    float cell = abs(fract(far * 19.0 - far * far * 16.0 - 0.15) - 0.5) * 2.0;
+    float knot = smoothstep(0.0, 0.85, 1.0 - cell * 1.25 - abs(y) / 0.24) * exp(-far * 6.0);
+    // Ripples running astern: a shimmer in its strength, never a flash.
+    float flow = 1.0 + 0.13 * sin(far * 83.0 - u_time * 17.0 + abs(y) * 6.0) * sin(far * 31.0 - u_time * 11.0);
+    vec3 e = (vec3(0.20, 0.38, 1.0) * sheath * 0.62 + v_look.rgb * core * 0.95 * flow + vec3(core * core * 0.45 + knot * 1.1)) * v_look.a;
+    e *= smoothstep(0.0, 0.025, far) * mix(1.0, flow, sheath);
+    o_colour = vec4(e, max(max(e.r, e.g), e.b) * 0.5);
+    return;
+  }
   if (v_plume == 1) {
     // An engine's exhaust: full width at the mouth of the bell, narrowing and fading astern, white-hot down the middle.
     float far = -v_corner.x;

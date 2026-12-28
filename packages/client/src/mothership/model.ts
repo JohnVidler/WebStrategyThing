@@ -29,6 +29,8 @@ export interface Glow {
   readonly stretch?: number;
   /** Burns with the engines (`ShipLook.engines`). */
   readonly engine?: boolean;
+  /** A main engine's torch: drawn with a core, shock diamonds and a flow, not as a plain streak. */
+  readonly drive?: boolean;
   /** Direction a stretched light points, radians from astern. */
   readonly turn?: number;
   /** One of the small manoeuvring jets (`Jet`): lit only by `Craft.jets`. */
@@ -50,6 +52,11 @@ export interface ShipModel {
 export const SHIP_STERN = -3880;
 export const SHIP_BOW = 3130;
 export const SHIP_HALF_BEAM = 820;
+/** The main engines' plumes: where they start, their half width and their length. The ship is in view until `PLUME_END` has gone. */
+const PLUME_FROM = -3070;
+const PLUME_WIDTH = 260;
+const PLUME_LENGTH = 2600;
+export const PLUME_END = PLUME_FROM - PLUME_LENGTH;
 /** Middles of the ship's sections along its length (ship pixels), to aim a view at. */
 export const SHIP_PARTS = { drive: -2350, podsAft: -900, podsForward: 500, fore: 2100 } as const;
 
@@ -330,7 +337,9 @@ export function buildMothership(): ShipModel {
       m.bar([aft + 20, y + o * 46, 66], [aft - 112, y + o * 30, 36], 10, { colour: FOIL });
     }
     // The exhaust starts well inside, where the bell hides its beginning from above.
-    glows.push({ at: [aft - 270, y, z], colour: DRIVE, radius: 138, power: 0.95, stretch: 5.6, engine: true });
+    glows.push({ at: [PLUME_FROM, y, z], colour: DRIVE, radius: PLUME_WIDTH, power: 1, stretch: PLUME_LENGTH / PLUME_WIDTH, engine: true, drive: true });
+    // The glare round the mouth of the bell.
+    glows.push({ at: [aft - 410, y, z], colour: 0x4f8dff, radius: 290, power: 0.55, engine: true });
   }
   for (const s of [-1, 1]) {
     // Manoeuvring thrusters: a pair a side in a housing bolted to the end of the thrust frame.

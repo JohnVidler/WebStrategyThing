@@ -1,5 +1,5 @@
 /** Where the mothership is on its way across the menu, and when its beacons flash. Plain sums, no drawing. */
-import { SHIP_BOW, SHIP_HALF_BEAM, SHIP_STERN } from './model';
+import { PLUME_END, SHIP_BOW, SHIP_HALF_BEAM, SHIP_STERN } from './model';
 
 /** One escort's view of the ship going by, in screen px at zoom 1. */
 export interface Pass {
@@ -43,7 +43,7 @@ const reach = (pass: Pass, width: number, height: number): number => {
 export function passSpan(pass: Pass, width: number, height: number, zoom: number): { from: number; to: number } {
   const s = shipScale(width, height);
   const edge = reach(pass, width, height) / zoom + SHIP_HALF_BEAM * s * 0.1;
-  return { from: -edge - SHIP_BOW * s * NEAR, to: edge - SHIP_STERN * s * NEAR };
+  return { from: -edge - SHIP_BOW * s * NEAR, to: edge - PLUME_END * s * NEAR };
 }
 
 /** The ship's middle on the screen, px from the screen's middle, after travelling to `along`. */

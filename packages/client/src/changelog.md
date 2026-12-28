@@ -11,7 +11,7 @@ The crew you meet in the Training Range now speak for your units everywhere! Sco
 
 Busy evening? Matches now run side by side on our servers, so a huge battle in one game is far less likely to slow down yours. And if a server ever has all it can handle, it will say so when you try to start a new game, and leave the matches already under way alone.
 
-The mothership behind the menus is back from the yards. Her crew now live in a slowly turning habitat ahead of the drop pods, long girders tie her bow to her stern, and pods slip cleanly out of their cradles. The view is lighter work for your computer as well. You can now choose how lively it is under the new Graphics tab in Options, and left on Automatic it eases off by itself if your computer is working hard. And when your last rival leaves a free-for-all, the victory is yours right away. In the Training Range, when Marlow asks for Pip or Tully, it is now that very crew member the mission is waiting for.
+The mothership behind the menus is back from the yards. Her crew now live in a slowly turning habitat ahead of the drop pods, long girders tie her bow to her stern, pods slip cleanly out of their cradles, and her engines now burn with long blazing plumes worthy of a ship her size. The view is lighter work for your computer as well. You can now choose how lively it is under the new Graphics tab in Options, and left on Automatic it eases off by itself if your computer is working hard. And when your last rival leaves a free-for-all, the victory is yours right away. In the Training Range, when Marlow asks for Pip or Tully, it is now that very crew member the mission is waiting for.
 
 - The first two training missions now wait for the crew member they name: Pip for the first marked pad, and Tully for the trip to the eastern field.
 - Every unit voice has been re-recorded with new, more expressive performances that match the characters in the Training Range.
@@ -28,6 +28,7 @@ The mothership behind the menus is back from the yards. Her crew now live in a s
 - The mothership has a rotating crew habitat: three modules turning about her spine to give the crew their weight.
 - Heavy girders now run the length of the mothership, firmly joining the bow and stern.
 - Drop pods leaving and returning to the mothership now pass through clear space under their cradles.
+- The mothership's main engines have far longer, brighter drive plumes, with shock diamonds and a glow across the stern.
 
 ## 2026-12-27
 ### A brand new tutorial, pause your solo game, and smoother movement
