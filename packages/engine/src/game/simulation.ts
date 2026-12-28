@@ -1252,7 +1252,7 @@ export class Simulation {
         if (s.caps & Caps.Harvest) type = TaskType.Harvest;
       } else if (this.missile.has(target)) {
         // An enemy missile in flight: shoot it down.
-        if (s.caps & Caps.Fight && !this.allied(this.missile.f.owner[target], owner)) type = TaskType.Attack;
+        if (s.caps & Caps.Fight && !s.ignoresMissiles && !this.allied(this.missile.f.owner[target], owner)) type = TaskType.Attack;
       } else if (this.unit.has(target)) {
         const theirs = !this.allied(this.unit.f.owner[target], owner);
         const targetCaps = this.stats(target).caps;
@@ -1339,7 +1339,7 @@ export class Simulation {
     if (task === TaskType.Attack) {
       // An enemy, or nothing: attack-move to the point.
       if (valid && this.unit.has(target) && !this.allied(this.unit.f.owner[target], owner)) goal = target;
-      else if (valid && this.missile.has(target) && !this.allied(this.missile.f.owner[target], owner)) goal = target;
+      else if (valid && this.missile.has(target) && !this.stats(e).ignoresMissiles && !this.allied(this.missile.f.owner[target], owner)) goal = target;
     } else if (task === TaskType.Harvest) {
       goal = valid && this.resource.has(target) ? target : this.nearestResource(x, y);
       if (goal < 0) throw new CommandError('No resources left');

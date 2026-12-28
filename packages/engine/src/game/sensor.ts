@@ -88,6 +88,8 @@ export function sensorSweep(sim: Simulation, e: number, sweep: Sweep): number[] 
   const x = sim.pos.f.x[e];
   const y = sim.pos.f.y[e];
   const owner = sim.unit.f.owner[e];
+  // A unit that cannot hurt a missile does not see one as an enemy (MISSILE still reports them, for dodging).
+  const ignoresMissiles = sim.stats(e).ignoresMissiles;
   // The common case (a basic sensor: one report, nearest first) keeps only the best so far, without a list or a sort.
   const nearestOnly = sweep.limit === 1 && sweep.sort === DetectSort.Nearest;
   for (const kind of sweep.watch) {
@@ -106,7 +108,7 @@ export function sensorSweep(sim: Simulation, e: number, sweep: Sweep): number[] 
       if (kind === DetectKind.Enemy) {
         if (sim.unit.has(o) && !sim.allied(sim.unit.f.owner[o], owner)) add(o, sim.health.f.hp[o], sim.stats(o).hp);
         // Incoming missiles are enemies too, so a sentry can shoot them down.
-        else if (sim.missile.has(o) && !sim.allied(sim.missile.f.owner[o], owner)) add(o, sim.health.f.hp[o], sim.flights[o]?.hp ?? 1);
+        else if (!ignoresMissiles && sim.missile.has(o) && !sim.allied(sim.missile.f.owner[o], owner)) add(o, sim.health.f.hp[o], sim.flights[o]?.hp ?? 1);
       } else if (kind === DetectKind.Missile) {
         if (sim.missile.has(o) && !sim.allied(sim.missile.f.owner[o], owner)) add(o, sim.health.f.hp[o], sim.flights[o]?.hp ?? 1);
       } else if (kind === DetectKind.Flier) {
@@ -114,7 +116,7 @@ export function sensorSweep(sim: Simulation, e: number, sweep: Sweep): number[] 
       } else if (kind === DetectKind.Air) {
         if (sim.unit.has(o)) {
           if (!sim.allied(sim.unit.f.owner[o], owner) && sim.stats(o).flying) add(o, sim.health.f.hp[o], sim.stats(o).hp);
-        } else if (sim.missile.has(o) && !sim.allied(sim.missile.f.owner[o], owner)) add(o, sim.health.f.hp[o], sim.flights[o]?.hp ?? 1);
+        } else if (!ignoresMissiles && sim.missile.has(o) && !sim.allied(sim.missile.f.owner[o], owner)) add(o, sim.health.f.hp[o], sim.flights[o]?.hp ?? 1);
       } else if (kind === DetectKind.Resource) {
         if (sim.resource.has(o) && sim.resource.f.amount[o] > 0) add(o, sim.resource.f.amount[o], sim.resource.f.amount[o]);
       } else if (kind === DetectKind.DamagedAlly) {

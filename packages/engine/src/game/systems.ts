@@ -845,6 +845,11 @@ function fireWeapons(sim: Simulation, slot: number, store: Simulation['weapon'])
       w.target[e] = -1;
       continue;
     }
+    // A missile's burst only hurts units and buildings, so firing one at a missile is pure waste.
+    if (stats.kind === 'missile' && sim.missile.has(t)) {
+      w.target[e] = -1;
+      continue;
+    }
     // Smoke between the shooter and a target it has locked hides the target: the lock is dropped (flak, tesla and missiles in the air are unaffected).
     if (sim.smokeCount > 0 && stats.kind !== 'flak' && stats.kind !== 'tesla' && !sim.missile.has(t) && smokeBlocks(sim, sim.pos.f.x[e], sim.pos.f.y[e], sim.pos.f.x[t], sim.pos.f.y[t])) {
       w.target[e] = -1;

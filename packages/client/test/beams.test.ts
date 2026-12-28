@@ -88,3 +88,20 @@ describe('a shot glancing off a shield', () => {
     expect(Math.sin(deflectHeading(10, -10, Math.PI, 0))).toBeLessThan(0);
   });
 });
+
+describe('point-defence stream', () => {
+  const at = (age: number) => {
+    const { g, calls } = recorder();
+    drawShot(g, 'pd', 0, 0, 90, 0, age, 0xff8a2a, 0.2, 30, 3, false);
+    return calls;
+  };
+
+  it('shows tracers for longer than the gun cools down (400 ms), so an engaging gun is one stream', () => {
+    expect(SHOT_LIFE_MS.pd).toBeGreaterThan(400);
+    for (const age of [0.05, 0.3, 0.6, 0.8]) expect(at(age).strokes).toBeGreaterThan(0);
+  });
+
+  it('batches its rounds, so a burst costs few strokes', () => {
+    for (let age = 0; age < 1; age += 0.05) expect(at(age).strokes).toBeLessThanOrEqual(3);
+  });
+});

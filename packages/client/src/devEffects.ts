@@ -133,6 +133,7 @@ export const EFFECT_GROUPS: readonly EffectGroup[] = [
       shot('shot-gun', 'Light gun', 'One tracer with a muzzle flash and impact sparks', 'gun', 5),
       shot('shot-rotary', 'Rotary gun', 'Two tracers, a bigger flash', 'gun', 20),
       shot('shot-flak', 'Flak', 'A string of puffs that ends in an air-burst', 'flak', 12),
+      shot('shot-pd', 'Point defence', 'A C-RAM burst: a hose of tracers, some flying past and bursting', 'pd', 1),
       shot('shot-laser-deflected', 'Laser, deflected', 'Stops short and glances off, as on a shield', 'laser', 8, true),
       shot('shot-gun-deflected', 'Gun, deflected', 'Tracers that glance off a shield', 'gun', 20, true),
     ],

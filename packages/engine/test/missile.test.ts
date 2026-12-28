@@ -327,3 +327,39 @@ describe('fast light units', () => {
     expect(speed(PATHFINDER_CLASS)).toBeGreaterThan(2 * speed(SCOUT_CLASS));
   });
 });
+
+describe('missiles are never aimed at missiles', () => {
+  /** An enemy missile in flight, towards the shooter. */
+  const incoming = () => {
+    const { sim, shooter, target, wall } = range('missile.medium', 10);
+    const foe = sim.blueprints.define(2, 'R', ['chassis.heavy', 'cpu.basic', 'motor.small', 'sensor.long', 'missile.large', 'cargo.bay']);
+    const enemy = sim.spawnUnit(foe, 20 * TILE, 20 * TILE);
+    sim.cargo.f.amount[enemy] = 40;
+    aim(sim, enemy, shooter);
+    step(sim, 1);
+    sim.weapon.f.target[enemy] = -1;
+    return { sim, shooter, target, wall, missile: sim.missile.dense[0] };
+  };
+
+  it('a launcher locked on a missile drops the lock and spends nothing', () => {
+    const { sim, shooter, missile } = incoming();
+    aim(sim, shooter, missile);
+    step(sim, 1);
+    expect(sim.cargo.f.amount[shooter]).toBe(120);
+    expect(sim.weapon.f.target[shooter]).toBe(-1);
+    expect(sim.missile.dense).toHaveLength(1);
+  });
+
+  it('an order onto a missile is not an attack', () => {
+    const { sim, shooter, missile } = incoming();
+    sim.issueOrder(1, shooter, sim.pos.f.x[missile], sim.pos.f.y[missile], missile, false);
+    expect(sim.tasks[shooter]!.type(0)).not.toBe(TaskType.Attack);
+  });
+
+  it('a launcher does not count missiles as enemies, a gun does', () => {
+    const { sim, shooter } = incoming();
+    expect(sim.stats(shooter).ignoresMissiles).toBe(true);
+    const gun = sim.blueprints.define(1, 'G', ['chassis.heavy', 'cpu.basic', 'motor.small', 'sensor.long', 'gun.light', 'missile.small', 'cargo.bay']);
+    expect(sim.stats(sim.spawnUnit(gun, 3 * TILE, 3 * TILE)).ignoresMissiles).toBe(false);
+  });
+});

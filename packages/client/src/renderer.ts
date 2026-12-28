@@ -477,6 +477,8 @@ interface Shot {
   colour: number;
   /** Where an enemy shield stopped the shot, if one did (it is drawn only that far, then glances off). */
   end?: ShieldPoint;
+  /** Point defence: where the target was last seen (screen offset in tiles, height and all), kept after it is destroyed. */
+  hit?: { x: number; y: number };
 }
 
 /** Where a shield was struck: the tile, and the outward direction of its arc there (radians). */
@@ -1911,9 +1913,13 @@ export class Renderer {
         continue;
       }
       if (info.events[i] === SimEvent.Intercept) {
-        // Point defence: a stitch of green darts from the defender to the missile or shell, and a small puff where it is hit.
+        // Point defence: a stream of tracers from the defender to the missile or shell, and a small puff where it is hit.
         const a = info.events[i + 1], b = info.events[i + 2];
-        if (this.sprites.has(a)) this.fireShot('pd', 1, a, b, { x: this.curX[a], y: this.curY[a] }, { x: this.curX[b], y: this.curY[b] }, 0x9dffb4, now);
+        if (this.sprites.has(a)) {
+          // A tower's own mount swings to face the target (a vehicle's is fixed to its hull, and its main gun is left alone).
+          if (this.turretOnlyDefends(a)) this.aimAt.set(a, { target: b, until: now + AIM_LINGER_MS });
+          this.fireShot('pd', 1, a, b, undefined, undefined, 0xff8a2a, now);
+        }
         continue;
       }
       if (info.events[i] === SimEvent.RailShot) {
@@ -1989,16 +1995,20 @@ export class Renderer {
    */
   private fireShot(kind: ShotKind, damage: number, a: number, b: number, from: { x: number; y: number } | undefined, to: { x: number; y: number } | undefined, colour: number, now: number, end?: ShieldPoint): void {
     const ms = SHOT_LIFE_MS[kind];
-    this.shots.push({ a, b, from, to, born: now, kind, damage, ms, seed: Math.floor(Math.random() * 1000), colour, end });
+    const shot: Shot = { a, b, from, to, born: now, kind, damage, ms, seed: Math.floor(Math.random() * 1000), colour, end };
+    this.shots.push(shot);
+    if (kind === 'pd') {
+      // The target may be gone by the next frame, so note where it is now.
+      shot.hit = to ?? { x: this.curX[b], y: this.curY[b] - this.airHeight(b) / this.scale };
+      const at = shot.hit, arrive = now + ms * 0.24;
+      if (!reduceMotion()) burstSparks(this.sparks, at.x, at.y, 3, arrive, { colour: 0xffb347, reach: [0.1, 0.35], ms: [120, 240] });
+      if (this.explosions.length < MAX_EXPLOSIONS) this.explosions.push(makeBlast('flak', at.x, at.y, 0.35, arrive));
+      return;
+    }
     const sx = from ? from.x : this.curX[a], sy = from ? from.y : this.curY[a];
     const back = Math.atan2(sy - (end ? end.y : to ? to.y : this.curY[b]), sx - (end ? end.x : to ? to.x : this.curX[b]));
     // Where it lands on the model: halfway up what was hit, as the beam is drawn (`shotEnds`).
     const tx = end ? end.x : to ? to.x : this.curX[b], ty = end ? end.y : to ? to.y : this.curY[b] - this.rise(b);
-    if (kind === 'pd') {
-      if (!reduceMotion()) burstSparks(this.sparks, tx, ty, 3, now + ms * 0.4, { colour: 0x9dffb4, reach: [0.1, 0.35], ms: [120, 240] });
-      if (this.explosions.length < MAX_EXPLOSIONS) this.explosions.push(makeBlast('flak', tx, ty, 0.35, now + ms * 0.4));
-      return;
-    }
     if (kind === 'flak') {
       // The shell is a string of puffs that takes most of the shot's life to arrive, then bursts.
       if (this.explosions.length < MAX_EXPLOSIONS) this.explosions.push(makeBlast('flak', tx, ty, 0.7, now + ms * 0.55));
@@ -2707,7 +2717,8 @@ export class Renderer {
     const idle = !tracking && !reduceMotion() && s.visible && !this.state.world.store(Construction).has(e);
     for (const t of ts) {
       let goal = want;
-      let rate = turn;
+      // A mount following a missile or shell slews much faster than one laying a gun.
+      let rate = tracking && aim && this.flying.has(aim.target) ? Math.min(1, turn * 3) : turn;
       if (idle) {
         let st = this.turretWatch.get(t);
         if (!st) this.turretWatch.set(t, (st = { goal: 0, next: 0 }));
@@ -3005,6 +3016,42 @@ export class Renderer {
 
   /** A shot's two ends in screen pixels (reused array: read it before the next call). */
   private readonly shotPoints = [0, 0, 0, 0];
+  /** A building whose turning mount is its point defence, not a weapon. */
+  private turretOnlyDefends(e: number): boolean {
+    return this.state.isStructure(e) && !this.state.stats(e)?.weapon && !!this.state.stats(e)?.defence;
+  }
+
+  /** How far above its ground position (px) a missile or shell is drawn (see `drawMissiles` and `drawShells`). */
+  private airHeight(e: number): number {
+    if (this.state.world.store(Missile).has(e)) return this.scale * MISSILE_LIFT;
+    const shells = this.state.world.store(Shell);
+    if (!shells.has(e)) return 0;
+    if (shells.f.arc[e] === 0) return this.scale * SHELL_FLIGHT;
+    const peak = 2 + shells.f.size[e] / 60;
+    return this.scale * lobHeight(Math.min(255, this.shellArcCur[e]) / 255) * (peak / LOB_HEIGHT);
+  }
+
+  /** A point-defence stream: from the tower's mount, or the top of a vehicle, to the target while it lasts. */
+  private defenceEnds(s: Shot, p: number[]): number[] {
+    const sc = this.scale;
+    const hit = s.hit!;
+    if (this.flying.has(s.b)) {
+      const b = this.screenOf(s.b);
+      hit.x = (b.x - this.offX) / sc;
+      hit.y = (b.y - this.airHeight(s.b) - this.offY) / sc;
+    }
+    p[2] = this.offX + hit.x * sc;
+    p[3] = this.offY + hit.y * sc;
+    const tower = this.turretOnlyDefends(s.a);
+    const a = tower ? this.muzzleOf(s.a) : this.screenOf(s.a);
+    // Two modules are two streams: each a hair to its own side.
+    const dx = p[2] - a.x, dy = p[3] - a.y, len = Math.hypot(dx, dy) || 1;
+    const side = (s.seed % 2 === 0 ? 0.07 : -0.07) * sc;
+    p[0] = a.x - (dy / len) * side;
+    p[1] = a.y + (dx / len) * side - (tower ? 0 : this.lift(s.a, 1));
+    return p;
+  }
+
   private shotEnds(s: Shot): number[] {
     const p = this.shotPoints;
     const sc = this.scale;
@@ -3015,6 +3062,7 @@ export class Renderer {
       p[3] = this.offY + s.to.y * sc;
       return p;
     }
+    if (s.hit) return this.defenceEnds(s, p);
     const a = this.muzzleOf(s.a);
     p[0] = a.x;
     p[1] = a.y;
@@ -4460,7 +4508,7 @@ export class Renderer {
     this.drawWeaponFx(g, now, still);
 
     // A stopped shot needs no target (it may be out of sight behind the shield), and its glance may outlast it.
-    this.shots = this.shots.filter((s) => now - s.born < (s.end ? Math.max(s.ms, DEFLECT_MS) : s.ms) && (s.from !== undefined || (this.sprites.has(s.a) && (s.end !== undefined || this.sprites.has(s.b)))));
+    this.shots = this.shots.filter((s) => now - s.born < (s.end ? Math.max(s.ms, DEFLECT_MS) : s.ms) && (s.from !== undefined || (this.sprites.has(s.a) && (s.end !== undefined || s.hit !== undefined || this.sprites.has(s.b)))));
     for (const s of this.shots) {
       const [ax, ay, bx, by] = this.shotEnds(s);
       drawShot(g, s.kind, ax, ay, bx, by, (now - s.born) / s.ms, s.colour, shotPower(s.damage), this.scale, s.seed, still);

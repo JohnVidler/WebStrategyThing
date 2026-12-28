@@ -975,7 +975,7 @@ function drawSolarPanel(g: Graphics, x: number, y: number, w: number, h: number)
 }
 
 type Glyph = (g: Graphics, cx: number, cy: number, s: number) => void;
-type GlyphKind = 'weapon' | 'factory' | 'builder' | 'repair' | 'shield' | 'light' | 'solar' | 'wind' | 'steam' | 'charger' | 'silo' | 'battery' | 'antenna' | 'sensor' | 'cpu';
+type GlyphKind = 'weapon' | 'factory' | 'builder' | 'repair' | 'shield' | 'light' | 'solar' | 'wind' | 'steam' | 'charger' | 'silo' | 'battery' | 'antenna' | 'sensor' | 'cpu' | 'defence';
 type KindGlyph = Glyph & { kind: GlyphKind };
 
 /** Small module symbols that fill a building's cells. Highest priority first. */
@@ -988,6 +988,16 @@ function glyphs(l: Look): KindGlyph[] {
       add('weapon', (g, cx, cy, s) => {
         g.translateTransform(cx, cy);
         drawTurret(g, l.weapon, s, l.weaponMass);
+        g.resetTransform();
+      });
+    }
+  }
+  // Point defence: a turning mount for each module. (A gun emplacement's own turrets take precedence.)
+  if (l.weapon === 'none') {
+    for (let i = 0; i < Math.min(l.defenders, MAX_TURRETS); i++) {
+      add('defence', (g, cx, cy, s) => {
+        g.translateTransform(cx, cy);
+        drawDefenceMount(g, s);
         g.resetTransform();
       });
     }
@@ -1186,11 +1196,25 @@ interface PlacedGlyph {
   readonly span: number;
 }
 
+const DEFENCE_SUPPORT: ReadonlySet<GlyphKind> = new Set<GlyphKind>(['defence', 'battery', 'antenna', 'sensor', 'cpu']);
+const isDefenceTower = (l: Look, list: readonly KindGlyph[]): boolean => l.weapon === 'none' && l.defenders > 0 && list.every((q) => DEFENCE_SUPPORT.has(q.kind));
+
+/** A C-RAM mount, facing up: a dark ring, a white radome over the radar and a rotary gun's barrels beside it. */
+function drawDefenceMount(g: Graphics, s: number): void {
+  g.circle(0, 0, s * 0.8).fill(DARK).stroke({ width: 1.5, color: PD_GREEN });
+  g.rect(s * 0.12, -s * 1.25, s * 0.42, s * 1.25).fill(GUN).stroke({ width: 1, color: DARK });
+  g.rect(s * 0.06, -s * 1.25, s * 0.54, s * 0.18).fill(WARN);
+  g.roundRect(-s * 0.62, -s * 0.75, s * 0.68, s * 1.25, s * 0.34).fill(0xe8edf5).stroke({ width: 1, color: DARK });
+  g.circle(-s * 0.28, -s * 0.4, s * 0.16).fill(DARK);
+}
+
 /** Where each module symbol goes: one per covered tile of a shaped building, a grid in a square one. */
 function placeGlyphs(l: Look, tex: number): PlacedGlyph[] {
   let list = glyphs(l);
   // A square building with weapons is a turret: they get its whole footprint (one in the middle, more in a grid) so they read at a glance.
   if (!l.shape && list.some((q) => q.kind === 'weapon')) list = list.filter((q) => q.kind === 'weapon');
+  // So is one that is point defence and little else: its mounts, not the battery that feeds them.
+  else if (!l.shape && isDefenceTower(l, list)) list = list.filter((q) => q.kind === 'defence');
   const out: PlacedGlyph[] = [];
   if (l.shape) {
     const n = l.shape.length;
@@ -1223,7 +1247,7 @@ function placeGlyphs(l: Look, tex: number): PlacedGlyph[] {
 /** Draws the module symbols; with `separate`, the ones the renderer animates as sprites of their own are left out. */
 function drawGlyphs(g: Graphics, l: Look, tex: number, separate: boolean): void {
   for (const p of placeGlyphs(l, tex)) {
-    if (separate && ((p.kind === 'weapon' && aims(l)) || p.kind === 'wind')) continue;
+    if (separate && ((p.kind === 'weapon' && aims(l)) || p.kind === 'defence' || p.kind === 'wind')) continue;
     p.draw(g, p.cx, p.cy, p.kind === 'weapon' ? turretRadius(l, p) : p.kind === 'wind' ? windRadius(l, p, tex) : BIG.has(p.kind) ? p.cell * 0.46 : p.s);
   }
 }
@@ -1344,8 +1368,8 @@ function drawBuilding(g: Graphics, l: Look, colour: number, tex: number, separat
   const full = (l.size * tex) / 2;
   g.rect(-full, -full, full * 2, full * 2).fill({ color: 0, alpha: 0.001 }); // keeps the texture the size of the footprint, margin included
   // Turrets and pylons are little more than their one module, so a framework under them covers the tile they stand on.
-  if (l.size === 1 && (l.weapon !== 'none' || (l.antenna !== 'none' && glyphs(l).length === 1))) drawFramework(g, tex, colour);
-  if (l.size === 1 && l.weapon !== 'none') {
+  if (l.size === 1 && (l.weapon !== 'none' || isDefenceTower(l, glyphs(l)) || (l.antenna !== 'none' && glyphs(l).length === 1))) drawFramework(g, tex, colour);
+  if (l.size === 1 && (l.weapon !== 'none' || isDefenceTower(l, glyphs(l)))) {
     // A one-tile gun emplacement is a round plinth well inside its tile, so it reads as a turret and not a block; the barrels may poke past it.
     const pr = h * 0.9;
     g.circle(0, 0, pr).fill({ color: colour, alpha: 0.85 }).stroke({ width: 2, color: 0xffffff, alpha: 0.5 });
@@ -1459,18 +1483,20 @@ export function turretAnchors(l: Look, tex: number): { x: number; y: number; r: 
     const a = turretAnchor(l, tex);
     return a ? [a] : [];
   }
+  if (l.weapon === 'none') return placeGlyphs(l, tex).filter((q) => q.kind === 'defence').map((p) => ({ x: p.cx, y: p.cy, r: p.s }));
   if (!aims(l)) return [];
   return placeGlyphs(l, tex).filter((q) => q.kind === 'weapon').map((p) => ({ x: p.cx, y: p.cy, r: turretRadius(l, p) }));
 }
 
 /** The turret alone, drawn round the origin facing up (the renderer turns it): its own sprite, so it can aim. */
 export function drawTurretSprite(g: Graphics, l: Look, tex: number): void {
-  const a = turretAnchor(l, tex);
+  const a = turretAnchor(l, tex) ?? (l.structure ? turretAnchors(l, tex)[0] : undefined);
   if (!a) return;
   // Equal extents on every side keep the texture centred on the pivot.
   const box = a.r * 2.1; // room for the longest barrel
   g.rect(-box, -box, box * 2, box * 2).fill({ color: 0, alpha: 0.001 });
-  if (!l.structure) drawTurret(g, l.weapon, a.r, l.weaponMass);
+  if (l.structure && l.weapon === 'none') drawDefenceMount(g, a.r);
+  else if (!l.structure) drawTurret(g, l.weapon, a.r, l.weaponMass);
   else drawTurret(g, l.weapon, a.r, l.weaponMass);
 }
 

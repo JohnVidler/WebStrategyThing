@@ -146,6 +146,13 @@ describe('class art', () => {
     expect(turretAnchors(lookOf(['frame.medium', 'cpu.basic', 'battery.bank']), 32)).toHaveLength(0);
   });
 
+  it('gives a point-defence tower a turning mount for each module, but none to a vehicle', () => {
+    const mounts = turretAnchors(lookOf(['frame.small', 'defence.point', 'defence.point', 'battery.bank']), 32);
+    expect(mounts).toHaveLength(2);
+    expect(mounts[0]).not.toEqual(mounts[1]);
+    expect(turretAnchors(lookOf(['chassis.medium', 'cpu.basic', 'motor.small', 'defence.point']), 32)).toHaveLength(0);
+  });
+
   it('records the weapon mass, so heavy guns can get big housings', () => {
     const light = lookOf(['chassis.heavy', 'cpu.basic', 'gun.light']);
     const cannon = lookOf(['chassis.heavy', 'cpu.basic', 'gun.cannon']);

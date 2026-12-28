@@ -354,7 +354,7 @@ export function small(ctx: Ctx, at: Rect, id: string): void {
       for (const side of [-1, 1]) block(p, k * 0.6, side * k * 0.22, k * 0.2, k * 0.36, k * 0.9, k * 0.14, { colour: C.dark, rim: false });
       block(p, -k * 0.1, 0, k * 0.5, k * 0.75, k * 0.3, k * 0.3, { colour: C.lens, glow: 0.7, rim: false });
       glow(glows, 0, 0, k * 0.7, C.lens, k * 0.7, 0.6);
-    });
+    }, { muzzles: [[k * 1.05, 0, k * 0.28]] });
   } else if (id.startsWith('gun.') || id === 'hangar.bay') {
     addTurret(m, ctx.glows, id, k * 0.4);
   } else {

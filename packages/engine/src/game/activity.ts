@@ -340,7 +340,7 @@ function step(sim: Simulation, e: number, a: ActivityState): number {
     }
     case ActivityKind.Engage: {
       if (!s.weapon) return blocked;
-      if (t < 0 || !sim.health.has(t)) return 0;
+      if (t < 0 || !sim.health.has(t) || (s.ignoresMissiles && sim.missile.has(t))) return 0;
       if (sim.locate(e, a.target) < 0 && !spottedForArtillery(sim, e, t)) return 1;
       // Every working weapon takes the target; close in until all of them can reach it (the shortest reach decides).
       let inReach = true;

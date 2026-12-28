@@ -101,6 +101,8 @@ export interface BlueprintStats {
    * means the same module. Entity state for weapon i lives in `sim.weaponStores[i]`.
    */
   readonly weapons: readonly (WeaponStats | null)[];
+  /** It has working weapons and none of them (nor a drone bay) can hurt a missile in flight, so it never picks one as a target. */
+  readonly ignoresMissiles: boolean;
   readonly cargo: number;
   readonly harvestRate: number;
   readonly structure: boolean;
@@ -511,6 +513,8 @@ export function deriveStats(parts: readonly string[], off = 0): BlueprintStats {
     sensorTier,
     weapon,
     weapons: Object.freeze(weapons),
+    // A missile's or lobbed shell's burst only hurts units and buildings.
+    ignoresMissiles: weapon !== null && hangar === null && weapons.every((w) => w === null || w.kind === 'missile' || w.kind === 'lob'),
     cargo,
     harvestRate: rate > 0 && !structure ? Math.max(1, Math.round((rate * (frame.radius ?? HARVEST_REFERENCE_RADIUS)) / HARVEST_REFERENCE_RADIUS)) : rate,
     structure,

@@ -10,7 +10,7 @@ import { drawIonBolt, ION_BOLT_MS } from './weaponFx';
 export type ShotKind = 'gun' | 'laser' | 'flak' | 'ion' | 'pd';
 
 /** How long (ms) each kind of shot lasts on screen. */
-export const SHOT_LIFE_MS: Record<ShotKind, number> = { gun: 160, laser: 260, flak: 220, ion: ION_BOLT_MS, pd: 150 };
+export const SHOT_LIFE_MS: Record<ShotKind, number> = { gun: 160, laser: 260, flak: 220, ion: ION_BOLT_MS, pd: 540 };
 
 /** The weapon kinds that are drawn as shots; anything else has its own effect (shells, missiles, tesla). */
 export function shotKindOf(weapon: string | undefined): ShotKind {
@@ -45,7 +45,7 @@ export function drawShot(g: Graphics, kind: ShotKind, ax: number, ay: number, bx
   if (kind === 'laser') drawLaser(g, ax, ay, bx, by, nx, ny, age, fade, colour, power, unit, seed, still);
   else if (kind === 'flak') drawFlakTrail(g, ax, ay, bx, by, len, nx, ny, age, fade, unit);
   else if (kind === 'ion') drawIonBolt(g, ax, ay, bx, by, age, seed, unit, still);
-  else if (kind === 'pd') drawPointDefenceShot(g, ax, ay, len, nx, ny, age, fade, unit);
+  else if (kind === 'pd') drawPointDefenceShot(g, ax, ay, len, nx, ny, age, unit, seed, still);
   else drawTracer(g, ax, ay, bx, by, len, nx, ny, age, fade, colour, power, unit, seed);
 }
 
@@ -146,17 +146,59 @@ function drawTracer(g: Graphics, ax: number, ay: number, bx: number, by: number,
   if (hit > 0) g.circle(bx, by, Math.max(2.5, unit * 0.1) * (0.8 + 0.5 * power) * (0.6 + 0.6 * hit)).fill({ color: TRACER, alpha: 0.65 * hit });
 }
 
-/** Point defence: two quick pale-green darts that streak out and are gone, so a cluster of them reads as a stream of tiny stitches rather than a beam. */
-const PD_GREEN = 0x9dffb4;
-function drawPointDefenceShot(g: Graphics, ax: number, ay: number, len: number, nx: number, ny: number, age: number, fade: number, unit: number): void {
-  const head = Math.min(1, age * 2.2);
-  const tail = Math.max(0, head - 0.35);
-  const w = Math.max(1.4, unit * 0.04);
-  for (const off of [-0.5, 0.5]) {
-    const ox = -ny * w * off * 2, oy = nx * w * off * 2;
-    g.moveTo(ax + ox + nx * len * tail, ay + oy + ny * len * tail).lineTo(ax + ox + nx * len * head, ay + oy + ny * len * head).stroke({ width: w, color: PD_GREEN, alpha: 0.9 * fade, cap: 'round' });
+/**
+ * Point defence, as a rotary anti-missile gun (C-RAM): a hose of orange tracers. A burst outlasts the gun's cooldown, so a
+ * gun that keeps engaging shows one unbroken stream, and because both ends are read again each frame it sweeps as the
+ * target moves. Some rounds go past and burst in the air. All the rounds share two strokes, to stay cheap.
+ */
+export const PD_ROUNDS = 10;
+const PD_TRACER = 0xff8a2a;
+const PD_CORE = 0xffe9a8;
+/** Shares of the burst's life: the gun fires for this long, and a round takes this long to reach the target. */
+const PD_FIRING = 0.65;
+const PD_FLIGHT = 0.24;
+/** A steady pseudo-random 0..1 for round `i` of a burst, so that nothing jumps between frames. */
+const jitter = (seed: number, i: number): number => (((seed + 1) * 7919 + i * 104729) % 997) / 997;
+
+function drawPointDefenceShot(g: Graphics, ax: number, ay: number, len: number, nx: number, ny: number, age: number, unit: number, seed: number, still: boolean): void {
+  const w = Math.max(1.3, unit * 0.026);
+  const streak = Math.min(len * 0.5, unit * 0.36);
+  const bursts: number[] = []; // x, y, radius of the rounds that went past and burst
+  // Two passes over the same rounds: the wide glow, then the hot core.
+  for (let pass = 0; pass < 2; pass++) {
+    let any = false;
+    for (let i = 0; i < PD_ROUNDS; i++) {
+      const u = (age - (i / PD_ROUNDS) * PD_FIRING) / PD_FLIGHT; // 0 at the muzzle, 1 at the target
+      if (u <= 0) continue;
+      const past = i % 3 === 0; // this one misses and flies on
+      const reach = past ? 1.35 : 1;
+      const spread = (jitter(seed, i) - 0.5) * 0.11;
+      const dx = nx - ny * spread, dy = ny + nx * spread;
+      if (u >= reach) {
+        const since = (u - reach) / 0.7;
+        if (pass === 0 && past && since < 1) bursts.push(ax + dx * len * reach, ay + dy * len * reach, since);
+        continue;
+      }
+      const head = u * len, tail = Math.max(0, head - streak);
+      // The rounds arc a little: up off the straight line in mid flight.
+      const lift = (d: number) => Math.sin(Math.PI * Math.min(1, d / len)) * unit * 0.12;
+      g.moveTo(ax + dx * tail, ay + dy * tail - lift(tail)).lineTo(ax + dx * head, ay + dy * head - lift(head));
+      any = true;
+    }
+    if (any) g.stroke(pass === 0 ? { width: w * 2.8, color: PD_TRACER, alpha: 0.3, cap: 'round' } : { width: w, color: PD_CORE, alpha: 0.95, cap: 'round' });
   }
-  g.circle(ax + nx * len * head, ay + ny * len * head, w * 1.4).fill({ color: WHITE, alpha: 0.8 * fade });
+  for (let i = 0; i < bursts.length; i += 3) {
+    const since = bursts[i + 2];
+    g.circle(bursts[i], bursts[i + 1], w * (1 + 2.5 * since)).fill({ color: PD_TRACER, alpha: 0.6 * (1 - since) });
+    g.circle(bursts[i], bursts[i + 1], w * 0.8).fill({ color: WHITE, alpha: 0.9 * (1 - since) });
+  }
+  // The muzzle flash of a gun that fires too fast to see each round: a flickering tongue while it shoots.
+  if (age < PD_FIRING) {
+    const flicker = still ? 1 : 0.7 + 0.6 * jitter(seed, Math.floor(age * 24));
+    const r = Math.max(3, unit * 0.12) * flicker;
+    g.circle(ax, ay, r).fill({ color: PD_TRACER, alpha: 0.65 });
+    g.moveTo(ax, ay).lineTo(ax + nx * r * 2.6, ay + ny * r * 2.6).stroke({ width: r * 0.8, color: PD_CORE, alpha: 0.9, cap: 'round' });
+  }
 }
 
 /** Flak: dim puffs strung along the line (the shell is hard to see), thinning as they go; the air-burst is a separate blast. */

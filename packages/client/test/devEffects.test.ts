@@ -38,7 +38,7 @@ describe('dev effects catalogue', () => {
   it('fires each kind of hit-scan shot', () => {
     shots.length = 0;
     for (const e of EFFECT_GROUPS[1].effects) e.spawn(sinks(), 0, 0, 0, options);
-    expect(new Set(shots)).toEqual(new Set(['laser', 'gun', 'flak']));
+    expect(new Set(shots)).toEqual(new Set(['laser', 'gun', 'flak', 'pd']));
   });
 
   it('spawns the whole catalogue and a barrage', () => {
