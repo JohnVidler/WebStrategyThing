@@ -22,7 +22,8 @@ interface Held {
   sentAt: number;
 }
 
-export function runWorker(port: MessagePort): void {
+/** Returns the matches it holds, which only tests make use of. */
+export function runWorker(port: MessagePort): ReadonlyMap<number, { readonly match: Match }> {
   const rooms = new Map<number, Held>();
   let messages = 0;
   let bytes = 0;
@@ -188,4 +189,5 @@ export function runWorker(port: MessagePort): void {
   }, CHECK_MS);
   setInterval(() => post({ t: 'alive', messages, bytes }), ALIVE_MS);
   post({ t: 'ready' });
+  return rooms;
 }

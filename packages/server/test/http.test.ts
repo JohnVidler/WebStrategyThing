@@ -3,6 +3,9 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import { clientAddress, parseTarget, startServer, type RunningServer } from '../src/server';
 
+// Matches on this thread; http.workers.test.ts runs these again with workers.
+process.env.WST_WORKERS ??= '0';
+
 let server: RunningServer;
 beforeAll(async () => {
   vi.spyOn(console, 'log').mockImplementation(() => {});

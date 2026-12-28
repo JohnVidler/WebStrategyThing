@@ -7,6 +7,9 @@ import { credentialOf } from '../src/hub';
 import { Match, type MatchResult } from '../src/match';
 import { startServer, type RunningServer } from '../src/server';
 
+// Matches on this thread; hub.workers.test.ts runs these again with workers.
+process.env.WST_WORKERS ??= '0';
+
 class FakeSocket {
   readyState = 1;
   send(): void {}

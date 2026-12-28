@@ -7,6 +7,9 @@ import { clearTestLevels, handleDevTestLevels, keepTestLevel, MAX_FAST_FORWARD_S
 import { Match } from '../src/match';
 import { startServer, type RunningServer } from '../src/server';
 
+// Matches on this thread; devTestLevels.workers.test.ts runs these again with workers.
+process.env.WST_WORKERS ??= '0';
+
 const ROOT = '/api/v1';
 let enabled = true;
 let clock = 1_000_000;
