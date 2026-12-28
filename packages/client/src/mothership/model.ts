@@ -103,11 +103,16 @@ export interface PodBay {
   readonly at: Point;
   /** The side of the ship it is on: 1 is starboard. */
   readonly side: 1 | -1;
+  /** Painted on the pod that belongs in it. */
+  readonly number: number;
 }
+
+/** A cradle's number: 1 to 32 from the bow, across each station from port to starboard. */
+export const podNumber = (row: number, side: number, station: number): number => (STATIONS - 1 - station) * 4 + (side < 0 ? 2 - row : 3 + row);
 
 /** The empty cradles of the outer row, which have nothing outboard of them or below. */
 export const POD_BAYS: readonly PodBay[] = [...EMPTY].map((key) => key.split(',').map(Number)).filter(([row]) => row === 1)
-  .map(([row, side, i]) => ({ at: [FIRST + i * PITCH, side * ROWS[row].y, POD_BERTH], side: side as 1 | -1 }));
+  .map(([row, side, i]) => ({ at: [FIRST + i * PITCH, side * ROWS[row].y, POD_BERTH], side: side as 1 | -1, number: podNumber(row, side, i) }));
 
 /** Small repeatable random numbers for the deck clutter, so the ship is the same ship every time. */
 function dice(seed: number): () => number {
@@ -206,7 +211,7 @@ export function buildMothership(): ShipModel {
       rows.forEach((row, r) => {
         const y = side * row.y;
         if (!EMPTY.has(`${r},${side},${i}`)) {
-          addPod(m, cx, y, row.z);
+          addPod(m, cx, y, row.z, podNumber(r, side, i));
           // Clamps reach from the walkway and the spine onto the straps.
           for (const at of [0.3, 0.64]) {
             const sx = cx - POD_LEN / 2 + POD_LEN * at;
@@ -237,7 +242,7 @@ export function buildMothership(): ShipModel {
   for (const side of [-1, 1]) {
     m.box(-1540, side * rail - 20, 1600, side * rail + 20, -64, -8, { ...plates(HULL, 8), side: { colour: HULL_DEEP, surface: Surface.Ribs } });
     // Doubler straps along its top, and a tie to the end of every gantry arm.
-    for (let x = -1360; x <= 1440; x += 160) m.box(x - 22, side * rail - 23, x + 22, side * rail + 23, -12, -3, { colour: HULL_PALE, chamfer: 3 });
+    for (let x = -1360; x <= 1440; x += 160) m.box(x - 22, side * rail - 23, x + 22, side * rail + 23, -12, -3, { colour: HULL_PALE });
     for (let i = 0; i <= STATIONS; i++) {
       const x = FIRST - PITCH / 2 + i * PITCH;
       m.box(x - 18, side * (reach + 8) - 6, x + 18, side * (reach + OUTRIGGER - 14) + 6, -44, -10, { colour: FRAME, chamfer: 4 });

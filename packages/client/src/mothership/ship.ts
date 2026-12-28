@@ -3,7 +3,7 @@ import { SharedTargets, yieldContext, type GlHost } from '../gfx/shared';
 import { STRIDE } from './builder';
 import { BEACON_STEADY, CAMERA, WELD_STEADY, beaconLevel, weldLevel } from './flight';
 import { buildFighter } from './fighter';
-import { POD_BERTH, buildMothership, type ShipModel } from './model';
+import { POD_BAYS, POD_BERTH, buildMothership, type ShipModel } from './model';
 import type { Part } from './patrol';
 import { buildDropPod } from './pod';
 import { SPIN_STILL, buildSpinner } from './spinner';
@@ -36,6 +36,8 @@ export interface ShipPose {
 /** A small craft flying by the ship, in the ship's own space: ship pixels from its middle, `z` up towards the camera (below the camera; as far down as you like). */
 export interface Craft {
   readonly kind: 'fighter' | 'pod' | 'wreck';
+  /** Which pod it is, where the view has a model for each number; the plain one of its kind when left out. */
+  readonly number?: number;
   /** How bright its beacons are, 1 when left out: 0 while it is clamped to the ship. */
   readonly lamps?: number;
   /** 0..1: how far it has got out of the ship's shadow; 0 when left out. */
@@ -71,6 +73,10 @@ interface Loaded {
   readonly buffer: WebGLBuffer;
   readonly lights: Float32Array<ArrayBuffer>;
 }
+
+/** The models of the small craft, by kind, and by kind and number for those that are numbered. */
+type CraftModels = Partial<Record<string, () => ShipModel>>;
+const modelName = ({ kind, number }: Craft): string => `${kind}${number ?? ''}`;
 
 const IDENTITY = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 
@@ -119,7 +125,7 @@ export class ShipView {
   private readonly shadow: WebGLProgram;
   private readonly light: WebGLProgram;
   private readonly ship: Loaded;
-  private readonly craft: Partial<Record<Craft['kind'], Loaded>> = {};
+  private readonly craft: Partial<Record<string, Loaded>> = {};
   private readonly shadowTarget: WebGLFramebuffer;
   private readonly sun = new Float32Array(3);
   private readonly shadowMatrix = new Float32Array(16);
@@ -143,7 +149,7 @@ export class ShipView {
    * Makes a view of a model, and of the small craft that may fly by it; undefined where WebGL2 is missing. With `host` it
    * draws in that context instead of on a canvas of its own.
    */
-  static open(model: () => ShipModel, box: ShadowBox, craft: Partial<Record<Craft['kind'], () => ShipModel>> = {}, host?: GlHost, spinner?: () => ShipModel): ShipView | undefined {
+  static open(model: () => ShipModel, box: ShadowBox, craft: CraftModels = {}, host?: GlHost, spinner?: () => ShipModel): ShipView | undefined {
     try {
       if (host) {
         if (host.gl.isContextLost()) return undefined;
@@ -165,7 +171,7 @@ export class ShipView {
     this.onLost?.();
   };
 
-  private constructor(readonly canvas: HTMLCanvasElement, private readonly gl: WebGL2RenderingContext, private readonly box: ShadowBox, model: ShipModel, craft: Partial<Record<Craft['kind'], () => ShipModel>>, private readonly host?: GlHost, spinner?: () => ShipModel) {
+  private constructor(readonly canvas: HTMLCanvasElement, private readonly gl: WebGL2RenderingContext, private readonly box: ShadowBox, model: ShipModel, craft: CraftModels, private readonly host?: GlHost, spinner?: () => ShipModel) {
     canvas.addEventListener('webglcontextlost', this.lose);
     if (host) {
       this.targets = new SharedTargets(host, 1);
@@ -179,9 +185,7 @@ export class ShipView {
     for (const name of ['place', 'view', 'roll', 'craft', 'time']) this.at[`light_${name}`] = gl.getUniformLocation(this.light, `u_${name}`);
     this.ship = this.load(model);
     if (spinner) this.spinner = this.load(spinner());
-    if (craft.fighter) this.craft.fighter = this.load(craft.fighter());
-    if (craft.pod) this.craft.pod = this.load(craft.pod());
-    if (craft.wreck) this.craft.wreck = this.load(craft.wreck());
+    for (const [name, build] of Object.entries(craft)) if (build) this.craft[name] = this.load(build());
 
     const map = (this.shadowMap = gl.createTexture());
     gl.bindTexture(gl.TEXTURE_2D, map);
@@ -383,7 +387,7 @@ export class ShipView {
     gl.uniform1f(at.worn, 0);
     gl.uniform1f(at.burn, 0);
     for (const one of craft) {
-      const of = this.craft[one.kind];
+      const of = this.craft[modelName(one)];
       if (!of) continue;
       gl.bindVertexArray(of.hull);
       gl.uniform1f(at.dim, brightness * one.brightness);
@@ -417,7 +421,7 @@ export class ShipView {
       lit(turning);
     }
     for (const one of craft) {
-      const of = this.craft[one.kind];
+      const of = this.craft[modelName(one)];
       if (!of) continue;
       this.setLights(of, one.engines ?? engines, beacons, one.jets, one.lamps);
       gl.bindVertexArray(of.lit);
@@ -456,7 +460,14 @@ export class ShipView {
 /** The mothership, with its fighters and pods to fly by it. */
 export type Mothership = ShipView;
 export const Mothership = {
-  create: (): ShipView | undefined => ShipView.open(buildMothership, { reach: [3300, 1000, 2600], pixels: [4096, 2048], worn: true }, { fighter: buildFighter, pod: () => ({ ...buildDropPod({ flames: true }), berth: POD_BERTH }), wreck: () => ({ ...buildDropPod({ flames: true, damaged: true }), berth: POD_BERTH }) }, undefined, buildSpinner),
+  create: (): ShipView | undefined => {
+    const craft: CraftModels = { fighter: buildFighter };
+    // Only the pods of the empty cradles ever fly, each with its own number, sound or damaged.
+    for (const { number } of POD_BAYS) {
+      for (const damaged of [false, true]) craft[`${damaged ? 'wreck' : 'pod'}${number}`] = () => ({ ...buildDropPod({ flames: true, damaged, number }), berth: POD_BERTH });
+    }
+    return ShipView.open(buildMothership, { reach: [3300, 1000, 2600], pixels: [4096, 2048], worn: true }, craft, undefined, buildSpinner);
+  },
 };
 
 /** One drop pod, `POD_LEN` ship pixels long; with `host`, drawn in its context. */

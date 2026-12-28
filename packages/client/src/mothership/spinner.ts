@@ -4,6 +4,7 @@
  * every block is closed all round: each side of it comes to face the camera. It turns inside the outriggers (`model.ts`).
  */
 import { MeshBuilder, Surface, type Flat, type Paint, type Point } from './builder';
+import { paintNumber } from './digits';
 import type { Glow, ShipModel } from './model';
 
 /** Where it turns, along the ship (ship pixels). */
@@ -67,6 +68,12 @@ export function buildSpinner(): ShipModel {
     for (const [from, to] of [[x0 - 18, x0], [x1, x1 + 18]]) block(a, from, to, rect(ROOF + 22, FLOOR - 22, HALF_WIDTH - 24), [DEEP], STEEL);
     block(a, SPIN_X - 12, SPIN_X + 12, rect(FLOOR - 2, FLOOR + 3, HALF_WIDTH - 30), [TEAM], TEAM);
     block(a, SPIN_X - 12, SPIN_X + 12, rect(ROOF - 3, ROOF + 2, HALF_WIDTH - 30), [TEAM], TEAM);
+    // Its number, forward of the band, on every face the turning brings round: floor, roof and both walls.
+    const x = SPIN_X + 76, mid = (FLOOR + ROOF) / 2;
+    const figure = String(i + 1);
+    for (const [r, s] of [[FLOOR + 0.8, 1], [ROOF - 0.8, -1]]) paintNumber(m, figure, 70, (u, v) => at(a, x + u, r, s * v), at(a, 0, s, 0));
+    // On the walls too, the same way up as the pods' numbers whenever it shows: towards the axis on one, away on the other.
+    for (const s of [-1, 1]) paintNumber(m, figure, 40, (u, v) => at(a, x + u, mid - s * v, s * (HALF_WIDTH + 0.8)), at(a, 0, 0, s));
     // The spoke: a lift shaft between two stays.
     block(a, SPIN_X - 26, SPIN_X + 26, rect(146, ROOF + 2, 24), [CABINS, HULL, CABINS, HULL], DEEP);
     for (const s of [-1, 1]) m.bar(at(a, SPIN_X + s * 40, 146, 0), at(a, SPIN_X + s * (SPIN_HALF_LENGTH - 24), ROOF + 6, 0), 11, STEEL);

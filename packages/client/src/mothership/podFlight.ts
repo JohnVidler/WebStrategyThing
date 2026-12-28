@@ -40,7 +40,7 @@ const MISS_S = 2;
  * The pod `t` seconds after it left its cradle (0 or less: still clamped in it). A `rough` one is damaged and only ever comes
  * home: it wallows, falls back from its first try and hits its seat hard. Near the cradle it flies as true as any other.
  */
-export function podAt({ at, side }: PodBay, t: number, rough = false): Craft {
+export function podAt({ at, side, number }: PodBay, t: number, rough = false): Craft {
   const burn = Math.max(0, t - BURN_S);
   const free = ease(t / 1.5);
   const trim = puff(t, 1.7, 0.35) * 0.7;
@@ -55,6 +55,7 @@ export function podAt({ at, side }: PodBay, t: number, rough = false): Craft {
   const snatch = (every: number, from: number): number => (wild === 0 ? 0 : puff((t + from) % every, 0, 0.3) * wild);
   const out: Craft = {
     kind: rough ? 'wreck' : 'pod',
+    number,
     x: at[0] - pushed(t - OUT_S, ASTERN, 1) - burn * burn * 6,
     y: at[1] + side * (pushed(t - OUT_S, OUT, OUT_END_S - OUT_S) + (burn * burn * BURN_OUT) / 2),
     z: at[2] - pushed(t, DOWN, DROP_S) - (burn * burn * BURN_DOWN) / 2,

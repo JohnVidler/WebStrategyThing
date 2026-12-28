@@ -4,6 +4,7 @@
  */
 import { POD_COLOURS, POD_LENGTH, POD_WIDTH } from '../dropPod';
 import { MeshBuilder, Surface } from './builder';
+import { paintNumber } from './digits';
 import type { Beacon, Glow, ShipModel } from './model';
 
 /** The pod's size in ship pixels. */
@@ -24,9 +25,9 @@ const JETS_AT = [58 - POD_LEN / 2, POD_LEN / 2 - 66] as const;
 
 /**
  * Adds a pod standing on height `z`: ribbed roof, two gold straps, doors at one end, thrusters on the corners, a cargo frame
- * below. This is all of its mesh, for the ones clamped to the mothership and the ones that fly, so they cannot differ.
+ * below, and `number` stencilled on its roof and both sides if it has one. This is all of its mesh, for the ones clamped to the mothership and the ones that fly, so they cannot differ.
  */
-export function addPod(m: MeshBuilder, cx: number, cy: number, z: number): void {
+export function addPod(m: MeshBuilder, cx: number, cy: number, z: number, number?: number): void {
   const x0 = cx - POD_LEN / 2, y0 = cy - POD_WID / 2, x1 = cx + POD_LEN / 2, y1 = cy + POD_WID / 2;
   const top = z + POD_TALL;
   m.box(x0, y0, x1, y1, z, top, { colour: POD_COLOURS.box, surface: Surface.Ribs, chamfer: 5, side: { colour: POD_COLOURS.box, surface: Surface.Ribs } });
@@ -69,6 +70,11 @@ export function addPod(m: MeshBuilder, cx: number, cy: number, z: number): void 
   }
   // Manoeuvring jets: a block of nozzles near each end of the roof edge.
   for (const x of JETS_AT) for (const s of [-1, 1]) m.box(cx + x - 8, cy + s * (hy - 6) - 7, cx + x + 8, cy + s * (hy - 6) + 7, top - 4, top + 7, { colour: STEEL });
+  if (number === undefined) return;
+  const text = String(number).padStart(2, '0');
+  // On the roof between the after strap and the doors, and on each side between the straps.
+  paintNumber(m, text, 34, (u, v) => [x0 + POD_LEN * 0.77 + u, cy - v, top + 0.8], [0, 0, 1]);
+  for (const s of [-1, 1]) paintNumber(m, text, 48, (u, v) => [x0 + POD_LEN * 0.47 + s * u, cy + s * (POD_WID / 2 + 0.8), z + POD_TALL * 0.47 + v], [0, s, 0]);
 }
 
 /** The corner whose thruster a damaged pod has trouble with. */
@@ -99,13 +105,13 @@ function addDamage(m: MeshBuilder): void {
 }
 
 /** One pod by itself, its middle at the origin, with its lights: corner lamps, engines and jets. */
-export function buildDropPod({ flames = false, damaged = false } = {}): ShipModel {
+export function buildDropPod({ flames = false, damaged = false, number = undefined as number | undefined } = {}): ShipModel {
   const m = new MeshBuilder();
   const beacons: Beacon[] = [];
   const glows: Glow[] = [];
   const z = -POD_TALL / 2, top = POD_TALL / 2;
   const hx = POD_LEN / 2, hy = POD_WID / 2;
-  addPod(m, 0, 0, z);
+  addPod(m, 0, 0, z, number);
   if (damaged) addDamage(m);
   for (const x of [-hx, hx]) {
     for (const y of [-hy, hy]) {

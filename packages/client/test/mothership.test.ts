@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { STRIDE, MeshBuilder, inset } from '../src/mothership/builder';
 import { BASE_ZOOM, BEACON_CYCLE_S, ZOOM_LOCK_S, ZOOM_STOPS, ZOOM_TOTAL_S, approach, beaconLevel, centred, choosePass, nextZoom, panAt, passSpan, placeShip, shipScale, weldLevel, zoomAt } from '../src/mothership/flight';
-import { PLUME_END, POD_BAYS, SHIP_BOW, SHIP_HALF_BEAM, SHIP_STERN, buildMothership } from '../src/mothership/model';
+import { PLUME_END, podNumber, POD_BAYS, SHIP_BOW, SHIP_HALF_BEAM, SHIP_STERN, buildMothership } from '../src/mothership/model';
 import { POD_LEN, POD_TALL, POD_WID, buildDropPod } from '../src/mothership/pod';
 import { groupsOf, piecesOf, type Piece } from './shipPieces';
 import { SPIN_HALF_LENGTH, SPIN_RADIUS, SPIN_X, buildSpinner } from '../src/mothership/spinner';
@@ -347,6 +347,17 @@ describe('the drop pod', () => {
     expect(missing).toEqual([]);
     const { brightness, lamps, clear, engines } = podAt(POD_BAYS[0], 0);
     expect([brightness, lamps, clear, engines]).toEqual([1, 0, 0, 0]);
+  });
+
+  it('carries its cradle\'s number, painted as on the pods still clamped, and no two cradles share one', () => {
+    const all = [0, 1].flatMap((row) => [-1, 1].flatMap((side) => Array.from({ length: 8 }, (_, i) => podNumber(row, side, i))));
+    expect(all.sort((a, b) => a - b)).toEqual(Array.from({ length: 32 }, (_, i) => i + 1));
+    const key = (p: readonly (readonly number[])[], x: number, y: number, z: number): string => p.map((q) => [q[0] - x, q[1] - y, q[2] - z].map((v) => Math.round(v * 5)).join()).join(' ');
+    const ship = new Set(piecesOf(buildMothership).map((p) => key(p.points, 0, 0, 0)));
+    // The pod one station forward of the first empty cradle.
+    const { at: [x, y, z], number } = POD_BAYS[0];
+    const one = piecesOf(() => buildDropPod({ number: number - 4 }));
+    expect(one.filter((p) => !ship.has(key(p.points, -(x + 320), -y, -z)))).toEqual([]);
   });
 
   it('is a small mesh of its own, no bigger than its shadow picture covers, with a thruster and a lamp on each corner', () => {

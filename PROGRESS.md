@@ -2,6 +2,12 @@
 
 Changes to the codebase, grouped by day (newest first). Recent days are in detail; older days are summarised in "Earlier work". The full pre-2026-10-27 log is in git (commit `b449816`, `git show b449816:PROGRESS.md`).
 
+## 2026-12-28 (Identifying marks on the mothership)
+Asked for by John.
+- **Pods** are numbered 01 to 32 from the bow (`podNumber` in `mothership/model.ts`), stencilled on the roof and both sides (`mothership/digits.ts`). A flying pod carries its cradle's number: the view now holds a sound and a damaged model for each empty cradle.
+- **Habitat modules** are 1, 2 and 3, on the floor, roof and both walls, so a figure shows however it has turned.
+- To stay under the 80,000 triangle budget, the outrigger's straps lost their bevel. Tests in `mothership.test.ts`. Stills only; on screen by default.
+
 ## 2026-12-28 (Pods: lift flames, and damaged returns)
 John: the pods' main engines looked weak, and some returning pods should dock less cleanly and show damage.
 - **Flames** (`Glow.down`, `v_plume == 3`): each corner of the mothership's pods throws a flame down from its bell, turning with the pod, with a glare round it. The drop pod in a match is unchanged (it draws its own, `dropPod.ts`).
