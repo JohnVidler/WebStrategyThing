@@ -15,7 +15,8 @@
     "assets:lock": "node scripts/assets.mjs lock",
     "voice": "node tools/voice/run.mjs",
     "voice:install": "node tools/voice/run.mjs install",
-    "voice:tutorial": "node tools/voice/run.mjs tutorial"
+    "voice:tutorial": "node tools/voice/run.mjs tutorial",
+    "voice:units": "node tools/voice/run.mjs units"
   },
   "devDependencies": {
     "typescript": "7.0.2",

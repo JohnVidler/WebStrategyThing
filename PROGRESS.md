@@ -2,6 +2,13 @@
 
 Changes to the codebase, grouped by day (newest first). Recent days are in detail; older days are summarised in "Earlier work". The full pre-2026-10-27 log is in git (commit `b449816`, `git show b449816:PROGRESS.md`).
 
+## 2026-12-28 (Unit voices and match alerts in the tutorial cast's voices)
+Asked for by John, who approved a sample of each speaker, and the choice of take for the doubtful lines.
+- **Who speaks**: Scouts sound like Pip, Builders, Harvesters and most other units like Tully, Tanks and heavy units like Grist, machines and small flyers like Seven, and match alerts like Control, with her chime first (`tools/voice/units.yaml`). The words are unchanged. 811 clips replace the 814 Kokoro ones under `assets/core/sound/voice/`.
+- **How**: `npm run voice:units` (`units.py`) uses the lines of `voices.yaml` and picks each take as the tutorial does, against the approved ones; `unit_takes.json` keeps the choice. `pick_takes.py` saves as it goes and does not count sounds such as "uh" as words.
+- **Checked by machine**: words, voice and pitch of all 722 different lines. 28 were flagged: 2 only wrote "100 percent" as a number, 19 passed after more takes, and 7 stay just outside the limits, all a word or a shout ("Ow!", "Contact!", "Aah!", "Hello?").
+- Not heard in a match (`TODO.md`). Dev control: none needed, units speak when ordered; the voice tool's tests cover the new script.
+
 ## 2026-12-27 (Tutorial: notes from John's full play-through)
 John played all seven missions in Firefox and they run fine; these are the points that came out of it.
 - **Opening view**: a start with units and no building now closes in on them (`Renderer.frameBase`), so mission 1 can be panned sideways. `Pad_Two` moved up three tiles to stay in that view.

@@ -3,6 +3,11 @@
 #
 #   npm run voice          (or: tools/voice/.venv/Scripts/python tools/voice/generate.py)
 #
+# The clips in the game are made by `npm run voice:units` instead: the tutorial's cast says these lines in Qwen3-TTS
+# (units.yaml). It takes the lines, tags, emotions, radios, cuts and dropouts from here; the engines, Kokoro and
+# Chatterbox voices, speeds and inflections below are only for `npm run voice`, which is kept for trying things out and
+# for machines without Apple Silicon.
+#
 # Edit this file, rerun, and listen to tools/voice/out/ (open review.html). Only clips whose text, voice, speed,
 # engine or radio settings changed are regenerated (--force redoes all). Nothing here touches assets/, so it is safe
 # to experiment.
