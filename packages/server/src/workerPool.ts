@@ -196,8 +196,8 @@ class WorkerRoom implements Room {
         this.onOver?.(this.pool.scrubbed(message.result));
         return;
       case 'failed':
+        if (!this.closing) this.thread.open--; // else `stop` has counted it out
         this.fail();
-        this.thread.open--;
         this.thread.rooms.delete(this.id);
         return;
       case 'closed':
