@@ -36,7 +36,7 @@ export const METRICS: readonly Metric[] = [
     },
   },
   {
-    key: 'silos', label: 'Silos', colour: '#7ee0b5',
+    key: 'silos', label: 'Silos', colour: '#c792ea',
     read: (st, e) => {
       const k = st.world.store(Stockpile);
       const s = st.stats(e);
@@ -44,7 +44,7 @@ export const METRICS: readonly Metric[] = [
     },
   },
   {
-    key: 'built', label: 'Built', colour: '#4fd1c5',
+    key: 'built', label: 'Built', colour: '#ff9f5a',
     read: (st, e) => {
       const c = st.world.store(Construction);
       return c.has(e) ? { value: c.f.progress[e], max: 100 } : undefined;
@@ -141,5 +141,5 @@ export function sparkline(values: readonly number[], max: number, colour: string
       );
     })
     .join('');
-  return `<svg class="spark" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" aria-hidden="true">${lines}</svg>`;
+  return `<svg class="spark" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>`;
 }

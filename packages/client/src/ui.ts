@@ -1407,12 +1407,14 @@ export class Ui {
   }
 
   /**
-   * One row per resource the selected own units have: label, a sparkline of the
-   * last ~30 s (totals for a group) and the current amount out of the maximum.
+   * The resources the selected own units have, in one panel: a line each for the last ~30 s (totals for a group, each
+   * against its own maximum), with a label in the line's colour and the current amount out of the maximum over them.
    */
   private renderResources(ids: readonly number[], nodes: readonly number[] = []): void {
     const own = ids.filter((e) => this.state.isMine(e));
     const rows: string[] = [];
+    const lines: string[] = [];
+    const figures: string[] = [];
     const seconds = (HISTORY_SAMPLES * HISTORY_EVERY) / this.state.tickRate;
     for (const m of METRICS) {
       let value = 0;
@@ -1426,12 +1428,13 @@ export class Ui {
         max += r.max;
       }
       if (!any) continue;
-      const line = sparkline(this.history.total(m.key, own), max, m.colour);
-      rows.push(
+      lines.push(sparkline(this.history.total(m.key, own), max, m.colour));
+      figures.push(
         `<div class="res-row" title="${m.label}: last ${seconds}s${own.length > 1 ? `, total of ${own.length} units` : ''}">` +
-          `<span class="label">${m.label}</span>${line}<span class="value">${value}<small>/${max}</small></span></div>`,
+          `<span class="label" style="color:${m.colour}">${m.label}</span><span class="value">${value}<small>/${max}</small></span></div>`,
       );
     }
+    if (figures.length) rows.push(`<div class="res-graph">${lines.join('')}${figures.join('')}</div>`);
     // Carriers: drones docked out of the bays' capacity, and how many are out (totals over all bays; per-bay designs are not sent to the client yet).
     const hangar = this.state.world.store(Hangar);
     let docked = 0;

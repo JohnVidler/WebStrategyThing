@@ -17,6 +17,13 @@ John: the computer builds a ton of units and attacks en masse even on the easies
 - Test added in `ai.test.ts`. `npm test` (2149 passed, 1 todo) and typecheck pass.
 - Dev control: none added; the level picker is on screen wherever there are computer players.
 
+## 2026-12-28 (Wider, shorter in-match pane)
+John: the left pane's scrollbar overlapped the controls; widen it for one more column of orders, fit the minimap, and cut the height.
+- `style.css`: pane 228px → 296px (`--panel-w`), four order buttons to a row (54px tall), build categories two to a row (their pop-over lost its tab joint), Selection resources two to a row with the graph behind the figures (`resources.ts`: the sparkline now stretches), 36px Build Units and Modules buttons, Resign beside "Designs and match", smaller gaps. The minimap shrinks with window height (130px up to the pane's width), and section headings are hidden at 880px high or less.
+- Measured in headless Chrome and Firefox: content at 1280×800 and 1440×760 was up to 1296px; now it equals the window height for builder, factory, turret, HQ, unit and mixed selections. Still scrolls below about 760px high, or with more content than was tried (control sliders, many class buttons, a long queue hint).
+- Follow-up: the Selection graphs are now one panel with a line per resource (each against its own maximum), the figures over it and labels in the line colours, in the same space. Silos and Built changed colour so no two lines match.
+- On screen by default, so no dev control.
+
 ## 2026-12-28 (Own modals, and one player file)
 John: the delete-stats question froze the tab; no system dialogs. Then: save and restore everything about a player as one zip from the Player screen.
 - **Modals**: `dialog`/`confirmDialog`/`noticeDialog` moved to `client/src/dialog.ts` (`designs.ts` re-exports `dialog`, `esc`). Every `confirm`/`alert` replaced: delete stats, replace player code, the handed-over key (`takeHandedOverKey` is now async; `main.ts` awaits it), program templates, campaign launch errors, the editor's dev samples. `beforeunload` stays. Rule added to `STYLE.md`.
