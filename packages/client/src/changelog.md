@@ -9,7 +9,7 @@
 ### A brand new tutorial, pause your solo game, and smoother movement
 Sergeant Marlow is ready for you! The Training Range is a brand new, fully voiced tutorial: seven missions that take you from your very first order to landing a base of your own, learning one idea at a time. New commanders are offered it on their first visit, and if you already know a lesson, you can skip straight past it. You will have lively company on the radio, from eager Scout pilot Pip to Control, calling down from the mothership. Each mission begins when you press Start, and the music and the sounds of battle dip while your crew are talking, so you can catch every word. Familiar faces are easy to spot, too, with name tags on the battlefield. Mission messages have a fresh home too: they appear at the bottom of the screen, and the Comms panel keeps every one to read again.
 
-Menus are ready sooner too: they now load just their own sounds, and gather the battle sounds quietly while you browse.
+Menus are ready sooner too: they now load just their own sounds, and gather the battle sounds quietly while you browse. And big battles are lighter work, for the server and for your computer, so a crowded fight with large bases has more room to breathe.
 
 Need to step away? You can now pause a Single Player game, look around and line up orders while time stands still, then carry on where you left off. Units also glide across the battlefield even when your connection does not! When an update from the server runs late, your units carry on along their way and settle gently into place, so a patchy connection is much less likely to make them stop and jump. It works in solo games as well, and your orders reach the server just as quickly as before.
 
@@ -38,6 +38,7 @@ Two changes to take note of. The Training Range takes the place of the earlier T
 - Orders given just as a unit finishes a job, or while a Harvester is choosing a field, are no longer lost.
 - If you used Expand on the harvesting block in one of your designs, that copy works as it did before. Add the block afresh to get the new behaviour.
 - Artillery now makes full use of your scouts: order a Mortar Truck, Mortar Tower, Howitzer or Rocket Artillery to attack something your side can see or a radar has just shown, and it fires from range without driving up to it.
+- Big battles and sprawling bases now take much less work to run, from the fog of war to the power grid.
 
 ## 2026-12-26
 ### A whole new look in 3D, meet the mothership, and build a record that follows you

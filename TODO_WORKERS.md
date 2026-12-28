@@ -10,9 +10,9 @@ Workers spread matches over the cores. They do **not** make a single match any f
 
 ## Before starting
 
-- [ ] Fix the known spikes first (`REVIEW.md` P2 power rebuild, P3 team sight). They help with one match or many.
-- [ ] Measure: log per-match tick duration and lateness, and event loop delay (`perf_hooks.monitorEventLoopDelay`), in the stats line in `server.ts`.
-- [ ] Measure under load: a script that runs N heavy matches in one process. Record the N at which ticks start running late.
+- [x] Fix the known spikes first (`REVIEW.md` P2 power rebuild, P3 team sight). They help with one match or many.
+- [x] Measure: log per-match tick duration and lateness, and event loop delay (`perf_hooks.monitorEventLoopDelay`), in the stats line in `server.ts`.
+- [x] Measure under load: a script that runs N heavy matches in one process. Record the N at which ticks start running late. `npm run load`; 2026-12-27, Apple silicon with 12 cores, one process: ticks run late at **64** matches (73.8% of ticks over 25 ms late), 48 borderline (4.8%), about 1.4 ms a tick each.
 - [ ] Find out how many cores the production host has. With one or two, workers gain little.
 - [ ] Decide whether to go ahead, from those numbers.
 

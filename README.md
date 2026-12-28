@@ -18,6 +18,7 @@ npm run dev        # client on http://localhost:5173; /api/v1/* proxies to the s
 npm test           # engine + client tests (program language and runtime, pathing, energy, construction, orders, buttons, fog, sandbox,
                    # design files, docs, diff, sparklines, turrets)
 npm run typecheck
+npm run load       # load test: heavy matches on one server, more until ticks run late (options at the top of scripts/load.mts)
 ```
 
 See [deployment](docs/deployment.md) for Docker, and open the client in two browser tabs for two players.
