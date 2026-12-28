@@ -11,6 +11,12 @@ services:
       # Per client address, 0 = no limit. Behind a proxy that hides the real address, raise or disable these.
       WST_MAX_SOCKETS_PER_ADDRESS: ${WST_MAX_SOCKETS_PER_ADDRESS:-30}
       WST_MAX_ROOMS_PER_ADDRESS: ${WST_MAX_ROOMS_PER_ADDRESS:-5}
+      # Matches in worker threads and how much the server takes on; empty means the default (docs/deployment.md).
+      WST_WORKERS: ${WST_WORKERS:-}
+      WST_WORKER_MEMORY_MB: ${WST_WORKER_MEMORY_MB:-}
+      WST_MAX_ROOMS: ${WST_MAX_ROOMS:-}
+      WST_BUSY_LOAD: ${WST_BUSY_LOAD:-}
+      WST_MAX_UNSENT_BYTES: ${WST_MAX_UNSENT_BYTES:-}
       # Reporting to the hub: off unless both the URL and token are set (docs/hub.md).
       WST_HUB_URL: ${WST_HUB_URL:-}
       WST_HUB_TOKEN: ${WST_HUB_TOKEN:-}
@@ -23,6 +29,8 @@ services:
       - ${LICENSED_ASSETS_PATH:-./assets/licensed}:/app/assets/licensed:ro
     expose:
       - "8080"
+    # CPUs the server may use; 0 is no limit. The server sizes its pool of match workers to it.
+    cpus: ${WST_SERVER_CPUS:-0}
     restart: unless-stopped
     healthcheck:
       test:

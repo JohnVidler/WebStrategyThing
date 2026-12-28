@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { Worker } from 'node:worker_threads';
 import { smoothLoad } from './capacity';
@@ -42,25 +41,12 @@ const heapMb = (): number => {
   return Number.isInteger(n) && n >= 64 ? n : HEAP_MB;
 };
 
-/** CPUs a container may use (cgroup quota: `docker run --cpus`), which `availableParallelism` need not count. */
-function cgroupCpus(): number {
-  try {
-    const [quota, period] = readFileSync('/sys/fs/cgroup/cpu.max', 'utf8').trim().split(' ');
-    if (quota !== 'max' && Number(quota) > 0 && Number(period) > 0) return Number(quota) / Number(period);
-  } catch {
-    // not Linux, or no cgroup v2
-  }
-  return Infinity;
-}
-
-/** The CPUs this process can count on, whole ones. */
-export const usableCpus = (): number => Math.max(1, Math.floor(Math.min(availableParallelism(), cgroupCpus())));
-
 /**
  * The most match workers to run (0: matches run on the main thread). `WST_WORKERS` sets it, up to `MAX_WORKERS`;
- * unset, one CPU is left for the main thread, and a single CPU means no workers.
+ * unset, one CPU is left for the main thread, and a single CPU means no workers. A container's CPU limit is counted:
+ * `availableParallelism` honours it (measured with Node 24).
  */
-export function maxWorkers(env: string | undefined = process.env.WST_WORKERS, cpus: number = usableCpus()): number {
+export function maxWorkers(env: string | undefined = process.env.WST_WORKERS, cpus: number = availableParallelism()): number {
   if (env !== undefined && env.trim() !== '') {
     const n = Number(env);
     if (Number.isInteger(n) && n >= 0) return Math.min(n, MAX_WORKERS);

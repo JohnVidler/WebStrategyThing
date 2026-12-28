@@ -74,4 +74,5 @@ COPY assets/core ./assets/core
 
 USER node
 EXPOSE 8080
-CMD ["npm", "run", "start", "--workspace=@wst/server"]
+# Not through npm: `docker stop` must reach the server, so that it can hand over its results and leave the hub.
+CMD ["node", "--import", "tsx", "packages/server/src/index.ts"]
