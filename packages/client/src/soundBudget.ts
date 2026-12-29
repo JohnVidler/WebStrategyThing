@@ -27,7 +27,6 @@ const GROUPS: ReadonlyMap<string, number> = new Map([['combat', 0], ['death', 1]
 const PRIORITIES: ReadonlyMap<string, number> = new Map([
   ...[
     'combat.ricochet', 'combat.miss', 'combat.hit', 'combat.hit_building', 'combat.module_break',
-    'building.construction_loop', 'building.charge_pad', 'unit.stop', 'unit.harvest', 'unit.deposit', 'unit.charge',
   ].map((t) => [t, SHARE_LOW] as const),
   ...[
     'death', 'combat.shot.rail', 'combat.shot.missile', 'combat.shot.lob', 'combat.shot.cannon',

@@ -9,8 +9,7 @@ let installed = false;
 /**
  * Menu and interface sounds for the whole page, with no wiring in the individual screens: any button
  * plays `ui.click` unless it carries `data-sound="ui.confirm" (or any tag; "none" for silence)`, hovering one plays `ui.hover`, a changed
- * select or option plays `ui.select`, a checkbox `ui.toggle_on`/`ui.toggle_off`, a slider `ui.slider`
- * and typing in a text box `ui.type`. Covers elements created later, too.
+ * select or option plays `ui.select`, a checkbox `ui.toggle_on`/`ui.toggle_off` and a slider `ui.slider`. Covers elements created later, too.
  */
 export function installUiSounds(): void {
   if (installed) return;
@@ -66,14 +65,4 @@ export function installUiSounds(): void {
     true,
   );
 
-  document.addEventListener(
-    'keydown',
-    (ev) => {
-      const el = ev.target;
-      if (ev.key.length !== 1 && ev.key !== 'Backspace') return;
-      if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
-      if ((el instanceof HTMLInputElement && (el.type === 'text' || el.type === 'search' || el.type === '')) || el instanceof HTMLTextAreaElement) playSound('ui.type');
-    },
-    true,
-  );
 }

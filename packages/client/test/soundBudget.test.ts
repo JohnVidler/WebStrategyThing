@@ -20,8 +20,8 @@ describe('slotOf', () => {
   it('gives each tag its priority, taking it from the start of the tag', () => {
     expect(slotOf('combat.hit')!.share).toBe(SHARE_LOW);
     expect(slotOf('combat.hit_building')!.share).toBe(SHARE_LOW);
-    expect(slotOf('unit.charge')!.share).toBe(SHARE_LOW);
-    expect(slotOf('unit.charged')!.share).toBe(SHARE_NORMAL);
+    expect(slotOf('combat.miss')!.share).toBe(SHARE_LOW);
+    expect(slotOf('unit.spawn')!.share).toBe(SHARE_NORMAL);
     expect(slotOf('combat.shot.gun')!.share).toBe(SHARE_NORMAL);
     expect(slotOf('combat.shot.rail')!.share).toBe(SHARE_HIGH);
     expect(slotOf('death.building_large')!.share).toBe(SHARE_HIGH);

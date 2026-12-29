@@ -3,7 +3,7 @@ import { GameSounds } from '../src/gameSounds';
 import type { ClientState } from '../src/state';
 
 const mocks = vi.hoisted(() => ({ playSound: vi.fn(), has: vi.fn<(tag: string) => boolean>() }));
-vi.mock('../src/sound', () => ({ playSound: mocks.playSound, sound: { has: mocks.has } }));
+vi.mock('../src/sound', () => ({ playSound: mocks.playSound, sound: { has: mocks.has, setAmbient: vi.fn() } }));
 
 /** Kills one remembered entity and returns the tags that were played. */
 function die(owner: number, structure = false): string[] {
@@ -27,5 +27,22 @@ describe('death sounds', () => {
     expect(die(2)).toEqual(['death.enemy']);
     mocks.playSound.mockClear();
     expect(die(1, true)).toEqual(['death.own', 'alert.building_lost']);
+  });
+});
+
+describe('the end of a match', () => {
+  beforeEach(() => vi.resetAllMocks());
+
+  const end = (state: object, winner: number): string[] => {
+    mocks.playSound.mockClear();
+    new GameSounds(state as ClientState).onMessage({ t: 'matchOver', winner } as never);
+    return mocks.playSound.mock.calls.map((c) => c[0] as string);
+  };
+
+  it("plays only the operator's line", () => {
+    expect(end({ myId: 1 }, 1)).toEqual(['match.victory']);
+    expect(end({ myId: 1 }, 2)).toEqual(['match.defeat']);
+    expect(end({ myId: 1, defeated: true }, 2)).toEqual([]);
+    expect(end({ myId: 1, spectating: true }, 2)).toEqual([]);
   });
 });

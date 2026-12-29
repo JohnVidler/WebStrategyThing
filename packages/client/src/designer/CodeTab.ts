@@ -73,7 +73,7 @@ export class CodeTab {
           <label>Length <select data-role="test-ticks"><option value="100">10 s</option><option value="300" selected>30 s</option><option value="600">60 s</option></select></label>
           <label>Order <select data-role="test-order"><option value="none">none</option><option value="move">move across the map</option><option value="attack">attack an enemy scout</option></select></label>
           <label><input type="checkbox" data-role="test-enemy"> enemy scout nearby</label>
-          <button data-role="test-run" class="primary" data-sound="ui.designer_run">Run</button>
+          <button data-role="test-run" class="primary">Run</button>
         </div>
         <div data-role="test-out" class="test-out muted">Runs the unsaved design and program next to a copy of your starting base. Nothing in the real match changes.</div>
       </details>

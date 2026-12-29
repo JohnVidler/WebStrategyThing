@@ -477,10 +477,12 @@ interface Layer {
   offset(): { x: number; y: number };
   /** Starts a new slide at `vx`, `vy` px per second, from a random place when `jump` is set, else from where it is. */
   go(vx: number, vy: number, jump: boolean): void;
+  /** Starts the next slide if the last one ran out with nothing to follow it. */
+  carryOn(): void;
   stop(): void;
 }
 
-function makeLayer(el: HTMLElement, tile: number, running: () => boolean): Layer {
+export function makeLayer(el: HTMLElement, tile: number, running: () => boolean): Layer {
   let seg = { x: 0, y: 0, vx: 0, vy: 0, anim: undefined as Animation | undefined };
   const offset = (): { x: number; y: number } => {
     const t = seg.anim ? Math.min(SEGMENT_S, Number(seg.anim.currentTime ?? 0) / 1000) : 0;
@@ -508,11 +510,15 @@ function makeLayer(el: HTMLElement, tile: number, running: () => boolean): Layer
     };
     seg = { x, y, vx, vy, anim };
   };
+  // A slide that ends while the menu or the tab is hidden starts no other.
+  const carryOn = (): void => {
+    if (seg.anim?.playState === 'finished') go(seg.vx, seg.vy, false);
+  };
   const stop = (): void => {
     seg.anim?.cancel();
     seg.anim = undefined;
   };
-  return { offset, go, stop };
+  return { offset, go, carryOn, stop };
 }
 
 interface Drift {
@@ -574,7 +580,10 @@ function startDrift(host: HTMLElement, view: HTMLElement, scroll: HTMLElement, c
       timer = undefined;
       started = false;
     }
-    if (timer !== undefined || !running()) return;
+    if (!running()) return;
+    ground.carryOn();
+    for (const deck of decks) deck.carryOn();
+    if (timer !== undefined) return;
     if (started && visitor?.crossing()) return; // the ship carries on where it was
     change(); // coming back from hidden is a quiet cut
     schedule(JUMP_GAP_S);

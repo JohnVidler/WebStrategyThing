@@ -5,13 +5,13 @@
  */
 
 /** The menus: their own sounds, the radio chatter, and the two clips the Options volume sliders play. */
-export const MENU_SOUNDS: readonly string[] = ['ui', 'menu', 'music', 'chatter', 'ambient.menu', 'voice.marine.select', 'alert.power_restored'];
+export const MENU_SOUNDS: readonly string[] = ['ui', 'menu', 'music', 'chatter', 'voice.marine.select', 'alert.power_restored'];
 
 /**
  * Everything a match plays, all fetched and decoded before it is joined, so nothing loads during play. The menu downloads
  * the same list quietly, in this order. The drop-in plays chatter; `voice` is every unit voice (squads, drones, machines).
  */
 export const MATCH_SOUNDS: readonly string[] = [
-  'ui', 'menu', 'music', 'chatter', 'lobby', 'match', 'select', 'order', 'build', 'produce', 'module', 'action', 'camera',
-  'combat', 'death', 'unit', 'building', 'alert', 'ambient', 'sting', 'mission', 'voice',
+  'ui', 'menu', 'music', 'chatter', 'match', 'order', 'build', 'module', 'action',
+  'combat', 'death', 'unit', 'building', 'alert', 'ambient', 'mission', 'voice',
 ];

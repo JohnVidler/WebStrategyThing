@@ -116,7 +116,7 @@ export interface StartDialog {
 /** The invite link row shared by the pause and waiting-room panels. */
 const inviteHtml = (url?: string): string =>
   url
-    ? `<div class="pause-invite"><input class="invite-url" aria-label="Invite link" readonly value="${esc(url)}"><button class="invite-copy" type="button" data-sound="lobby.invite_copied">Copy link</button></div>`
+    ? `<div class="pause-invite"><input class="invite-url" aria-label="Invite link" readonly value="${esc(url)}"><button class="invite-copy" type="button">Copy link</button></div>`
     : '';
 
 function bindInvite(root: HTMLElement, url?: string): void {
@@ -329,7 +329,7 @@ export class Ui {
       // An ended match says so on its end screen, when there is one.
       if (this.closedWhy === 'paused' || endHidden) {
         const why = this.closedWhy === 'paused' ? 'This game was paused for too long and has closed.' : 'This match has closed.';
-        html = `<h2>Game closed</h2><p>${why}</p><button id="closed-menu" type="button" data-sound="match.leave">Main menu</button>`;
+        html = `<h2>Game closed</h2><p>${why}</p><button id="closed-menu" type="button">Main menu</button>`;
       }
     } else if (start) {
       html = `<h2>${esc(start.title)}</h2><p>${start.ready ? 'Sound on? Press Start when you are ready.' : 'Getting the voices ready…'}</p><button id="mission-start" class="primary" type="button" data-sound="ui.confirm"${start.ready ? '' : ' disabled'}>${esc(start.label)}</button>`;
@@ -428,7 +428,7 @@ export class Ui {
     const botRows = lobby.bots
       .map((b) =>
         host
-          ? `<li class="bot" data-bot="${b.id}">${dot(b.id)}<input class="bot-name" aria-label="Computer player name" maxlength="16" value="${esc(b.name)}"><select class="bot-level" aria-label="Difficulty of ${esc(b.name)}">${BOT_SKILLS.map((s, i) => `<option value="${i}"${i === b.level ? ' selected' : ''}>${s.name}</option>`).join('')}</select>${lobby.teamsAllowed ? teamSelect(b.id, b.name, b.team) : ''}<button class="bot-remove" type="button"${lobby.bots.length <= lobby.minBots ? ' disabled' : ''} aria-label="Remove ${esc(b.name)}" title="Remove this computer player" data-sound="match.leave">✕</button></li>`
+          ? `<li class="bot" data-bot="${b.id}">${dot(b.id)}<input class="bot-name" aria-label="Computer player name" maxlength="16" value="${esc(b.name)}"><select class="bot-level" aria-label="Difficulty of ${esc(b.name)}">${BOT_SKILLS.map((s, i) => `<option value="${i}"${i === b.level ? ' selected' : ''}>${s.name}</option>`).join('')}</select>${lobby.teamsAllowed ? teamSelect(b.id, b.name, b.team) : ''}<button class="bot-remove" type="button"${lobby.bots.length <= lobby.minBots ? ' disabled' : ''} aria-label="Remove ${esc(b.name)}" title="Remove this computer player">✕</button></li>`
           : `<li>${dot(b.id)}${esc(b.name)}<span class="tag">computer · ${BOT_SKILLS[b.level]?.name ?? ''}</span>${teamTag(b.team)}</li>`,
       )
       .join('');
@@ -457,7 +457,7 @@ export class Ui {
       ${addBot}
       <p class="muted">${hint}</p>
       ${inviteHtml(inviteUrl)}
-      <div class="row">${host ? `<button id="waiting-start" class="primary" type="button" data-sound="ui.confirm"${enough && lobby.opposed ? '' : ' disabled'}>Start game</button>` : ''}<button id="waiting-leave" type="button" data-sound="match.leave">Leave</button></div>`;
+      <div class="row">${host ? `<button id="waiting-start" class="primary" type="button" data-sound="ui.confirm"${enough && lobby.opposed ? '' : ' disabled'}>Start game</button>` : ''}<button id="waiting-leave" type="button">Leave</button></div>`;
     this.waitingView.hidden = false;
     bindInvite(this.waitingView, inviteUrl);
     this.waitingView.querySelector<HTMLButtonElement>('#waiting-start')?.addEventListener('click', () => this.actions.startGame());
@@ -510,7 +510,7 @@ export class Ui {
     this.defeatView.innerHTML = `<h2>You have been defeated</h2>
       <p class="muted defeat-watch">The match goes on without you. Spectate to watch it with the fog of war lifted.</p>
       <p class="closing-note" hidden></p>
-      <div class="end-actions">${retry}${this.skipButton()}<button id="defeat-spectate"${this.campaign ? '' : ' class="primary"'} type="button" data-sound="match.spectate">Spectate</button><button id="defeat-leave" type="button" data-sound="match.leave">Leave to menu</button></div>`;
+      <div class="end-actions">${retry}${this.skipButton()}<button id="defeat-spectate"${this.campaign ? '' : ' class="primary"'} type="button">Spectate</button><button id="defeat-leave" type="button">Leave to menu</button></div>`;
     this.defeatView.hidden = false;
     revealScreen(this.defeatView);
     this.onEndScreen?.(this.defeatView.querySelector<HTMLElement>('.end-actions')!);
@@ -601,8 +601,8 @@ export class Ui {
     this.standings.innerHTML = `<h2>${headline}</h2><p class="muted">${why}</p><p class="closing-note" hidden></p><table>${this.scoreTable(standings, 'Final standings')}</table>
       <div class="end-actions">${won && this.campaign?.next ? `<button id="standings-next" class="primary" data-sound="ui.confirm">${esc(this.campaign.next.label)}</button>` : ''}${
         !won && this.campaign ? '<button id="standings-retry" class="primary" data-sound="ui.confirm">Retry mission</button>' : ''
-      }${won ? '' : this.skipButton()}${won ? '<button id="standings-quit" data-sound="match.leave">Quit as victor</button>' : ''}<button id="standings-close" data-sound="ui.cancel">Keep playing</button>${
-        won ? '' : '<button id="standings-leave" data-sound="match.leave">Leave to menu</button>'
+      }${won ? '' : this.skipButton()}${won ? '<button id="standings-quit">Quit as victor</button>' : ''}<button id="standings-close" data-sound="ui.cancel">Keep playing</button>${
+        won ? '' : '<button id="standings-leave">Leave to menu</button>'
       }</div>`;
     this.standings.hidden = false;
     revealScreen(this.standings);

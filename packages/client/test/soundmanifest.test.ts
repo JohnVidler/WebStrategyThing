@@ -125,7 +125,7 @@ describe.skipIf(!manifest.length)('shipped sound manifest', () => {
     });
     // Engine loops are one bed per kind, so they are left out.
     const world = [...new Set([...listed, ...usedTags()])].filter((t) => /^(combat|death|unit|building)\./.test(t) && !t.startsWith('unit.move_loop'));
-    expect(world.length).toBeGreaterThan(50);
+    expect(world.length).toBeGreaterThan(40);
     const unlimited = world.filter((t) => {
       const pool = bank.pool(t);
       return !(pool.cooldownMs > 0 || pool.maxVoices > 0);

@@ -1,5 +1,4 @@
 import { Construction, NEUTRAL, Position, RADAR_ENERGY_PER_TILE, RADAR_FADE_TICKS, TILE, Unit, type Terrain } from '@wst/engine';
-import { playSound } from './sound';
 import type { ClientState } from './state';
 
 /*
@@ -139,7 +138,6 @@ export class Minimap {
     parent.prepend(this.element);
     this.canvas.addEventListener('pointerdown', (ev) => {
       if (ev.button !== 0) return;
-      playSound('ui.minimap_click');
       this.dragging = true;
       this.canvas.setPointerCapture(ev.pointerId);
       this.moveTo(ev);

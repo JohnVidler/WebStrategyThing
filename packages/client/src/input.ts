@@ -1,4 +1,4 @@
-import { Caps, MAX_SITES_PER_PLAYER, Missile, Position, Resource, TaskType, TILE, Unit, type Blueprint, type ClientMessage } from '@wst/engine';
+import { Caps, MAX_SITES_PER_PLAYER, Missile, Position, TaskType, TILE, Unit, type Blueprint, type ClientMessage } from '@wst/engine';
 import { actionsFor, type ActionButton } from './actions';
 import type { Placement, Renderer, ViewState } from './renderer';
 import { controls, WheelClassifier, type ActionId, type ModState } from './controls';
@@ -8,18 +8,6 @@ import { showToast } from './toast';
 import type { ClientState } from './state';
 import { log } from './consoleLog';
 
-/** The order sound for each common action button. */
-const TASK_SOUNDS: Record<number, string> = {
-  [TaskType.Move]: 'order.move',
-  [TaskType.Attack]: 'order.attack',
-  [TaskType.Harvest]: 'order.harvest',
-  [TaskType.Dock]: 'order.charge',
-  [TaskType.Charge]: 'order.charge',
-  [TaskType.Stop]: 'order.stop',
-  [TaskType.Supply]: 'order.supply',
-  [TaskType.Repair]: 'order.repair',
-};
-
 const DRAG_THRESHOLD = 5;
 /** A dragged line of buildings never has more spots than a player may have construction sites. */
 const MAX_LINE = 12;
@@ -28,8 +16,6 @@ const PATH_STEP = 4;
 const WHEEL_ZOOM = 1.15;
 /** Pinch on a trackpad: zoom factor per unit of wheel delta (the browser reports a pinch as ctrl + wheel). */
 const PINCH_ZOOM = 0.01;
-/** The zoom sound plays at most this often during a continuous pinch. */
-const ZOOM_SOUND_MS = 250;
 /** Keyboard pan speed at full tilt (screen pixels per second) and how quickly it eases in and out (seconds). */
 const KEY_PAN_SPEED = 900;
 const KEY_PAN_EASE = 0.08;
@@ -110,7 +96,6 @@ export class Input implements ViewState {
   private panVy = 0;
   private panRaf = 0;
   private panLast = 0;
-  private lastZoomSound = 0;
 
   constructor(
     private readonly state: ClientState,
@@ -130,7 +115,6 @@ export class Input implements ViewState {
 
   attach(renderer: Renderer): void {
     this.renderer = renderer;
-    renderer.onPanEdge = () => playSound('camera.pan_edge');
     const canvas = renderer.canvas;
     // Suppress the browser menu anywhere over the game area, not just the canvas element.
     canvas.parentElement?.addEventListener('contextmenu', (ev) => ev.preventDefault());
@@ -165,11 +149,6 @@ export class Input implements ViewState {
 
   private zoomBy(sx: number, sy: number, factor: number): void {
     this.renderer.zoomAt(sx, sy, Math.min(2, Math.max(0.5, factor)));
-    const now = performance.now();
-    if (now - this.lastZoomSound >= ZOOM_SOUND_MS) {
-      this.lastZoomSound = now;
-      playSound('camera.zoom');
-    }
   }
 
   /** Wheel, scroll and pinch events do whatever the player bound that gesture (with the held modifiers) to. */
@@ -311,10 +290,8 @@ export class Input implements ViewState {
       if (task === TaskType.Stop) this.send({ t: 'stop', units, queue });
       else this.send({ t: 'command', units, task, x, y, target, queue });
       if (task === TaskType.Move) this.noteRally(units);
-      playSound(queue ? 'order.queue' : TASK_SOUNDS[task] ?? 'order.acknowledge');
     } else {
       this.send({ t: 'button', units, name: a.id.slice(4), x, y, target, queue });
-      playSound(queue ? 'order.queue' : 'order.acknowledge');
     }
   }
 
@@ -449,7 +426,6 @@ export class Input implements ViewState {
     this.dragFrom = null;
     this.band = null;
     this.onSelectionChanged();
-    this.playSelectionSound();
     if (clicked >= 0) this.voiceSelect(clicked);
   }
 
@@ -463,14 +439,6 @@ export class Input implements ViewState {
     this.send({ t: 'voiceSelect', unit: e, again });
   }
 
-  /** One sound for what was just selected: nothing, one unit, one building, or several. */
-  private playSelectionSound(): void {
-    const n = this.selection.size;
-    if (n === 0) playSound('select.deselect');
-    else if (n > 1) playSound('select.units');
-    else playSound(this.state.isStructure([...this.selection][0]) ? 'select.building' : 'select.unit');
-  }
-
   /** Selects every unit of a class the player has (all of them, wherever they are); `add` keeps the current selection. */
   selectClass(blueprint: number, add = false): void {
     const unit = this.state.world.store(Unit);
@@ -479,7 +447,6 @@ export class Input implements ViewState {
       if (unit.f.blueprint[e] === blueprint && this.isMine(e) && !this.state.isStructure(e)) this.selection.add(e);
     }
     this.onSelectionChanged();
-    this.playSelectionSound();
   }
 
   private selectClassOnScreen(ev: MouseEvent): void {
@@ -497,7 +464,6 @@ export class Input implements ViewState {
       }
     }
     this.onSelectionChanged();
-    this.playSelectionSound();
   }
 
   /**
@@ -524,7 +490,6 @@ export class Input implements ViewState {
     if (group.length) this.groups.set(n, group);
     else this.groups.delete(n);
     this.onGroupsChanged();
-    playSound('select.group_assign');
     if (group.length) this.onUsed('saveGroup');
   }
 
@@ -547,7 +512,6 @@ export class Input implements ViewState {
     this.selection.clear();
     for (const e of group) this.selection.add(e);
     this.onSelectionChanged();
-    playSound('select.group_recall');
   }
 
   /** Why the current blueprint cannot go on (x, y), or null if it can. */
@@ -655,7 +619,6 @@ export class Input implements ViewState {
       this.send({ t: 'order', units: [s.unit], x: Math.floor(tile.x), y: Math.floor(tile.y), target: -1, queue });
       this.pings.push({ x: s.sx, y: s.sy, born: performance.now(), colour: 0x5bd68a });
     }
-    playSound(queue ? 'order.queue' : 'order.move');
   }
 
   /** Places the current blueprint; selected builders are assigned to it. */
@@ -704,7 +667,6 @@ export class Input implements ViewState {
     this.send({ t: 'order', units, x: Math.floor(tile.x), y: Math.floor(tile.y), target, queue });
     if (target < 0) this.noteRally(units);
     const hostile = target >= 0 && (this.state.world.store(Missile).has(target) || this.state.world.store(Unit).has(target)) && !this.isMine(target);
-    playSound(queue ? 'order.queue' : target < 0 ? 'order.move' : hostile ? 'order.attack' : this.state.world.store(Resource).has(target) ? 'order.harvest' : 'order.acknowledge');
     this.pings.push({ x: sx, y: sy, born: performance.now(), colour: hostile ? 0xff6b5b : 0x5bd68a });
   }
 
@@ -764,10 +726,8 @@ export class Input implements ViewState {
         this.cancelPlacement();
         playSound('build.cancel_placement');
       } else {
-        const had = this.selection.size > 0;
         this.selection.clear();
         this.onSelectionChanged();
-        if (had) playSound('select.deselect');
       }
     } else if (custom) {
       // A class's own button key (set by its program); Shift queues.

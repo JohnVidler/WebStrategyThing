@@ -95,7 +95,7 @@ export class Designer implements DesignerModel {
           <details class="designer-files" data-role="files" hidden>
             <summary title="Download, upload or reset your saved designs">Files</summary>
             <div class="designer-files-menu">
-              <button data-role="download" data-sound="ui.design_download" title="Save your unit and building designs and their scripts as a JSON file">⬇ Download designs</button>
+              <button data-role="download" title="Save your unit and building designs and their scripts as a JSON file">⬇ Download designs</button>
               <button data-role="upload-designs" title="Load designs from a JSON file (asks first)">⬆ Upload designs</button>
               <button data-role="reset-designs" title="Put every default class back and retire your own (asks first)">Reset to defaults…</button>
               <button data-role="deck" title="See your library and choose which designs go into your deck for multiplayer" hidden>Library and deck…</button>

@@ -16,7 +16,7 @@ import type { DevTools } from './devTools';
 import { Input } from './input';
 import { showLobby, TUTORIAL_CAMPAIGN } from './lobby';
 import { MusicPlayer } from './music';
-import { CombatMusic, LINGER_SECONDS } from './combatMusic';
+import { CombatMusic } from './combatMusic';
 import { getPlayerKey, takeHandedOverKey } from './playerKey';
 import { noticeSeen } from './dataNotice';
 import { getPlayerName, getSavedPlayerName } from './playerName';
@@ -146,7 +146,6 @@ async function main(): Promise<void> {
     log.debug(1, 'page: showing the menu');
     // The menu has no server link to wait for: the cover finishes (at 100%) once the music and sounds are in, or have failed.
     void Promise.allSettled([musicLoaded, soundLoaded]).then(() => connecting.done('Menu ready'));
-    sound.setAmbient('bed', 'ambient.menu');
     playSound('menu.enter');
     showLobby(apiBase, room || undefined, mapId, mode, lobbyNotice, warned.then((choice) => (choice === 'options' ? new Promise(() => {}) : undefined)));
     void warned.then((choice) => choice === 'options' && toOptions());
@@ -185,10 +184,7 @@ async function main(): Promise<void> {
       for (let i = 0; i < count; i++) send({ t: 'produce', building, blueprint });
       // The server refuses a unit past the cap; say so straight away.
       if (state.ownUnitCount() >= state.unitCap) {
-        playSound('produce.rejected');
         playSound('alert.unit_cap');
-      } else {
-        playSound('produce.queue');
       }
     },
     dequeue: (building, index) => {
@@ -393,11 +389,10 @@ async function main(): Promise<void> {
     if (performance.now() < resignArmedUntil) {
       resignArmedUntil = 0;
       resign.classList.remove('armed');
+      playSound('ui.click');
       if (state.spectating || state.defeated || ui.isClosed) {
-        playSound('match.leave');
         leave();
       } else {
-        playSound('match.forfeit');
         send({ t: 'forfeit' });
         resign.textContent = idleLabel();
       }
@@ -714,11 +709,9 @@ async function main(): Promise<void> {
           hideDropIntro();
         }
       }
-      const inCombat = state.tick - state.lastCombatTick <= LINGER_SECONDS * state.tickRate;
       const phase = combatMusic.update(state.tick, state.lastCombatTick, state.tickRate);
       music.hold(phase === 'waiting');
       music.setContext(phase === 'fighting' ? 'combat' : 'idle');
-      sound.setAmbient('combat', inCombat ? 'ambient.combat' : undefined);
       if (state.fog || state.spectating) state.deferVision(info.full);
       renderer.sync(info);
       const view = renderer.listener();

@@ -2,6 +2,20 @@
 
 Changes to the codebase, grouped by day (newest first). Recent days are in detail; older days are summarised in "Earlier work". The full pre-2026-10-27 log is in git (commit `b449816`, `git show b449816:PROGRESS.md`).
 
+## 2026-12-29 (Unwanted sound tags removed)
+John picked tags that are not needed in-game.
+- Removed their hooks and core manifest entries: `lobby.*`, `order.*`, `select.*`, `produce.*`, `camera.*`, `sting.*`, `match.*`, `alert.credits_gained` / `enemy_spotted` / `score_change`, `ui.design_download` / `designer_run` / `minimap_click` / `type`, `building.link_*` / `charge_pad` / `silo_fill` / `demolished` / `construction_*`, `unit.revived` / `charge` / `charged` / `deposit` / `harvest` / `stop`, `ambient.rain` / `wind` / `combat` / `battlefield` / `menu`. Buttons that had such a tag now play `ui.click`.
+- Kept: `match.victory` / `match.defeat`, for the four recorded operator lines; no effect or sting goes with them (`gameSounds.test.ts` checks). Now unused: the licensed `match.start` file. `order.invalid` is also kept (it plays `ui.error`); it stays off the review page.
+- `soundmanifest.test.ts`: the floor on the number of world tags is 40 (was 50; there are 49). `soundBudget.test.ts` uses other example tags. `sfx.py` leaves the removed tags off the review page (53 left).
+- `npm test` and `npm run typecheck` pass. Not run or heard in a browser.
+- Dev control: none needed (removal; Dev Options > Sounds lists what is still asked for).
+
+## 2026-12-29 (Menu background stopping after tabbing away)
+John: the menu animation sometimes stopped moving, while some effects carried on.
+- `menuBackground.ts`: a layer's 32 s slide that ended while the menu or tab was hidden started no other, and `wake()` returned early with a ship crossing or a cut pending. It now calls `carryOn()` on the ground and clouds first.
+- New `client/test/menuBackground.test.ts`; `npm test` and `npm run typecheck` pass. Cause found by reading the code: not reproduced or checked in a browser.
+- Dev control: none needed (a fix; it shows by switching tabs on the main menu).
+
 ## 2026-12-29 (Mission markers that stand out)
 John: the small triangles marking an objective got lost in the visual noise.
 - Points of interest and unit arrows (`renderer.ts`, `poi.ts`): about twice the area (28 by 24 px), a dark rim and a white one, a soft halo, a taller bob, and a ring spreading from the spot or round the unit. Off-screen edge arrows are bigger with the same rims.
@@ -17,6 +31,13 @@ John asked for the missing sound hooks, including events that had no sound at al
 - `sound.ts` no longer needs `window` to be imported (the minimap and toast tests failed without this).
 - Most new tags have no audio yet. Not run in a browser, and nothing listened to.
 - Dev control: Dev Options > Sounds lists the tags asked for and marks the silent ones.
+
+## 2026-12-29 (Candidate sound effects to choose from)
+John asked for candidates for every silent tag, hard sci-fi, lasers that crack rather than "pew".
+- `tools/voice/sfx.py` synthesises three takes each for 119 tags (the 109 silent ones plus those whose licensed files are absent) into `tools/voice/out/sfx/`, with `review.html` to play, pick and export. Extra files in `tools/voice/out/sfx-downloads/<tag>/` are listed beside them.
+- Freesound and others refuse automated agents, so nothing was taken from them. The page links to a CC0 search per tag instead.
+- John found the synthesised takes sounded like instrument hits, not combat. `tools/voice/sfx_real.py` now builds 110 of the 119 tags from real recordings (Red Library collections on the Internet Archive, marked CC0 there), cut, cleaned and layered; controls use real switches and latches. Radar, mission cues, stings and `match.start` are still synthesised.
+- Not listened to by anyone; nothing added to the game. Dev control: none, it is a tool outside the game.
 
 ## 2026-12-29 (Sound limits for big battles)
 John asked for rate limiting so large battles do not become a cacophony.
