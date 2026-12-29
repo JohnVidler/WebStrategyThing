@@ -2,6 +2,13 @@
 
 Changes to the codebase, grouped by day (newest first). Recent days are in detail; older days are summarised in "Earlier work". The full pre-2026-10-27 log is in git (commit `b449816`, `git show b449816:PROGRESS.md`).
 
+## 2026-12-29 (Mission markers that stand out)
+John: the small triangles marking an objective got lost in the visual noise.
+- Points of interest and unit arrows (`renderer.ts`, `poi.ts`): about twice the area (28 by 24 px), a dark rim and a white one, a soft halo, a taller bob, and a ring spreading from the spot or round the unit. Off-screen edge arrows are bigger with the same rims.
+- Reduce motion: still triangle and still ring. Two more circles and one more outline per marker, at most 24 markers; frame cost not measured.
+- Seen in headless Chrome over fog and lit terrain. Not looked at: Firefox, lava or sand, the ring moving, Reduce motion.
+- Dev control: the existing Dev Options > Gallery > Points, highlights and arrows, and Mission > Point of interest.
+
 ## 2026-12-29 (Sound hooks for the silent events)
 John asked for the missing sound hooks, including events that had no sound at all.
 - `gameSounds.ts`: railguns now sound (they send `RailShot`, never `Shot`, so `combat.shot.rail` could not play); new tags for shells, shields, point defence, smoke, fireballs, ion hits, broken modules, rail charge and spoil, drones, building and pad charging; engine loops, `unit.stop`, `unit.charge`, `unit.supply`, wind, and score place changes.

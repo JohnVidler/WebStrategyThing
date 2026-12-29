@@ -60,7 +60,7 @@ import { unit as hash01 } from './precipitation';
 import { fogFade, fogFieldImage, fogImage, fogScale } from './fogmap';
 import { FogMesh } from './fogShader';
 import { net } from './netStats';
-import { poiBob } from './poi';
+import { MARKER_H, MARKER_HALF_W, markerPing, poiBob } from './poi';
 import { Motion, unitPlan } from './prediction';
 import { edgeSpot, type EdgeSpot } from './edgeArrow';
 import { arrowBob, highlightPulse } from './overlays';
@@ -172,8 +172,8 @@ const LAUNCH_MS = 220;
 /** Missiles leave a trail of this many past positions, so their wide turns can be read. */
 const TRAIL_POINTS = 14;
 /** Edge arrows (mission markers off screen): distance in pixels from the screen edge to the arrow's centre, and its half-length. */
-const EDGE_ARROW_MARGIN = 22;
-const EDGE_ARROW_SIZE = 11;
+const EDGE_ARROW_MARGIN = 30;
+const EDGE_ARROW_SIZE = 17;
 /** Drop shadows of units and buildings: opacity, and the offset as a fraction of the sprite's size. */
 const SHADOW_ALPHA = 0.4;
 const SHADOW_OFFSET = 0.02;
@@ -4209,8 +4209,6 @@ export class Renderer {
     const g = this.poiGfx.clear();
     this.poiDrawn = true;
     const still = reduceMotion();
-    const w = 10;
-    const h = 17;
     // Edge arrows for what is off screen: not during a cutscene (the interface is hidden then).
     const edges = !this.state.sceneOn;
     const sw = this.app.screen.width;
@@ -4237,15 +4235,34 @@ export class Renderer {
         ay = this.offY + o.y * this.scale - 6;
       }
       if (edges) this.drawEdgeArrow(g, ax, ay, sw, sh, 0x7fe8ff, 0.9);
-      const tip = ay - arrowBob(now, o.id, still);
-      g.poly([ax - w, tip - h, ax + w, tip - h, ax, tip]).fill({ color: 0x7fe8ff, alpha: 0.95 }).stroke({ width: 2, color: 0x00252b, alpha: 0.9, join: 'round' });
+      // The ring is round the unit itself, so it starts outside its sprite.
+      const onUnit = o.unit >= 0;
+      this.drawPing(g, ax, onUnit ? ay + this.scale * 0.9 : ay + 6, onUnit ? Math.max(16, this.scale * 0.7) : 7, markerPing(now, o.id, still), 0x7fe8ff);
+      this.drawMarker(g, ax, ay - arrowBob(now, o.id, still), 0x7fe8ff, 0x00252b);
     }
     for (const p of pois) {
       const x = this.offX + p.x * this.scale;
-      const tip = this.offY + p.y * this.scale - 6 - poiBob(now, p.id, still);
-      if (edges) this.drawEdgeArrow(g, x, this.offY + p.y * this.scale, sw, sh, 0xffc247, 0.9);
-      g.poly([x - w, tip - h, x + w, tip - h, x, tip]).fill({ color: 0xffc247, alpha: 0.95 }).stroke({ width: 2, color: 0x2a1c00, alpha: 0.9, join: 'round' });
+      const y = this.offY + p.y * this.scale;
+      if (edges) this.drawEdgeArrow(g, x, y, sw, sh, 0xffc247, 0.9);
+      this.drawPing(g, x, y, 7, markerPing(now, p.id, still), 0xffc247);
+      this.drawMarker(g, x, y - 6 - poiBob(now, p.id, still), 0xffc247, 0x2a1c00);
     }
+  }
+
+  /** A ring spreading from a marked spot and fading (`k` 0 to 1), dark underneath so it shows on pale ground too. */
+  private drawPing(g: Graphics, x: number, y: number, radius: number, k: number, colour: number): void {
+    const r = radius + 26 * k;
+    const alpha = 1 - k * k;
+    g.circle(x, y, r).stroke({ width: 6, color: 0x000000, alpha: 0.45 * alpha });
+    g.circle(x, y, r).stroke({ width: 3, color: colour, alpha });
+  }
+
+  /** A downward marker triangle with its tip at (x, tip): a soft halo, a dark rim, then a white one, so it stands out on any background. */
+  private drawMarker(g: Graphics, x: number, tip: number, colour: number, dark: number): void {
+    const top = tip - MARKER_H;
+    g.circle(x, tip - MARKER_H * 0.62, MARKER_H * 0.9).fill({ color: colour, alpha: 0.2 });
+    g.poly([x - MARKER_HALF_W, top, x + MARKER_HALF_W, top, x, tip]).stroke({ width: 8, color: dark, alpha: 0.9, join: 'round' });
+    g.poly([x - MARKER_HALF_W, top, x + MARKER_HALF_W, top, x, tip]).fill(colour).stroke({ width: 3, color: 0xffffff, join: 'round' });
   }
 
   private readonly edgeOut: EdgeSpot = { x: 0, y: 0, angle: 0 };
@@ -4257,12 +4274,17 @@ export class Renderer {
     const c = Math.cos(s.angle);
     const n = Math.sin(s.angle);
     const r = EDGE_ARROW_SIZE;
-    g.moveTo(s.x + c * r, s.y + n * r)
-      .lineTo(s.x - c * r * 0.7 - n * r * 0.8, s.y - n * r * 0.7 + c * r * 0.8)
-      .lineTo(s.x - c * r * 0.7 + n * r * 0.8, s.y - n * r * 0.7 - c * r * 0.8)
-      .closePath()
-      .fill({ color: colour, alpha })
-      .stroke({ width: 2, color: 0x10161a, alpha: 0.85, join: 'round' });
+    // Drawn twice: a wide dark rim underneath, then the arrow with its white one.
+    this.edgePath(g, s.x, s.y, c, n, r).stroke({ width: 8, color: 0x10161a, alpha: 0.85, join: 'round' });
+    this.edgePath(g, s.x, s.y, c, n, r).fill({ color: colour, alpha }).stroke({ width: 3, color: 0xffffff, alpha, join: 'round' });
+  }
+
+  /** The outline of an edge arrow at (x, y), pointing along (c, n), `r` pixels from the middle to the tip. */
+  private edgePath(g: Graphics, x: number, y: number, c: number, n: number, r: number): Graphics {
+    return g.moveTo(x + c * r, y + n * r)
+      .lineTo(x - c * r * 0.7 - n * r * 0.8, y - n * r * 0.7 + c * r * 0.8)
+      .lineTo(x - c * r * 0.7 + n * r * 0.8, y - n * r * 0.7 - c * r * 0.8)
+      .closePath();
   }
 
   /** A flat bar from a pooled sprite (alpha 0.8, as the damaged-health bars always were). */

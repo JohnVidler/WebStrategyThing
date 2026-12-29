@@ -6,8 +6,9 @@
 # Other lines starting with # and blank lines are ignored.
 
 ## 2026-12-29
-### A few new interface sounds
-The interface has a little more to say: alerts chime as they arrive, and the manual and Designer now open with a sound of their own.
+### Clearer mission markers and a few new sounds
+Mission markers are now hard to miss, with bigger, brighter triangles and a ring pulsing out from the spot. The interface has a little more to say too: alerts chime as they arrive, and the manual and Designer now open with a sound of their own.
+- The triangles that mark mission spots and units are bigger and bolder, with a pulsing ring, and the arrows pointing to off-screen ones are easier to spot.
 - Good news and information alerts now chime as they pop in.
 - The manual and the Designer make their own sound when they open.
 

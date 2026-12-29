@@ -11,7 +11,7 @@ export const OVERLAY_MAX = 8;
 export const OVERLAY_PULSE_MS = 2400;
 export const ARROW_BOB_MS = 1500;
 /** How far an arrow rises above its lowest point, in pixels. */
-export const ARROW_BOB_PX = 6;
+export const ARROW_BOB_PX = 9;
 
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
