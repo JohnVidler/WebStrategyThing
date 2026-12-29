@@ -978,6 +978,10 @@ export class Renderer {
   onManualCamera: (() => void) | undefined;
   /** Called after the player pans, zooms or jumps the view (for a mission's Interface event). */
   onViewMoved: (() => void) | undefined;
+  /** Told when a pan of yours first runs into the edge of the map. */
+  onPanEdge: (() => void) | undefined;
+  private panned = false;
+  private atEdge = false;
   /** A mission cutscene holds the camera: where it was before (to go back to), and the move under way (positions in tiles, zoom as a multiple of "whole map fits"). Null when the player has it. */
   private sceneCam: { saved: { x: number; y: number; zoom: number }; fx: number; fy: number; fz: number; tx: number; ty: number; tz: number; start: number; ms: number; follow: number } | null = null;
 
@@ -1278,6 +1282,7 @@ export class Renderer {
     this.frameOwnBase = false;
     this.camX -= dx / this.scale;
     this.camY -= dy / this.scale;
+    this.panned = true;
     this.laidOutFor = '';
     this.onViewMoved?.();
   }
@@ -4754,8 +4759,16 @@ export class Renderer {
       const over = half;
       return Math.min(extent - half + over, Math.max(half - over, c));
     };
+    const wantX = this.camX;
+    const wantY = this.camY;
     this.camX = clamp(this.camX, t.width, width);
     this.camY = clamp(this.camY, t.height, height);
+    if (this.panned) {
+      this.panned = false;
+      const stopped = Math.abs(wantX - this.camX) > 0.01 || Math.abs(wantY - this.camY) > 0.01;
+      if (stopped && !this.atEdge) this.onPanEdge?.();
+      this.atEdge = stopped;
+    }
     this.offX = width / 2 - this.camX * this.scale;
     this.offY = height / 2 - this.camY * this.scale;
     this.laidOutFor = `${width}x${height}:${t.width}x${t.height}:${this.state.seed}:${this.zoom}:${this.camX}:${this.camY}`;

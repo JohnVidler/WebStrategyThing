@@ -345,6 +345,8 @@ export class Simulation {
   /** Railguns charging, and the carriers whose fired line is shown for one more tick (see rail.ts). */
   readonly rails = new Map<number, RailCharge>();
   readonly railLines: number[] = [];
+  /** By giver: the tick of its last `Supply` event, so a script that supplies twice in a tick sends one. */
+  private readonly supplySent: number[] = [];
   /** Ion bolts (see ion.ts): the part held down, until when, until when the target is immune, and who is held down now. */
   readonly ionBit: number[] = [];
   readonly ionUntil: number[] = [];
@@ -1114,6 +1116,10 @@ export class Simulation {
     if (this.edgeDistance(from, to) - halfFrom > reach) return 0;
     const moved = this.addEnergy(to, amount);
     this.energy.f.amount[from] -= moved;
+    if (moved > 0 && !fromBuilding && this.supplySent[from] !== this.tick) {
+      this.supplySent[from] = this.tick;
+      this.emit(SimEvent.Supply, from, to);
+    }
     return moved;
   }
 

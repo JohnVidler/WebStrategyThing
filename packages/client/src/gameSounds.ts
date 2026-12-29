@@ -1,4 +1,4 @@
-import { Cargo, Construction, CpuState, CpuStatus, EnergyView, Health, Position, SimEvent, strikeIsAimed, TILE, Unit, type NetworkInfo, type ServerMessage, type TickInfo } from '@wst/engine';
+import { Cargo, Charge, CHARGE_RANGE, Construction, CpuState, CpuStatus, EnergyView, Health, Position, Shell, SimEvent, strikeIsAimed, TILE, Unit, type NetworkInfo, type ScoreEntry, type ServerMessage, type TickInfo } from '@wst/engine';
 import { playSound, sound } from './sound';
 import type { ClientState } from './state';
 
@@ -15,6 +15,30 @@ const CRITICAL_HP = 0.25;
 const LARGE_BUILDING = 3;
 /** Hit points from which a unit's death sounds large. */
 const LARGE_UNIT_HP = 150;
+
+/** A unit that moved for this many ticks and then sat still for `STILL_TICKS` has come to rest (`unit.stop`). */
+const ROLLED_TICKS = 5;
+const STILL_TICKS = 3;
+/** Moving units of one kind near the view at which their engine loop is at full level. */
+const ENGINES_FULL = 6;
+const ENGINES = ['ground', 'air', 'heavy'] as const;
+
+/** Events that are one sound at whoever the first payload names. */
+const EVENT_TAGS: Partial<Record<number, string>> = {
+  [SimEvent.Repair]: 'combat.repair',
+  [SimEvent.RailShot]: 'combat.shot.rail',
+  [SimEvent.RailSpoil]: 'combat.rail_spoil',
+  [SimEvent.ShieldHit]: 'combat.shield_hit',
+  [SimEvent.ShieldBurst]: 'combat.shield_burst',
+  [SimEvent.FlameLand]: 'combat.flame_land',
+  [SimEvent.Smoke]: 'combat.smoke',
+  [SimEvent.Intercept]: 'combat.intercept',
+  [SimEvent.Break]: 'combat.module_break',
+  [SimEvent.Build]: 'building.construction_loop',
+  [SimEvent.Charge]: 'building.charge_pad',
+  [SimEvent.DroneLaunch]: 'unit.drone_launch',
+  [SimEvent.DroneDock]: 'unit.drone_dock',
+};
 
 /** What is remembered of an entity so its end can be told apart after it is gone. */
 interface Seen {
@@ -39,6 +63,15 @@ export class GameSounds {
   private readonly energy = new Map<number, number>();
   private readonly cpu = new Map<number, number>();
   private readonly critical = new Set<number>();
+  /** Railguns seen charging, units drawing from a pad, and own charging pads. */
+  private readonly railCharging = new Set<number>();
+  private readonly drawing = new Set<number>();
+  private readonly pads = new Set<number>();
+  /** Units on the move: the tick each set off, and the last tick it moved. */
+  private readonly setOff = new Map<number, number>();
+  private readonly lastMoved = new Map<number, number>();
+  private readonly engines = { ground: 0, air: 0, heavy: 0 };
+  private rank = 0;
 
   private lobbyPlayers = new Set<number>();
   private lobbyHost = -1;
@@ -86,8 +119,12 @@ export class GameSounds {
         this.dropAt = { land: msg.land, deploy: msg.deploy, unlock: msg.unlock, tick: msg.tick };
         if (msg.tick < msg.land) playSound('match.drop_fall');
         break;
+      case 'scoreboard':
+        this.onScores(msg.players);
+        break;
       case 'pause': {
         const paused = msg.reasons.length > 0;
+        if (paused) this.stopEngines();
         if (paused && !this.paused) playSound('match.pause');
         else if (!paused && this.paused) playSound('match.resume');
         this.paused = paused;
@@ -102,6 +139,7 @@ export class GameSounds {
         playSound('sting.defeat');
         break;
       case 'matchOver': {
+        this.stopEngines();
         const winners = msg.winners ?? [msg.winner];
         if (this.state.spectating) playSound('match.draw_or_over');
         else if (winners.includes(this.state.myId)) {
@@ -137,6 +175,16 @@ export class GameSounds {
         if (msg.contacts.length) playSound('building.radar_contact', { x: msg.x / TILE, y: msg.y / TILE });
         break;
     }
+  }
+
+  /** `alert.score_change` when your place in the standings changes. */
+  private onScores(players: readonly ScoreEntry[]): void {
+    const mine = players.find((p) => p.id === this.state.myId);
+    if (!mine || this.state.spectating) return;
+    let rank = 1;
+    for (const p of players) if (p.score > mine.score) rank++;
+    if (this.rank && rank !== this.rank) playSound('alert.score_change');
+    this.rank = rank;
   }
 
   private onCredits(amount: number, capacity: number): void {
@@ -234,6 +282,7 @@ export class GameSounds {
           x: p.x,
           y: p.y,
         });
+        if (owner === me && stats?.structure && stats.chargeRate > 0) this.pads.add(e);
         if (!quiet && !state.inLobby) {
           if (sites.has(e) && owner === me) playSound('building.construction_start', p);
           else if (!stats?.structure && owner === me) playSound('unit.spawn', p);
@@ -253,10 +302,29 @@ export class GameSounds {
     for (const e of pos.changed) {
       const s = this.seen.get(e);
       if (s && pos.has(e)) {
-        s.x = pos.f.x[e] / TILE;
-        s.y = pos.f.y[e] / TILE;
+        const x = pos.f.x[e] / TILE;
+        const y = pos.f.y[e] / TILE;
+        if (!quiet && !s.structure && (x !== s.x || y !== s.y)) {
+          const last = this.lastMoved.get(e);
+          if (last === undefined || state.tick - last >= STILL_TICKS) this.setOff.set(e, state.tick);
+          this.lastMoved.set(e, state.tick);
+        }
+        s.x = x;
+        s.y = y;
       }
     }
+    this.onMovement();
+
+    // A railgun beginning to charge (the shot and a spoiled charge are events).
+    const charge = world.store(Charge);
+    for (const e of charge.changed) {
+      if (!charge.has(e) || charge.f.state[e] !== 0) this.railCharging.delete(e);
+      else if (!this.railCharging.has(e)) {
+        this.railCharging.add(e);
+        if (!quiet && pos.has(e)) playSound('combat.rail_charge', at(e));
+      }
+    }
+    for (const e of charge.removed) this.railCharging.delete(e);
 
     this.onWeather(info.tick, quiet);
 
@@ -271,11 +339,22 @@ export class GameSounds {
       } else if (type === SimEvent.Pulse || type === SimEvent.Lightning) {
         if (type === SimEvent.Lightning && !quiet) playSound('ambient.thunder');
         if (pos.has(a)) playSound('combat.tesla', at(a));
-      } else if (type === SimEvent.Repair) {
-        if (pos.has(a)) playSound('combat.repair', at(a));
       } else if (type === SimEvent.Death) {
         died.add(a);
         this.onDeath(a);
+      } else if (type === SimEvent.ShellHit || type === SimEvent.ShellBounce || type === SimEvent.ShellLand) {
+        const shells = world.store(Shell);
+        if (!pos.has(a) || !shells.has(a)) continue;
+        const lobbed = shells.f.arc[a] > 0 && type !== SimEvent.ShellBounce;
+        playSound(lobbed ? 'combat.shell_burst' : type === SimEvent.ShellHit ? 'combat.shell_hit' : type === SimEvent.ShellBounce ? 'combat.ricochet' : 'combat.miss', at(a));
+      } else if (type === SimEvent.IonHit) {
+        const b = info.events[i + 2];
+        if (pos.has(b)) playSound('combat.ion_hit', at(b));
+      } else if (type === SimEvent.Supply) {
+        if (this.seen.get(a)?.owner === me && pos.has(a)) playSound('unit.supply', at(a));
+      } else {
+        const tag = EVENT_TAGS[type];
+        if (tag && pos.has(a)) playSound(tag, at(a));
       }
     }
 
@@ -324,6 +403,11 @@ export class GameSounds {
         const before = this.energy.get(e) ?? now;
         this.energy.set(e, now);
         if (s && s.owner === me && !s.structure && now >= 100 && before < 100) playSound('unit.charged', { x: s.x, y: s.y });
+        if (now < before || now >= 100) this.drawing.delete(e);
+        else if (now > before && s && s.owner === me && !s.structure && !this.drawing.has(e) && this.atPad(s)) {
+          this.drawing.add(e);
+          playSound('unit.charge', { x: s.x, y: s.y });
+        }
       }
       const cpu = world.store(CpuStatus);
       for (const e of cpu.changed) {
@@ -348,7 +432,50 @@ export class GameSounds {
       this.energy.delete(e);
       this.cpu.delete(e);
       this.critical.delete(e);
+      this.railCharging.delete(e);
+      this.drawing.delete(e);
+      this.pads.delete(e);
+      this.setOff.delete(e);
+      this.lastMoved.delete(e);
     }
+  }
+
+  /** Whether a unit is within reach of one of your charging pads. */
+  private atPad(unit: Seen): boolean {
+    const sites = this.state.world.store(Construction);
+    for (const e of this.pads) {
+      const pad = this.seen.get(e);
+      if (pad && !sites.has(e) && Math.hypot(pad.x - unit.x, pad.y - unit.y) <= pad.footprint / 2 + CHARGE_RANGE / TILE + 1) return true;
+    }
+    return false;
+  }
+
+  /** Units coming to rest (your own), and the engine loops of whatever is on the move near the view. */
+  private onMovement(): void {
+    const tick = this.state.tick;
+    const engines = this.engines;
+    engines.ground = engines.air = engines.heavy = 0;
+    for (const [e, last] of this.lastMoved) {
+      const s = this.seen.get(e);
+      if (s && tick - last < STILL_TICKS) {
+        if (sound.near(s.x, s.y)) engines[s.flying ? 'air' : s.hp >= LARGE_UNIT_HP ? 'heavy' : 'ground']++;
+        continue;
+      }
+      if (s && s.owner === this.state.myId && last - (this.setOff.get(e) ?? last) >= ROLLED_TICKS) playSound('unit.stop', { x: s.x, y: s.y });
+      this.lastMoved.delete(e);
+      this.setOff.delete(e);
+    }
+    for (const kind of ENGINES) {
+      const n = engines[kind];
+      sound.setAmbient(`engines.${kind}`, n ? `unit.move_loop.${kind}` : undefined);
+      if (n) sound.setAmbientLevel(`engines.${kind}`, Math.min(1, n / ENGINES_FULL));
+    }
+  }
+
+  private stopEngines(): void {
+    this.setOff.clear();
+    this.lastMoved.clear();
+    for (const kind of ENGINES) sound.setAmbient(`engines.${kind}`, undefined);
   }
 
   /** Rain for as long as it is wet, as loud as the rain and storm in the air; thunder for strikes on open ground (strikes on units arrive as events). */
@@ -358,6 +485,10 @@ export class GameSounds {
     const wet = weather.wetness;
     sound.setAmbient('weather', wet > 0 ? 'ambient.rain' : undefined);
     if (wet > 0) sound.setAmbientLevel('weather', wet / 100);
+    // In steps, so the level is not re-eased every tick.
+    const wind = Math.round(state.wind / 5) / 20;
+    sound.setAmbient('wind', wind > 0 ? 'ambient.wind' : undefined);
+    if (wind > 0) sound.setAmbientLevel('wind', wind);
     if (quiet) return;
     const strike = weather.lightning(state.seed, tick);
     if (strike !== 0 && !strikeIsAimed(strike)) playSound('ambient.thunder');
@@ -368,9 +499,11 @@ export class GameSounds {
     if (!s) return;
     const where = { x: s.x, y: s.y };
     const mine = s.owner === this.state.myId;
-    if (s.structure) playSound(s.footprint >= LARGE_BUILDING ? 'death.building_large' : 'death.building', where);
-    else playSound(s.flying ? 'death.unit_air' : s.hp >= LARGE_UNIT_HP ? 'death.unit_large' : 'death.unit_small', where);
-    playSound(mine ? 'death.own' : 'death.enemy', where);
+    const size = s.structure
+      ? s.footprint >= LARGE_BUILDING ? 'death.building_large' : 'death.building'
+      : s.flying ? 'death.unit_air' : s.hp >= LARGE_UNIT_HP ? 'death.unit_large' : 'death.unit_small';
+    // One sound per death: whose it was is only the sound when its size has none.
+    playSound(sound.has(size) ? size : mine ? 'death.own' : 'death.enemy', where);
     if (mine) playSound(s.structure ? 'alert.building_lost' : 'alert.unit_lost');
   }
 
@@ -380,11 +513,19 @@ export class GameSounds {
     this.energy.clear();
     this.cpu.clear();
     this.critical.clear();
+    this.railCharging.clear();
+    this.drawing.clear();
+    this.pads.clear();
+    this.setOff.clear();
+    this.lastMoved.clear();
   }
 
   private reset(): void {
     this.clearWorld();
+    this.stopEngines();
+    this.rank = 0;
     sound.setAmbient('weather', undefined);
+    sound.setAmbient('wind', undefined);
     this.lobbyPlayers = new Set();
     this.lobbyHost = -1;
     this.lobbyReady = false;

@@ -42,4 +42,6 @@ export const SimEvent = {
   RailSpoil: 22,
   /** An instant shot (gun, laser, ion) was stopped by a shield: the shooter and the shield's owner. The `ShieldHit` of the same hit comes next. */
   ShieldStopped: 23,
+  /** A unit handed energy to another unit or building: giver, receiver (once per giver per tick; charging pads do not send it). */
+  Supply: 24,
 } as const;

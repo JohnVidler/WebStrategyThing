@@ -13,6 +13,8 @@ import { gallerySections } from './devGallery';
 import { barrage, EFFECT_GROUPS, spawnAll, type EffectOptions, type EffectSinks } from './devEffects';
 import { ownerColour } from './renderer';
 import { showToast, type ToastKind } from './toast';
+import { sound, type SoundOutcome } from './sound';
+import { WORLD_CAP } from './soundBudget';
 import type { ClientState } from './state';
 
 export interface DevToolsActions {
@@ -82,6 +84,10 @@ export class DevTools {
   private readonly missionTriggers = make('select');
   private readonly missionObjectives = make('select');
   private readonly missionLogBox = make('pre', { className: 'dev-mission-log' });
+  private readonly soundLogBox = make('pre', { className: 'dev-mission-log' });
+  /** Tags asked for since the page loaded, newest last: how often, and whether there is no sound for it. */
+  private readonly soundTags = new Map<string, { silent: boolean } & Record<SoundOutcome, number>>();
+  private soundTimer = 0;
   private missionLogCount = 0;
 
   constructor(
@@ -122,6 +128,7 @@ export class DevTools {
         { id: 'gallery', label: 'Gallery', title: 'Show the campaign and level-editor interface pieces (comms, objectives, scenes, markers, cues, colours, Designer limits) with no mission', sections: gallerySections({ feed: (m) => this.actions.feed(m), view: () => this.actions.view(), restyle: () => this.actions.restyle(), state: this.state }) },
         { id: 'mission', label: 'Mission', title: 'Campaign levels: fire triggers, set objectives, switch immunity', sections: [this.missionSection(), this.section('Mission log', this.missionLogBox)] },
         { id: 'match', label: 'Match', title: 'End the match', sections: [this.endSection()] },
+        { id: 'sounds', label: 'Sounds', title: 'Which sound tags the game has asked for', sections: [this.soundSection()] },
       ]),
     );
     toggle.onclick = () => this.show(this.panel.hidden === true);
@@ -161,6 +168,7 @@ export class DevTools {
     this.fogBox.checked = this.state.fog;
     this.trackMarker();
     this.trackScales();
+    this.drawSounds();
   }
 
   /** A slider with a marker on its scale showing the value the game world has now (which slides toward the slider, or wanders on its own when the setting is natural). */
@@ -267,6 +275,7 @@ export class DevTools {
         views[j].hidden = i !== j;
       });
       this.tab = defs[i].id;
+      this.drawSounds();
       if (focus) buttons[i].focus();
     };
     defs.forEach((d, i) => {
@@ -644,6 +653,53 @@ export class DevTools {
   }
 
   /** Previews of the pop-in alerts, one per kind (nothing is sent to the server). */
+  /**
+   * A running list of the sound tags asked for and what the limits did with them, so hooks and limits can be checked
+   * before there is any audio. Drawn only while it can be seen.
+   */
+  private soundSection(): HTMLElement {
+    sound.trace = (tag, outcome, silent) => {
+      let t = this.soundTags.get(tag);
+      if (outcome === 'asked') {
+        t ??= { silent, asked: 0, played: 0, cooldown: 0, voices: 0, budget: 0 };
+        t.silent = silent;
+        this.soundTags.delete(tag); // to the end of the list
+        this.soundTags.set(tag, t);
+      }
+      if (t) t[outcome]++;
+      this.scheduleSounds();
+    };
+    const clear = this.button('Clear', () => {
+      this.soundTags.clear();
+      this.drawSounds();
+    }, 'Empty the list');
+    return this.section('Sound tags, newest first', this.row(clear), this.soundLogBox);
+  }
+
+  private soundsVisible(): boolean {
+    return !this.panel.hidden && this.tab === 'sounds';
+  }
+
+  private scheduleSounds(): void {
+    if (!this.soundTimer && this.soundsVisible()) this.soundTimer = window.setTimeout(() => this.drawSounds(), 250);
+  }
+
+  private drawSounds(): void {
+    clearTimeout(this.soundTimer);
+    this.soundTimer = 0;
+    if (!this.soundsVisible()) return;
+    const groups = sound.worldVoices();
+    let total = 0;
+    for (const g of groups) total += g.real + g.pretend;
+    const head = `World voices: ${groups.map((g) => `${g.name} ${g.real + g.pretend}/${g.cap}`).join(', ')}, all ${total}/${WORLD_CAP} (${groups.reduce((n, g) => n + g.pretend, 0)} pretend)`;
+    const lines = [...this.soundTags]
+      .reverse()
+      .map(([tag, t]) => `${tag} × ${t.asked}: played ${t.played}; dropped: cooldown ${t.cooldown}, tag voices ${t.voices}, budget ${t.budget}${t.silent ? '  (no sound)' : ''}`);
+    this.soundLogBox.textContent = [head, ...lines].join('\n');
+    // Voices run out without anything telling us: look again until they have.
+    if (total) this.scheduleSounds();
+  }
+
   private alertsSection(): HTMLElement {
     const sample: Record<ToastKind, string> = {
       ok: 'Restored your saved designs (1 added)',

@@ -1,6 +1,7 @@
 import { deriveStats, isDroneDesign, NEW_CLASS_TEXT, PARTS, type BlueprintStats } from '@wst/engine';
 import type { Draft } from '../flow/FlowDocument';
 import { placeMusic } from '../music';
+import { playSound } from '../sound';
 import type { ClientState } from '../state';
 import { isShown, setShown } from '../transition';
 import { CodeTab } from './CodeTab';
@@ -227,6 +228,7 @@ export class Designer implements DesignerModel {
     const wasOpen = this.isOpen;
     setShown(this.root, open);
     if (wasOpen !== open) this.onToggle?.(open);
+    if (open && !wasOpen) playSound('ui.panel_open');
     // The music widget lives in the top bar while the designer covers the page.
     placeMusic(open ? this.root.querySelector<HTMLElement>('.designer-music') : null);
     if (wasOpen && !open) {

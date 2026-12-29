@@ -1796,6 +1796,7 @@ export class Ui {
 
   private toggleDocs(show: boolean): void {
     if (show && !this.docsFrame.src.endsWith('docs.html')) this.docsFrame.src = 'docs.html';
+    if (show && !isShown(this.docsOverlay)) playSound('ui.panel_open');
     setShown(this.docsOverlay, show);
     placeMusic(show ? this.docsOverlay.querySelector<HTMLElement>('.docs-music') : null); // the player sits in the docs bar meanwhile
   }

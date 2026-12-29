@@ -1,5 +1,6 @@
 import { logLine, type LogLevel } from './consoleLog';
 import { reduceMotion } from './settings';
+import { playSound } from './sound';
 
 /** What a pop-in alert is about; the border colour shows it (see `.toast` in style.css). */
 export type ToastKind = 'ok' | 'info' | 'warn' | 'error';
@@ -41,6 +42,8 @@ export function showToast(text: string, kind: ToastKind = 'info'): void {
   toast.className = `toast ${kind}`;
   toast.textContent = text;
   host.append(toast);
+  // Problems have sounds of their own (a refused placement, `ui.error`).
+  if (kind === 'ok' || kind === 'info') playSound('ui.notify');
   live.set(toast, setTimeout(() => dismiss(toast), SHOW_MS[kind]));
   while (live.size > MAX_TOASTS) {
     const oldest = live.keys().next().value as HTMLElement;

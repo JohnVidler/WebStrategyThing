@@ -30,7 +30,8 @@ export function installUiSounds(): void {
         return;
       }
       // "none": the handler plays its own sound.
-      if (el.dataset.sound !== 'none') playSound(el.dataset.sound || 'ui.click');
+      // A tab has its own tag, whatever else its button asks for.
+      if (el.dataset.sound !== 'none') playSound(el.getAttribute('role') === 'tab' ? 'ui.tab' : el.dataset.sound || 'ui.click');
     },
     true,
   );

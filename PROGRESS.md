@@ -2,6 +2,22 @@
 
 Changes to the codebase, grouped by day (newest first). Recent days are in detail; older days are summarised in "Earlier work". The full pre-2026-10-27 log is in git (commit `b449816`, `git show b449816:PROGRESS.md`).
 
+## 2026-12-29 (Sound hooks for the silent events)
+John asked for the missing sound hooks, including events that had no sound at all.
+- `gameSounds.ts`: railguns now sound (they send `RailShot`, never `Shot`, so `combat.shot.rail` could not play); new tags for shells, shields, point defence, smoke, fireballs, ion hits, broken modules, rail charge and spoil, drones, building and pad charging; engine loops, `unit.stop`, `unit.charge`, `unit.supply`, wind, and score place changes.
+- Engine: one new event, `SimEvent.Supply` (a unit handing energy on, once per giver per tick). Nothing else in the simulation changed.
+- Also hooked: `ui.tab`, `ui.panel_open` (manual and Designer, in place of the menu click), `ui.notify` (ok and info alerts), `ui.minimap_click`, `camera.pan_edge`. `mission.*` entries added to the manifest; `SOUND_EVENTS.md` updated.
+- `sound.ts` no longer needs `window` to be imported (the minimap and toast tests failed without this).
+- Most new tags have no audio yet. Not run in a browser, and nothing listened to.
+- Dev control: Dev Options > Sounds lists the tags asked for and marks the silent ones.
+
+## 2026-12-29 (Sound limits for big battles)
+John asked for rate limiting so large battles do not become a cacophony.
+- `soundBudget.ts` (new): voice caps per group (combat 10, death 6, unit and building 6, 20 in all) with three priorities; `sound.ts` starts world sounds after a random 0 to 80 ms. Alerts, interface, speech and loops are exempt.
+- Manifest: limits on every world tag that had none (the death size tags inherited nothing from `death.unit`). `death.own` / `death.enemy` now play only when the size tag has no sound.
+- The caps and shares are starting guesses; nothing listened to or run in a browser.
+- Dev control: Dev Options > Sounds shows played and dropped counts and the voices per group, also for tags with no audio.
+
 ## 2026-12-28 (Compose: the reverse proxy's `http` network)
 John deploys behind nginx-proxy-manager, which reaches containers only over an external Docker network, `http`.
 - `docker-compose.yml`: `client`, `server` and `hub` are on `http` and on a new `internal` network (`internal: true`); no published ports. `server` is on `http` for its outbound hub reports.

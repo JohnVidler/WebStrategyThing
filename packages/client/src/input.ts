@@ -130,6 +130,7 @@ export class Input implements ViewState {
 
   attach(renderer: Renderer): void {
     this.renderer = renderer;
+    renderer.onPanEdge = () => playSound('camera.pan_edge');
     const canvas = renderer.canvas;
     // Suppress the browser menu anywhere over the game area, not just the canvas element.
     canvas.parentElement?.addEventListener('contextmenu', (ev) => ev.preventDefault());

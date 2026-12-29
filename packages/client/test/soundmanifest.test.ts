@@ -22,7 +22,7 @@ function usedTags(): Set<string> {
   const used = new Set<string>();
   for (const source of [...Object.values(sources), indexHtml]) {
     for (const m of source.matchAll(/(?:playSound|setAmbient)\((?:'bed', |'combat', |'weather', )?(?:[^'`)?:]*\? )?'([a-z0-9_]+\.[a-z0-9_.]+)'/g)) used.add(m[1]);
-    for (const m of source.matchAll(/'([a-z]+\.[a-z0-9_.]+)'/g)) if (/^(ui|menu|lobby|match|select|order|build|produce|module|action|camera|combat|death|unit|building|alert|ambient|sting|music)\./.test(m[1])) used.add(m[1]);
+    for (const m of source.matchAll(/'([a-z]+\.[a-z0-9_.]+)'/g)) if (/^(ui|menu|lobby|match|select|order|build|produce|module|action|camera|combat|death|unit|building|alert|ambient|sting|music|mission)\./.test(m[1])) used.add(m[1]);
     for (const m of source.matchAll(/data-sound="([a-z0-9_.]+)"/g)) used.add(m[1]);
     for (const m of source.matchAll(/dataset\.sound = '([a-z0-9_.]+)'/g)) used.add(m[1]);
   }
@@ -113,6 +113,24 @@ describe.skipIf(!manifest.length)('shipped sound manifest', () => {
     const silent = voiceSpeakers.flatMap((s) => voiceLines.map((l) => `voice.${s}.${l}`)).filter((t) => !bank.pool(t).sounds.length);
     // A line nobody has a clip for stays silent (the generator's pool decides which); never more than a few.
     expect(silent.length).toBeLessThan(10);
+  });
+
+  it('limits how often every sound in the world can play', () => {
+    const sounds = manifest
+      .filter((e) => typeof e.filename === 'string')
+      .map((e) => ({ file: idOf(e.filename), tags: e.tags, volume: 1, pitchVariance: 0, loop: false }) as unknown as SoundFileInfo);
+    const bank = new SoundBank({
+      sounds,
+      tags: manifest.filter((e) => typeof e.tag === 'string').map((e) => ({ cooldownMs: 0, maxVoices: 0, only: false, ...e }) as never),
+    });
+    // Engine loops are one bed per kind, so they are left out.
+    const world = [...new Set([...listed, ...usedTags()])].filter((t) => /^(combat|death|unit|building)\./.test(t) && !t.startsWith('unit.move_loop'));
+    expect(world.length).toBeGreaterThan(50);
+    const unlimited = world.filter((t) => {
+      const pool = bank.pool(t);
+      return !(pool.cooldownMs > 0 || pool.maxVoices > 0);
+    });
+    expect(unlimited).toEqual([]);
   });
 
   it('has an entry for every tag the client plays', () => {

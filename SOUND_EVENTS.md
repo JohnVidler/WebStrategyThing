@@ -39,15 +39,15 @@ Naming: `group.event`. Falling back to a parent tag is automatic (see below), so
 | `ui.cancel` | Back, Close, Cancel | ui |
 | `ui.hover` | Pointer enters a button (keep very quiet) | ui |
 | `ui.error` | Refused action, invalid input, `error` message | msg `error` |
-| `ui.notify` | Toast / notice appears | ui |
+| `ui.notify` | An `ok` or `info` alert pops in (warnings and errors have sounds of their own) | ui |
 | `ui.toggle_on` / `ui.toggle_off` | Checkbox / switch changed | ui |
 | `ui.select` | List row or option picked (map, mode, room) | ui |
-| `ui.tab` | Tab or panel switch (docs, designer, changelog) | ui |
-| `ui.panel_open` / `ui.panel_close` | Overlay opens/closes (docs, credits, designer) | ui |
+| `ui.tab` | Any `role="tab"` button (options, rooms, designer, level editor); uses `ui.click` until it has sounds | ui |
+| `ui.panel_open` / `ui.panel_close` | The manual or the Designer opens / its ✕ (or Esc on the menu's manual) | ui |
 | `ui.type` | Key typed in a text field (optional) | ui |
 | `ui.slider` | Volume or similar slider tick | ui |
 | `menu.enter` | Main menu shown (first load or return from a match) | ui |
-| `menu.click` | Any main-menu item that opens a section or overlay (Single Player, Multiplayer, Credits, API reference, Designer, and the Designer / Docs buttons in game) | ui |
+| `menu.click` | Any main-menu item that opens a section (Single Player, Multiplayer, Credits and so on); the manual and Designer play `ui.panel_open` instead | ui |
 | `menu.back` | Browser/on-screen Back | ui |
 | `music.mute` / `music.unmute` | Music toggle | ui |
 
@@ -112,9 +112,9 @@ Naming: `group.event`. Falling back to a parent tag is automatic (see below), so
 | `produce.rejected` | Not enough credits / cap reached | ui |
 | `module.on` / `module.off` | Module switched | ui |
 | `action.hotkey` | Action grid button pressed | ui |
-| `camera.pan_edge` | Optional: map edge reached | ui |
+| `camera.pan_edge` | A pan of yours first runs into the edge of the map | ui |
 | `camera.zoom` | Optional: zoom step | ui |
-| `ui.minimap_click` | Minimap jump | ui |
+| `ui.minimap_click` | The minimap is pressed (once per press, not while dragging) | ui |
 | `ui.power_overlay` | Energy list opened, which shows each building's power on the map | ui |
 | `ui.designer_save` / `ui.designer_run` / `ui.designer_error` | Designer compile/save/test results (`programResult`) | msg |
 | `ui.design_upload` / `ui.design_download` / `ui.design_reset` | Design file actions (`designsLoaded`) | msg |
@@ -124,15 +124,27 @@ Naming: `group.event`. Falling back to a parent tag is automatic (see below), so
 ### Combat (existing `SimEvent`)
 | Tag | Trigger | Source |
 |---|---|---|
-| `combat.shot` | Generic weapon fire (`SimEvent.Shot`) | sim |
-| `combat.shot.gun` / `combat.shot.cannon` / `combat.shot.laser` / `combat.shot.missile` / `combat.shot.flak` | Per weapon kind (a tesla discharge uses `combat.tesla`; the missile tag plays at the launch, the burst is a normal death) | sim (kind from the shooter's class) |
-| `combat.tesla` | Tesla discharge (`SimEvent.Pulse`) | sim |
+| `combat.shot` | Fallback for every weapon kind below (nothing plays it directly) | sim |
+| `combat.shot.gun` / `.cannon` / `.laser` / `.missile` / `.flak` / `.flame` / `.ion` / `.lob` | Per weapon kind (`SimEvent.Shot`; a tesla discharge uses `combat.tesla`; the missile tag plays at the launch, the burst is a normal death) | sim (kind from the shooter's class) |
+| `combat.shot.rail` | A railgun fires (`SimEvent.RailShot`; a railgun sends no `Shot`) | sim |
+| `combat.rail_charge` | A railgun starts to charge (`Charge` component) | sim |
+| `combat.rail_spoil` | A charge is spoiled and lost (`RailSpoil`) | sim |
+| `combat.tesla` | Tesla discharge (`SimEvent.Pulse`, `Lightning`) | sim |
 | `combat.repair` | Repair beam running (`SimEvent.Repair`, every 2 ticks: loop or throttle) | sim |
-| `combat.hit` | Projectile impact on a unit | new |
-| `combat.hit_building` | Impact on a building | new |
-| `combat.miss` | Optional shot that missed | new |
-| `combat.shield_hit` | Optional, if shields exist | new |
-| `combat.damage_critical` | Unit/building drops below ~25% | new |
+| `combat.hit` | A unit loses hit points | state |
+| `combat.hit_building` | A building loses hit points | state |
+| `combat.shell_hit` | A cannon shell strikes an enemy (`ShellHit`) | sim |
+| `combat.shell_burst` | A lobbed shell bursts, hit or not (`ShellHit` / `ShellLand`) | sim |
+| `combat.ricochet` | A shell glances off and flies on (`ShellBounce`) | sim |
+| `combat.miss` | A cannon shell lands at the end of its range (`ShellLand`) | sim |
+| `combat.shield_hit` | A shield stops a hit (`ShieldHit`) | sim |
+| `combat.shield_burst` | A shield empties its battery and blows up (`ShieldBurst`) | sim |
+| `combat.intercept` | Point defence fires at a missile or shell (`Intercept`) | sim |
+| `combat.smoke` | A smoke launcher throws a volley (`Smoke`) | sim |
+| `combat.flame_land` | A fireball lands (`FlameLand`) | sim |
+| `combat.ion_hit` | An ion bolt strikes, heard at the target (`IonHit`) | sim |
+| `combat.module_break` | A module of a unit or building breaks (`Break`) | sim |
+| `combat.damage_critical` | Your unit or building drops below ~25% | state |
 
 ### Destruction (`SimEvent.Death`)
 | Tag | Trigger | Source |
@@ -142,24 +154,26 @@ Naming: `group.event`. Falling back to a parent tag is automatic (see below), so
 | `death.unit_air` | Flying unit crashes | sim |
 | `death.building` | Building destroyed | sim |
 | `death.building_large` | Big building / construction tower / silo | sim |
-| `death.own` / `death.enemy` | Variant by whose it was (for mixing or announcer) | sim |
+| `death.own` / `death.enemy` | By whose it was; played only when the death's size tag has no sound | sim |
 
 ### Units and buildings
 | Tag | Trigger | Source |
 |---|---|---|
 | `unit.spawn` | Unit produced and leaves the factory | sim |
-| `unit.move_loop` / `unit.move_loop.ground` / `unit.move_loop.air` / `unit.move_loop.heavy` | Engine loop while moving; the general tag is the fallback for the classes | sim |
-| `unit.stop` | Unit comes to rest (optional) | sim |
-| `unit.harvest` | Harvesting in progress / resource gathered | sim |
+| `unit.move_loop.ground` / `.air` / `.heavy` | Engine loops while anything of that kind moves near the view, louder with more of them (full at 6); `unit.move_loop` is their fallback. Not positional; give them `"loop": true` | state |
+| `unit.stop` | Your unit comes to rest after moving for half a second or more | state |
+| `unit.harvest` | Your harvester's cargo grows | state |
 | `unit.deposit` | Cargo dropped at a silo / dock | sim |
-| `unit.charge` | Starts charging at a pad | sim |
+| `unit.charge` | Your unit starts drawing energy within reach of your charging pad | state |
 | `unit.charged` | Fully charged | sim |
 | `unit.flat` | Unit ran out of energy | sim |
 | `unit.revived` | Flat unit supplied and restarts | sim |
-| `unit.supply` | Energy handed to another unit | sim |
+| `unit.supply` | Your unit hands energy to another (`SimEvent.Supply`) | sim |
+| `unit.drone_launch` / `unit.drone_dock` | A drone leaves or returns to its carrier (`DroneLaunch` / `DroneDock`) | sim |
 | `unit.cpu_offline` | Class has no working program | sim |
 | `building.construction_start` | Site begins | sim |
-| `building.construction_loop` | Builders working (throttled) | sim |
+| `building.construction_loop` | Builders working (`SimEvent.Build`, throttled; one-shots, not a loop) | sim |
+| `building.charge_pad` | A charging pad is delivering (`SimEvent.Charge`, about every 2 s) | sim |
 | `building.complete` | Construction finishes | sim |
 | `building.demolished` | Refund on demolish | sim |
 | `building.silo_fill` / `building.silo_full` | Credits at capacity | msg `credits` |
@@ -186,7 +200,7 @@ Naming: `group.event`. Falling back to a parent tag is automatic (see below), so
 | `alert.unit_lost` | Own unit destroyed | sim |
 | `alert.building_lost` | Own building destroyed | sim |
 | `alert.unit_cap` | Unit limit reached | new |
-| `alert.score_change` | Optional, scoreboard update | msg |
+| `alert.score_change` | Your place in the standings changes (at most every 10 s) | msg `scoreboard` |
 
 ## 5. Ambience and music stings
 
@@ -194,7 +208,7 @@ Naming: `group.event`. Falling back to a parent tag is automatic (see below), so
 |---|---|---|
 | `ambient.menu` | Looping bed on the menu | ui |
 | `ambient.battlefield` | Looping bed in a match | ui |
-| `ambient.wind` | Optional, wind is seeded in the world | sim |
+| `ambient.wind` | Loops in a match while there is wind; volume runs from `volume.min` (still) to `volume.max` (full wind). Give it `"loop": true` | sim |
 | `ambient.combat` | Fades in when music context becomes `combat` | ui (`music.ts`) |
 | `ambient.rain` | Loops while it rains or storms; volume runs from the entry's `volume.min` (dry) to `volume.max` (fully wet) with the weather's wetness (give it `"loop": true`) | sim |
 | `ambient.thunder` | Each lightning strike (not positional) | sim |
@@ -204,7 +218,7 @@ Background music stays with the existing `music.ts` track list and is not part o
 
 ## 6. Mission cues
 
-Played by a level's script with `sound(SND_...)` (`engine/src/mission/cues.ts`, `client/src/cueEffects.ts`). Not positional, not hooked to anything else. A tag with no sound in the manifest (it is shipped separately: add `{ "tag": "mission.ping", "use": [] }` entries, or give a reference such as `"use": ["ui.notify"]`) plays nothing.
+Played by a level's script with `sound(SND_...)` (`engine/src/mission/cues.ts`, `client/src/cueEffects.ts`). Not positional, not hooked to anything else. The tags are listed empty in the core manifest; file a sound on one, or give a reference such as `"use": ["ui.notify"]`.
 
 | Tag | Trigger | Source |
 |---|---|---|
@@ -245,7 +259,17 @@ Clips come from `tools/voice/chatter.yaml`; timing, distance and stereo position
 - **Random pick:** uniform over the flattened array. When it has more than one entry, skip the one played last for that tag.
 - **Fallback chain:** `combat.shot.laser` -> `combat.shot`; `ui.confirm` -> `ui` (flattened at load by trimming trailing `.segments`). Cross-group fallbacks such as `ui.cancel` -> `ui.click` are expressed with a reference entry instead.
 - **Entry fields worth supporting:** `volume` (0..1, or `{ "min": 0.6, "max": 0.9 }` to draw a random level on each play), `pitchVariance` (e.g. 0.05: playback speed and pitch vary up to that much either way on each play), `cooldownMs` (per tag, stops machine-gun spam), `maxVoices` (per tag), `loop` (for `*_loop` tags), `positional` (default true for sections 4; false for UI/alerts).
-- **Sim events:** none were added. The "new" rows are worked out client-side from component changes (hit points down = hit, a new unit or construction site = spawn / start, a site marker removed = complete); only the movement and charging loops would need the server to say more.
+- **Sim events:** one was added for sound, `SimEvent.Supply`. Rows marked "state" are worked out client-side from component changes (hit points down = hit, position changed = moving, a new unit or construction site = spawn / start, a site marker removed = complete).
+- **Checking a hook with no audio:** Dev Options > Sounds lists every tag the game has asked for, how often each played or was dropped (and why), and the world voices per group. A tag with no sound is run through the same limits as if it lasted 600 ms.
+
+## Keeping big battles readable
+
+- **Per tag:** `cooldownMs` and `maxVoices`. Every `combat`, `death`, `unit` and `building` tag but the engine loops has at least one (a test checks). Limits are inherited along the dots only: `death.unit_small` does not take `death.unit`'s.
+- **Per group** (`client/src/soundBudget.ts`): 10 combat voices, 6 death, 6 unit and building together, 20 in all.
+- **Priority:** low-priority sounds (ricochets, misses, hits, module breaks, construction, harvest and charge) are dropped once a cap is half full, normal ones at 80%, and high ones (deaths, heavy weapons, shell bursts, tesla, shield bursts, critical damage) only when it is full. Nothing already playing is cut off.
+- **Spread:** these one-shots start after a random 0 to 80 ms, so a tick's sounds do not land together.
+- **Exempt:** alerts, interface and order sounds, anything spoken, loops, ambience and stings.
+- `combat.explosion` is carried by licensed sounds but nothing plays it.
 - **Browser audio:** nothing can play before the first user gesture (`music.ts` already handles this); the sound player has its own gate, follows the music mute button and has a separate effects volume.
 - **Existing sound:** `UI Authorised` fits `ui.confirm` / `match.start`.
 
@@ -259,10 +283,15 @@ How the tags that are not obvious are triggered:
 - **Orders:** from the right-click or action grid; `order.queue` replaces the specific tag when queued. `order.invalid` is a right-click with nothing selected.
 - **Credits:** `alert.credits_gained` on any increase, `building.silo_fill` when the pool first passes 75% of capacity, `building.silo_full` at capacity, `alert.low_credits` when it drops under 50.
 - **Power:** `alert.low_power` when demand exceeds what was delivered, `alert.power_out` when there is no supply and no stored energy, `alert.power_restored` when either clears; `building.link_connected` / `building.link_broken` when the number of grids falls or rises without buildings being added or lost.
-- **Deaths:** the most specific of `death.building_large` (footprint 3+), `death.building`, `death.unit_air`, `death.unit_large` (150+ hit points), `death.unit_small`, plus `death.own` or `death.enemy`; an empty specific tag falls back to its parent (`death.unit_small` to `death.unit`).
+- **Deaths:** the most specific of `death.building_large` (footprint 3+), `death.building`, `death.unit_air`, `death.unit_large` (150+ hit points), `death.unit_small`; only if that has nothing to play, `death.own` or `death.enemy` instead. An empty specific tag falls back to its parent (`death.unit_small` to `death.unit`).
 - **Unit states** (own units only): `unit.harvest` / `unit.deposit` from cargo changes, `unit.charged` at 100% energy, `unit.flat`, `unit.revived`, `unit.cpu_offline` from the processor state.
 - **Constructed things:** `unit.spawn` and `building.construction_start` for own units and sites, `building.complete` when a site finishes, `building.demolished` when an own building vanishes without dying.
 - **Ambient:** `ambient.menu` loops on the menu, `ambient.battlefield` in a match and `ambient.combat` on top of it while a fight is in view (give those sounds `"loop": true`).
 - **Positional** tags (`combat`, `death`, `unit`, `building` groups) are heard only near the view; set `"positional": false` on a tag entry to change that.
 
-Not hooked to anything yet (the entries exist but nothing plays them): `ui.notify`, `ui.tab`, `ui.panel_open`, `music.mute` (muting silences it), `match.countdown`, `camera.pan_edge`, `ui.minimap_click` (there is no minimap), `combat.miss`, `combat.shield_hit` (neither exists in the game), `unit.move_loop` and its `.ground` / `.air` / `.heavy` variants, `unit.stop`, `unit.charge`, `unit.supply`, `building.construction_loop`, `building.turret_turn`, `alert.score_change`, `ambient.wind`. The loops need per-entity start and stop tracking, and several need the server to say more (movement is not replicated, nor who supplied whom).
+Not hooked to anything (the entries exist but nothing plays them):
+
+- `music.mute`: muting silences the effects at the same moment.
+- `match.countdown`: there is no pre-start countdown.
+- `building.turret_turn`: where a turret is aiming is not sent to clients until it fires.
+- `combat.shot`, `unit.move_loop`: only fallbacks for the tags under them.

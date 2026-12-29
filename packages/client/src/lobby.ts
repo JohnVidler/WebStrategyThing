@@ -485,6 +485,7 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
   root.querySelector<HTMLButtonElement>('#lobby-docs-back')!.onclick = () => root.querySelector<HTMLIFrameElement>('#lobby-docs-frame')!.contentWindow?.history.back();
   const openDocs = () => {
     log.debug(1, 'menu: manual opened');
+    playSound('ui.panel_open');
     push(current, 'docs');
     showDocs(true);
   };
@@ -661,7 +662,7 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
           ${devMode() ? '<button id="menu-level-editor" data-sound="menu.click"><b>Level editor</b><small>Build and edit campaign levels (developer builds)</small></button>' : ''}
           <button data-go="solo" data-sound="menu.click"><b>Single Player</b><small>You against a bot that sends waves of units</small></button>
           <button data-go="multi" data-sound="menu.click"><b>Multiplayer</b><small>Free-for-all, or co-op against bots</small></button>
-          <button id="menu-designer" data-sound="menu.click"><b>Designer</b><small>Design units and buildings and write their programs</small></button>
+          <button id="menu-designer" data-sound="none"><b>Designer</b><small>Design units and buildings and write their programs</small></button>
         </nav></section>
         <section class="menu-online" aria-label="Players right now" aria-live="polite" hidden><ul>
           <li id="menu-online-total"><b></b> <span></span></li>
@@ -672,7 +673,7 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
           <button data-go="player" data-sound="menu.click"><b>Player</b><small class="player-button-name">${esc(noticeSeen() ? getPlayerName() : '')}</small></button>
         </nav><nav class="menu-buttons menu-links" aria-label="Options, manual and credits">
           <button data-go="options" data-sound="menu.click"><b>Options</b></button>
-          <button id="menu-docs" data-sound="menu.click"><b>Manual</b></button>
+          <button id="menu-docs" data-sound="none"><b>Manual</b></button>
           <button data-go="credits" data-sound="menu.click"><b>Credits</b></button>
         </nav></section>
       </div>

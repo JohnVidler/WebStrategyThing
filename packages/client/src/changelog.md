@@ -5,6 +5,12 @@
 # one "- " line per change. Write for players: no file names or internals.
 # Other lines starting with # and blank lines are ignored.
 
+## 2026-12-29
+### A few new interface sounds
+The interface has a little more to say: alerts chime as they arrive, and the manual and Designer now open with a sound of their own.
+- Good news and information alerts now chime as they pop in.
+- The manual and the Designer make their own sound when they open.
+
 ## 2026-12-28
 ### Fairer computer opponents, new unit voices, and you in one file
 Computer opponents now have a much better spread of difficulty, so there is a gentle first match for new players and a tough fight for experts. Every level below Hard now plays more gently than before: if you want the challenge you are used to, move up a level or pick Hard, which plays as it did. Experts, watch your harvesters: Insane now sends raiding parties after them. There is plenty more below, from new voices and a single file that holds your designs and progress to a roomier in-match side panel.

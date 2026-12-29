@@ -2,6 +2,8 @@
 
 Outstanding actions. Tick items off (or delete them) as they are done, and log the change in PROGRESS.md. Done items were removed on 2026-10-27; the long per-item wording is in git (`git show b449816:TODO.md`). Everything under "Look at in a browser" passes tests but has never been seen by a person.
 
+- [ ] **Check the new sound hooks (2026-12-29, never run in a browser)**: start a match in Firefox, open Dev Options > Sounds. Spawn a railgun, shields, point defence, a smoke launcher, a drone carrier and a charging pad and make them act: each should list its tag (`combat.rail_charge`, `combat.shot.rail`, `combat.shield_hit`, `unit.drone_launch`, `building.charge_pad`, `unit.charge` and so on). Move units (`unit.move_loop.*`, then `unit.stop`), pan into a map edge, press the minimap, switch a tab, open the manual and Designer (one sound each, not two). Judge whether the alert chime is too frequent.
+- [ ] **Hear the sound limits in a big battle (2026-12-29, never run in a browser)**: Firefox first. Open Dev Options > Sounds during a large fight: drops should show mostly on ricochets, misses and hits, and the group voices should stay under their caps. Tune `GROUP_CAPS`, `WORLD_CAP` and the shares in `soundBudget.ts`, and the tag limits in the manifest, once there is combat audio.
 - [ ] **Face the Insane harvester raids (2026-12-28, measured by script only)**: single player against Insane in Firefox. Raids should start at about 2.6 minutes and come every 90 seconds or so. Do a turret or two by the harvesters see them off, and is losing harvesters that early fair for an expert (`raidEvery` in `difficulty.ts`, `AI_RAID_SIZE` in `ai.ts`)?
 - [ ] **Play the new difficulty levels (2026-12-28, measured by script only)**: single player in Firefox, a few games at Patsy, Beginner and Normal (the default). Does Patsy leave a new player time to learn, is Normal fair, and is the step from Experienced (capped) to Hard (unlimited, as before) too steep? The numbers are in `BOT_SKILLS` (`difficulty.ts`). Also try a campaign level with a computer faction.
 - [ ] **Watch rockets ignore rockets (2026-12-28, tests only)**: have Rocket Trucks exchange fire. No launcher should turn to or fire at an incoming missile, and they should keep shooting enemy units. A Flak Turret should still shoot the missiles.
@@ -285,7 +287,7 @@ Also done and folded into this note on 2026-12-25 (wording in `git show 6079985:
 
 ### Sound
 - [ ] **Listen**: spatial sound in a big fight (shots fade quickly with distance, duller when far, hard left/right off-screen; tune `FALLOFF_POWER`, `PAN_FULL_AT`, `CUTOFF_NEAR`/`CUTOFF_FAR` in `soundbank.ts`); menu click/hover, order and selection sounds; effects volume slider and speaker mute; the limiter (no clipping, quiet sounds audible); per-tag `cooldownMs`/`maxVoices` in the manifest.
-- [ ] Decide on sounds for the Build and Charge events and the missile burst; decide which unhooked tags in `SOUND_EVENTS.md` to keep (movement/construction/turret loops need per-entity tracking; `unit.charge`, `unit.supply`, `unit.stop` need more from the server).
+- [ ] Find audio for the silent tags in `SOUND_EVENTS.md` (weapons, impacts and ambience need recordings), and decide on a sound for the missile burst.
 
 ### Play-tests and balance
 

@@ -1,4 +1,5 @@
 import { ASSET_QUERY } from './version';
+import { GROUP_CAPS, GROUP_NAMES, slotOf, SoundBudget, type Slot } from './soundBudget';
 import { clipKind, heldBack, pick, rollVolume, SoundBank, spatialise, volumeAt, type Pool, type SoundFileInfo, type SoundManifest } from './soundbank';
 
 const STORAGE_KEY = 'wst-sfx';
@@ -6,6 +7,13 @@ const STORAGE_KEY = 'wst-sfx';
 const QUIET_AT_ONCE = 4;
 /** Seconds a looping bed takes to ease to a new level (`SoundHandle.setLevel`). */
 const LEVEL_EASE_S = 1;
+/** World one-shots start up to this much late, at random, so a tick's worth of them does not land as one thud. */
+const SPREAD_S = 0.08;
+/** How long the dev tools pretend a tag with no audio yet would sound. */
+const PRETEND_MS = 600;
+
+/** What became of a request to play, for the dev tools: asked for, then played or dropped by one of the limits. */
+export type SoundOutcome = 'asked' | 'played' | 'cooldown' | 'voices' | 'budget';
 
 interface Saved {
   volume: number;
@@ -94,6 +102,25 @@ export class SoundPlayer {
   /** The recorded line being said, if any: other voices are dropped while it sounds. */
   private line: SoundHandle | undefined;
   private listener: Listener = { x: 0, y: 0, radius: 40 };
+  /**
+   * Dev tools: told of every tag asked for (and whether it has no sound), whether or not anything can be heard, and then
+   * whether it was played or dropped by a limit. While set, world tags with no sound are limited as if they had one.
+   */
+  trace?: (tag: string, outcome: SoundOutcome, silent: boolean) => void;
+  /** Voice limits across the world tags. */
+  private readonly budget = new SoundBudget();
+  /** Dev tools: the pretend voices of world tags with no sound, kept apart so they never crowd out a real one. */
+  private pretended: { budget: SoundBudget; live: { end: number; pool: Pool; slot: Slot }[] } | undefined;
+
+  /** Whether there is anything to play for this tag. */
+  has(tag: string): boolean {
+    return !!this.bank?.pool(tag).sounds.length;
+  }
+
+  /** Whether something at this tile is within hearing of the view. */
+  near(x: number, y: number): boolean {
+    return Math.hypot(x - this.listener.x, y - this.listener.y) < this.listener.radius;
+  }
   private apiBase = '';
   /** Fetched but not yet decoded files, then decoded ones. */
   private readonly raw = new Map<string, Promise<ArrayBuffer | undefined>>();
@@ -111,7 +138,8 @@ export class SoundPlayer {
   constructor() {
     this.listed = new Promise((done) => (this.onListed = done));
     // Capture phase on the window, so nothing in the page can swallow the gesture that unlocks audio.
-    for (const type of ['pointerdown', 'mousedown', 'touchend', 'keydown', 'click']) window.addEventListener(type, this.onGesture, true);
+    // (There is no window in tests that only import something which plays sounds.)
+    if (typeof window !== 'undefined') for (const type of ['pointerdown', 'mousedown', 'touchend', 'keydown', 'click']) window.addEventListener(type, this.onGesture, true);
   }
 
   /**
@@ -265,6 +293,14 @@ export class SoundPlayer {
   /** Plays one of the sounds for `tag`, if there are any. Returns a handle for looping sounds. */
   play(tag: string, options?: PlayOptions): SoundHandle | undefined {
     const bank = this.bank;
+    if (this.trace) {
+      const silent = !bank?.pool(tag).sounds.length;
+      this.trace(tag, 'asked', silent);
+      if (bank && silent) {
+        this.pretend(tag, bank.pool(tag), options);
+        return undefined;
+      }
+    }
     const ctx = this.ctx;
     if (!bank || !ctx || !this.master) return undefined;
     const pool = bank.pool(tag);
@@ -274,8 +310,14 @@ export class SoundPlayer {
       return undefined;
     }
     const now = performance.now();
-    if (now - pool.lastPlayed < pool.cooldownMs) return undefined;
-    if (pool.maxVoices > 0 && pool.voices >= pool.maxVoices) return undefined;
+    if (now - pool.lastPlayed < pool.cooldownMs) {
+      this.trace?.(tag, 'cooldown', false);
+      return undefined;
+    }
+    if (pool.maxVoices > 0 && pool.voices >= pool.maxVoices) {
+      this.trace?.(tag, 'voices', false);
+      return undefined;
+    }
 
     let gain = options?.volume ?? 1;
     let pan = options?.pan ?? 0;
@@ -310,14 +352,58 @@ export class SoundPlayer {
     }
     const buffer = this.buffer(sound);
     if (!buffer) return undefined; // still loading: skipped this once
+    // Loops and anything spoken (mission lines, unit and operator voices) are never limited or delayed.
+    const slot = options?.speech || kind === 'voice' || (options?.loop ?? sound.loop) ? undefined : slotOf(tag);
+    if (slot && !this.budget.admits(slot)) {
+      this.trace?.(tag, 'budget', false);
+      return undefined;
+    }
     pool.lastPlayed = now;
     const out = options?.speech ? this.master : this.effects!;
-    const handle = this.start(ctx, out, pool, sound, buffer, gain, options?.level === undefined ? rollVolume(sound.volume) : volumeAt(sound.volume, options.level), pan, cutoff, options);
+    const handle = this.start(ctx, out, pool, sound, buffer, gain, options?.level === undefined ? rollVolume(sound.volume) : volumeAt(sound.volume, options.level), pan, cutoff, slot, options);
+    this.trace?.(tag, 'played', false);
     if (talk) {
       for (const h of this.talking) if (h.ended) this.talking.delete(h);
       this.talking.add(handle);
     }
     return handle;
+  }
+
+  /** Dev tools: the world voices sounding in each group, real and pretend, against the group's cap. */
+  worldVoices(): { name: string; real: number; pretend: number; cap: number }[] {
+    this.expirePretend(performance.now());
+    return GROUP_NAMES.map((name, i) => ({ name, real: this.budget.count(i), pretend: this.pretended?.budget.count(i) ?? 0, cap: GROUP_CAPS[i] }));
+  }
+
+  /** The same limits as `play`, for a world tag with no sound: no audio nodes, just a voice held for a while. */
+  private pretend(tag: string, pool: Pool, options?: PlayOptions): void {
+    const slot = options?.loop || options?.speech ? undefined : slotOf(tag);
+    if (!slot) return;
+    if (pool.positional && options?.x !== undefined && options.y !== undefined && !spatialise(options.x - this.listener.x, options.y - this.listener.y, this.listener.radius)) return;
+    const now = performance.now();
+    this.expirePretend(now);
+    const shadow = (this.pretended ??= { budget: new SoundBudget(), live: [] });
+    if (now - pool.lastPlayed < pool.cooldownMs) this.trace?.(tag, 'cooldown', true);
+    else if (pool.maxVoices > 0 && pool.voices >= pool.maxVoices) this.trace?.(tag, 'voices', true);
+    else if (!shadow.budget.admits(slot, this.budget)) this.trace?.(tag, 'budget', true);
+    else {
+      pool.lastPlayed = now;
+      pool.voices++;
+      shadow.budget.take(slot);
+      shadow.live.push({ end: now + PRETEND_MS, pool, slot });
+      this.trace?.(tag, 'played', true);
+    }
+  }
+
+  private expirePretend(now: number): void {
+    const shadow = this.pretended;
+    if (!shadow) return;
+    // All last as long as each other, so the oldest is first.
+    while (shadow.live.length && shadow.live[0].end <= now) {
+      const { pool, slot } = shadow.live.shift()!;
+      pool.voices--;
+      shadow.budget.release(slot);
+    }
   }
 
   /** Moves the looping bed on `layer` to `level` 0..1 of its volume range (quiet at 0, loudest at 1); a bed that starts later starts there. */
@@ -365,6 +451,7 @@ export class SoundPlayer {
     rolled: number,
     pan: number,
     cutoff: number,
+    slot: Slot | undefined,
     options?: PlayOptions,
   ): SoundHandle {
     const source = ctx.createBufferSource();
@@ -398,18 +485,22 @@ export class SoundPlayer {
     }
     tail.connect(out);
     pool.voices++;
+    if (slot) this.budget.take(slot);
     let ended = false;
-    source.onended = () => {
+    const finish = () => {
       if (ended) return;
       ended = true;
       pool.voices--;
+      if (slot) this.budget.release(slot);
       source.disconnect();
       level.disconnect();
       muffle?.disconnect();
       panner?.disconnect();
       options?.onEnd?.();
     };
-    source.start();
+    source.onended = finish;
+    const startAt = slot ? ctx.currentTime + Math.random() * SPREAD_S : 0;
+    source.start(startAt);
     const handle = {
       duration: buffer.duration / source.playbackRate.value,
       get ended() {
@@ -424,7 +515,11 @@ export class SoundPlayer {
       stop: (fadeMs = 0) => {
         if (ended) return;
         if (this.line === handle) this.line = undefined; // stopped: other voices may talk during the fade
-        if (fadeMs > 0) {
+        // Not begun yet: there is nothing to fade, and it is over now (no waiting on `onended`).
+        if (startAt > ctx.currentTime) {
+          source.stop();
+          finish();
+        } else if (fadeMs > 0) {
           level.gain.cancelScheduledValues(ctx.currentTime);
           level.gain.setValueAtTime(level.gain.value, ctx.currentTime);
           level.gain.linearRampToValueAtTime(0, ctx.currentTime + fadeMs / 1000);
