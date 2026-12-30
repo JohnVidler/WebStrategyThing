@@ -22,13 +22,13 @@ const ASTERN = 7;
 export const POD_FLIGHT_S = 24;
 
 /** Distance covered `t` seconds in by a push that reaches `speed` in `over` seconds, then coasts. */
-const pushed = (t: number, speed: number, over: number): number => (t <= 0 ? 0 : t < over ? (speed * t * t) / (2 * over) : speed * (t - over / 2));
-const ease = (t: number): number => {
+export const pushed = (t: number, speed: number, over: number): number => (t <= 0 ? 0 : t < over ? (speed * t * t) / (2 * over) : speed * (t - over / 2));
+export const ease = (t: number): number => {
   const p = Math.max(0, Math.min(1, t));
   return p * p * (3 - 2 * p);
 };
 /** A puff of gas starting at `at`: quick on, then thinning out. */
-const puff = (t: number, at: number, lasts: number): number => (t < at || t > at + lasts ? 0 : Math.min(1, (t - at) / 0.06) * (1 - (t - at) / lasts) ** 0.6);
+export const puff = (t: number, at: number, lasts: number): number => (t < at || t > at + lasts ? 0 : Math.min(1, (t - at) / 0.06) * (1 - (t - at) / lasts) ** 0.6);
 
 /** A damaged pod's troubles start only once it is this far into the flight out (the end of its way home): well below its neighbours. */
 const ROUGH_FROM_S = 3.3;

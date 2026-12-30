@@ -23,6 +23,8 @@ const HALF_WIDTH = 84;
 /** No part of it is farther from the axis than this. */
 export const SPIN_RADIUS = Math.hypot(FLOOR, HALF_WIDTH);
 const MODULES = 3;
+/** The tunnel that joins the modules: how far its floor and ceiling are from the axis, and half its width along the ship. */
+export const TUNNEL = { floor: 446, ceiling: 404, half: 26 } as const;
 
 const HULL: Paint = { colour: 0x68758a, surface: Surface.Plates };
 const CABINS: Paint = { colour: 0x4b5665, surface: Surface.Windows };
@@ -84,14 +86,15 @@ export function buildSpinner(): ShipModel {
     const steps = 7, from = a + Math.asin(HALF_WIDTH / FLOOR) * 0.8, to = a + (Math.PI * 2) / MODULES - Math.asin(HALF_WIDTH / FLOOR) * 0.8;
     for (let k = 0; k < steps; k++) {
       const p = from + ((to - from) * k) / steps, q = from + ((to - from) * (k + 1)) / steps;
-      const corners = (angle: number): Point[] => [[-26, 404], [26, 404], [26, 446], [-26, 446]].map(([x, r]) => at(angle, SPIN_X + x, r, 0));
+      const corners = (angle: number): Point[] => [[-TUNNEL.half, TUNNEL.ceiling], [TUNNEL.half, TUNNEL.ceiling], [TUNNEL.half, TUNNEL.floor], [-TUNNEL.half, TUNNEL.floor]].map(([x, r]) => at(angle, SPIN_X + x, r, 0));
       const u = corners(p), v = corners(q);
       // Its four walls: inner, forward, outer and aft.
       const mid = (p + q) / 2;
       const facing: readonly Point[] = [at(mid, 0, -1, 0), [1, 0, 0], at(mid, 0, 1, 0), [-1, 0, 0]];
       facing.forEach((out, e) => {
         const f = (e + 1) % 4;
-        m.face([u[e], u[f], v[f], v[e]], out, k % 2 ? HULL : DEEP);
+        // Its aft wall is windows.
+        m.face([u[e], u[f], v[f], v[e]], out, e === 3 ? CABINS : k % 2 ? HULL : DEEP);
       });
     }
   }

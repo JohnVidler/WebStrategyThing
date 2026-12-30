@@ -1,3 +1,4 @@
+import { backdropUrl } from './backdrops';
 import { setShown } from './transition';
 
 /** The real stages between opening the page and the first map; the progress bar counts these off. */
@@ -24,6 +25,8 @@ function formatRate(bytesPerSecond: number): string {
   return bytesPerSecond >= 1e6 ? `${(bytesPerSecond / 1e6).toFixed(1)} MB/s` : `${Math.round(bytesPerSecond / 1e3)} KB/s`;
 }
 const MAX_LINES = 6;
+/** The blueprint comes up out of the black this slowly. It fades under Reduce motion too: nothing moves, and a sudden blue page is what the fade is there to avoid. */
+const BACKDROP_FADE_MS = 1400;
 
 /**
  * Full-screen "Connecting…" cover shown while the game's assets load and the server
@@ -86,6 +89,26 @@ export class ConnectingScreen {
   show(): void {
     this.shownAt = performance.now();
     setShown(this.root, true);
+    void this.showBackdrop(backdropUrl());
+  }
+
+  /** Brings a blueprint up behind the box once all of it is here. The cover is black until then, and stays so if it never comes. */
+  async showBackdrop(url: string): Promise<void> {
+    const picture = new Image();
+    picture.alt = '';
+    picture.className = 'connecting-back';
+    picture.fetchPriority = 'low'; // the game's own files come first
+    picture.src = url;
+    try {
+      await picture.decode();
+    } catch {
+      return;
+    }
+    if (this.finished) return;
+    const old = this.root.querySelector('.connecting-back');
+    this.root.prepend(picture);
+    await picture.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: BACKDROP_FADE_MS, easing: 'ease-in-out' }).finished.catch(() => undefined);
+    old?.remove();
   }
 
   /** A real milestone: marked with a tick, so it stands out from the flavour text. */

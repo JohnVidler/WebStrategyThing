@@ -3,7 +3,7 @@
  * the start of a match (`../dropPodView.ts`). Same proportions and colours in both places (`../dropPod.ts`).
  */
 import { POD_COLOURS, POD_LENGTH, POD_WIDTH } from '../dropPod';
-import { MeshBuilder, Surface } from './builder';
+import { MeshBuilder, Surface, type BlockPaint } from './builder';
 import { paintNumber } from './digits';
 import type { Beacon, Glow, ShipModel } from './model';
 
@@ -27,7 +27,7 @@ const JETS_AT = [58 - POD_LEN / 2, POD_LEN / 2 - 66] as const;
  * Adds a pod standing on height `z`: ribbed roof, two gold straps, doors at one end, thrusters on the corners, a cargo frame
  * below, and `number` stencilled on its roof and both sides if it has one. This is all of its mesh, for the ones clamped to the mothership and the ones that fly, so they cannot differ.
  */
-export function addPod(m: MeshBuilder, cx: number, cy: number, z: number, number?: number): void {
+export function addPod(m: MeshBuilder, cx: number, cy: number, z: number, number?: number, detail = false): void {
   const x0 = cx - POD_LEN / 2, y0 = cy - POD_WID / 2, x1 = cx + POD_LEN / 2, y1 = cy + POD_WID / 2;
   const top = z + POD_TALL;
   m.box(x0, y0, x1, y1, z, top, { colour: POD_COLOURS.box, surface: Surface.Ribs, chamfer: 5, side: { colour: POD_COLOURS.box, surface: Surface.Ribs } });
@@ -70,11 +70,70 @@ export function addPod(m: MeshBuilder, cx: number, cy: number, z: number, number
   }
   // Manoeuvring jets: a block of nozzles near each end of the roof edge.
   for (const x of JETS_AT) for (const s of [-1, 1]) m.box(cx + x - 8, cy + s * (hy - 6) - 7, cx + x + 8, cy + s * (hy - 6) + 7, top - 4, top + 7, { colour: STEEL });
+  if (detail) addPodDetail(m, cx, cy, z);
   if (number === undefined) return;
   const text = String(number).padStart(2, '0');
   // On the roof between the after strap and the doors, and on each side between the straps.
   paintNumber(m, text, 34, (u, v) => [x0 + POD_LEN * 0.77 + u, cy - v, top + 0.8], [0, 0, 1]);
   for (const s of [-1, 1]) paintNumber(m, text, 48, (u, v) => [x0 + POD_LEN * 0.47 + s * u, cy + s * (POD_WID / 2 + 0.8), z + POD_TALL * 0.47 + v], [0, s, 0]);
+}
+
+/**
+ * Small parts that only show from close to (the briefing's pod bay): they sit on the pod's faces and never change its outline,
+ * so it is the same pod as from afar.
+ */
+function addPodDetail(m: MeshBuilder, cx: number, cy: number, z: number): void {
+  const x0 = cx - POD_LEN / 2, x1 = cx + POD_LEN / 2, hy = POD_WID / 2, top = z + POD_TALL;
+  for (const s of [-1, 1]) {
+    const y = cy + s * hy;
+    /** A flat thing on this long side: from `u0` to `u1` along the pod, `v0` to `v1` up from its floor, standing `out` proud. */
+    const on = (u0: number, u1: number, v0: number, v1: number, out: number, paint: BlockPaint): void => m.box(x0 + u0, s > 0 ? y - 1 : y - out, x0 + u1, s > 0 ? y + out : y + 1, z + v0, z + v1, paint);
+    // Kerb and header rails, with lashing eyes along the kerb.
+    on(16, POD_LEN - 16, 2, 7, 1.6, { colour: POD_COLOURS.dark });
+    on(16, POD_LEN - 16, POD_TALL - 12, POD_TALL - 8, 1.4, { colour: POD_COLOURS.dark });
+    for (let u = 28; u < POD_LEN - 24; u += 22) on(u, u + 4, 7.5, 11, 2.2, { colour: STEEL });
+    // A service hatch with its handle, a socket panel for the umbilical and a rung ladder up to the roof.
+    on(22, 48, 24, 60, 1.6, { colour: 0x566c80, chamfer: 0.6 });
+    on(42, 44.5, 38, 46, 3, { colour: STEEL });
+    on(25, 38, 50, 56, 2.2, { colour: HAZARD, surface: Surface.Hazard });
+    on(186, 206, 16, 34, 2, { colour: POD_COLOURS.dark, chamfer: 0.6 });
+    for (const [u, colour] of [[189, 0x7fd4ff], [195, HAZARD], [201, 0xff6b5b]] as const) on(u, u + 3, 26, 29, 2.8, { colour, glow: 0.55, rim: false });
+    for (const u of [189, 197]) on(u, u + 5, 18, 23, 3, { colour: STEEL });
+    for (let v = 12; v < POD_TALL - 12; v += 7) on(212, 225, v, v + 1.6, 3, { colour: STEEL });
+    for (const u of [210.6, 225]) on(u, u + 1.6, 10, POD_TALL - 8, 3, { colour: STEEL });
+    // Conduit along the header, with its clips.
+    m.bar([x0 + 52, y + s * 2, top - 17], [x0 + 208, y + s * 2, top - 17], 2, { colour: 0x8f7440 });
+    for (let u = 60; u < 206; u += 24) on(u, u + 3, POD_TALL - 19, POD_TALL - 15, 3.4, { colour: STEEL });
+    // Strap ratchets.
+    for (const at of [0.3, 0.64]) for (const v of [16, 28]) on(POD_LEN * at - 4, POD_LEN * at + 4, v, v + 6, 5, { colour: STEEL, chamfer: 0.8 });
+  }
+  // Roof: fasteners along both edges and grab rails.
+  for (let u = 24; u < POD_LEN - 20; u += 16) for (const s of [-1, 1]) m.box(x0 + u, cy + s * (hy - 9) - 1.2, x0 + u + 2.4, cy + s * (hy - 9) + 1.2, top, top + 1, { colour: STEEL });
+  for (const s of [-1, 1]) m.bar([x0 + 96, cy + s * 54, top + 4], [x0 + 150, cy + s * 54, top + 4], 1.8, { colour: HAZARD });
+  // A pressure hatch with its wheel, louvred vents, a cable duct with junction boxes, lashing points and stencilled notices.
+  const rx = x0 + 74, ry = cy;
+  m.drum(rx, ry, 15, top, top + 2.4, { colour: POD_COLOURS.dark, chamfer: 1 });
+  m.drum(rx, ry, 11.5, top + 2.4, top + 4, { colour: 0x7f93a6, chamfer: 1.2 });
+  for (let k = 0; k < 3; k++) m.bar([rx - Math.cos(k * 1.047) * 7, ry - Math.sin(k * 1.047) * 7, top + 5], [rx + Math.cos(k * 1.047) * 7, ry + Math.sin(k * 1.047) * 7, top + 5], 1.6, { colour: HAZARD });
+  for (let k = 0; k < 8; k++) m.drum(rx + Math.cos(k * 0.785) * 13.3, ry + Math.sin(k * 0.785) * 13.3, 1, top + 2.4, top + 3.3, { colour: STEEL, rim: false }, 6);
+  for (const s of [-1, 1]) {
+    m.box(x0 + 96, cy + s * 47 - 9, x0 + 136, cy + s * 47 + 3, top, top + 2, { colour: 0x4d6376, chamfer: 0.6 });
+    for (let u = 99; u < 134; u += 4) m.box(x0 + u, cy + s * 47 - 7, x0 + u + 2, cy + s * 47 + 1, top + 2, top + 3.4, { colour: 0x1c242d });
+    m.box(x0 + 56, cy + s * 29 - 2, x0 + 226, cy + s * 29 + 2, top, top + 2.2, { colour: 0x8f7440, chamfer: 0.6 });
+    for (const u of [92, 150, 196]) m.box(x0 + u - 5, cy + s * 29 - 4, x0 + u + 5, cy + s * 29 + 4, top, top + 4, { colour: POD_COLOURS.dark, chamfer: 0.8 });
+    for (const u of [52, 112, 178, 218]) {
+      m.box(x0 + u - 4, cy + s * 63 - 3, x0 + u + 4, cy + s * 63 + 3, top, top + 1.4, { colour: STEEL });
+      m.bar([x0 + u - 2, cy + s * 63, top + 3.4], [x0 + u + 2, cy + s * 63, top + 3.4], 1.6, { colour: HAZARD });
+    }
+    m.box(x0 + 26, cy + s * 18 - 6, x0 + 38, cy + s * 18 + 6, top, top + 1.2, { colour: HAZARD, surface: Surface.Hazard });
+  }
+  // Ends: door leaves with hinges at the bow end, a guidance port at the other.
+  for (const s of [-1, 1]) {
+    m.box(x1 - 1, cy + (s > 0 ? 3 : -60), x1 + 2, cy + (s > 0 ? 60 : -3), z + 8, top - 10, { colour: 0x4d6376, chamfer: 0.8 });
+    for (const v of [16, 42, 68]) m.box(x1, cy + s * 58 - 4, x1 + 4, cy + s * 58 + 4, z + v, z + v + 5, { colour: STEEL });
+    m.bar([x1 + 3.4, cy + s * 10, z + 12], [x1 + 3.4, cy + s * 10, top - 14], 2, { colour: STEEL });
+  }
+  m.box(x0 - 3, cy - 20, x0 + 1, cy + 20, z + 34, z + 62, { colour: POD_COLOURS.dark, chamfer: 1 });
 }
 
 /** The corner whose thruster a damaged pod has trouble with. */
@@ -105,13 +164,13 @@ function addDamage(m: MeshBuilder): void {
 }
 
 /** One pod by itself, its middle at the origin, with its lights: corner lamps, engines and jets. */
-export function buildDropPod({ flames = false, damaged = false, number = undefined as number | undefined } = {}): ShipModel {
-  const m = new MeshBuilder();
+export function buildDropPod({ flames = false, damaged = false, number = undefined as number | undefined, closed = false, detail = false } = {}): ShipModel {
+  const m = new MeshBuilder(closed, detail ? () => true : undefined);
   const beacons: Beacon[] = [];
   const glows: Glow[] = [];
   const z = -POD_TALL / 2, top = POD_TALL / 2;
   const hx = POD_LEN / 2, hy = POD_WID / 2;
-  addPod(m, 0, 0, z, number);
+  addPod(m, 0, 0, z, number, detail);
   if (damaged) addDamage(m);
   for (const x of [-hx, hx]) {
     for (const y of [-hy, hy]) {

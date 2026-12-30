@@ -141,13 +141,16 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--bg);
+  background: #000;
 }
+/* A blueprint (backdrops.ts) that fades up out of the black, dimmer towards the edges so it settles into the page. */
+.connecting-back { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: brightness(1.08); mask-image: radial-gradient(farthest-corner, #000 55%, rgb(0 0 0 / 0.7)); }
 .connecting-box {
+  position: relative;
   width: min(640px, calc(100vw - 32px));
   text-align: center;
-  /* Glass panel, like the menu screens. */
-  background: rgba(22, 27, 34, 0.67);
+  /* Glass panel, like the menu screens, but more solid: the blueprint's lines run behind its text. */
+  background: rgba(22, 27, 34, 0.88);
   border: 1px solid var(--line);
   border-radius: 6px;
   padding: 18px 20px;

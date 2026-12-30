@@ -2,6 +2,29 @@
 
 Changes to the codebase, grouped by day (newest first). Recent days are in detail; older days are summarised in "Earlier work". The full pre-2026-10-27 log is in git (commit `b449816`, `git show b449816:PROGRESS.md`).
 
+## 2026-12-30 (Blueprints behind the loading screen)
+- Nine 16:9 blueprints (`client/src/backdrops/`, 50 to 180 KB each, 2560 x 1440) printed by `blueprint/backdrops.ts`: the ship three ways, the pod, four pairs of units, and all the units beside the pod. The reference sheets in `docs/` are unchanged.
+- `connecting.ts` fades one up over 1.4 s behind the Connecting box once it is decoded; `backdrops.ts` picks it at random, never the last one twice. The cover is now black (`index.html`, `style.css`) so the fade starts from black. A page that is ready first does not wait.
+- `scripts/page-shot.mjs` prints WebP when the file is called `.webp` (Chrome).
+- Seen in Chrome and Firefox as a series of stills through the fade. Not seen: a full load into the menu or a match with a server behind it.
+- Dev control: `/?cover` holds the loading screen; click for the next picture.
+
+## 2026-12-30 (Briefing rooms: ring, command deck and pod bay, live)
+John chose to keep three rooms (of the first four mock-ups; the vault is dropped) and their different layouts. They run on a review page, `briefing.html`; the campaign briefing itself is **not changed yet**.
+- `client/src/briefing/`: `roomScene.ts` draws a room, `stage.ts` lays screens, panels and dialog over it as web elements, `layouts.ts` has the four layouts (command deck, the same with five screens, ring, bay). Rules in `STYLE.md`, "Briefing rooms".
+- **Ring**: everything follows the curve of the floor, lockers included. It turns once in four minutes. The windows show the planet, space and the ship itself passing; sunlight is cast through them every frame, and the ship's own shadow cuts it off.
+- **Bay**: looks from a cabin on a tower over the spine, down on pod 23 and cradle 24 to the ship's edge, with the planet beyond. Pod 24 comes and goes on a 98-second round: it lets go as on the menu, then falls away through the open cradle, smaller and smaller against the planet, and comes back up the same way (after John's review: it used to climb past the rail).
+- **Close-up ship** (John's review: too low resolution): with `detail`, `MeshBuilder` bevels blocks and rounds bars and drums near the bay, and the gantries, walkway, claws and pods get extra fittings; `outside.ts` adds panel seams, rivets, corrugation, wear, reflections and contact shadows. The bay is drawn at up to 2880 x 1620. The menu's own drawing is unchanged apart from the cabin's tower.
+- **Speaker**: no portrait in the dialog box; a line in the speaker's colour rings their screen.
+- **One ship**: `mothership/outside.ts` draws the menu's mesh from any place. For this `buildMothership` takes `closed` and `detail`, and the model gained the pod controllers' cabin on the spine and lit windows in the habitat tunnel. Both also show on the main menu, which was not looked at, so there is no changelog entry.
+- **Blueprint**: `docs/mothership.md` with top and side views and two sections, printed from the mesh by `scripts/page-shot.mjs` (Chrome, or `BROWSER=firefox`).
+- **Pod and unit blueprints** (John's request): `docs/pod-blueprint.png` and `docs/units-blueprint.png` (scout, skimmer, harvester, tank, walker, rocket truck, howitzer, colossus). The sheets now live in `client/src/blueprint/` (`print.ts` has the shared printer and pens); `blueprint.html?sheet=pod|units`.
+- **Pod engine plumes** (John: too thin): in the bay the lift flames are a volume of gas marched through in `outside.ts` (sheath, hot stream, core, shock diamonds; steady under Reduce motion) instead of ribbons, and they light the pod and the ship. The pod now falls along a line a little higher in the opening, or the walkway would hide them. Glows no longer show through the pod from its far side. The menu's and the match's flames are unchanged.
+- Room pictures are printed by `tools/briefing/` (its README says how).
+- Measured on an M6 (each frame waited for, headless): ring 2.6 ms in Chrome and 3.0 ms in Firefox; bay at 2880 x 1620 6.4 and 6.0 ms.
+- Seen as stills: all rooms in Chrome, the ring in Firefox, and the fifth screen part-way through its swing. Not seen: real-time motion, a slower computer, Windows.
+- Dev control: the strip on `briefing.html` (room, next speech, fifth screen, clock forward 10 s, speed x12).
+
 ## 2026-12-30 (Images built for tags only; tag on the main menu)
 - `publish-images.yml`: images are published only for `v*` tags or a manual run; pushes to `main` and pull requests still run tests and typechecking. `latest` now follows `v*` tags, not `main`.
 - The main menu shows "Version: <tag> / <branch>" (hash on hover) for a build from a `v*` tag (the workflow finds the branch holding the tag, preferring `main`), else branch / hash as before. New `GIT_TAG` build argument (workflow, Dockerfile, Compose); a local build reads the tag on HEAD.

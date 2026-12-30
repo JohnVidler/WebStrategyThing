@@ -181,6 +181,23 @@ Use the tokens on `:root`, never raw hex in new code:
 - **Reduce motion**: no typing animation, no slide, and the static is one still frame (scanlines, no flicker, no band, no timer).
 - The editor's Strings tab shows portrait previews and a per-line message preview; a comms string with no portrait is a problems **note** (quiet accent), never an error. Dev-only tries: Dev Options > Mission > Comms row (Bottom, Modal, Critical and Send four, with a portrait file name or none) and Point at, Dev Options > Gallery > NPC messages and Point at the interface, **Insert NPC sample** in the Story boxes, and **Dev: preview NPC briefing** on the campaign briefing screen. Never mentioned in the changelog while campaigns are dev-only.
 
+## Loading screen
+
+- The Connecting cover is **black**, and a blueprint fades up out of it over 1.4 s once the whole picture is here. Never show it at once, or half loaded: the jump from black to blue is jarring. The fade stays under Reduce motion (nothing moves). A game that is ready sooner does not wait for it.
+- Pictures are printed from the game's own models (`docs/mothership.md`), 16:9, at about their printed brightness and only a little dimmer towards the edges (darker was tried and was too dark), behind a box solid enough to read over them, with nothing that matters behind the box (the middle 640 x 380 of 1920 x 1080) or at the very edge, which other window shapes crop. Few words, under 250 KB, and only one is fetched per load, at low priority.
+- Dev builds: `/?cover` stays on the loading screen; click for the next picture.
+
+## Briefing rooms
+
+Mission briefings are set in rooms of the mothership (`client/src/briefing/`; review page `briefing.html`, dev only). Where they are on the ship and what their windows look out on: `docs/mothership.md`.
+
+- **Rooms**: the habitat **ring**, the **command** deck and the pod **bay**, each with a layout of its own (`layouts.ts`). Variety between them is wanted. The room is a printed picture; what changes (view, sunlight, pods) is drawn live by `roomScene.ts`. Nothing the player reads or presses is ever part of the picture.
+- **Parts** (`stage.ts`): screens, panels and the dialog box are web elements on a 1920 x 1080 stage scaled to the window, each with a place, a turn towards the player and optionally a ceiling arm. The storyline may add, move or remove any of them; a new screen swings in from the ceiling.
+- **Dialog box**: the in-game comms box, bigger (20 px text), and **without a portrait**: the face is on the speaker's screen. The speaker is shown by a 5 px glowing line round that screen, as in a voice call, in the colour of their name (`speakerColour`), which the box's name and left edge share. The line breathes while the words come and then holds steady until the next speaker. A narrator rings no screen.
+- **Always the real ship**: a window shows the ship's own mesh through `OutsideView`, never a picture or a second model. Close to, ask for its `detail`. Pods let go of their cradles as they do on the menu, and are always seen going down to the planet and coming up from it.
+- **Slow**: the ring takes four minutes to turn here (18 s on the menu), so the view never swims. Nothing in the room moves faster than the pods.
+- **Reduce motion**: one still picture, steady lights, no pod flights, no swinging or sliding parts, and a steady speaking line.
+
 ## Level editor (dev only)
 
 - Reached by `?editor` (buttons on the main menu and the Campaigns screen, dev builds only: `devMode()` / `__WST_DEV_TOOLS__`). `main.ts` loads `leveleditor/editor.ts` by dynamic `import()` inside that constant, so other builds contain none of it; the Dockerfile grep lists `wst-level-editor-draft` to prove it. The editor is a full-page layer (`#level-editor`, z-index 1000) over the game page; Menu goes back by navigating to the plain page, after the unsaved-changes guard.

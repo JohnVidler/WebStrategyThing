@@ -81,21 +81,24 @@ const STROBE = 0xe8f4ff;
 const plates = (colour: number, chamfer = 10, side?: Paint): BlockPaint => ({ colour, surface: Surface.Plates, chamfer, side: side ?? { colour, surface: Surface.Plates } });
 
 /** Pod slots along the spine: this many a side in each of two rows. The bay ahead of them is the spin habitat's (`spinner.ts`). */
-const STATIONS = 8;
-const PITCH = 320;
-const FIRST = -1280;
+export const STATIONS = 8;
+export const PITCH = 320;
+export const FIRST = -1280;
 /** Slots whose pod has already been dropped (row, side, station): only the cradle is left. */
 const EMPTY = new Set(['1,1,2', '1,-1,5', '0,1,6', '1,1,6', '1,-1,0']);
+
+/** The pod controllers' cabin on top of the spine: the station it is at, half its length along the ship, and its back, front, floor and roof. */
+export const CABIN = { station: 2, half: 37, back: -14, front: 62, floor: 222, roof: 264 } as const;
 
 /** How far the outriggers run outboard of the gantries' ends, and an open claw's distance from the side of its pod's place. */
 const OUTRIGGER = 48;
 const CLAW = 24;
 
 /** Centre line and floor height of each row of pods: the outer one hangs lower. */
-const ROWS = [{ y: 104 + 44 + POD_WID / 2, z: -76 }, { y: 104 + 44 + POD_WID * 1.5 + 44, z: -118 }] as const;
+export const POD_ROWS = [{ y: 104 + 44 + POD_WID / 2, z: -76 }, { y: 104 + 44 + POD_WID * 1.5 + 44, z: -118 }] as const;
 
 /** Height of the middle of a pod clamped in the outer row. */
-export const POD_BERTH = ROWS[1].z + POD_TALL / 2;
+export const POD_BERTH = POD_ROWS[1].z + POD_TALL / 2;
 
 /** An empty cradle a pod can leave from or come back to. */
 export interface PodBay {
@@ -112,7 +115,7 @@ export const podNumber = (row: number, side: number, station: number): number =>
 
 /** The empty cradles of the outer row, which have nothing outboard of them or below. */
 export const POD_BAYS: readonly PodBay[] = [...EMPTY].map((key) => key.split(',').map(Number)).filter(([row]) => row === 1)
-  .map(([row, side, i]) => ({ at: [FIRST + i * PITCH, side * ROWS[row].y, POD_BERTH], side: side as 1 | -1, number: podNumber(row, side, i) }));
+  .map(([row, side, i]) => ({ at: [FIRST + i * PITCH, side * POD_ROWS[row].y, POD_BERTH], side: side as 1 | -1, number: podNumber(row, side, i) }));
 
 /** Small repeatable random numbers for the deck clutter, so the ship is the same ship every time. */
 function dice(seed: number): () => number {
@@ -125,8 +128,44 @@ function dice(seed: number): () => number {
   };
 }
 
-export function buildMothership(): ShipModel {
-  const m = new MeshBuilder();
+/** Fittings on a gantry arm at `x` that only show from close by: a cable tray, lamps over the pods, bolted plates on the end block. */
+function addGantryDetail(m: MeshBuilder, x: number, reach: number): void {
+  const z = (y: number): number => 52 - ((y - 100) / (reach - 100)) * 38;
+  for (const [dx, r, colour] of [[-6, 2.2, DARK], [-1, 1.8, FOIL], [4, 2.2, DARK]] as const) m.bar([x + dx, 106, z(106) + 6], [x + dx, reach - 16, z(reach - 16) + 6], r * 2, { colour });
+  for (let y = 124; y < reach - 12; y += 30) m.box(x - 11, y - 1.5, x + 9, y + 1.5, z(y) + 2, z(y) + 9, { colour: STEEL });
+  for (const y of [180, 262, 372, 452]) for (const s of [-1, 1]) {
+    m.box(x + s * 21 - 5, y - 6, x + s * 21 + 5, y + 6, z(y) - 8, z(y) + 1, { colour: FRAME });
+    m.box(x + s * 21 - 4, y - 5, x + s * 21 + 4, y + 5, z(y) - 9, z(y) - 8, { colour: 0xe8f0ff, glow: 0.9, rim: false });
+  }
+  // The end block: a hatch, a junction box with its hoses and lifting eyes.
+  m.box(x - 15, reach - 10.8, x + 3, reach - 9.5, -42, -8, { colour: HULL, chamfer: 0.5 });
+  m.bar([x - 1, reach - 12, -30], [x - 1, reach - 12, -20], 1.8, { colour: HAZARD });
+  m.box(x + 6, reach - 14, x + 18, reach - 9, -20, 2, { colour: DARK });
+  for (const u of [8, 12, 16]) m.bar([x + u, reach - 12, -20], [x + u, reach - 12, -52], 2, { colour: u === 12 ? 0x9a3428 : DARK });
+  for (const s of [-1, 1]) m.drum(x + s * 15, reach + 2, 4, 24, 28, { colour: HAZARD });
+}
+
+/** The same for the walkway between the rows and the rail outboard of them: hand rails with posts, deck plates, a pipe run and marker lamps. */
+function addWalkwayDetail(m: MeshBuilder, cx: number, wy: number, reach: number): void {
+  const a = cx - PITCH / 2 + 26, b = cx + PITCH / 2 - 26;
+  m.box(a, wy - 6.5, b, wy + 6.5, 8, 9, { colour: HULL, surface: Surface.Plates });
+  for (const s of [-1, 1]) {
+    // Broken where the clamps reach across.
+    for (const [from, to] of [[a, cx - 72], [cx - 30, cx + 18], [cx + 60, b]] as const) {
+      for (const up of [17, 25]) m.bar([from, wy + s * 8, up], [to, wy + s * 8, up], 1.7, { colour: HAZARD });
+      for (let k = 0; k <= 2; k++) m.bar([from + ((to - from) * k) / 2, wy + s * 8, 8], [from + ((to - from) * k) / 2, wy + s * 8, 25.5], 1.9, { colour: HAZARD });
+    }
+  }
+  for (const [dy, colour] of [[-3.4, FOIL], [0, STEEL], [3.4, DARK]] as const) m.bar([cx - PITCH / 2 + 24, reach + dy, -8], [cx + PITCH / 2 - 24, reach + dy, -8], 2.8, { colour });
+  for (let x = a + 6; x < b; x += 34) m.box(x - 1.5, reach - 6.5, x + 1.5, reach + 6.5, -10, -5.6, { colour: FRAME });
+  for (const u of [-90, 0, 90]) m.box(cx + u - 4, reach - 8, cx + u + 4, reach - 5.8, -20, -14, { colour: AMBER, glow: 0.8, rim: false });
+}
+
+/** `closed` builds the undersides too, for views that are not from above; `detail` dresses the pods for views from close by. */
+export function buildMothership({ closed = false, detail = false } = {}): ShipModel {
+  const cab = FIRST + CABIN.station * PITCH;
+  // Only what the cabin looks down on needs to stand being looked at from close by.
+  const m = new MeshBuilder(closed, detail ? (x, y) => Math.abs(x - cab) < 520 && y > -60 : undefined);
   const beacons: Beacon[] = [];
   const glows: Glow[] = [];
   const roll = dice(4711);
@@ -182,6 +221,20 @@ export function buildMothership(): ShipModel {
   m.lathe(0, 0, [[FIRST - PITCH / 2 + STATIONS * PITCH + 60, 108], [1560, 108]], { colour: HULL, surface: Surface.Tube }, 18);
   for (const x of [SPIN_X - 66, SPIN_X + 66]) m.lathe(0, 0, [[x - 10, 108], [x - 10, 134], [x + 10, 134], [x + 10, 108]], { colour: STEEL }, 18);
 
+  // The pod controllers' cabin: on a tower astride the girder, with a wide window over the starboard cradles (a briefing room: `plan.ts`).
+  m.box(cab - 40, -72, cab + 40, 72, 54, 104, plates(HULL_DEEP, 6));
+  m.box(cab - 24, CABIN.back + 4, cab + 24, CABIN.front - 18, 104, CABIN.floor - 14, { colour: HULL_PALE, surface: Surface.Plates, side: { colour: HULL_DEEP, surface: Surface.Windows } });
+  for (const s of [-1, 1]) for (const y of [CABIN.back + 2, CABIN.front - 16]) m.bar([cab + s * 36, y, 104], [cab + s * 26, y, CABIN.floor - 12], 6, { colour: STEEL });
+  m.box(cab - CABIN.half - 6, CABIN.back - 6, cab + CABIN.half + 6, CABIN.front - 4, CABIN.floor - 14, CABIN.floor, plates(HULL_PALE, 4));
+  m.box(cab - CABIN.half, CABIN.back, cab + CABIN.half, CABIN.front, CABIN.floor, CABIN.roof, { ...plates(HULL, 6), side: { colour: HULL_DEEP, surface: Surface.Plates } });
+  m.box(cab - 30, CABIN.front - 1, cab + 30, CABIN.front + 1.5, CABIN.floor + 5, CABIN.roof - 8, { colour: 0x6b5a40, glow: 0.5 });
+  for (const s of [-1, 1]) {
+    m.box(cab + s * 28 - 5, CABIN.front - 16, cab + s * 28 + 5, CABIN.front + 6, CABIN.roof, CABIN.roof + 6, { colour: FRAME });
+    glows.push({ at: [cab + s * 28, CABIN.front + 8, CABIN.roof + 3], colour: LAMP, radius: 30, power: 0.5 });
+  }
+  m.box(cab - 22, CABIN.back + 8, cab + 6, CABIN.back + 30, CABIN.roof, CABIN.roof + 13, { colour: HULL_PALE, chamfer: 3 });
+  m.drum(cab + 20, CABIN.back + 18, 9, CABIN.roof, CABIN.roof + 9, { colour: FRAME, chamfer: 3 }, 12);
+
   // Collars: solid blocks that flare out from the spine's ends into the drive section and the fore section, with a housing where the pipes go in.
   for (const [thin, wide, broad] of [[-1450, -1530, 250], [1450, 1560, 230]] as const) {
     m.prism([[thin, -124], [thin, 124], [wide, broad], [wide, -broad]], -140, 66, plates(HULL_DEEP, 10));
@@ -190,7 +243,7 @@ export function buildMothership(): ShipModel {
   }
 
   // ---- Drop pods and gantries ----
-  const rows = ROWS;
+  const rows = POD_ROWS;
   const reach = rows[1].y + POD_WID / 2 + 26;
   for (const side of [-1, 1]) {
     for (let i = 0; i <= STATIONS; i++) {
@@ -198,6 +251,7 @@ export function buildMothership(): ShipModel {
       // The gantry arm: a lattice girder over the gap between pods, stepping down with the rows.
       m.truss([x, side * 100, 52], [x, side * reach, 14], 28, 30, 7, { colour: STEEL });
       m.box(x - 24, side > 0 ? reach - 10 : -reach - 14, x + 24, side > 0 ? reach + 14 : -reach + 10, -60, 24, { colour: HULL_PALE, chamfer: 5 });
+      if (detail && side > 0) addGantryDetail(m, x, reach);
       if (i % 3 === 0) {
         m.bar([x, side * (reach + 10), 14], [x, side * (reach + 62), 14], 9, { colour: STEEL });
         beacon([x, side * (reach + 62), 28], side < 0 ? RED : 0x4aff7a, 0.16 * (STATIONS - i));
@@ -208,10 +262,11 @@ export function buildMothership(): ShipModel {
       m.bar([x + 24, side * reach, -16], [x + PITCH - 24, side * reach, -16], 12, { colour: HULL_PALE });
       const wy = side * (rows[0].y + POD_WID / 2 + 22);
       m.box(x + 18, wy - 9, x + PITCH - 18, wy + 9, -2, 8, { colour: HAZARD, surface: Surface.Hazard });
+      if (detail && side > 0) addWalkwayDetail(m, cx, wy, reach);
       rows.forEach((row, r) => {
         const y = side * row.y;
         if (!EMPTY.has(`${r},${side},${i}`)) {
-          addPod(m, cx, y, row.z, podNumber(r, side, i));
+          addPod(m, cx, y, row.z, podNumber(r, side, i), detail);
           // Clamps reach from the walkway and the spine onto the straps.
           for (const at of [0.3, 0.64]) {
             const sx = cx - POD_LEN / 2 + POD_LEN * at;
@@ -223,7 +278,14 @@ export function buildMothership(): ShipModel {
           const clear = POD_WID / 2 + CLAW;
           for (const at of [0.3, 0.64]) {
             const sx = cx - POD_LEN / 2 + POD_LEN * at;
-            for (const e of [-1, 1]) m.box(sx - 14, y + e * clear - 7, sx + 14, y + e * clear + 7, row.z + 70, row.z + 122, { colour: HAZARD, chamfer: 4 });
+            for (const e of [-1, 1]) {
+              m.box(sx - 14, y + e * clear - 7, sx + 14, y + e * clear + 7, row.z + 70, row.z + 122, { colour: HAZARD, chamfer: 4 });
+              if (!detail || side < 0) continue;
+              // The claw's jaw pads and the ram that swings it.
+              m.box(sx - 11, y + e * (clear - 9) - 2, sx + 11, y + e * (clear - 9) + 2, row.z + 74, row.z + 96, { colour: DARK });
+              for (const u of [-6, 6]) m.bar([sx + u, y + e * (clear - 8), row.z + 104], [sx + u, y + e * (clear - 8), row.z + 118], 4, { colour: STEEL });
+              for (const v of [80, 88]) m.box(sx - 12, y + e * (clear - 11) - 0.8, sx + 12, y + e * (clear - 11) + 0.8, row.z + v, row.z + v + 3, { colour: STEEL });
+            }
             // The inner row's claws nearest the spine hang from an arm of their own.
             if (r === 0) m.bar([sx, side * 80, 48], [sx, y - side * clear, row.z + 114], 12, { colour: HULL_DEEP });
           }

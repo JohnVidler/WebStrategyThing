@@ -6,8 +6,9 @@
 # Other lines starting with # and blank lines are ignored.
 
 ## 2026-12-30
-### Version numbers on the main menu
-The main menu now shows the version number of each release, so it is easy to tell which one you are playing.
+### Blueprints on the loading screen
+Loading screens now come with something to look at: blueprints of the mothership, her drop pods and the units you command fade up behind the progress bar, with a different one each time. The main menu also shows the version number of each release, so it is easy to tell which one you are playing.
+- Nine blueprints now appear behind the loading screen, from the whole mothership to the Scout and the Colossus, all drawn from the real thing.
 - Released versions of the game show their version number in the corner of the main menu.
 
 ## 2026-12-29

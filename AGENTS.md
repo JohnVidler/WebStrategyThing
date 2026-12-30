@@ -64,4 +64,5 @@ One or two sentence summary of the day. Long days: two to four short paragraphs 
 ## Active work
 
 
+- **Briefing rooms** (worktree `briefing-room`): `client/src/briefing/`, `client/src/mothership/`, `tools/briefing/`. Not yet touching `client/src/campaignMenu.ts`, `briefingPlayer.ts` or the level format; joining the rooms to the campaign briefing is the next step and needs both.
 - **Level editor (`EDITOR_PLAN.md`, status table at its top)**, coordinated by one session with Sonnet subagents. Claimed now: `packages/engine/src/mission/`, `packages/engine/src/level/`, `packages/server/src/levelMatch.ts` and small edits to `server/src/match.ts`, `engine/src/net/protocol.ts`, `net/dev.ts`, `game/simulation.ts` (M5b, mission runtime); `packages/client/src/leveleditor/`, a new dev-only server file for level saving with a small hook in `server/src/server.ts`, and small edits to `client/src/campaignMenu.ts` (M2b, then M3). Do not regenerate `engine/test/fixtures/flow-host-golden.ts`.

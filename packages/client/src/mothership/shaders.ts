@@ -20,7 +20,8 @@ vec4 project(vec3 p) {
   return vec4(q.x * 2.0 / u_view.x, -q.y * 2.0 / u_view.y, depth(p.z) * w, w);
 }`;
 
-export const HULL_VERTEX = `#version 300 es
+/** The hull's vertex shader with its own way of placing a point on the screen (`project`, and `u_craft`). */
+export const hullVertex = (project: string): string => `#version 300 es
 precision highp float;
 layout(location = 0) in vec3 a_pos;
 layout(location = 1) in vec4 a_normal;
@@ -38,7 +39,7 @@ out vec3 v_pos;
 out vec3 v_shadow;
 out vec3 v_at;
 flat out int v_surface;
-${PROJECT}
+${project}
 void main() {
   vec3 at = (u_craft * vec4(a_pos, 1.0)).xyz;
   vec3 normal = mat3(u_craft) * a_normal.xyz;
@@ -54,7 +55,10 @@ void main() {
   v_shadow = (u_shadow * vec4(at + normal * 2.0, 1.0)).xyz * 0.5 + 0.5;
 }`;
 
-export const HULL_FRAGMENT = `#version 300 es
+export const HULL_VERTEX = hullVertex(PROJECT);
+
+/** The hull's paint and light. `declare` adds uniforms and functions, `first` code before anything is worked out, `more` code that may add to `light` (`n`, `base`, `v_at` are known). `dress` may change `n`, `base` and `ink` once the surface is painted, `fine` narrows the dark rims (1 as on the menu), and `develop` has the last word on the colour `c`. */
+export const hullFragment = ({ declare = '', first = '', more = '', dress = '', fine = 1, develop = '' } = {}): string => `#version 300 es
 precision highp float;
 precision highp sampler2DShadow;
 in vec3 v_normal;
@@ -98,9 +102,9 @@ float line(float d, float w) {
   return 1.0 - smoothstep(w - f * 0.5, w + f, d);
 }
 float cellEdge(float x, float size) { return (0.5 - abs(fract(x / size) - 0.5)) * size; }
-
+${declare}
 void main() {
-  vec3 n = normalize(v_normal);
+${first}  vec3 n = normalize(v_normal);
   vec3 base = v_colour.rgb;
   vec3 shine = base * v_colour.a;
   float ink = 0.0;
@@ -195,12 +199,12 @@ void main() {
     base = mix(base, INK * 0.8, soot * 0.9);
   }
 
-  // The rim, and the plate's edge lit or shaded by which way it faces: the units' own look.
+${dress}  // The rim, and the plate's edge lit or shaded by which way it faces: the units' own look.
   vec3 edge = normalize(v_edge);
   float facing = dot(edge, u_sun);
-  float bevel = line(abs(v_dist - 3.2), 1.6);
+  float bevel = line(abs(v_dist - ${(3.2 * fine).toFixed(2)}), ${(1.6 * fine).toFixed(2)});
   base *= 1.0 + bevel * (facing > 0.0 ? 0.55 : -0.28) * step(0.12, abs(facing));
-  ink = max(ink, line(v_dist, 1.3) * 0.85);
+  ink = max(ink, line(v_dist, ${(1.3 * fine).toFixed(2)}) * 0.85);
 
   float direct = max(dot(n, u_sun), 0.0);
   vec2 px = 1.0 / vec2(textureSize(u_shade, 0));
@@ -226,12 +230,14 @@ void main() {
   float height_ = smoothstep(-190.0, 160.0, mix(v_pos.z + u_berth, v_at.z, u_spun));
   vec3 fill = mix(vec3(0.20, 0.25, 0.32), vec3(0.38, 0.41, 0.46), height_) * (0.75 + 0.25 * n.z);
   vec3 light = fill + vec3(0.92, 0.88, 0.80) * direct * sun;
-  vec3 c = mix(base, INK, ink) * light + shine;
-  // The torch lights whatever faces astern at this end of the ship, and catches the rest of the drive section.
+${more}  vec3 c = mix(base, INK, ink) * light + shine;
+${develop}  // The torch lights whatever faces astern at this end of the ship, and catches the rest of the drive section.
   float aft_ = smoothstep(-2450.0, -3200.0, v_pos.x);
   vec3 torch = vec3(0.24, 0.50, 1.0) * aft_ * (0.12 + 0.75 * max(-n.x, 0.0)) * u_burn;
   o_colour = vec4(c * u_dim + torch, 1.0);
 }`;
+
+export const HULL_FRAGMENT = hullFragment();
 
 export const SHADOW_VERTEX = `#version 300 es
 precision highp float;

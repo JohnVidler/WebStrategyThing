@@ -5,6 +5,7 @@ import { log, logLine } from './consoleLog';
 import { installConsole } from './consoleHost';
 import { net } from './netStats';
 import { exposeGameToConsole } from './consoleGame';
+import { backdropUrl } from './backdrops';
 import { ConnectingScreen, STAGE } from './connecting';
 import { checkBuildChanged } from './version';
 import { DesignStore } from './designs';
@@ -84,6 +85,8 @@ async function main(): Promise<void> {
   // here and keeps it going: real steps and the asset download count as they finish, then it fades once the page is ready.
   const connecting = new ConnectingScreen(document.getElementById('connecting')!);
   connecting.show();
+  // Dev builds: `?cover` stays on the loading screen, for looking at it; a click brings the next picture.
+  if (__WST_DEV_TOOLS__ && new URLSearchParams(location.search).has('cover')) return void document.getElementById('connecting')!.addEventListener('click', () => void connecting.showBackdrop(backdropUrl()));
   // A new build since this browser last ran: audio is asked for under this build's URLs, and Cache Storage is cleared.
   if (checkBuildChanged()) log.debug(1, 'page: new build detected, refreshing cached assets');
   // The first time any part of the game loads, nothing flashes until the player has read this (it asks only once). Arriving

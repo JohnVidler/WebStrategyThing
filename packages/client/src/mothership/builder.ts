@@ -32,10 +32,17 @@ export const STRIDE = 36;
 /** Distance to an edge that has no rim: far enough that the shader never draws one. */
 const NO_RIM = 1e4;
 
+/** The sides of a bar that show from above, as corners: its top and both flanks. */
+const BAR_SIDES = [[-1, 1, 1, 1], [1, 1, 1, -1], [-1, -1, -1, 1]] as const;
+
 export class MeshBuilder {
   private buffer = new ArrayBuffer(1 << 20);
   private view = new DataView(this.buffer);
   count = 0;
+
+  /** `closed` also builds undersides and whole tubes, for views from beside or below (`outside.ts`, the blueprint); the menu only ever looks down. */
+  /** `close` says which places will be seen from a few metres away: blocks there get their edges and corners taken off, and round things are round. */
+  constructor(private readonly closed = false, private readonly close: (x: number, y: number) => boolean = () => false) {}
 
   /** The finished vertices, `STRIDE` bytes each. */
   finish(): Uint8Array<ArrayBuffer> {
@@ -111,8 +118,22 @@ export class MeshBuilder {
   }
 
   /** An upright block with a convex outline, from `z0` up to `z1`. Its underside is left out: the camera never sees it. */
-  prism(outline: readonly Flat[], z0: number, z1: number, paint: BlockPaint): void {
-    const c = paint.chamfer ?? 0;
+  prism(shape: readonly Flat[], z0: number, z1: number, paint: BlockPaint): void {
+    let outline = shape, c = paint.chamfer ?? 0;
+    // Strips where corners were taken off: every second side of the outline.
+    let cut = false;
+    if (shape.length < 8 && this.close(shape[0][0], shape[0][1])) {
+      const least = Math.min(...shape.map((p, i) => Math.hypot(shape[(i + 1) % shape.length][0] - p[0], shape[(i + 1) % shape.length][1] - p[1])), (z1 - z0) * 2);
+      const off = Math.min(1.8, least * 0.09);
+      if (off > 0.25) {
+        outline = shape.flatMap((p, i) => [shape[(i + shape.length - 1) % shape.length], shape[(i + 1) % shape.length]].map((q): Flat => {
+          const k = off / Math.hypot(q[0] - p[0], q[1] - p[1]);
+          return [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k];
+        }));
+        c = Math.max(c, off);
+        cut = true;
+      }
+    }
     const top = c > 0 ? inset(outline, c) : outline;
     const shoulder = z1 - Math.min(c, (z1 - z0) * 0.8);
     const side = paint.side ?? { colour: paint.colour, glow: paint.glow, rim: paint.rim };
@@ -126,10 +147,11 @@ export class MeshBuilder {
       const a = outline[i], b = outline[(i + 1) % n];
       const ta = top[i], tb = top[(i + 1) % n];
       const out: Point = [(a[0] + b[0]) / 2 - mx, (a[1] + b[1]) / 2 - my, 0];
-      this.face([[a[0], a[1], z0], [b[0], b[1], z0], [b[0], b[1], shoulder], [a[0], a[1], shoulder]], out, side);
+      this.face([[a[0], a[1], z0], [b[0], b[1], z0], [b[0], b[1], shoulder], [a[0], a[1], shoulder]], out, cut && i % 2 === 0 ? { ...side, surface: Surface.Plain, rim: false } : side);
       if (c > 0) this.face([[a[0], a[1], shoulder], [b[0], b[1], shoulder], [tb[0], tb[1], z1], [ta[0], ta[1], z1]], [out[0], out[1], 1], { colour: paint.colour, glow: paint.glow });
     }
     this.face(top.map((p): Point => [p[0], p[1], z1]), [0, 0, 1], paint);
+    if (this.closed) this.face(outline.map((p): Point => [p[0], p[1], z0]), [0, 0, -1], side);
   }
 
   box(x0: number, y0: number, x1: number, y1: number, z0: number, z1: number, paint: BlockPaint): void {
@@ -137,7 +159,8 @@ export class MeshBuilder {
   }
 
   /** A round upright block. */
-  drum(x: number, y: number, r: number, z0: number, z1: number, paint: BlockPaint, sides = 16): void {
+  drum(x: number, y: number, r: number, z0: number, z1: number, paint: BlockPaint, facets = 16): void {
+    const sides = this.close(x, y) && r > 1.5 ? Math.max(facets, 32) : facets;
     const outline: Flat[] = [];
     for (let i = 0; i < sides; i++) {
       const a = (i / sides) * Math.PI * 2;
@@ -147,7 +170,8 @@ export class MeshBuilder {
   }
 
   /** A body of revolution lying along x: `profile` is [x, radius] from one end to the other. Only its upper part is built, unless it is `whole`: for things seen from low down or end on, like an engine bell. */
-  lathe(y: number, z: number, profile: readonly Flat[], paint: Paint, sides = 12, whole = false): void {
+  lathe(y: number, z: number, profile: readonly Flat[], paint: Paint, facets = 12, whole = this.closed): void {
+    const sides = this.close((profile[0][0] + profile[profile.length - 1][0]) / 2, y) ? facets * 3 : facets;
     const sweep = Math.PI * (whole ? 2 : 1.2), first = whole ? 0 : -Math.PI * 0.1;
     const ring = (x: number, r: number, i: number): Point => {
       const a = first + (i / sides) * sweep;
@@ -174,7 +198,17 @@ export class MeshBuilder {
     const u: Point = up[2] < 0 ? [-up[0], -up[1], -up[2]] : up;
     const h = width / 2;
     const at = (p: Point, i: number, j: number): Point => [p[0] + (s[0] * i + u[0] * j) * h, p[1] + (s[1] * i + u[1] * j) * h, p[2] + (s[2] * i + u[2] * j) * h];
-    for (const [i0, j0, i1, j1] of [[-1, 1, 1, 1], [1, 1, 1, -1], [-1, -1, -1, 1]]) {
+    if (width > 1.5 && this.close((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) {
+      // A tube as wide as the bar.
+      const sides = width > 5 ? 16 : 8, r = 1 / Math.cos(Math.PI / sides);
+      for (let k = 0; k < sides; k++) {
+        const [p, q] = [k - 0.5, k + 0.5].map((t) => (t / sides) * Math.PI * 2);
+        const mid = (k / sides) * Math.PI * 2, i = Math.cos(mid), j = Math.sin(mid);
+        this.face([at(a, Math.cos(p) * r, Math.sin(p) * r), at(b, Math.cos(p) * r, Math.sin(p) * r), at(b, Math.cos(q) * r, Math.sin(q) * r), at(a, Math.cos(q) * r, Math.sin(q) * r)], [s[0] * i + u[0] * j, s[1] * i + u[1] * j, s[2] * i + u[2] * j], { ...paint, rim: false });
+      }
+      return;
+    }
+    for (const [i0, j0, i1, j1] of this.closed ? [...BAR_SIDES, [-1, -1, 1, -1]] : BAR_SIDES) {
       const out: Point = [s[0] * (i0 + i1) + u[0] * (j0 + j1), s[1] * (i0 + i1) + u[1] * (j0 + j1), s[2] * (i0 + i1) + u[2] * (j0 + j1)];
       this.face([at(a, i0, j0), at(b, i0, j0), at(b, i1, j1), at(a, i1, j1)], out, { ...paint, rim: false });
     }
