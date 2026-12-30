@@ -2,6 +2,12 @@
 
 Changes to the codebase, grouped by day (newest first). Recent days are in detail; older days are summarised in "Earlier work". The full pre-2026-10-27 log is in git (commit `b449816`, `git show b449816:PROGRESS.md`).
 
+## 2026-12-30 (Images built for tags only; tag on the main menu)
+- `publish-images.yml`: images are published only for `v*` tags or a manual run; pushes to `main` and pull requests still run tests and typechecking. `latest` now follows `v*` tags, not `main`.
+- The main menu shows "Version: <tag> / <branch>" (hash on hover) for a build from a `v*` tag (the workflow finds the branch holding the tag, preferring `main`), else branch / hash as before. New `GIT_TAG` build argument (workflow, Dockerfile, Compose); a local build reads the tag on HEAD.
+- Fixed a missing line break in the 2026-12-29 changelog entry that hid its first bullet.
+- Dev control: none needed (on screen by default; `GIT_TAG=v9.9.9 npm run dev` shows the tagged form on any commit).
+
 ## 2026-12-29 (Unwanted sound tags removed)
 John picked tags that are not needed in-game.
 - Removed their hooks and core manifest entries: `lobby.*`, `order.*`, `select.*`, `produce.*`, `camera.*`, `sting.*`, `match.*`, `alert.credits_gained` / `enemy_spotted` / `score_change`, `ui.design_download` / `designer_run` / `minimap_click` / `type`, `building.link_*` / `charge_pad` / `silo_fill` / `demolished` / `construction_*`, `unit.revived` / `charge` / `charged` / `deposit` / `harvest` / `stop`, `ambient.rain` / `wind` / `combat` / `battlefield` / `menu`. Buttons that had such a tag now play `ui.click`.

@@ -62,6 +62,7 @@ services:
         # The build has no .git: set these for the version on the main menu (see docs/deployment.md).
         GIT_HASH: ${GIT_HASH:-}
         GIT_BRANCH: ${GIT_BRANCH:-}
+        GIT_TAG: ${GIT_TAG:-}
     depends_on:
       server:
         condition: service_healthy

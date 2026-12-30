@@ -12,8 +12,9 @@ COPY . .
 ARG VITE_SERVER_URL
 ARG GIT_HASH
 ARG GIT_BRANCH
+ARG GIT_TAG
 # The dev panels are compiled in only when this is 1; an image is never built that way.
-ENV GIT_HASH=$GIT_HASH GIT_BRANCH=$GIT_BRANCH WST_DEV_TOOLS=0
+ENV GIT_HASH=$GIT_HASH GIT_BRANCH=$GIT_BRANCH GIT_TAG=$GIT_TAG WST_DEV_TOOLS=0
 RUN if [ -n "$VITE_SERVER_URL" ]; then \
       npm run build --workspace=@wst/client; \
     else \

@@ -38,7 +38,8 @@ jobs:
 
   publish:
     needs: verify
-    if: github.event_name != 'pull_request'
+    # Images are built for version tags only (and a manual run); pushes to main and pull requests are just checked.
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -53,6 +54,19 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v7
+        with:
+          # All branches, to find the one a tag is on.
+          fetch-depth: 0
+
+      - name: Find the branch being built
+        id: branch
+        run: |
+          name=$GITHUB_REF_NAME
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            branches=$(git for-each-ref --contains "$GITHUB_SHA" --format='%(refname:lstrip=3)' refs/remotes/origin | grep -vx HEAD || true)
+            if grep -qx main <<<"$branches"; then name=main; else name=$(head -n 1 <<<"$branches"); fi
+          fi
+          echo "name=$name" >> "$GITHUB_OUTPUT"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
@@ -73,7 +87,7 @@ jobs:
             type=ref,event=branch
             type=ref,event=tag
             type=sha,format=short
-            type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
 
       - name: Build and push ${{ matrix.image }} image
         uses: docker/build-push-action@v7
@@ -84,7 +98,8 @@ jobs:
           # The image has no .git: the version shown on the main menu comes from these.
           build-args: |
             GIT_HASH=${{ github.sha }}
-            GIT_BRANCH=${{ github.head_ref || github.ref_name }}
+            GIT_BRANCH=${{ steps.branch.outputs.name }}
+            GIT_TAG=${{ github.ref_type == 'tag' && github.ref_name || '' }}
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}

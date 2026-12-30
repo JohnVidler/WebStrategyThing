@@ -1,5 +1,5 @@
 /** Room list shown when the page is opened without ?room=: pick a match or create one. */
-import { GAME_BRANCH, GAME_VERSION } from './version';
+import { GAME_BRANCH, GAME_TAG, GAME_VERSION } from './version';
 import { checkSavedDesignsOnMenu, dialog } from './designs';
 import { noticeDialog } from './dialog';
 import { storedProgress } from './campaignProgress';
@@ -423,7 +423,10 @@ const lobbyState = (): LobbyState | undefined => {
 /** `apiBase` is the same-origin API root, e.g. /api/v1. `ready` is when the first-visit form may open (after the flashing-lights warning). */
 export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = DEFAULT_MAP_ID, preferredMode: GameMode = 'versus', notice = '', ready: Promise<unknown> = Promise.resolve()): void {
   const root = document.getElementById('lobby')!;
-  const VERSION_TAG = `<div class="lobby-version">Version: ${esc(GAME_BRANCH)} / ${esc(GAME_VERSION)}</div>`;
+  // A tagged build shows its tag and branch (left out if the build could not name one); the hash stays on hover, for bug reports.
+  const VERSION_TAG = GAME_TAG
+    ? `<div class="lobby-version" title="Build ${esc(GAME_VERSION)}">Version: ${esc(GAME_TAG)}${['unknown', 'HEAD'].includes(GAME_BRANCH) ? '' : ` / ${esc(GAME_BRANCH)}`}</div>`
+    : `<div class="lobby-version">Version: ${esc(GAME_BRANCH)} / ${esc(GAME_VERSION)}</div>`;
   /** Shown at the top of the menu, e.g. when a link led to a room that no longer exists. */
   const noticeHtml = notice ? `<p class="lobby-notice" role="alert">${esc(notice)}</p>` : '';
   document.getElementById('panel')!.hidden = true;

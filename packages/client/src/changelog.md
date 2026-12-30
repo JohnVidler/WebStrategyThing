@@ -5,9 +5,15 @@
 # one "- " line per change. Write for players: no file names or internals.
 # Other lines starting with # and blank lines are ignored.
 
+## 2026-12-30
+### Version numbers on the main menu
+The main menu now shows the version number of each release, so it is easy to tell which one you are playing.
+- Released versions of the game show their version number in the corner of the main menu.
+
 ## 2026-12-29
 ### Clearer mission markers, new sounds and a smoother menu
-Mission markers are now hard to miss, with bigger, brighter triangles and a ring pulsing out from the spot. The interface has a little more to say with a few new sounds, and the main menu's view of the planet keeps moving when you tab away and back.- The planet and clouds behind the main menu now keep drifting after you switch away and come back.
+Mission markers are now hard to miss, with bigger, brighter triangles and a ring pulsing out from the spot. The interface has a little more to say with a few new sounds, and the main menu's view of the planet keeps moving when you tab away and back.
+- The planet and clouds behind the main menu now keep drifting after you switch away and come back.
 - The triangles that mark mission spots and units are bigger and bolder, with a pulsing ring, and the arrows pointing to off-screen ones are easier to spot.
 - Good news and information alerts now chime as they pop in.
 - The manual and the Designer make their own sound when they open.
