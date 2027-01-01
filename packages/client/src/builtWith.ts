@@ -38,3 +38,12 @@ export const ALSO_BUILT_WITH: readonly BuiltWith[] = [
   { name: 'tsx', use: 'Runs TypeScript on the server', url: 'https://tsx.hirok.io/', license: 'MIT' },
   { name: 'SQLite', use: 'Match history', url: 'https://sqlite.org/', license: 'Public domain' },
 ];
+
+/** The models and tools behind the recorded voices (`tools/voice/`). None of them runs in the game. */
+export const VOICES_MADE_WITH: readonly BuiltWith[] = [
+  { name: 'Qwen3-TTS VoiceDesign', use: 'speaks every voice, from a written description', url: 'https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign', license: 'Apache-2.0' },
+  { name: 'Whisper', use: 'checks that every word is heard', url: 'https://github.com/openai/whisper', license: 'MIT' },
+  { name: 'Chatterbox', use: 'checks that a voice stays the same', url: 'https://github.com/resemble-ai/chatterbox', license: 'MIT' },
+  { name: 'MLX and MLX-Audio', use: 'run the models', url: 'https://github.com/Blaizzy/mlx-audio', license: 'MIT' },
+  { name: 'NumPy and SciPy', use: 'make the radio sound', url: 'https://scipy.org/', license: 'BSD-3-Clause' },
+];

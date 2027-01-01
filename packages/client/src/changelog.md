@@ -11,6 +11,11 @@ Your orders now come from aboard the mothership! Training Range briefings take y
 - Briefings in the Training Range are now set in the mothership's pod bay, with your objectives, designs and orders laid out around the view.
 - The static on comms screens now holds still while the photosensitivity warning is open.
 
+## 2026-12-31
+### Meet the makers of the voices
+The Credits now have a Voices section, naming the models and tools that give your crews and commanders their voices.
+- The Credits list what made the game's computer-generated voices, and name the latest Claude versions that helped build it.
+
 ## 2026-12-30
 ### Blueprints on the loading screen
 Loading screens now come with something to look at: blueprints of the mothership, her drop pods and the units you command fade up behind the progress bar, with a different one each time. The main menu also shows the version number of each release, so it is easy to tell which one you are playing.

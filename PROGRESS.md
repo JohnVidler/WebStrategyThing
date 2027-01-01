@@ -12,6 +12,15 @@ John asked to see the briefing rooms in place on the training campaign, with sta
 - Dev control: "Dev briefing view" at the top right of the room, and on the plain screen: as players see it, `command`, `commandFive`, `ring`, `bay` or plain. It applies to every campaign and is remembered.
 - Checked by script in Chrome and Firefox (headless): begin (the request was caught, no match opened), skip, back, browser Back, leaving while it loads, Reduce motion; stills at 1920 x 1080, 1280 x 800, 1024 x 768 and 2560 x 1080.
 
+## 2026-12-31 (Voice tools on the credits)
+- Credits has a Voices section (`VOICES_MADE_WITH` in `client/src/builtWith.ts`): Qwen3-TTS, Whisper, Chatterbox (voice encoder), MLX and MLX-Audio, NumPy and SciPy. Kokoro and Chatterbox Turbo's voice are not listed, as none of their clips ship.
+- "Made by" now says Claude Opus 5.5 and 5.6, and Sonnet 5.5 and 5.6, following the commit co-authors.
+- Dev control: none needed, it is on screen (main menu > Credits).
+- `npm test` and `npm run typecheck` pass. The Voices section was seen as a still in headless Chrome with no game server (so no music or sound credits); not seen in Firefox.
+
+## 2026-12-31 (Voice note in the tutorial plan)
+- `TUTORIAL_CAMPAIGN.md` no longer says match units and alerts use Kokoro: they use the cast's Qwen3-TTS voices (`tools/voice/units.yaml`). Documentation only, so tests and typechecking were not run and no dev control is needed.
+
 ## 2026-12-30 (Blueprints behind the loading screen)
 - Nine 16:9 blueprints (`client/src/backdrops/`, 50 to 180 KB each, 2560 x 1440) printed by `blueprint/backdrops.ts`: the ship three ways, the pod, four pairs of units, and all the units beside the pod. The reference sheets in `docs/` are unchanged.
 - `connecting.ts` fades one up over 1.4 s behind the Connecting box once it is decoded; `backdrops.ts` picks it at random, never the last one twice. The cover is now black (`index.html`, `style.css`) so the fade starts from black. A page that is ready first does not wait.

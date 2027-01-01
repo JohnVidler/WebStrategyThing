@@ -139,7 +139,7 @@ Every voice is made by Qwen3-TTS from a description in plain words (`tools/voice
 | Grist | British man in his late fifties, deep and gravelly | `battered` |
 | Seven | Calm, flat, deep computer voice | `machine` |
 
-In matches, Scouts, Builders, Tanks and the alerts still use the Kokoro voices that Pip, Tully, Grist and Control had before, so they no longer match.
+In matches the same cast speaks, also through Qwen3-TTS (`tools/voice/units.yaml`): Scouts sound like Pip, Builders and most units like Tully, Tanks like Grist, machines and small flyers like Seven, and the match alerts are Control's.
 
 **Marlow's static.** She is on the radio too, so each of her clips opens and closes with a short burst: about 150 ms before and 200 ms after, well under the level of her voice (start at -18 dB). The tool's standard `{static}` is 400 ms at -9 dB, too long and loud to hear on every line. Add the two bursts once, to her profile, so nobody has to type them into each line; that is a small change to `generate.py`. The other characters already open and close with a radio click or a burst.
 

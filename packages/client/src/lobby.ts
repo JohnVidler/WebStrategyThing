@@ -18,7 +18,7 @@ import { glitchBuildUp } from './glitch';
 import { crtOff } from './crtOff';
 import { chatterNow, followRadioChatter } from './radioChatter';
 import { AUTHOR_URL, REPO_URL } from './links';
-import { ALSO_BUILT_WITH, BUILT_WITH } from './builtWith';
+import { ALSO_BUILT_WITH, BUILT_WITH, VOICES_MADE_WITH } from './builtWith';
 import { mountControlsEditor } from './controlsMenu';
 import { flashesAllowed, fullScreenFlashes, lightFlicker, reduceMotion, setFullScreenFlashes, setLightFlicker, setReduceMotion, setShowAlphaMaps, setWeatherDetail, showAlphaMaps, weatherDetail } from './settings';
 import type { HubGames, HubRecords, RemoteGame } from '@wst/hub/protocol';
@@ -87,8 +87,8 @@ interface CreditSound {
 
 const CREDIT_PEOPLE = [
   { name: 'Dr John Vidler', role: 'Game design, direction and testing' },
-  { name: 'Claude Opus 5.5', role: 'Chief Engineer: simulation engine and the flow language' },
-  { name: 'Claude Sonnet 5.5', role: 'Sound Engineer and Keeper of the Credits' },
+  { name: 'Claude Opus 5.5 and 5.6', role: 'Chief Engineer: simulation engine and the flow language' },
+  { name: 'Claude Sonnet 5.5 and 5.6', role: 'Sound Engineer and Keeper of the Credits' },
 ];
 
 /** On the credits screen the mouse pointer hides after this long without moving. */
@@ -963,6 +963,9 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
       '<div class="credit-names">Names and logos belong to their projects, which do not endorse this game.</div>' +
       // Written by the build (see client/notices.ts).
       `<div class="credit-names"><a href="${import.meta.env.BASE_URL}third-party-notices.txt" target="_blank" rel="noopener">Third-party licence notices</a></div></div>`;
+    const voices = `<h3>Voices</h3><div class="credit-group"><div class="credit-head">The voices are computer generated</div>${VOICES_MADE_WITH.map(
+      (p) => `<div class="credit-names">${link(p.url, p.name)} ${esc(p.use)} (${esc(p.license)})</div>`,
+    ).join('')}</div>`;
     const html =
       '<div class="credits-about">' +
       '<p>Digital Chaos is a fully experimental game, made to see how far a design like this can be taken with this technology stack, using modern AI methods.</p>' +
@@ -973,6 +976,7 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
       '<h3>Made by</h3>' +
       CREDIT_PEOPLE.map((p) => person(p.name, p.role)).join('') +
       builtWith +
+      voices +
       '<h3>Font</h3><div class="credit-group"><div class="credit-head"><b>Electrolize</b>, copyright 2011 <a href="http://www.cyreal.org" target="_blank" rel="noopener">Cyreal</a>, under the <a href="/fonts/Electrolize-OFL.txt" target="_blank" rel="noopener">SIL Open Font License 1.1</a></div></div>' +
       (tracks.length ? '<h3>Music</h3>' + trackGroups() : '') +
       (sounds.length ? '<h3>Sound effects</h3>' + soundGroups() : '');
