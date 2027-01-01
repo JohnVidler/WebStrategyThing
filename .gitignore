@@ -14,5 +14,10 @@ packages/hub/data/
 .DS_Store
 .claude/
 
+# We're not tracking the CLAUDE.md file because it contains local-to-this-worker configuration
+# details that are not relevant to other workers. If you want to share your CLAUDE.md file,
+# use AGENTS.md instead, which is tracked in the repo.
+CLAUDE.md
+
 # tools/voice: generated voice-cloning references (made by make_refs.py)
 tools/voice/refs/
