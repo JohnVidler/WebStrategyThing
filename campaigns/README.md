@@ -48,7 +48,7 @@ To change a level, edit the file: move a `field` object, or add a `unit` object 
 
 The files were converted from the older map format (a layout and a seed, with the opposing base made at load) by `scripts/migrate-levels.mjs`. Files in the older format are no longer read, so any hand-kept old-format file has to be converted first (`npx tsx scripts/migrate-levels.mjs`, which only touches files that are still in the old format). Levels are authored in the built-in level editor (`?editor`, dev builds only); the old Tiled kit was removed on 2026-11-17.
 
-The levels are also offered as multiplayer maps (behind an alpha option); there only the terrain and weather of a level are used, and the room places its own bases, fields and scenery as for any map.
+The levels are also offered as multiplayer maps (behind an alpha option); there only the terrain and weather of a level are used, and the room places its own bases, fields and scenery as for any map. This option is to be removed: campaign maps are for campaigns only (`design-docs/PLAN.md` item 12).
 
 ## Branching
 

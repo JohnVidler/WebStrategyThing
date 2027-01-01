@@ -21,7 +21,7 @@ Ranked by least change for most gain. Engine numbers are from the `perf-combat` 
 - [x] **P9 Tick frames are lumped**: `applyTick`, `updateVision` (a full shadowcast and two whole-map passes on the main thread), the fog upload, `sync`, sounds and the panel all land in the frame that receives the tick. Move vision and fog to the next frame, or to a worker. Done 2026-12-27: sight and fog move to the next frame (no worker).
 - [x] **P10 `powerSystem` per tick**: 5.7% of the battle's CPU time with two bases; fresh arrays and closures per network per tick. Reuse buffers. Done 2026-12-27.
 - [ ] **P11 Script VM**: `scriptSystem` 13%, `runFlow` 9% of the battle's CPU time. The "Script-system hot paths" items under Engine now have a profile behind them.
-- [x] **P12 One thread for every match** (2026-12-28): matches run in a pool of worker threads (`TODO_WORKERS.md`). A late match loop still runs up to 4 ticks back to back, sent as a burst.
+- [x] **P12 One thread for every match** (2026-12-28): matches run in a pool of worker threads ([server.md](../networking/server.md), "Threads"). A late match loop still runs up to 4 ticks back to back, sent as a burst.
 
 ### Security and web hardening
 - [ ] **S7** Add a Content-Security-Policy (test in a browser) and tighten the open CORS header on the room list. nginx already sends `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`.

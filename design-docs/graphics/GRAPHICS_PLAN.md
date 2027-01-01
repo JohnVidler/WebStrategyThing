@@ -1,6 +1,6 @@
-# Graphics update: brief and plan
+# Match graphics: style, decisions and design
 
-Branch `graphics-update`. Goal: units, buildings and terrain drawn in the style of the menu's mothership and drop pod. This file is the whole brief for an agent working on it: **you do not need `PROGRESS.md`, `TODO.md`, `PLAN.md` or `STYLE.md`** (the coordinating session keeps those), nor the big `renderer.ts` unless your task names it (and then only the parts you need: it has 5,000 lines).
+Units, buildings and terrain are drawn in the style of the menu's mothership and drop pod. Built and merged 2026-12-26.
 
 ## The style
 
@@ -22,7 +22,7 @@ Source of truth: `packages/client/src/mothership/` (`builder.ts` the mesh builde
 - New code lives in `packages/client/src/gfx/`. The mothership's own look must not change. No new dependencies.
 - Budget: about 1,500 triangles for a light unit, 4,000 for a colossus or a 3x3 building. A match may show several hundred units at 60 fps, so draw instanced.
 
-## The renderer (step 1, done)
+## The renderer
 
 Import from `packages/client/src/gfx/scene`. Example: `gfx/sheets/pod.ts`.
 
@@ -44,18 +44,7 @@ Import from `packages/client/src/gfx/scene`. Example: `gfx/sheets/pod.ts`.
   - Switches need a little hysteresis, so nothing flickers at a threshold. Terrain has a coarse version for far zooms.
 - To fix: ground a little lighter; night less dark; Scout less cluttered with a clearer gun; Colossus with more surface detail; HQ tower less flat; solar panels must not look like the blue player's colour; steam vent reads as a vent; crisper chasm lips.
 
-## Who owns which files in step 3
-
-| Area | Files in `packages/client/src/gfx/` | Worktree |
-|---|---|---|
-| Vehicles and all weapon and module meshes | `units/` except `buildings*` | `gfx-units` |
-| Buildings | `units/buildings.ts`, new `units/buildings/` | `gfx-buildings` |
-| Renderer and terrain | `scene.ts`, `shaders.ts`, `math.ts`, `terrain/` | `gfx-terrain` |
-| Levels of detail and icons | new `lod/` | `gfx-lod` |
-
-Never edit another area's files: work round it and say so in the report. Each agent adds its own sheets and test files.
-
-## Second review (2026-12-26): step 3b
+## Second review (2026-12-26)
 
 The user's requests:
 - **Charging pads** charge everything in an area round them, so they should look like a wireless charging antenna, or a set of them.
@@ -68,13 +57,13 @@ How damage works: two things together.
 - *Shape*: `buildUnitModel(parts, wear)`, `Wear { level 0..3, seed }` in `units/kit.ts`, reaching the builders as `ctx.wear`. Level 1 below about 2/3 health, 2 below about 1/3, 3 a dead wreck. A broken module still works in the game, so it is replaced by a broken version of itself, never just left out; the weapon, drive and owner colour stay recognisable up to level 2. Damage only adds up: what is broken at level 1 is still broken at level 2 for the same seed. Seeds are few (4), so models can be cached.
 - *Surface*: `Instance.damage` 0..1, painted by the shader: scorching, lost paint, bare metal, a few hot cracks near 1. Smooth, so it shows between the levels.
 
-Shared stubs are in place: `Wear`, `WHOLE` and the piece kind `blur` in `units/kit.ts`, `ModelOptions.blur` and `Instance.damage` in `scene.ts`. File ownership is as in the table above.
+Shared stubs are in place: `Wear`, `WHOLE` and the piece kind `blur` in `units/kit.ts`, `ModelOptions.blur` and `Instance.damage` in `scene.ts`.
 
-## Third review (2026-12-26): steps 4 and 5
+## Third review (2026-12-26)
 
 The user's decisions: charging pads use **coils**; building damage is fine as it is; the map generator is left alone; the branch does a **complete transfer** to the new graphics. **Unit damage must change**: no bent, torn or scattered polygons. Parts are blown off or removed entirely, and what is left keeps its clean look and its identification marks.
 
-### 4a. Clean unit damage (`gfx-units`: `units/` except `buildings*`, and `lod/`)
+### Clean unit damage
 
 - A damaged vehicle is the whole vehicle **with things missing**, never with things bent, tilted, peeled, dangling or torn. Where something was: a neat, dark, empty mount (a plain recessed plate, at most a few faces). Nothing else is added.
 - Two sources, both in `Wear`:
@@ -86,7 +75,7 @@ The user's decisions: charging pads use **coils**; building damage is fine as it
 - Surface wear on vehicles is lighter than on buildings: some soot and scratches, no blotches over the owner's colour. `LodUnits` passes a vehicle about half the damage value.
 - `LodUnits.unit` takes `state.broken`. Cache by number (no strings or allocation per unit per frame). The simple level drops a broken gun; icons are unchanged. Delete the warping code that is left unused.
 
-### 4b. The match (`gfx-terrain` worktree: `renderer.ts`, new `gfx/match/`, `scene.ts`, `shaders.ts`)
+### The match
 
 `renderer.ts` keeps its state and effects. A new `gfx/match/` draws ground, crystals, vents, scenery, wreckage, units and buildings with one `GfxScene`, on the scene's own off-screen canvas, uploaded to Pixi as textures. That way every Pixi layer keeps its order and blending.
 
@@ -101,22 +90,18 @@ The user's decisions: charging pads use **coils**; building damage is fine as it
 - Walls use `wallModel` with the joins (`wallMasks`); `LodUnits` needs a way in for them. Terrain is rebuilt only when `terrain.version` changes, and only what changed if that is slow.
 - **Speed**: no new objects per unit per frame. Measure a 256-unit battle before and after.
 
-### 5. Pictures (`gfx-lod` worktree: new `gfx/picture.ts`, `artstudio.ts`, small edits where pictures are asked for)
+### Pictures
 
 - `gfx/picture.ts`: one shared off-screen scene (made when first needed, never one per picture: browsers allow few contexts) that returns a design's picture as a canvas or a PNG data URL, given parts, owner colour and size, transparent behind, cropped to the model. Falls back to the old art without WebGL2.
 - Used for: the designer's previews, the build list, selection panel and library icons (`iconFor`), the level editor's palette, the placement ghosts in a match, the manual's pictures and the menu background's units. Below about 28 px, use the flat icon from `lod/icon.ts`.
-- `iconFor` and `previewImage` in `renderer.ts` belong to this task; the rest of that file belongs to 4b.
+- `iconFor` and `previewImage` in `renderer.ts` draw these.
 - Cached by design, colour and size, with a limit.
 
-### After these
-
-The coordinator merges, runs everything and looks at a real match. Then the old drawing code goes, except what the fallback needs.
-
-## Step 6: speed, first of all in Firefox (2026-12-26)
+## Speed, first of all in Firefox (2026-12-26)
 
 The user plays in **Firefox**, which is the main browser to support; Chrome second. The first version was unplayable there. Whole frames, graphics card included, on the user's Apple M6 (`BROWSER=firefox node scripts/match-shots.mjs OUT scripts/match-cost.mjs`): start view 22 ms (4 without the upload; old art 3), battle 36 to 40 ms (old art 5 to 6), 2560 px wide 52 ms (old art 4). Copying a WebGL canvas into another context's texture goes through main memory in Firefox. **Targets in Firefox: start view 6 ms, battle 10 ms, 2560 wide 8 ms, and no frame over 25 ms while a match starts, a fight begins or the player zooms.** Always measure in Firefox and in Chrome, one at a time, with nothing else heavy running.
 
-### 6a. One graphics context (`gfx-terrain` worktree: `gfx/scene.ts`, `shaders.ts`, `math.ts`, the drawing half of `gfx/match/view.ts`, `dropPodView.ts`, `mothership/ship.ts`)
+### One graphics context
 
 - In a match, `GfxScene` draws with **Pixi's own WebGL2 context** (`app.renderer.gl`), into textures of its own that Pixi shows through `ExternalSource` (8.21 has it; update it when the size changes). No canvas, `texImage2D` of a canvas, `readPixels` or `drawImage` in any frame. The review page, pictures and the bench keep a scene on a canvas of its own: the context and target become options of the scene.
 - Two targets (ground and standing), multisampled renderbuffers resolved with `blitFramebuffer`; one shared depth buffer; `invalidateFramebuffer` for what is not needed after. Pictures are upside down in a framebuffer: flip in the projection or the sprite, and mind face winding if culling is on.
@@ -128,21 +113,21 @@ The user plays in **Firefox**, which is the main browser to support; Chrome seco
 - Standing picture: skip chunks that have nothing above the ground.
 - Pixels: the ground's pattern is worked out anew for each pixel each frame. If it still counts after the above, bake it (chunk textures, or a small tiling noise texture instead of hashed noise).
 
-### 6b. No hitches, light frames (`gfx-lod` worktree: `gfx/picture.ts`, `ghost.ts`, `gfx/lod/` insides, `gfx/terrain/model.ts`, the entity half of `gfx/match/view.ts`)
+### No hitches, light frames
 
 - Nothing heavy inside a frame. Building a model: at most about 3 ms of building a frame, the rest wait in a queue; until the full model is there, draw the nearest one that exists (whole for damaged, simple for full, icon for simple). Build the player's own and the visible designs ahead, in idle time. The same for `looseParts` and `anchorsOf` (which builds a whole model again only to measure it: keep the numbers from the first build).
 - Pictures (`iconFor` and the rest) are drawn a few per idle moment, never dozens in a row, and without a synchronous read back or PNG encoding on the main thread where that can be avoided (`toBlob`, or keep the canvas). Callers already wait on a promise.
 - Terrain: building the first map in slices or in a worker while the match loads; painting terrain rebuilds only the chunks touched (and their neighbours), not everything (35 ms now).
 - `MatchView.entities`/`unit` in a battle: no allocation, no repeated store or map lookups for one unit, no work for what is off screen (cull before `LodUnits`, not after), nothing recomputed that has not changed.
 
-### 6c. Icons sooner, and the weak spots (`gfx-units` worktree: thresholds in `gfx/lod/`, `gfx/units/` except `buildings*`, the effects in `renderer.ts`)
+### Icons sooner, and the weak spots
 
 - The user finds that icons come only at extreme zooms: `SIMPLE_FROM` 14 becomes 22, `CLUSTER_BELOW` 6 becomes 9. A match starts at about 28 ppt, where models must stay. Check that icons, groups, arrows, bars and labels still look right at 10 to 22 ppt, where they have not been seen.
 - Light damage (level 1) must be seen on Harvester, Hawk and Skimmer at 48 ppt.
 - Rail beams, impact sparks, shield hits, and the factory's door and stack effects meet the models (heights as the other effects do with `lift` and `muzzle`).
 - Badly damaged Laser Turret: its gun must be made out.
 
-### 6d. Power cables (after 6a and 6b are merged)
+### Power cables
 
 The cables come from the `power-cables` branch, merged 2026-12-26. Files: `client/src/cables.ts`, `gfx/match/cables.ts`, `drawLinks` and the flow in `renderer.ts`.
 
@@ -151,18 +136,10 @@ The cables come from the `power-cables` branch, merged 2026-12-26. Files: `clien
 - Near: the 3D cables and poles as built there.
 - Where units are icons (below 22 px per tile): **plain straight lines between the buildings** (the user's decision, 2026-12-26), in the owner's colour. No cable or pole models, bends or poles are drawn there. Energy flow and the selected network must still be readable on the straight lines.
 - The glow and moving dots are redrawn as flat graphics every frame for each loaded cable in view: measure in Firefox, and move them into the scene if they cost too much.
-- Building cable models must not cause a long frame when a building is placed. Spread the work over several frames, shown as the cable being **laid out** from one building to the other (the user's idea, 2026-12-26): a fixed small budget per frame, finding the route included. Other cables in the same square stay on screen meanwhile. Cables already there at a match's start or after a reconnect appear whole, built behind the loading as 6b does; with Reduce motion a new cable appears whole once it is ready.
+- Building cable models must not cause a long frame when a building is placed. Spread the work over several frames, shown as the cable being **laid out** from one building to the other (the user's idea, 2026-12-26): a fixed small budget per frame, finding the route included. Other cables in the same square stay on screen meanwhile. Cables already there at a match's start or after a reconnect appear whole, built behind the loading; with Reduce motion a new cable appears whole once it is ready.
 
-## Steps
+## Left over
 
-1. Foundation: done. 2. Style review: done. 3. All models, levels of detail and icons, and 3b: done.
-4. Clean unit damage, and the match: done 2026-12-26. 5. Pictures: done 2026-12-26. 6. Speed and weak spots: in progress. 7. After that: remove old drawing code that the fallback does not need.
-
-Left over: the badly damaged Laser Turret is too dark to read as a turret; crystal ground has no coarse version.
-
-## Working rules for agents
-
-- Work only in the worktree you are given. Commit there with a short message; never push.
-- Read only the files your task names, and only the parts you need. Look at few screenshots, small ones, one contact sheet rather than many pictures.
-- Before finishing: `npm run typecheck -w @wst/client` and the client tests you touched (`npx vitest run packages/client/test/<file>`), not the whole suite.
-- Final report under 150 words: what exists, how to run it, image paths, what is weak or unverified. No code listings.
+- Remove old drawing code that the fallback without WebGL2 does not need.
+- The badly damaged Laser Turret is too dark to read as a turret.
+- Crystal ground has no coarse version for far zooms.

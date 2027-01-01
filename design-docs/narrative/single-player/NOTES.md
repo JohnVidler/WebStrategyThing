@@ -1,6 +1,6 @@
 # Digital Chaos (storyline): level design notes
 
-Dev-only until campaigns go live. Written by `scripts/build-storyline-levels.mjs` (run `npx tsx scripts/build-storyline-levels.mjs`; it keeps the original terrain, scenery, fields, wanderers and enemy bases and rewrites the rest; running it twice gives the same files). Tests: `packages/server/test/storyline.test.ts` (headless, real files). Never played in a browser: see the TODO.md item "Play the rebuilt storyline levels".
+Live for players since 2026-11-17. Written by `scripts/build-storyline-levels.mjs` (run `npx tsx scripts/build-storyline-levels.mjs`; it keeps the original terrain, scenery, fields, wanderers and enemy bases and rewrites the rest; running it twice gives the same files). Tests: `packages/server/test/storyline.test.ts` (headless, real files). Never played in a browser: see the TODO.md item "Play the rebuilt storyline levels".
 
 ## Shape of the campaign
 

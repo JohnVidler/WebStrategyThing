@@ -2,6 +2,17 @@
 
 Changes to the codebase, grouped by day (newest first). Recent days are in detail; older days are summarised in "Earlier work". The full pre-2026-10-27 log is in git (commit `b449816`, `git show b449816:PROGRESS.md`).
 
+## 2027-01-01 (Executive summaries in the `design-docs/` READMEs)
+Asked for by John. Every README in `design-docs/` opens with an executive summary: what the area is, its key points, the decisions taken and what is open. Mission script folders have a shorter one. Update a section's summary when a decision in it changes. Documentation only, so no dev control or changelog entry.
+
+## 2027-01-01 (Finished and outdated design cut from `design-docs/`)
+Asked for by John after a review of what the changed goals make unnecessary. Documentation only; the cut text is in git at `f36bcab`.
+- Decided by John: build scripts are the source of campaign levels, and the level editor is for layout and play-testing (the storyline rebuild in the editor is dropped); campaign maps are campaign only, and a popular layout can be copied later with multiplayer starts; Horde and Surrounded stay and the list of new scenarios is dropped; the passkey and signed-pass plan stays for now; the Designer stays central and unlocking parts by tech during a match is dropped (`gameplay/playtest-phases.md` P4).
+- Deleted: `networking/PAUSE_PLAN.md` and `networking/TODO_WORKERS.md` (both built). What was still open is in `networking/server.md`.
+- Finished build steps cut from `combat.md`, `liquids.md`, `GRAPHICS_PLAN.md`, `TUTORIAL_CAMPAIGN.md`, `VO-TODO.md` and `EDITOR_PLAN.md`. Decisions, rules, known gaps and open work stay, with their old numbers where code comments or other documents use them.
+- Phone support, and wording from when campaigns were dev-only, removed from the plans and `STYLE.md`.
+- Left in the code: the "Show alpha maps" option (`PLAN.md` item 12), and a comment in `server/src/match.ts` that names `PAUSE_PLAN.md`. No dev control or changelog entry.
+
 ## 2027-01-01 (Design documents gathered in `design-docs/`)
 Asked for by John, ahead of a more structured single player narrative.
 - The design documents from the root, `docs/` (now gone), `tools/VO-TODO.md` and `campaigns/storyline/NOTES.md` are in `design-docs/` by area, mostly under their old names. `PLAN.md` kept its open work list; its design sections moved, word for word, into the area folders. Older entries below use the old paths.
