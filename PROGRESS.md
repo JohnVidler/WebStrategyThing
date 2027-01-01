@@ -2,6 +2,13 @@
 
 Changes to the codebase, grouped by day (newest first). Recent days are in detail; older days are summarised in "Earlier work". The full pre-2026-10-27 log is in git (commit `b449816`, `git show b449816:PROGRESS.md`).
 
+## 2027-01-01 (Design documents gathered in `design-docs/`)
+Asked for by John, ahead of a more structured single player narrative.
+- The design documents from the root, `docs/` (now gone), `tools/VO-TODO.md` and `campaigns/storyline/NOTES.md` are in `design-docs/` by area, mostly under their old names. `PLAN.md` kept its open work list; its design sections moved, word for word, into the area folders. Older entries below use the old paths.
+- New: an index, an overview and issue pointers for each area, and a script file per dialog interaction (`design-docs/narrative/*/scripts/`), copied once from the level files. The game does not read them.
+- Found: the storyline string `parley` (the Warden's offer on The Long Ridge) is never shown. Not fixed.
+- Only paths in comments and messages changed in code. No dev control or changelog entry.
+
 ## 2027-01-01 (Training briefings held in the pod bay)
 John asked to see the briefing rooms in place on the training campaign, with static only and no new words. Its briefings now open over the whole window in the pod bay; other campaigns keep the plain screen.
 - `client/src/briefing/rooms.ts` says which campaign gets which room (`training: 'bay'`); `campaignRoom.ts` builds it (its own chunk, loaded when a briefing opens). Nothing in the level format or the campaigns changed: the story, objectives and tips are as written. If the chunk cannot be loaded the plain screen shows.

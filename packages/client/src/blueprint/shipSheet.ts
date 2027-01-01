@@ -1,7 +1,7 @@
 /**
  * The mothership's blueprint sheet, drawn from its real mesh so it cannot go out of date: top and side views, and
  * sections through the pod bay and the spin habitat. Shown at `blueprint.html`;
- * `node scripts/page-shot.mjs blueprint.html docs/mothership-blueprint.png 4200 2960` prints it. Distances come from `plan.ts`.
+ * `node scripts/page-shot.mjs blueprint.html design-docs/graphics/mothership-blueprint.png 4200 2960` prints it. Distances come from `plan.ts`.
  */
 import { CABIN, FIRST, PITCH, POD_BAYS, POD_ROWS, SHIP_BOW, STATIONS, buildMothership, podNumber } from '../mothership/model';
 import { BAY_CABIN, HULL_LENGTH_M, HULL_STERN, METRES, COMMAND_DECK, RING } from '../mothership/plan';

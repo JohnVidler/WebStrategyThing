@@ -141,7 +141,7 @@ function lock() {
   }
   files.sort((a, b) => keyOf(a).localeCompare(keyOf(b)));
   const note =
-    'Audio files are not in the repository (licences forbid redistributing them). Rebuild with `npm run assets:lock`; see docs/deployment.md.';
+    'Audio files are not in the repository (licences forbid redistributing them). Rebuild with `npm run assets:lock`; see design-docs/engineering/deployment.md.';
   writeFileSync(LOCK, JSON.stringify({ note, files }, null, 2) + '\n');
   const unhashed = files.filter((e) => !e.sha256).length;
   console.log(`Wrote ${LOCK} (${files.length} files${unhashed ? `, ${unhashed} without a hash because the file is not here` : ''}).`);

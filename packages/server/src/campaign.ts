@@ -8,7 +8,7 @@ export const CAMPAIGNS_DIR = resolve(process.env.CAMPAIGNS_DIR ?? resolve(import
 
 /** What the server needs to start a level; the client only ever sees the CampaignLevelInfo part. */
 export interface CampaignLevel {
-  /** The level document (see docs/level-format.md): a campaign room builds its world from it. */
+  /** The level document (see design-docs/level-editor/level-format.md): a campaign room builds its world from it. */
   readonly doc: LevelDoc;
   /** The level as a map definition, for the room list and for playing it as an ordinary multiplayer map (its terrain and weather only). */
   readonly map: MapDefinition;

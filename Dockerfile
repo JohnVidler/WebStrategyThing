@@ -38,7 +38,7 @@ COPY packages/server/package.json packages/server/package.json
 COPY packages/hub/package.json packages/hub/package.json
 RUN npm ci --omit=dev --workspace=@wst/engine --workspace=@wst/server --workspace=@wst/hub
 
-# The global hub service (see docs/hub.md). Kept above the server, which stays the default target.
+# The global hub service (see design-docs/networking/hub.md). Kept above the server, which stays the default target.
 FROM node:24-bookworm-slim AS hub
 WORKDIR /app
 ENV NODE_ENV=production PORT=8090 WST_HUB_DB=/app/data/hub.db

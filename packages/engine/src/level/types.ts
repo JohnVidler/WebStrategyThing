@@ -2,7 +2,7 @@
  * The level document (`wst-level`, version 2): everything a level is, as plain JSON data. It is fully
  * explicit: terrain is always stored as rows, and every feature, field, unit and building is listed, so
  * building a level draws no random numbers and a level never changes when the map generator does.
- * `docs/level-format.md` is the spec; `parse.ts` reads untrusted JSON into this shape, `serialise.ts`
+ * `design-docs/level-editor/level-format.md` is the spec; `parse.ts` reads untrusted JSON into this shape, `serialise.ts`
  * writes it, `build.ts` makes a `Simulation` from it.
  *
  * A document returned by `parseLevel` is canonical: every field is present (optional ones only where

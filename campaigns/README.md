@@ -29,7 +29,7 @@ campaigns/
 
 ## maps/<map-id>.json
 
-Each level is one **level document** (`"format": "wst-level"`, `"version": 2`): `docs/level-format.md` describes every field. In short it holds everything the level is, written out in full so it never changes when the map generator does:
+Each level is one **level document** (`"format": "wst-level"`, `"version": 2`): `design-docs/level-editor/level-format.md` describes every field. In short it holds everything the level is, written out in full so it never changes when the map generator does:
 
 | Part | Meaning |
 |---|---|
@@ -63,7 +63,7 @@ on(Destroyed, { unit: U_PRISONER }, () => {
 });
 ```
 
-A level with no `next` call follows the order, and the last level in `maps` ends the campaign. Every level should be reachable: the level editor's campaign pane warns about a `next` target that is not in the campaign and about a level no script or order leads to (a heuristic: a script that calls `next` is taken to decide every ending itself; add `next(DEFAULT)` to keep the order as one of its ways on). Details are in `docs/level-format.md`.
+A level with no `next` call follows the order, and the last level in `maps` ends the campaign. Every level should be reachable: the level editor's campaign pane warns about a `next` target that is not in the campaign and about a level no script or order leads to (a heuristic: a script that calls `next` is taken to decide every ending itself; add `next(DEFAULT)` to keep the order as one of its ways on). Details are in `design-docs/level-editor/level-format.md`.
 
 ## Progress
 

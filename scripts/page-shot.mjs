@@ -2,7 +2,7 @@
 // Prints one of the client's development pages to a PNG in headless Chrome. Starts its own vite and Chrome on free ports
 // with temporary directories, and stops only those.
 //   node scripts/page-shot.mjs <page and query> <file.png> [width] [height]
-//   node scripts/page-shot.mjs blueprint.html docs/mothership-blueprint.png 4200 2960
+//   node scripts/page-shot.mjs blueprint.html design-docs/graphics/mothership-blueprint.png 4200 2960
 // A file called .webp is printed as WebP (Chrome only).
 // BROWSER=firefox uses the installed Firefox instead, hidden and on a throwaway profile.
 import { spawn } from 'node:child_process';

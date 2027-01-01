@@ -1,5 +1,5 @@
 {
-  "note": "Audio files are not in the repository (licences forbid redistributing them). Rebuild with `npm run assets:lock`; see docs/deployment.md.",
+  "note": "Audio files are not in the repository (licences forbid redistributing them). Rebuild with `npm run assets:lock`; see design-docs/engineering/deployment.md.",
   "files": [
     {
       "tier": "core",

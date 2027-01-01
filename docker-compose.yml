@@ -11,13 +11,13 @@ services:
       # Per client address, 0 = no limit. Behind a proxy that hides the real address, raise or disable these.
       WST_MAX_SOCKETS_PER_ADDRESS: ${WST_MAX_SOCKETS_PER_ADDRESS:-30}
       WST_MAX_ROOMS_PER_ADDRESS: ${WST_MAX_ROOMS_PER_ADDRESS:-5}
-      # Matches in worker threads and how much the server takes on; empty means the default (docs/deployment.md).
+      # Matches in worker threads and how much the server takes on; empty means the default (design-docs/engineering/deployment.md).
       WST_WORKERS: ${WST_WORKERS:-}
       WST_WORKER_MEMORY_MB: ${WST_WORKER_MEMORY_MB:-}
       WST_MAX_ROOMS: ${WST_MAX_ROOMS:-}
       WST_BUSY_LOAD: ${WST_BUSY_LOAD:-}
       WST_MAX_UNSENT_BYTES: ${WST_MAX_UNSENT_BYTES:-}
-      # Reporting to the hub: off unless both the URL and token are set (docs/hub.md).
+      # Reporting to the hub: off unless both the URL and token are set (design-docs/networking/hub.md).
       WST_HUB_URL: ${WST_HUB_URL:-}
       WST_HUB_TOKEN: ${WST_HUB_TOKEN:-}
       WST_PUBLIC_URL: ${WST_PUBLIC_URL:-}
@@ -59,7 +59,7 @@ services:
       target: client
       args:
         VITE_SERVER_URL: ${VITE_SERVER_URL:-}
-        # The build has no .git: set these for the version on the main menu (see docs/deployment.md).
+        # The build has no .git: set these for the version on the main menu (see design-docs/engineering/deployment.md).
         GIT_HASH: ${GIT_HASH:-}
         GIT_BRANCH: ${GIT_BRANCH:-}
         GIT_TAG: ${GIT_TAG:-}
@@ -67,7 +67,7 @@ services:
       server:
         condition: service_healthy
     # No published ports: the reverse proxy on `http` forwards to wst-client:80.
-    # For a local port, add docker-compose.local.yml (docs/deployment.md).
+    # For a local port, add docker-compose.local.yml (design-docs/engineering/deployment.md).
     networks:
       internal:
       http:

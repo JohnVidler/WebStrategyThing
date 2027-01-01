@@ -1,5 +1,5 @@
 // Rebuilds the Digital Chaos (storyline) campaign as authored levels, using the level editor's features (see
-// campaigns/storyline/NOTES.md for the design of every level, and EDITOR_PLAN.md section 7 for the gaps found):
+// design-docs/narrative/single-player/NOTES.md for the design of every level, and EDITOR_PLAN.md section 7 for the gaps found):
 //   01-landfall        opening scene, comms, a bot with a grace period, scripted raiders, an optional side trip that
 //                      branches to the bonus level
 //   01a-dead-relay     (new, bonus) hold a relay for four minutes at night: survive victory, destroy-named defeat

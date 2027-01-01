@@ -1,6 +1,6 @@
 /**
  * The pictures behind the loading screen: 16:9 blueprints printed from the game's own models by `blueprint/backdrops.ts`
- * (`docs/mothership.md` has the command). One is fetched for each loading screen, never the whole set.
+ * (`design-docs/graphics/mothership.md` has the command). One is fetched for each loading screen, never the whole set.
  */
 const PICTURES: readonly string[] = [
   new URL('./backdrops/ship.webp', import.meta.url).href,

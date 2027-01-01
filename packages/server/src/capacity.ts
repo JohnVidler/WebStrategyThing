@@ -1,6 +1,6 @@
 /*
  * How much the server takes on: the room limit, when it is too busy for another match, and how far behind a
- * player's connection may fall. See docs/deployment.md for the settings.
+ * player's connection may fall. See design-docs/engineering/deployment.md for the settings.
  */
 
 const DEFAULT_MAX_ROOMS = 20;

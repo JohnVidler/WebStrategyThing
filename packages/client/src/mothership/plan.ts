@@ -1,6 +1,6 @@
 /**
  * The mothership's plan: its true size, and where the rooms we show from the inside are on it. The blueprints
- * (`docs/mothership.md`, drawn by `blueprint.ts`) and the briefing rooms (`../briefing/`) both read it, so a window
+ * (`design-docs/graphics/mothership.md`, drawn by `blueprint.ts`) and the briefing rooms (`../briefing/`) both read it, so a window
  * always looks out on what is really there. Ship space is as in `builder.ts`: x to the bow, y to starboard, z up.
  */
 import type { Point } from './builder';

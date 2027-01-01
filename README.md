@@ -4,11 +4,13 @@ A browser RTS where the player gives the orders and **programs decide the behavi
 
 ## Documentation
 
-- [Client and controls](docs/client.md): playing, the designer, saved designs and the docs overlay
-- [Game design and engine](docs/game.md): ECS, scripts, energy, construction, weapons, bots, language reference
-- [Server](docs/server.md): authority, rooms, fog of war, reconnecting, music streaming
-- [Hub service](docs/hub.md): listing games across servers, match history, player totals
-- [Deployment](docs/deployment.md): local running, Docker, CI images, music folder
+Design notes, open issues and narrative scripts for every area are indexed in [design-docs](design-docs/README.md).
+
+- [Client and controls](design-docs/ui/client.md): playing, the designer, saved designs and the docs overlay
+- [Game design and engine](design-docs/gameplay/game.md): ECS, scripts, energy, construction, weapons, bots, language reference
+- [Server](design-docs/networking/server.md): authority, rooms, fog of war, reconnecting, music streaming
+- [Hub service](design-docs/networking/hub.md): listing games across servers, match history, player totals
+- [Deployment](design-docs/engineering/deployment.md): local running, Docker, CI images, music folder
 
 ## Quick start
 
@@ -21,7 +23,7 @@ npm run typecheck
 npm run load       # load test: heavy matches on one server, more until ticks run late (options at the top of scripts/load.mts)
 ```
 
-See [deployment](docs/deployment.md) for Docker, and open the client in two browser tabs for two players.
+See [deployment](design-docs/engineering/deployment.md) for Docker, and open the client in two browser tabs for two players.
 
 ## Stack
 
@@ -54,11 +56,11 @@ packages/
 
 ## Extension points / next steps
 
-- **Playtest phases P1 to P4** (simpler UI, unit identification, combat balance, a purpose for the designer) and Single Player scenario tuning: see `PLAN.md`.
+- **Playtest phases P1 to P4** (simpler UI, unit identification, combat balance, a purpose for the designer) and Single Player scenario tuning: see [the plan](design-docs/PLAN.md).
 - **Fog follow-ups:** remembered enemy buildings in explored areas, and a spatial-grid visibility pass if unit counts grow.
 - **Runtime button changes:** let programs enable, disable or relabel their buttons at runtime.
 - **Design sets:** several named loadouts per browser.
-- **Scaling the sim:** cached or archetype queries in `World.query`. Matches already run in worker threads ([deployment](docs/deployment.md#match-workers-and-capacity)); one match still uses one core.
+- **Scaling the sim:** cached or archetype queries in `World.query`. Matches already run in worker threads ([deployment](design-docs/engineering/deployment.md#match-workers-and-capacity)); one match still uses one core.
 - **Language:** `break`/`continue`, user functions, and per-unit messaging (`send(handle, value)`) as builtins with costs.
 - **Bandwidth:** per-field dirty masks if components grow wide.
 - **Reconnect:** a client that has been away longer than the grace period joins as a new player; a manual "rejoin" could be offered instead.
