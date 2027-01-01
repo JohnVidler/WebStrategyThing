@@ -6,7 +6,7 @@
  *
  * The pure parts (seeding, the frame plan, the pixels) are exported for tests; `CrtScreen` is the DOM part.
  */
-import { reduceMotion } from './settings';
+import { flashingHeld, reduceMotion } from './settings';
 
 export const CRT_W = 48;
 export const CRT_H = 60;
@@ -83,7 +83,7 @@ export class CrtScreen {
   start(): void {
     this.stop();
     const plan = framePlan(reduceMotion());
-    this.paint(plan.still);
+    this.paint(plan.still || flashingHeld());
     if (!plan.still) this.timer = window.setInterval(() => this.tick(), CRT_FRAME_MS);
   }
 
@@ -99,7 +99,7 @@ export class CrtScreen {
   private tick(): void {
     // Off the page or hidden: no timer at all (whoever shows it again calls `start`).
     if (!this.el.isConnected || this.el.offsetParent === null) return this.stop();
-    this.paint(false);
+    if (!flashingHeld()) this.paint(false);
   }
 
   private paint(still: boolean): void {

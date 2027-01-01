@@ -117,6 +117,8 @@ export function holdFlashingEffects(): () => void {
     released = true;
   };
 }
+/** Whether such a warning is open: moving static stands still too. */
+export const flashingHeld = (): boolean => holds > 0;
 /** Whether a full-screen flash may be drawn now. */
 export const flashesAllowed = (): boolean => holds === 0 && !reduceMotion() && fullScreenFlashes();
 /** Whether lamps may flicker as they switch now. */

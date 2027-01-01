@@ -9,6 +9,8 @@ import { campaignImageUrl, endScreen } from './campaignEnd';
 import { fadeOutMusic, musicPlayer } from './music';
 import { createRoom, roomUrl } from './roomApi';
 import { revealScreen, swapContent } from './transition';
+import { devRoomChoice, roomFor } from './briefing/rooms';
+import type { LayoutName } from './briefing/layouts';
 import { log } from './consoleLog';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -75,6 +77,13 @@ export async function askSkip(c: CampaignInfo, index: number): Promise<number | 
   return idsOf(c).indexOf(skipLevel(c.id, idsOf(c), level.id));
 }
 
+let leaveRoom: (() => void) | undefined;
+/** Closes the briefing room if one is open or on its way: it covers the whole window, so whatever leaves a briefing must call this. */
+export function closeBriefingRoom(): void {
+  leaveRoom?.();
+  leaveRoom = undefined;
+}
+
 export interface CampaignHost {
   /** The element the screens are drawn into. */
   readonly view: HTMLElement;
@@ -129,6 +138,7 @@ export async function showCampaigns(host: CampaignHost, target?: { campaign: str
   // later screens slide as usual.
   let first = true;
   const screen = (html: string, dir: 1 | -1, wire: () => void) => {
+    closeBriefingRoom();
     const draw = () => ((view.innerHTML = html), wire());
     if (first) draw();
     else void swapContent(view, draw, dir);
@@ -230,8 +240,42 @@ export async function showCampaigns(host: CampaignHost, target?: { campaign: str
     );
   };
 
-  const briefing = (c: CampaignInfo, index: number, dir: 1 | -1) => {
+  /** The briefing in a room of the mothership, over the whole window; the plain screen if the room cannot be loaded. */
+  const roomBriefing = (layout: LayoutName, c: CampaignInfo, index: number, dir: 1 | -1) => {
     const level = c.levels[index];
+    screen('', dir, () => {
+      let gone = false;
+      let close: (() => void) | undefined;
+      leaveRoom = () => ((gone = true), close?.());
+      import('./briefing/campaignRoom').then(
+        (m) => {
+          if (gone) return;
+          close = m.openBriefingRoom({
+            layout, campaign: c, level, index,
+            menu: view.closest<HTMLElement>('#lobby'),
+            back: () => overview(c, -1),
+            begin: () => host.play(c.id, level.id, index),
+            skip: canSkip(c, index) ? () => void askSkip(c, index).then((opened) => opened !== undefined && briefing(c, opened, 1)) : undefined,
+            designs: (box) => void showDesignChoice(box, c.id, level.limits),
+            dev: __WST_DEV_TOOLS__ ? (box) => void import('./campaignDevPanel').then((d) => d.mountRoomDev(box, () => briefing(c, index, 1))) : undefined,
+          });
+        },
+        (err: unknown) => {
+          console.warn('The briefing room could not be loaded:', err);
+          if (!gone) briefing(c, index, dir, true);
+        },
+      );
+    });
+  };
+
+  const briefing = (c: CampaignInfo, index: number, dir: 1 | -1, plain = false) => {
+    const level = c.levels[index];
+    const room = plain ? undefined : roomFor(c.id, __WST_DEV_TOOLS__ ? devRoomChoice() : '');
+    if (room) {
+      music(c, level);
+      roomBriefing(room, c, index, dir);
+      return;
+    }
     const b = level.briefing;
     music(c, level);
     const section = (title: string, items: readonly string[]) => (items.length ? `<h3>${title}</h3><ul>${items.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : '');
@@ -261,7 +305,8 @@ export async function showCampaigns(host: CampaignHost, target?: { campaign: str
         // Dev builds only: play this briefing with or without an image, music and an NPC speaker block (a separate chunk).
         const devHost = __WST_DEV_TOOLS__ ? view.querySelector<HTMLElement>('#camp-dev') : null;
         if (devHost) {
-          void import('./campaignDevPanel').then((m) =>
+          void import('./campaignDevPanel').then((m) => {
+            m.mountRoomDev(devHost, () => briefing(c, index, 1));
             m.mountBriefingDev(devHost, level, {
               trackId: () => level.music ?? c.music ?? musicPlayer()?.trackIds[0],
               preview: (sample) => {
@@ -274,8 +319,8 @@ export async function showCampaigns(host: CampaignHost, target?: { campaign: str
               },
               limits: level.limits,
               campaign: c.id,
-            }),
-          );
+            });
+          });
         }
         void showDesignChoice(view.querySelector<HTMLElement>('#camp-designs')!, c.id, level.limits);
         playing = playBriefing(story, b.story, { speakers: level.speakers, portraitUrl: (ref) => portraitUrl(ref, host.apiBase, c.id), onDone: () => (after.hidden = false) });

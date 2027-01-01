@@ -13,6 +13,8 @@ import { fillStore } from './devStoresLogic';
 import { mountStoresPanel } from './devStoresPanel';
 import { musicPlayer } from './music';
 import type { PartLimits } from './designStores';
+import { LAYOUTS } from './briefing/layouts';
+import { devRoomChoice, isRoomChoice, setDevRoomChoice } from './briefing/rooms';
 
 export interface OverviewDevApi {
   /** Opens the end screen for a campaign (the sample) with this many levels shown as completed. */
@@ -51,6 +53,20 @@ export function mountOverviewDev(host: HTMLElement, c: CampaignInfo, api: Overvi
     }),
   );
   mountStoresPanel(host, campaignStore(c.id));
+}
+
+/** Picks where briefings are held, here and in every campaign, until it is set back to "As players see it". */
+export function mountRoomDev(host: HTMLElement, redraw: () => void): void {
+  const pick = devSelect([{ value: '', label: 'As players see it' }, ...Object.keys(LAYOUTS).map((name) => ({ value: name, label: name })), { value: 'plain', label: 'plain (no room)' }]);
+  pick.value = devRoomChoice();
+  pick.setAttribute('aria-label', 'Briefing view');
+  pick.onchange = () => {
+    if (isRoomChoice(pick.value)) setDevRoomChoice(pick.value);
+    redraw();
+  };
+  const strip = devRow(Object.assign(document.createElement('b'), { textContent: 'Dev' }), 'briefing view', pick);
+  strip.classList.add('dev-panel-inline', 'dev-strip');
+  host.append(strip);
 }
 
 export interface BriefingDevApi {

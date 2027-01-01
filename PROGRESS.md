@@ -2,6 +2,16 @@
 
 Changes to the codebase, grouped by day (newest first). Recent days are in detail; older days are summarised in "Earlier work". The full pre-2026-10-27 log is in git (commit `b449816`, `git show b449816:PROGRESS.md`).
 
+## 2027-01-01 (Training briefings held in the pod bay)
+John asked to see the briefing rooms in place on the training campaign, with static only and no new words. Its briefings now open over the whole window in the pod bay; other campaigns keep the plain screen.
+- `client/src/briefing/rooms.ts` says which campaign gets which room (`training: 'bay'`); `campaignRoom.ts` builds it (its own chunk, loaded when a briefing opens). Nothing in the level format or the campaigns changed: the story, objectives and tips are as written. If the chunk cannot be loaded the plain screen shows.
+- Every screen shows the static. One without a speaker carries no name. Portraits and a level's picture are left out for now.
+- A story with `[say Name]` names and rings that speaker's screen while their words come (`BriefingStage.tell`, `onSpeaker` in `briefingPlayer.ts`). No training briefing uses it yet; seen with Digital Chaos through the dev control.
+- The menu is hidden while a room is open, so the planet and the ship stop drawing behind it. `closeBriefingRoom()` is called on every way out, the browser's Back included.
+- The CRT static now stands still while the photosensitivity warning is open, as the warning promises (`flashingHeld`).
+- Dev control: "Dev briefing view" at the top right of the room, and on the plain screen: as players see it, `command`, `commandFive`, `ring`, `bay` or plain. It applies to every campaign and is remembered.
+- Checked by script in Chrome and Firefox (headless): begin (the request was caught, no match opened), skip, back, browser Back, leaving while it loads, Reduce motion; stills at 1920 x 1080, 1280 x 800, 1024 x 768 and 2560 x 1080.
+
 ## 2026-12-30 (Blueprints behind the loading screen)
 - Nine 16:9 blueprints (`client/src/backdrops/`, 50 to 180 KB each, 2560 x 1440) printed by `blueprint/backdrops.ts`: the ship three ways, the pod, four pairs of units, and all the units beside the pod. The reference sheets in `docs/` are unchanged.
 - `connecting.ts` fades one up over 1.4 s behind the Connecting box once it is decoded; `backdrops.ts` picks it at random, never the last one twice. The cover is now black (`index.html`, `style.css`) so the fade starts from black. A page that is ready first does not wait.

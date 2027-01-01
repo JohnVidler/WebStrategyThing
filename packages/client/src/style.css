@@ -1801,6 +1801,9 @@ html[data-reduce-motion] [data-ui-point] { animation: none; }
 .dev-panel-inline { margin: 16px 0 0; border: 1px dashed var(--line); border-radius: 6px; background: var(--panel); font-size: 12px; text-align: left; }
 .dev-panel-inline > summary { cursor: pointer; padding: 6px 10px; color: var(--muted); }
 .dev-panel-inline > summary b { color: var(--accent); letter-spacing: 0.06em; text-transform: uppercase; }
+.dev-panel-row.dev-strip { padding: 4px 8px; color: var(--muted); }
+.dev-strip b { color: var(--accent); letter-spacing: 0.06em; text-transform: uppercase; }
+.dev-strip select { width: auto; font-size: 12px; padding: 2px 6px; }
 .dev-panel-inline-body { padding: 6px 10px 10px; display: flex; flex-direction: column; gap: 8px; }
 .dev-panel-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .dev-panel-inline button { width: auto; font-size: 12px; padding: 4px 8px; }

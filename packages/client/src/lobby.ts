@@ -25,7 +25,7 @@ import type { HubGames, HubRecords, RemoteGame } from '@wst/hub/protocol';
 import { noticeSeen, resetNotice } from './dataNotice';
 import { recordsHtml, remoteRooms } from './hubView';
 import { getPlayerKey, withKey } from './playerKey';
-import { devMode, fetchCampaigns, showCampaigns, startCampaignLevel } from './campaignMenu';
+import { closeBriefingRoom, devMode, fetchCampaigns, showCampaigns, startCampaignLevel } from './campaignMenu';
 import { createRoom, roomUrl, type RoomSpec } from './roomApi';
 import { BOT_SKILLS, createMapTerrain, MAP_SIZES, mapSizeOf, DEFAULT_BOT_LEVEL, DEFAULT_MAP_ID, GAME_MODES, MAPS, parseGameMode, pickBotName, parseScenario, SCENARIOS, type GameMode, type MapDefinition, type Scenario } from '@wst/engine';
 import type { LobbyDevTools } from './lobbyDevTools';
@@ -575,6 +575,7 @@ export function showLobby(apiBase: string, joinRoom?: string, preferredMapId = D
     const from = current;
     const ticket = ++navTicket;
     stopCursorHiding(); // only the credits hide the pointer
+    closeBriefingRoom();
     /** Resolves when the credits intro is over and the roll may start. */
     let ready: Promise<void> = Promise.resolve();
     if (to !== 'credits' && creditsBlack) {

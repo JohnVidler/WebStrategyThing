@@ -1,5 +1,10 @@
 /* The briefing room: a live picture, and over it a 1920 x 1080 stage of ordinary elements, each placed by --x --y --w --h (px), --yaw and --roll. */
 .brief-room { position: absolute; inset: 0; overflow: hidden; background: #05080a; }
+/* Over the whole window: above the menu, below the music player (40) and the dialogs (100). */
+.brief-room.over { position: fixed; z-index: 39; }
+body:has(> .brief-room.over) > .music { left: 50%; translate: -50%; max-width: 30vw; }
+.brief-dev { position: absolute; right: 12px; top: 8px; z-index: 7; }
+.brief-dev .dev-strip { margin: 0; }
 .brief-view { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .brief-stage { position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; margin: -540px 0 0 -960px; transform: scale(var(--scale, 1)); perspective: 1500px; font-size: 18px; --metal: 0.55; }
 .brief-room[data-room='ring'] .brief-stage { --metal: 0.72; }
@@ -36,12 +41,23 @@
 .brief-stage .panel button.primary { padding: 14px; font-size: 22px; box-shadow: 0 0 22px rgb(78 161 255 / 0.35); }
 .brief-stage .panel .row { display: flex; gap: 10px; margin-top: auto; }
 .brief-stage .panel .row > * { flex: 1; }
+/* Panels on a campaign's briefing: what may run long scrolls, and the buttons stay put. */
+.brief-stage .scroll { display: flex; flex: 1 1 0; flex-direction: column; gap: 10px; min-width: 0; min-height: 0; overflow-y: auto; }
+.brief-stage .columns { display: flex; flex: 1 1 0; gap: 28px; min-height: 0; }
+.brief-stage .designs { margin: 0; line-height: 1.3; }
+.brief-stage .designs label { display: block; padding-left: 27px; }
+.brief-stage .designs input { width: 1em; margin: 0 2px 0 -25px; }
+.brief-stage .designs b { font-weight: 500; }
+.brief-stage .panel .designs small { display: block; font-size: 14px; }
+.brief-stage .panel .row > .lesser { flex: 0 0 auto; }
 /* The in-game comms box, bigger. No portrait: the speaker's screen is ringed instead, and the box carries the same colour. */
 .brief-stage .comms-box { z-index: 5; padding: 20px 26px 18px; border-left: 4px solid var(--speaker, var(--accent)); box-shadow: 0 16px 50px rgb(0 0 0 / 0.7); }
 .brief-stage .comms-body { height: 100%; overflow-y: auto; }
 .brief-stage .comms-speaker { margin-bottom: 8px; font-size: 17px; }
 .brief-stage .comms-text { font-size: 20px; line-height: 1.5; }
 .brief-stage .comms-text p { margin: 0 0 10px; }
+.brief-stage .comms-box .portrait-box { display: none; }
+.brief-stage .comms-box .brief-name { font-size: 17px; }
 .brief-head { position: absolute; left: 24px; top: 14px; z-index: 6; display: flex; align-items: center; gap: 16px; padding: 6px 18px 6px 6px; background: rgb(22 27 34 / 0.9); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 14px rgb(0 0 0 / 0.5); }
 .brief-head button { width: auto; padding: 6px 14px; font-size: 16px; }
 .brief-head b { font-size: 21px; font-weight: 600; }

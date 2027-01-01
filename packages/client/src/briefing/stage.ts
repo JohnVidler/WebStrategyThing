@@ -35,7 +35,8 @@ export class BriefingStage {
   /** Seconds the room has been shown; a review page may set it. */
   seconds = 0;
   speed = 1;
-  private readonly canvas = document.createElement('canvas');
+  /** The picture of the room. */
+  readonly view = document.createElement('canvas');
   private readonly stage = make('brief-stage');
   private readonly name = make('comms-speaker');
   private readonly words = make('comms-text');
@@ -52,14 +53,16 @@ export class BriefingStage {
 
   constructor(layout: LayoutName, private readonly url: PortraitUrl = () => undefined) {
     this.layout = LAYOUTS[layout];
-    this.canvas.className = 'brief-view';
-    this.canvas.width = STAGE_W;
-    this.canvas.height = STAGE_H;
+    this.view.className = 'brief-view';
+    this.view.width = STAGE_W;
+    this.view.height = STAGE_H;
     this.dialog.setAttribute('role', 'log');
+    this.dialog.title = 'Click to skip the typing';
+    this.dialog.onclick = () => this.skip();
     this.dialog.append(make('comms-body', this.name, this.words));
     put(this.dialog, this.layout.dialog);
     this.stage.append(this.dialog);
-    this.el = make('brief-room', this.canvas, this.stage);
+    this.el = make('brief-room', this.view, this.stage);
     this.el.dataset.room = this.layout.room;
     this.fit.observe(this.el);
   }
@@ -68,9 +71,9 @@ export class BriefingStage {
   async open(): Promise<void> {
     // As sharp as the screen, within reason. The ring's sunlight is worked out for every pixel, so it stays at its picture's own size.
     const sharp = Math.max(1, Math.min(1.5, (this.el.clientWidth * devicePixelRatio) / STAGE_W));
-    if (this.layout.room === 'bay') [this.canvas.width, this.canvas.height] = [Math.round(STAGE_W * sharp), Math.round(STAGE_H * sharp)];
+    if (this.layout.room === 'bay') [this.view.width, this.view.height] = [Math.round(STAGE_W * sharp), Math.round(STAGE_H * sharp)];
     try {
-      this.scene = await RoomScene.open(this.canvas, this.layout.room);
+      this.scene = await RoomScene.open(this.view, this.layout.room);
     } catch (err) {
       console.warn('The briefing room could not be drawn:', err);
     }
@@ -97,13 +100,13 @@ export class BriefingStage {
     this.scene?.draw(this.seconds, reduceMotion());
   }
 
-  /** Adds a speaker's screen, or moves the one they have. `swing` brings a new one down from the ceiling. */
-  screen(speaker: string, place: Place, { portrait, note = '', swing = false }: { portrait?: string; note?: string; swing?: boolean } = {}): void {
+  /** Adds a speaker's screen, or moves the one they have. An empty `label` leaves their name off it. `swing` brings a new one down from the ceiling. */
+  screen(speaker: string, place: Place, { portrait, label = speaker, note = '', swing = false }: { portrait?: string; label?: string; note?: string; swing?: boolean } = {}): void {
     const held = this.screens.get(speaker);
     if (held) return put(held.el, place);
     const picture = new PortraitBox(this.url), small = document.createElement('small');
     small.textContent = note;
-    const el = make('part cast', make('arm'), make('glass', picture.el, make('tag', speaker, small)), make('frame'), make('speaking'));
+    const el = make('part cast', make('arm'), make('glass', picture.el, ...(label ? [make('tag', label, small)] : [])), make('frame'), make('speaking'));
     el.style.setProperty('--speaker', speakerColour(speaker));
     put(el, place);
     if (swing && !reduceMotion()) el.classList.add('swing');
@@ -129,6 +132,10 @@ export class BriefingStage {
     if (content.length) el.querySelector('.glass')!.replaceChildren(...content);
     return el;
   }
+  /** Adds something that is neither a screen nor a panel; its own styles place it on the stage. */
+  add(el: HTMLElement): void {
+    this.stage.append(el);
+  }
   moveDialog(place: Place): void {
     put(this.dialog, place);
   }
@@ -140,10 +147,7 @@ export class BriefingStage {
     const colour = speaker ? speakerColour(speaker) : 'var(--accent)';
     this.name.style.color = colour;
     this.dialog.style.setProperty('--speaker', colour);
-    for (const [name, { el }] of this.screens) {
-      el.classList.toggle('on', name === speaker);
-      el.classList.toggle('talking', name === speaker);
-    }
+    this.ring(speaker);
     const body = this.words.parentElement!;
     this.talk = playBriefing(this.words, text, {
       plain: true, instant, onProgress: () => (body.scrollTop = body.scrollHeight),
@@ -151,6 +155,24 @@ export class BriefingStage {
         this.screens.get(speaker)?.el.classList.remove('talking');
         onDone?.();
       },
+    });
+  }
+  /** Types a whole briefing as it is written, its waits, sounds and `[say]` speakers included: each name stands over its words, and their screen is ringed while they come. */
+  tell(story: readonly string[], speakers?: Readonly<Record<string, string>>): void {
+    this.talk?.stop();
+    this.name.textContent = '';
+    this.dialog.style.setProperty('--speaker', 'var(--accent)');
+    this.ring('');
+    const body = this.words.parentElement!;
+    this.talk = playBriefing(this.words, story, {
+      speakers,
+      onSpeaker: (name, el) => {
+        if (el) el.style.color = speakerColour(name);
+        this.dialog.style.setProperty('--speaker', name ? speakerColour(name) : 'var(--accent)');
+        this.ring(name);
+      },
+      onProgress: () => (body.scrollTop = body.scrollHeight),
+      onDone: () => this.screens.forEach(({ el }) => el.classList.remove('talking')),
     });
   }
   /** Shows the rest of the speech at once. */
@@ -166,6 +188,13 @@ export class BriefingStage {
     for (const name of [...this.screens.keys()]) this.removeScreen(name);
     this.scene?.close();
     this.el.remove();
+  }
+
+  private ring(speaker: string): void {
+    for (const [name, { el }] of this.screens) {
+      el.classList.toggle('on', name === speaker);
+      el.classList.toggle('talking', name === speaker);
+    }
   }
 
   private resize(): void {

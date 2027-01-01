@@ -31,6 +31,8 @@ export interface BriefingPlayOptions {
   speakers?: Readonly<Record<string, string>>;
   /** Comms text: `[say]` tags are not speaker blocks (the box has its own speaker). */
   plain?: boolean;
+  /** A speaker block begins (an empty name is the narrator); `el` is the name written over it. */
+  onSpeaker?: (name: string, el?: HTMLElement) => void;
   onDone?: () => void;
   /** Called after text is added, so a scrolling container can follow it. */
   onProgress?: () => void;
@@ -64,6 +66,7 @@ export function playBriefing(el: HTMLElement, story: readonly string[], options:
     col.append(who);
     block.append(box.el, col);
     el.append(block);
+    options.onSpeaker?.(name, who);
     return col;
   };
   const showAll = () => {
@@ -71,6 +74,7 @@ export function playBriefing(el: HTMLElement, story: readonly string[], options:
     const blocks: BriefingBlock[] = options.plain ? [{ speaker: '', paragraphs: briefingBlocks(story).flatMap((b) => b.paragraphs) }] : briefingBlocks(story, options.speakers);
     for (const b of blocks) {
       const into = b.speaker ? speakerBlock(b.speaker, b.portrait) : el;
+      if (!b.speaker) options.onSpeaker?.('');
       for (const t of b.paragraphs) into.append(Object.assign(document.createElement('p'), { textContent: t }));
     }
   };
@@ -107,6 +111,7 @@ export function playBriefing(el: HTMLElement, story: readonly string[], options:
       } else if (s.kind === 'speaker') {
         para = undefined;
         into = s.name && !options.plain ? speakerBlock(s.name, s.portrait) : el;
+        if (into === el) options.onSpeaker?.('');
         step++;
       } else if (s.kind === 'play') {
         if (sounds) playSound(s.sound);

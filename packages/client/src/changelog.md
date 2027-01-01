@@ -5,6 +5,12 @@
 # one "- " line per change. Write for players: no file names or internals.
 # Other lines starting with # and blank lines are ignored.
 
+## 2027-01-01
+### Training briefings, live from the pod bay
+Your orders now come from aboard the mothership! Training Range briefings take you up to a cabin over the pod bay, with the planet below, drop pods coming and going, and everything you need on the screens around you. The screens are still waiting for a signal, so watch this space.
+- Briefings in the Training Range are now set in the mothership's pod bay, with your objectives, designs and orders laid out around the view.
+- The static on comms screens now holds still while the photosensitivity warning is open.
+
 ## 2026-12-30
 ### Blueprints on the loading screen
 Loading screens now come with something to look at: blueprints of the mothership, her drop pods and the units you command fade up behind the progress bar, with a different one each time. The main menu also shows the version number of each release, so it is easy to tell which one you are playing.
