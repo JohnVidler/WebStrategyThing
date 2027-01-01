@@ -1,5 +1,13 @@
 # The Long Ridge
 
+## Executive summary
+
+The player breaks through three lanes held by the rival fragment, then chooses whether to hear the Warden's terms.
+
+- It teaches armour and the cannon. Parts are limited, with at most two armour plates a design, and a ready-made armoured unit is supplied.
+- **The campaign's main choice is here**: hearing the terms ends the mission and leads to The Quiet Gate; fighting on leads to The Citadel.
+- **Known fault**: the Warden's own speech (`parley`) is never shown, so the player hears of the offer only from Echo.
+
 Level file: `campaigns/storyline/maps/02-the-long-ridge.json`.
 
 ## Objectives in the mission

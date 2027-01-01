@@ -1,5 +1,13 @@
 # The Citadel
 
+## Executive summary
+
+The final assault, for players who fought on. They must destroy both the Citadel's core, behind four gates guarded by turrets, and the fragment's forces in the far corner.
+
+- The two targets can be destroyed in either order.
+- The player then chooses to open or seal the partitions. Each choice has its own closing line.
+- No parts are limited: the last mission uses the full kit.
+
 Level file: `campaigns/storyline/maps/03-the-citadel.json`.
 
 ## Objectives in the mission

@@ -1,6 +1,11 @@
 # Hold the Line
 
-Defend the ridge beacon with turrets, repairs and flak.
+## Executive summary
+
+Defend the ridge beacon with turrets, repairs and flak. Three waves come, each after the lesson that prepares for it, or after a long wait.
+
+- Losing the beacon or the headquarters loses the mission.
+- The waves are smaller than first planned. The last one brings Rocket Trucks, which flak answers.
 
 Level file: `campaigns/training/maps/06-hold-the-line.json`, built from `scripts/tutorial/m6.mjs`.
 

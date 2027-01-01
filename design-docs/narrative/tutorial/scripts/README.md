@@ -1,5 +1,15 @@
 # Training Range: dialog scripts
 
+## Executive summary
+
+These are the words of the seven training missions. Sergeant Marlow teaches, and five others react: Control, Pip, Tully, Grist and Seven. Every mission makes sense alone, because the one before it may have been skipped.
+
+- **Reading copies only**: the game's words come from `scripts/tutorial/m<n>.mjs`.
+- **Changing a spoken line means recording it again.**
+- Spoken lines never mention keys, costs or wave sizes. Help on screen adds the keys.
+
+## Missions
+
 One file for each dialog interaction: a mission briefing, or one moment of the mission script that shows text.
 
 | Mission | Interactions |

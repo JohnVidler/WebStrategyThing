@@ -1,5 +1,13 @@
 # Landfall
 
+## Executive summary
+
+The player lands, meets Echo, and learns to harvest, build and defend the landing site.
+
+- The enemy's computer player is held back for the first four minutes, then a small raid arrives.
+- Finding the dead relay is optional, and leads to the bonus mission instead of The Long Ridge.
+- No parts are limited: the starter units are enough to win.
+
 Level file: `campaigns/storyline/maps/01-landfall.json`.
 
 ## Objectives in the mission

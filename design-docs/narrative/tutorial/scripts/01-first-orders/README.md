@@ -1,6 +1,11 @@
 # First Orders
 
-Look around, pick units, and give orders.
+## Executive summary
+
+Look around, pick units, and give orders. The player has four Scouts, one of them Pip, and no base, matter or power to think about.
+
+- It cannot be lost: the Scouts take no damage and the targets are unarmed.
+- The script keeps the Scouts charged, because energy is taught in mission 3.
 
 Level file: `campaigns/training/maps/01-first-orders.json`, built from `scripts/tutorial/m1.mjs`.
 

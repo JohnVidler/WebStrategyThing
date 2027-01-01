@@ -1,5 +1,13 @@
 # The Dead Relay
 
+## Executive summary
+
+A bonus mission: keep the relay's pylon standing for four minutes in the dark, against three growing waves.
+
+- It teaches holding a point, turrets, and seeing at night.
+- Losing the pylon loses the mission.
+- The reward is story only, because levels cannot pass anything on to later ones.
+
 Level file: `campaigns/storyline/maps/01a-dead-relay.json`.
 
 ## Objectives in the mission

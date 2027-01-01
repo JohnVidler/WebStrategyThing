@@ -1,6 +1,12 @@
 # Power Up
 
-Link your buildings, get through a night, and keep units charged.
+## Executive summary
+
+Link your buildings, get through a night, and keep units charged. Power is the least familiar part of the game, so it has a mission to itself.
+
+- There are no enemies, and it cannot be lost.
+- A Scout built at the outpost is the proof that it has power, because a mission cannot read energy directly.
+- Rescuing the stranded Scout is optional, but the mission waits until it is saved or lost.
 
 Level file: `campaigns/training/maps/03-power-up.json`, built from `scripts/tutorial/m3.mjs`.
 

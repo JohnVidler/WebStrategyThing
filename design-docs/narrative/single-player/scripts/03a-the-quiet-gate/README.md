@@ -1,5 +1,13 @@
 # The Quiet Gate
 
+## Executive summary
+
+The other ending, for players who heard the Warden's terms: slip a unit past patrols and into the Citadel's court within ten minutes.
+
+- It teaches speed and sensing. Designs are limited to light hulls without weapons or armour, and to six in all.
+- Leaving every sentry unharmed is optional, and changes the closing line.
+- Being seen does not count against the player, because missions cannot detect it yet.
+
 Level file: `campaigns/storyline/maps/03a-the-quiet-gate.json`.
 
 ## Objectives in the mission

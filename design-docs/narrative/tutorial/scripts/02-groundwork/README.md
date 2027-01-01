@@ -1,6 +1,11 @@
 # Groundwork
 
-Harvest matter, store it, and get more of it.
+## Executive summary
+
+Harvest matter, store it, and get more of it. The lesson is that more Harvesters, closer to a silo, bring in more.
+
+- There are no enemies, and it cannot be lost. A player who runs short of matter is given some.
+- The base starts with its own silo, so Harvesters do not go to the rich field before the player sends one.
 
 Level file: `campaigns/training/maps/02-groundwork.json`, built from `scripts/tutorial/m2.mjs`.
 

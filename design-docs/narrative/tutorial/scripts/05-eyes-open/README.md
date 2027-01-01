@@ -1,6 +1,12 @@
 # Eyes Open
 
-Scout the dark, find three beacons, and find what is behind the ridge.
+## Executive summary
+
+Scout the dark, find three beacons, and find what is behind the ridge. The lesson is to look before attacking, and that long-range weapons need a spotter.
+
+- It is always night, so sight is short and solar power gives nothing.
+- The spotter must be a Pathfinder, because a Scout sees too little in the dark to watch a turret safely.
+- Nothing attacks the player's base.
 
 Level file: `campaigns/training/maps/05-eyes-open.json`, built from `scripts/tutorial/m5.mjs`.
 

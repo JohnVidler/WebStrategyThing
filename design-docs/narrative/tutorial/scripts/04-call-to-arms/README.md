@@ -1,6 +1,11 @@
 # Call to Arms
 
-Build a force, gather it, and take a drone outpost.
+## Executive summary
+
+Build a force, gather it, and take a drone outpost. This is the first mission that can be lost, by losing the headquarters.
+
+- The outpost's turrets are weakened, so two Tanks and six Scouts can win from any side.
+- Players who attack early with a large group are allowed to win.
 
 Level file: `campaigns/training/maps/04-call-to-arms.json`, built from `scripts/tutorial/m4.mjs`.
 

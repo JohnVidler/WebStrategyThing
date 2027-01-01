@@ -1,6 +1,12 @@
 # The Full Drop
 
-A real match, start to finish.
+## Executive summary
+
+A real match, start to finish. A pod lands, the Builder raises the base, and the player wins or loses without step-by-step help.
+
+- This is the first mission against a computer player, set to its easiest level. It does not attack for the first five minutes.
+- Losing the headquarters loses the mission, and this mission cannot be skipped.
+- A few extra units are available to discover.
 
 Level file: `campaigns/training/maps/07-full-drop.json`, built from `scripts/tutorial/m7.mjs`.
 
